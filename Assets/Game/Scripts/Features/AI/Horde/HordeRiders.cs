@@ -55,6 +55,10 @@ namespace Game.AIKit.Adapters
         private Transform _tank;
         private Rigidbody _body;
         private Transform _turret;
+        private Transform _hull;          // the visible hull (rocks on the springs); the root when the tank has none
+        private VoxelBody _hullSkin;      // the armour itself: the seats are measured on it (it has no colliders)
+        private VoxelBody _turretSkin;
+        private bool _onSkin;             // the seats were measured on the skins (bound before they were built: again once they are)
         private Vector3 _hullCenter;
         private Vector3 _hullHalf;
         private bool _bound;
@@ -173,6 +177,9 @@ namespace Game.AIKit.Adapters
             _tank = root;
             _body = body;
             _turret = null;
+            _hull = root;
+            _hullSkin = null;
+            _turretSkin = null;
             _hullCenter = hullCenter;
             _hullHalf = hullHalf;
             _bound = root != null;
@@ -181,6 +188,13 @@ namespace Game.AIKit.Adapters
                 return;
             if (tank != null && tank.TryGetTurretVisual(out Transform turret))
                 _turret = turret;
+            // The visible hull rocks on the tracks' springs: riders on it go with it, not with the root (they sank into
+            // the deck or hung over it as it rocked).
+            if (tank != null && tank.TryGetHullVisual(out Transform hull) && hull != null)
+                _hull = hull;
+            _hullSkin = SkinOf(_hull);
+            _turretSkin = SkinOf(_turret);
+            _onSkin = SkinReady();
             MeasurePoints();
         }
 
@@ -196,6 +210,11 @@ namespace Game.AIKit.Adapters
             {
                 HordeRidingSettings s = _options.Settings;
                 float dt = math.max(deltaTime, 0f);
+                if (_bound && !_onSkin && SkinReady())
+                {
+                    _onSkin = true;
+                    MeasurePoints(); // the seats move onto the armour; riders on them follow
+                }
                 ReadMotion(dt, out float3 tankVelocity, out float yawRate, out float turretRate, out float jolt);
                 float speed = math.length(tankVelocity.xz);
                 float hullShake = HordeRiding.Shake(s, yawRate, speed, jolt);
@@ -617,7 +636,7 @@ namespace Game.AIKit.Adapters
         private void PointPose(HordeAttachPoint point, out float3 feet, out float yaw)
         {
             Point p = _points[(int)point];
-            Transform parent = p.OnTurret && _turret != null ? _turret : _tank;
+            Transform parent = p.OnTurret && _turret != null ? _turret : _hull != null ? _hull : _tank;
             if (parent == null)
             {
                 feet = float3.zero;
@@ -649,11 +668,17 @@ namespace Game.AIKit.Adapters
             top.Yaw = 0f;
             if (_turret != null)
             {
-                Vector3 world = _turret.position;
-                float y = SurfaceY(world, _turret, out bool hit);
-                if (!hit)
-                    y = TurretTop();
-                top.Local = _turret.InverseTransformPoint(new Vector3(world.x, y, world.z)) + new Vector3(0f, 0f, -0.25f);
+                Vector3 world = _turret.TransformPoint(new Vector3(0f, 0f, -0.25f));
+                float y;
+                if (_turretSkin != null && _turretSkin.TryGetTop(world, out Vector3 roof))
+                    y = roof.y;
+                else
+                {
+                    y = SurfaceY(world, _turret, out bool hit);
+                    if (!hit)
+                        y = TurretTop();
+                }
+                top.Local = _turret.InverseTransformPoint(new Vector3(world.x, y, world.z));
             }
             else
             {
@@ -691,15 +716,49 @@ namespace Game.AIKit.Adapters
             }
         }
 
+        // A seat at (local.x, local.z) of the hull box, facing yaw (in the tank's space): on the armour itself - the top of
+        // the hull's or the turret's voxels there, whichever is higher; a seat on the turret is kept in the turret's space
+        // (the user: those on the turret turn with it). With no skin there, the colliders' top, else the hull box's.
         private void Set(HordeAttachPoint point, Vector3 local, float yaw)
         {
             Vector3 world = _tank.TransformPoint(new Vector3(local.x, _hullCenter.y, local.z));
-            float y = SurfaceY(world, null, out bool hit);
-            Vector3 feet = hit ? _tank.InverseTransformPoint(new Vector3(world.x, y, world.z)) : new Vector3(local.x, _hullCenter.y + _hullHalf.y, local.z);
+            bool onTurret = false;
+            float y = float.MinValue;
+            if (_hullSkin != null && _hullSkin.TryGetTop(world, out Vector3 deck))
+                y = deck.y;
+            if (_turretSkin != null && _turretSkin.TryGetTop(world, out Vector3 roof) && roof.y > y)
+            {
+                y = roof.y;
+                onTurret = _turret != null;
+            }
+            if (y == float.MinValue)
+            {
+                y = SurfaceY(world, null, out bool hit);
+                if (!hit)
+                    y = _tank.TransformPoint(new Vector3(0f, _hullCenter.y + _hullHalf.y, 0f)).y;
+            }
+
+            Vector3 feet = new(world.x, y, world.z);
+            Vector3 facing = _tank.rotation * new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+            Transform parent = onTurret ? _turret : _hull != null ? _hull : _tank;
+            Vector3 inParent = Quaternion.Inverse(parent.rotation) * facing;
             ref Point p = ref _points[(int)point];
-            p.Local = new Vector3(local.x, feet.y, local.z);
-            p.Yaw = yaw;
-            p.OnTurret = false;
+            p.Local = parent.InverseTransformPoint(feet);
+            p.Yaw = math.atan2(inParent.x, inParent.z);
+            p.OnTurret = onTurret;
+        }
+
+        private bool SkinReady() => _hullSkin != null && _hullSkin.SolidCount > 0;
+
+        /// <summary>The voxel skin right under a visual part (its own "Voxels" body, not a wheel's or the gun's).</summary>
+        private static VoxelBody SkinOf(Transform part)
+        {
+            if (part == null)
+                return null;
+            for (int i = 0; i < part.childCount; i++)
+                if (part.GetChild(i).TryGetComponent(out VoxelBody body))
+                    return body;
+            return null;
         }
 
         /// <summary>Highest point of the tank's colliders (of <paramref name="under"/> only, when given) under a ray down through <paramref name="world"/>.</summary>

@@ -361,6 +361,34 @@ namespace Game.Voxels
         }
 
         /// <summary>
+        /// The top of the body under a point: the upper face of the highest solid voxel in the column (the body's own
+        /// up) through it, in world space. False when the column is empty or outside the grid. For seating things on a
+        /// skin that has no colliders (riders on a tank's armour).
+        /// </summary>
+        public bool TryGetTop(Vector3 worldPoint, out Vector3 top)
+        {
+            top = default;
+            if (!_voxels.IsCreated)
+                return false;
+
+            float3 local = ((float3)transform.InverseTransformPoint(worldPoint) - Origin) / VoxelSize;
+            int x = (int)math.floor(local.x);
+            int z = (int)math.floor(local.z);
+            if (x < 0 || z < 0 || x >= Size.x || z >= Size.z)
+                return false;
+            for (int y = Size.y - 1; y >= 0; y--)
+            {
+                if (_voxels[VoxelMath.Index(new int3(x, y, z), Size)] == 0)
+                    continue;
+                float3 face = Origin + new float3(local.x, y + 1, local.z) * VoxelSize;
+                top = transform.TransformPoint(face);
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Splashes a colour onto the solid voxels in a sphere, each with the given chance — mud on
         /// a hull. The colour takes a free palette slot the first time; nothing happens once the
         /// palette is full.
