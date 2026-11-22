@@ -12,7 +12,7 @@ namespace Game.Voxels
     /// <summary>
     /// Prototype: voxel water in a pond. A level rectangle (centred on the transform, its y the still water's level) is
     /// cut into columns one voxel across; the ones over ground lower than the level are water. Their tops move as a height
-    /// field (waves spread, bounce off the shore and settle; a slow swell runs over it all), drawn as one mesh of cell tops in
+    /// field (waves spread, bounce off the shore and settle; still when nothing stirs it), drawn as one mesh of cell tops in
     /// steps of a few centimetres and the steps between them, glossy and a little see-through (Game/VoxelWater). Splashes throw voxel drops of its own
     /// that fly, fall back and ring the water where they land.
     ///
@@ -38,9 +38,9 @@ namespace Game.Voxels
         [Tooltip("How far waves run per step: higher is faster (stable under 0.5).")]
         [SerializeField] private float _waveSpeed = 0.35f;
         [Tooltip("Share of a wave's speed kept each step (1/60 s).")]
-        [SerializeField] private float _damping = 0.992f;
-        [Tooltip("Height (m) of the slow swell that always runs over it.")]
-        [SerializeField] private float _swell = 0.018f;
+        [SerializeField] private float _damping = 0.985f;
+        [Tooltip("Height (m) of the slow swell that always runs over it: 0, a bog lies still until something stirs it (the user).")]
+        [SerializeField] private float _swell = 0f;
         [Tooltip("How hard the water holds back a body fully in it (1/s of its horizontal speed).")]
         [SerializeField] private float _drag = 0.55f;
         [Tooltip("What the ground is: rays down from over the water look for it.")]
@@ -49,10 +49,10 @@ namespace Game.Voxels
         [SerializeField] private bool _buildOnStart = true;
 
         [Header("Look")]
-        [SerializeField] private Color _shallow = new(0.1f, 0.2f, 0.21f, 0.88f);
-        [SerializeField] private Color _deep = new(0.03f, 0.07f, 0.09f, 0.97f);
-        [SerializeField] private Color _foam = new(0.78f, 0.84f, 0.86f, 0.92f);
-        [SerializeField] private Color _dropColor = new(0.7f, 0.8f, 0.85f, 0.75f);
+        [SerializeField] private Color _shallow = new(0.27f, 0.2f, 0.11f, 0.97f);
+        [SerializeField] private Color _deep = new(0.13f, 0.11f, 0.06f, 0.99f);
+        [SerializeField] private Color _foam = new(0.42f, 0.36f, 0.24f, 0.95f);
+        [SerializeField] private Color _dropColor = new(0.36f, 0.31f, 0.21f, 0.92f);
 
         private struct Drop
         {

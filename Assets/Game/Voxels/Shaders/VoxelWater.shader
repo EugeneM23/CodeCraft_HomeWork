@@ -1,20 +1,23 @@
 // Voxel water (VoxelWater, prototype): the pond's surface mesh (cell tops and open steps) and its spray drops (instanced). Per cell the
 // water's texture (_WaterTex: x top over the level, y foam, z depth to the ground, w water) tells the colour
 // (shallow to deep), the foam and the top's slope: the flat tops of the voxel columns take their neighbours'
-// slope for their normal, so the sun or the moon glints off single cells as the waves run. A little see-through,
-// glossy, lit like the voxels (GameLit.hlsl) plus a tight glint of the main light.
+// slope for their normal, so the sun or the moon glints off single cells as the waves run. Murky bog water (the user):
+// brown mud, nearly opaque, cells a shade apart, patches of green scum; lit like the voxels (GameLit.hlsl) plus a glint.
 Shader "Game/VoxelWater"
 {
     Properties
     {
-        _Shallow ("Shallow (alpha: opacity)", Color) = (0.1, 0.2, 0.21, 0.88)
-        _Deep ("Deep (alpha: opacity)", Color) = (0.03, 0.07, 0.09, 0.97)
-        _FoamColor ("Foam / Drops", Color) = (0.78, 0.84, 0.86, 0.92)
-        _Smoothness ("Smoothness", Range(0, 1)) = 0.93
+        _Shallow ("Shallow (alpha: opacity)", Color) = (0.27, 0.2, 0.11, 0.97)
+        _Deep ("Deep (alpha: opacity)", Color) = (0.13, 0.11, 0.06, 0.99)
+        _FoamColor ("Foam / Drops", Color) = (0.42, 0.36, 0.24, 0.95)
+        _Scum ("Scum (green bog skin)", Color) = (0.2, 0.24, 0.08, 1)
+        _ScumScale ("Scum patch scale (1/m)", Float) = 0.45
+        _ScumAmount ("Scum threshold (lower: more)", Range(0, 1)) = 0.55
+        _Smoothness ("Smoothness", Range(0, 1)) = 0.55
         _DeepAt ("Fully deep at (m)", Float) = 0.35
         _SlopeBoost ("Slope boost of the glints", Float) = 1.5
-        _GlintSharpness ("Glint sharpness", Float) = 300
-        _GlintStrength ("Glint strength", Float) = 3
+        _GlintSharpness ("Glint sharpness", Float) = 120
+        _GlintStrength ("Glint strength", Float) = 1.5
         _DropMode ("Drops (1) or columns (0)", Float) = 0
         [NoScaleOffset] _WaterTex ("Water cells", 2D) = "black" {}
         _WaterRect ("Rect: x0 z0 1/sx 1/sz", Vector) = (0, 0, 1, 1)
@@ -84,6 +87,9 @@ Shader "Game/VoxelWater"
                 half4 _Shallow;
                 half4 _Deep;
                 half4 _FoamColor;
+                half4 _Scum;
+                float _ScumScale;
+                half _ScumAmount;
                 half _Smoothness;
                 float _DeepAt;
                 float _SlopeBoost;
@@ -135,6 +141,23 @@ Shader "Game/VoxelWater"
                 return SAMPLE_TEXTURE2D_LOD(_WaterTex, sampler_WaterTex, uv, 0);
             }
 
+            float WaterHash(float2 p)
+            {
+                p = frac(p * float2(0.3183099, 0.3678794) + 0.1);
+                p *= 17.0;
+                return frac(p.x * p.y * (p.x + p.y));
+            }
+
+            // Smooth value noise over the pond: patches of scum, not one even skin.
+            float WaterNoise(float2 x)
+            {
+                float2 i = floor(x);
+                float2 f = frac(x);
+                f = f * f * (3.0 - 2.0 * f);
+                return lerp(lerp(WaterHash(i), WaterHash(i + float2(1, 0)), f.x),
+                            lerp(WaterHash(i + float2(0, 1)), WaterHash(i + float2(1, 1)), f.x), f.y);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
@@ -144,11 +167,12 @@ Shader "Game/VoxelWater"
 
                 half foam;
                 half deep;
+                half scum = 0;
                 half3 albedo;
                 half alpha;
                 if (_DropMode > 0.5)
                 {
-                    // A drop: light, foamy water.
+                    // A drop: muddy water.
                     foam = 1;
                     deep = 0;
                     albedo = _FoamColor.rgb;
@@ -159,6 +183,12 @@ Shader "Game/VoxelWater"
                     foam = saturate(c.y);
                     deep = saturate(c.z / _DeepAt);
                     half4 water = lerp(_Shallow, _Deep, deep);
+                    // Murky: each cell a shade off its neighbours, and patches of green scum (a bog), all on the voxel grid.
+                    float2 at = input.centreWS.xz;
+                    water.rgb *= 0.9 + 0.2 * WaterHash(floor(at * 10.0 + 0.5));
+                    float n = WaterNoise(at * _ScumScale) * 0.7 + WaterNoise(at * _ScumScale * 3.3 + 5.1) * 0.3;
+                    scum = smoothstep(_ScumAmount, _ScumAmount + 0.08, n) * (1.0 - foam);
+                    water.rgb = lerp(water.rgb, _Scum.rgb * (0.85 + 0.3 * WaterHash(floor(at * 10.0 + 0.5) + 7.0)), scum);
                     albedo = lerp(water.rgb, _FoamColor.rgb, foam);
                     alpha = lerp(water.a, _FoamColor.a, foam);
 
@@ -190,16 +220,17 @@ Shader "Game/VoxelWater"
                 GameSurface s = GameSurfaceDefault(input.positionWS, normalWS);
                 s.albedo = albedo;
                 s.metallic = 0;
-                s.smoothness = lerp(_Smoothness, 0.45, foam);
+                // Wet mud gleams, but less than clear water; scum and froth are dull.
+                s.smoothness = lerp(lerp(_Smoothness, 0.3, scum), 0.3, foam);
 
-                // The sun's or the moon's glint: tight and bright, off the open water only.
+                // The sun's or the moon's glint: off the open water only.
                 Light main = GetMainLight();
                 half3 v = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 half3 hv = SafeNormalize(main.direction + v);
-                s.emission = main.color * (pow(saturate(dot(normalWS, hv)), _GlintSharpness) * _GlintStrength * (1.0 - foam));
+                s.emission = main.color * (pow(saturate(dot(normalWS, hv)), _GlintSharpness) * _GlintStrength * (1.0 - foam) * (1.0 - scum));
 
                 half4 color = GameLitFragment(s, input.positionCS, input.fogFactor);
-                // Water seen at a glance reflects more and hides the bottom.
+                // Seen at a glance it reflects more and hides the bottom.
                 half fresnel = GamePow5(1.0 - saturate(dot(normalWS, v)));
                 color.a = saturate(alpha + fresnel * 0.4);
                 return color;

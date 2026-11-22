@@ -22,7 +22,7 @@ namespace Game
         private const float LEVEL_UNDER_GROUND = 0.1f;
         private const float MAP_HALF = 40f;      // the sandbox's map, SandboxHordeConfig mapMin/mapMax
         private const float EDGE_GAP = 4f;       // m of bank left between the pond and the map's edge
-        private const float DRIZZLE = 3f;        // rings a second per m² while it rains
+        private const float DRIZZLE = 0.4f;      // rings a second per m² while it rains: a few, the bog stays still (the user)
 
         private VoxelWater _water;
         private VoxelRain _rain;
