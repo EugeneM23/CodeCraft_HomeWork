@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Game.Voxels;
 
 namespace Game.AIKit.Adapters
 {
@@ -594,7 +595,7 @@ namespace Game.AIKit.Adapters
                 if (!leg.Planted)
                 {
                     // Hanging (no surface was in reach): it grabs one as soon as there is.
-                    if (Target(leg, 0f, out Vector3 at, out Vector3 n))
+                    if (Target(leg, 0f, out Vector3 at, out Vector3 n, (Time.frameCount + i) % 4 == 0))
                         leg.Step(at, n, _up, Outward(leg, at), Duration(leg.Foot, at));
                     else
                         leg.Dangle(InTheOpen(leg, Tucked(leg)), _up, dt);
@@ -624,7 +625,8 @@ namespace Game.AIKit.Adapters
             }
 
             for (int i = 0; i < _legs.Length; i++)
-                _legs[i].Advance(dt, STEP_HEIGHT, SIDE_ARC, _up);
+                if (_legs[i].Advance(dt, STEP_HEIGHT, SIDE_ARC, _up))
+                    Crumbs(_legs[i]);
 
             Bob(dt);
             WorkFangs(Time.time);
@@ -682,6 +684,8 @@ namespace Game.AIKit.Adapters
                 if (!found || local.sqrMagnitude < 1e-4f || Vector3.Angle(local, leg.RestDir) <= LEAD_SECTOR)
                     break;
             }
+            if (!found) // nothing round its spot: it feels all round (Target, thorough)
+                found = Target(leg, Lead(leg, swing) * 0.5f, out at, out normal, true);
             float duration = Duration(leg.Foot, at);
             if (found)
             {
@@ -694,7 +698,7 @@ namespace Game.AIKit.Adapters
 
         // Where a foot with nothing to stand on is held: drawn in towards the body and a little down, as a spider curls
         // a leg it does not use (held out at its rest spot it stuck stiffly into the air off a wall).
-        private Vector3 Tucked(SpiderLeg leg) => transform.TransformPoint(leg.HipLocal + leg.RestDir * 2.3f + Vector3.down * 0.9f);
+        private Vector3 Tucked(SpiderLeg leg) => transform.TransformPoint(leg.HipLocal + leg.RestDir * 2f + Vector3.down * 1.6f);
 
         // A point in the air for a hanging foot, short of any wall between the hip and it (it hung inside the house).
         private Vector3 InTheOpen(SpiderLeg leg, Vector3 at)
@@ -765,7 +769,7 @@ namespace Game.AIKit.Adapters
         /// body) on the body as it will be then (walking and turning on). Found along the line from the hip out to it
         /// (catches a wall the leg reaches out to), else straight down from it, else round the edge under it.
         /// </summary>
-        private bool Target(SpiderLeg leg, float ahead, out Vector3 at, out Vector3 normal)
+        private bool Target(SpiderLeg leg, float ahead, out Vector3 at, out Vector3 normal, bool thorough = false)
         {
             // Where the body will be.
             // Turning on about its up only: a tilt (onto a wall, over a ridge) comes and goes, foreseeing it threw feet
@@ -820,9 +824,52 @@ namespace Game.AIKit.Adapters
             if (Cast(rest - up * (BODY_HEIGHT * 0.8f), (position - up * BODY_HEIGHT - rest).normalized, 3f, out RaycastHit edge))
                 Consider(leg, hip, rotation, rest, edge);
 
+            if (Pick(leg, hip, legOut, up, out at, out normal))
+                return true;
+
+            // Nothing round its spot (the user: on a small house the feet hung in the air though there was room): it
+            // feels all round within reach - rays from the hip fanned wide either side of its bearing and from steeply
+            // down to well up (the walls beside and below, both slopes of a roof, an eave, the ground round a small
+            // house), and straight down from spots round the hip - and takes the nearest it can stand on, wandering off
+            // its bearing if it must. It hangs only when there is truly nothing.
+            if (thorough)
+            {
+                s_found.Clear();
+                s_loose = true;
+                Vector3 flatOut = Vector3.ProjectOnPlane(legOut, up).normalized;
+                for (int a = -WIDE_YAW; a <= WIDE_YAW; a += WIDE_STEP)
+                {
+                    Vector3 across = Quaternion.AngleAxis(a, up) * flatOut;
+                    for (int e = -88; e <= 70; e += 12)
+                    {
+                        Vector3 ray = Vector3.RotateTowards(across, e >= 0 ? up : -up, Mathf.Abs(e) * Mathf.Deg2Rad, 0f);
+                        if (Cast(hip, ray, leg.Reach + 0.3f, out RaycastHit hit))
+                            Consider(leg, hip, rotation, rest, hit);
+                    }
+                    for (float r = 2.2f; r <= leg.Reach; r += 1.1f)
+                        if (Cast(hip + across * r + up * 1.5f, -up, leg.Reach + 1.5f, out RaycastHit down))
+                            Consider(leg, hip, rotation, rest, down);
+                }
+                s_loose = false;
+                if (Pick(leg, hip, legOut, up, out at, out normal))
+                    return true;
+            }
+            at = rest;
+            normal = up;
+            return false;
+        }
+
+        private const int WIDE_YAW = 60;    // deg either side of its bearing a leg feels round for a hold
+        private const int WIDE_STEP = 10;
+        private const float LOOSE_SECTOR = 55f;   // deg off its rest bearing a hold found so may lie
+        private const float LOOSE_SPAN = 0.3f;    // share of its reach a hold found so may be off the hip, at least
+        private static bool s_loose;              // Consider: the wide search's looser bounds
+
+        // A spot the leg reaches with its plain bend first (a knee swung round a wall comes near its neighbours), then
+        // any clear bend; one whose leg keeps off its neighbours' bones first (the user: the legs tangled), then any.
+        private static bool Pick(SpiderLeg leg, Vector3 hip, Vector3 legOut, Vector3 up, out Vector3 at, out Vector3 normal)
+        {
             s_found.Sort((a, b) => a.Score.CompareTo(b.Score));
-            // A spot the leg reaches with its plain bend first (a knee swung round a wall comes near its neighbours), then
-            // any clear bend; one whose leg keeps off its neighbours' bones first (the user: the legs tangled), then any.
             for (int pass = 0; pass < 4; pass++)
             for (int i = 0; i < s_found.Count; i++)
             {
@@ -836,8 +883,8 @@ namespace Game.AIKit.Adapters
                 normal = f.Normal;
                 return true;
             }
-            at = rest;
-            normal = up;
+            at = default;
+            normal = default;
             return false;
         }
 
@@ -880,11 +927,42 @@ namespace Game.AIKit.Adapters
         private static bool Fits(SpiderLeg leg, Vector3 hip, Quaternion body, RaycastHit hit)
         {
             float span = (hit.point - hip).magnitude;
-            if (span > leg.Reach + 0.3f || span < leg.Reach * MIN_SPAN)
+            if (span > leg.Reach + 0.3f || span < leg.Reach * (s_loose ? LOOSE_SPAN : MIN_SPAN))
                 return false;
             Vector3 local = Quaternion.Inverse(body) * (hit.point - hip);
             local.y = 0f;
-            return local.sqrMagnitude < 0.25f || Vector3.Angle(local, leg.RestDir) <= SECTOR + HIT_SECTOR;
+            return local.sqrMagnitude < 0.25f || Vector3.Angle(local, leg.RestDir) <= (s_loose ? LOOSE_SECTOR : SECTOR + HIT_SECTOR);
+        }
+
+        // ---- Crumbs (the user): a foot set down on a house knocks a few tiny bits of it loose - its own colour there -
+        // and a little lighter dust; they trickle down to the ground (VoxelDebris crumbs: cheap, they lie a while and
+        // go). The house itself is not cut ----
+
+        private const float CRUMB_CHANCE = 0.7f;   // of a footfall on a house
+        private static readonly Color32 DUST = new(200, 195, 185, 255);
+
+        private static void Crumbs(SpiderLeg leg)
+        {
+            if (Random.value > CRUMB_CHANCE)
+                return;
+            VoxelWorld world = VoxelWorld.Instance;
+            VoxelDebris debris = world != null ? world.Debris : null;
+            if (debris == null || !Physics.Raycast(leg.Foot + leg.Normal * 0.25f, -leg.Normal, out RaycastHit hit, 0.6f, ~0,
+                    QueryTriggerInteraction.Ignore))
+                return;
+            VoxelBody house = hit.collider.GetComponentInParent<VoxelBody>();
+            if (house == null || house.IsTerrain || !house.TryGetColor(hit.point - hit.normal * 0.05f, out Color32 colour))
+                return; // the ground, a lamp post: none
+            Vector3 at = hit.point + hit.normal * 0.06f;
+            int bits = Random.Range(3, 8);
+            for (int i = 0; i < bits; i++)
+            {
+                Vector3 velocity = hit.normal * Random.Range(0.3f, 1.1f) + Random.insideUnitSphere * 0.7f + Vector3.down * 0.4f;
+                debris.Spawn(at + Random.insideUnitSphere * 0.1f, velocity, colour, Random.Range(0.06f, 0.12f));
+            }
+            Color32 dust = Color32.Lerp(colour, DUST, 0.55f);
+            for (int i = 0; i < 3; i++)
+                debris.Spawn(at + Random.insideUnitSphere * 0.1f, hit.normal * 0.4f + Random.insideUnitSphere * 0.4f, dust, 0.045f);
         }
 
         // ---- The body's sway (the user: it should rock up and down a little as it walks) ----
