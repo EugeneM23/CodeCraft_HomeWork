@@ -9,25 +9,41 @@ namespace Game.AIKit.Adapters
     /// voxel houses (up a wall, over the roof, down the far side). No fighting yet: only the walk and the legs.
     /// <para>The body follows the surface under it: a few rays (down, ahead, down-ahead and one wrapping round an outer
     /// edge) plus the planted feet give the mean normal its up turns to; it moves along its forward on that plane. The
-    /// legs walk in two groups (<see cref="SpiderLeg"/>): four planted while the other four swing.</para>
+    /// legs (<see cref="SpiderLeg"/>) walk an alternating tetrapod on a gait clock, each foot kept in its own sector round
+    /// the body so the legs never cross (the user: they tangled and twitched).</para>
     /// P in the sandbox (EnemyTankSpawner).
     /// </summary>
     public sealed class SpiderBoss : MonoBehaviour
     {
         private const float BODY_HEIGHT = 1.45f;    // m, body centre above the surface it walks on (long legs, high knees)
         private const float SPEED = 3.4f;           // m/s
-        private const float TURN_SPEED = 110f;      // deg/s
-        private const float UP_RATE = 5f;           // how fast the body's up follows the surface, 1/s
+        private const float TURN_SPEED = 50f;       // deg/s (at 110 its 9 m span swept the feet faster than they could step)
+        private const float TURN_ACCEL = 90f;       // deg/s² it speeds its turning up or down
+        private const float TURN_PACE = 0.35f;      // share of SPEED left turning hard
+        private const float UP_RATE = 3f;           // how fast the body's up follows the surface, 1/s
         private const float HEIGHT_RATE = 8f;       // how fast it keeps its height over the surface, 1/s
         private const float PROBE_AHEAD = 2.2f;     // m, the ray that finds a wall in front
         private const float PROBE_FORWARD = 1.5f;   // m, how far ahead the down-ahead and wrap rays start
-        private const float STEP_TIME = 0.24f;      // s a foot is in the air
-        private const float STEP_DISTANCE = 1.3f;   // m a planted foot may lag behind its ideal spot before it steps (long legs: long strides)
-        private const float STEP_HEIGHT = 0.8f;     // m, the arc
-        private const float SIDE_ARC = 0.55f;       // m the swing bows out to the side (the user: an arc, not only up)
-        private const float JITTER = 0.4f;          // m a foot lands off its rest spot, at most (the user: not always the same spot)
-        private const float REST_SETTLE = 0.25f;    // m, standing still it tidies its feet past this
         private const float GRAVITY = 18f;
+
+        // ---- The gait: a clock (phase 0..1) runs as fast as the fastest rest spot moves, STRIDE m a cycle; each foot
+        // lifts at its own phase, flies SWING of the cycle and lands where its rest spot will be half a stance later, so
+        // a planted foot sweeps evenly either side of its rest spot and never far ----
+        private const float STRIDE = 1.9f;          // m a rest spot travels per cycle
+        private const float SWING = 0.5f;           // share of the cycle a foot is in the air (four up, four down)
+        private const float STEP_MIN = 0.24f;       // s, the quickest step (quicker ones snapped: the twitching)
+        private const float STEP_MAX = 0.5f;        // s, the slowest
+        private const float STEP_HEIGHT = 0.7f;     // m, the arc of a full stride (shorter steps lower)
+        private const float SIDE_ARC = 0.4f;        // m the swing bows out to the side (the user: an arc, not only up)
+        private const float JITTER_ALONG = 0.3f;    // m a foot lands off its rest spot along the leg, at most (the user: not always the same spot)
+        private const float JITTER_ACROSS = 0.12f;  // m across the leg, towards a neighbour: kept small
+        private const float SECTOR = 6f;            // deg a landing spot may lie off its rest bearing from the hip
+        private const float RETARGET_SPEED = 3f;    // m/s a flying foot's aim may move (the body turned meanwhile)
+        private const float ASTRAY = 18f;           // deg off its rest bearing a planted foot is stepped out of turn
+        private const float HIT_SECTOR = 8f;        // deg more a found spot may lie off the rest bearing than SECTOR
+        private const float MIN_SPAN = 0.5f;       // share of a leg's reach a foot stands off its hip at least
+        private const float REST_SETTLE = 0.3f;     // m, standing still it tidies feet further off than this
+        private const float SETTLE_RATE = 0.9f;     // cycles/s tidying the feet standing
 
         private const float ARRIVE = 3f;            // m, a wander point is reached
         private const float CHASE_STOP = 7f;        // m off the player it stops and stares
@@ -57,9 +73,11 @@ namespace Game.AIKit.Adapters
         private Vector3 _up = Vector3.up;
         private Vector3 _forward = Vector3.forward;
         private Vector3 _velocity;
+        private Vector3 _spin;          // rad/s about its axis: the body's turning
+        private float _pace = 1f;       // share of SPEED (it slows down turning hard)
+        private float _turnRate;        // deg/s about its up, now
+        private float _tilting;         // deg/s its up turned last frame (onto a wall, over an edge)
         private Vector3 _fall;
-        private int _lastGroup = 1;
-        private float _restTimer;
 
         private Vector3 _goal;
         private bool _chasing;
@@ -164,24 +182,26 @@ namespace Game.AIKit.Adapters
             legs.SetParent(transform, false);
             float h = BODY_HEIGHT;
             // Eight legs from the cephalothorax's sides, long (the user: much longer): the first and the last pairs the
-            // longest, as a widow's. Two groups of four step in turn: L1, R2, L3, R4, then the others.
+            // longest, as a widow's. The rest spots fan out round the body ~30-50 deg apart as seen from the hips, so the
+            // feet's sweeps never meet. Alternating tetrapod (L1 R2 L3 R4, then R1 L2 R3 L4), each four lifting back to
+            // front a beat apart (a wave, not all at once): the phase in the gait cycle each foot lifts at.
             _legs = new[]
             {
-                Leg(legs, -1, 0.85f, new Vector3(-2.6f, -h, 3.8f), 0, skin, claws, 2.7f, 3.1f),
-                Leg(legs, 1, 0.85f, new Vector3(2.6f, -h, 3.8f), 1, skin, claws, 2.7f, 3.1f),
-                Leg(legs, -1, 0.6f, new Vector3(-3.7f, -h, 1.5f), 1, skin, claws, 2.3f, 2.6f),
-                Leg(legs, 1, 0.6f, new Vector3(3.7f, -h, 1.5f), 0, skin, claws, 2.3f, 2.6f),
-                Leg(legs, -1, 0.3f, new Vector3(-3.6f, -h, -0.9f), 0, skin, claws, 2.2f, 2.5f),
-                Leg(legs, 1, 0.3f, new Vector3(3.6f, -h, -0.9f), 1, skin, claws, 2.2f, 2.5f),
-                Leg(legs, -1, 0.05f, new Vector3(-2.7f, -h, -3.4f), 1, skin, claws, 2.6f, 3.0f),
-                Leg(legs, 1, 0.05f, new Vector3(2.7f, -h, -3.4f), 0, skin, claws, 2.6f, 3.0f),
+                Leg(legs, -1, 0.85f, new Vector3(-2.6f, -h, 3.8f), 0.15f, skin, claws, 2.7f, 3.1f),
+                Leg(legs, 1, 0.85f, new Vector3(2.6f, -h, 3.8f), 0.65f, skin, claws, 2.7f, 3.1f),
+                Leg(legs, -1, 0.6f, new Vector3(-3.6f, -h, 1.9f), 0.6f, skin, claws, 2.3f, 2.6f),
+                Leg(legs, 1, 0.6f, new Vector3(3.6f, -h, 1.9f), 0.1f, skin, claws, 2.3f, 2.6f),
+                Leg(legs, -1, 0.3f, new Vector3(-3.5f, -h, -1.4f), 0.05f, skin, claws, 2.2f, 2.5f),
+                Leg(legs, 1, 0.3f, new Vector3(3.5f, -h, -1.4f), 0.55f, skin, claws, 2.2f, 2.5f),
+                Leg(legs, -1, 0.05f, new Vector3(-2.5f, -h, -3.6f), 0.5f, skin, claws, 2.6f, 3.0f),
+                Leg(legs, 1, 0.05f, new Vector3(2.5f, -h, -3.6f), 0f, skin, claws, 2.6f, 3.0f),
             };
         }
 
         // A leg from the cephalothorax's flank at z.
-        private static SpiderLeg Leg(Transform parent, int side, float z, Vector3 rest, int group, Material skin, Material claws,
+        private static SpiderLeg Leg(Transform parent, int side, float z, Vector3 rest, float phase, Material skin, Material claws,
             float femur, float tibia) =>
-            new(parent, new Vector3(side * (THORAX_R.x - 0.05f), THORAX_AT.y, z), rest, group, skin, claws, femur, tibia, 0.5f);
+            new(parent, new Vector3(side * (THORAX_R.x - 0.05f), THORAX_AT.y, z), rest, phase, skin, claws, femur, tibia, 0.5f);
 
         // The abdomen: a voxel ellipsoid, glossy black, the red spots on its back.
         private static void Abdomen(Transform parent)
@@ -360,9 +380,20 @@ namespace Game.AIKit.Adapters
 
             // Turn the forward towards where it wants to go, on the plane it stands on.
             Vector3 want = Desired(p, out bool stop);
-            if (want.sqrMagnitude > 1e-4f)
-                _forward = Vector3.RotateTowards(_forward, want, TURN_SPEED * Mathf.Deg2Rad * dt, 0f);
+            // It speeds its turning up and down gently (a sudden swing the other way left the feet planted for the old
+            // one far out of place); a goal right behind keeps the way it already turns.
+            float signed = want.sqrMagnitude > 1e-4f ? Vector3.SignedAngle(_forward, want, _up) : 0f;
+            if (Mathf.Abs(signed) > 150f && Mathf.Abs(_turnRate) > 1f)
+                signed = Mathf.Abs(signed) * Mathf.Sign(_turnRate);
+            float off = Mathf.Abs(signed);
+            _turnRate = Mathf.MoveTowards(_turnRate, Mathf.Clamp(signed * 3f, -TURN_SPEED, TURN_SPEED), TURN_ACCEL * dt);
+            _forward = Quaternion.AngleAxis(_turnRate * dt, _up) * _forward;
             _forward = Vector3.ProjectOnPlane(_forward, _up).normalized;
+            // Turning hard it slows down (its long legs can only sweep so fast), easing into and out of it.
+            // And going over onto a wall or a roof (its body tilting) too: the feet keep up with the tilt.
+            float pace = Mathf.Lerp(1f, TURN_PACE, Mathf.Clamp01(off / 60f)) * Mathf.Lerp(1f, TURN_PACE, Mathf.Clamp01(_tilting / 40f));
+            _pace = Mathf.MoveTowards(_pace, pace, dt * 1.5f);
+            Vector3 upBefore = _up;
 
             // ---- The surface: what is under it, in front of it, and round an edge ahead ----
             Vector3 normals = Vector3.zero;
@@ -429,7 +460,7 @@ namespace Game.AIKit.Adapters
                 Turn(normals.normalized, 1f - Mathf.Exp(-UP_RATE * dt));
                 // Along the forward, unless jammed against a wall it is still turning up onto.
                 if (!stop && ahead > BODY_HEIGHT * 0.55f)
-                    p += _forward * (SPEED * dt);
+                    p += _forward * (SPEED * _pace * dt);
                 // Keep the height over the surface.
                 Vector3 target = surface + _up * BODY_HEIGHT;
                 p = Vector3.Lerp(p, target, 1f - Mathf.Exp(-HEIGHT_RATE * dt));
@@ -448,7 +479,13 @@ namespace Game.AIKit.Adapters
                 Turn(Vector3.up, 1f - Mathf.Exp(-3f * dt));
             }
 
-            transform.SetPositionAndRotation(p, Quaternion.LookRotation(_forward, _up));
+            _tilting = Vector3.Angle(upBefore, _up) / dt;
+            Quaternion rotation = Quaternion.LookRotation(_forward, _up);
+            (rotation * Quaternion.Inverse(transform.rotation)).ToAngleAxis(out float angle, out Vector3 axis);
+            if (angle > 180f)
+                angle -= 360f;
+            _spin = float.IsFinite(axis.x) && Mathf.Abs(angle) > 1e-3f ? axis * (angle * Mathf.Deg2Rad / dt) : Vector3.zero;
+            transform.SetPositionAndRotation(p, rotation);
             _velocity = (p - start) / dt;
         }
 
@@ -471,54 +508,224 @@ namespace Game.AIKit.Adapters
             if (dt <= 0f || _legs == null)
                 return;
 
-            bool stepping = false;
-            for (int i = 0; i < _legs.Length; i++)
-            {
-                _legs[i].Advance(dt, STEP_TIME, STEP_HEIGHT, SIDE_ARC, _up);
-                stepping |= _legs[i].Stepping;
-            }
-
-            // A foot left far behind (the body fell, or turned sharply round a corner): it steps at once.
-            Vector3 lead = _velocity * (STEP_TIME * 1.2f);
+            // ---- The clock: as fast as the fastest rest spot moves (walking and turning), STRIDE m a cycle ----
+            float motion = 0f, untidy = 0f;
             for (int i = 0; i < _legs.Length; i++)
             {
                 SpiderLeg leg = _legs[i];
-                if (!leg.Planted)
+                motion = Mathf.Max(motion, RestVelocity(leg).magnitude);
+                if (leg.Planted)
+                    untidy = Mathf.Max(untidy, Vector3.ProjectOnPlane(
+                        leg.Foot - transform.TransformPoint(leg.RestLocal + leg.Jitter), _up).magnitude);
+            }
+            float rate = motion / STRIDE;
+            // Standing: one slow round of steps puts feet left astray back under it.
+            if (rate < SETTLE_RATE && untidy > REST_SETTLE)
+                _settle = 1f;
+            if (_settle > 0f)
+            {
+                rate = Mathf.Max(rate, SETTLE_RATE);
+                _settle -= rate * dt;
+            }
+            rate = Mathf.Min(rate, SWING / STEP_MIN);
+            float from = _phase;
+            float advance = rate * dt;
+            _phase = Mathf.Repeat(_phase + advance, 1f);
+
+            int flying = 0;
+            for (int i = 0; i < _legs.Length; i++)
+                if (_legs[i].Stepping)
+                    flying++;
+
+            for (int i = 0; i < _legs.Length; i++)
+            {
+                SpiderLeg leg = _legs[i];
+                if (leg.Stepping)
                 {
-                    if (!leg.Stepping)
-                        Reseat(leg, lead);
+                    // In the air: the aim follows where the rest spot is going (the body turned or slowed meanwhile).
+                    if (leg.Progress < 0.75f && Target(leg, leg.Remaining + Stance(rate) * 0.5f, out Vector3 at, out Vector3 n))
+                        leg.Retarget(at, n, RETARGET_SPEED * dt);
                     continue;
                 }
-                if (Vector3.Distance(transform.TransformPoint(leg.HipLocal), leg.Foot) > leg.Reach + 0.3f)
-                    Reseat(leg, lead);
-            }
-
-            if (!stepping)
-            {
-                // The group whose feet lag the most steps, the two groups taking turns.
-                float e0 = GroupError(0, lead), e1 = GroupError(1, lead);
-                bool moving = _velocity.sqrMagnitude > 0.25f;
-                float threshold = moving ? STEP_DISTANCE : REST_SETTLE;
-                if (!moving)
-                    _restTimer += dt;
-                else
-                    _restTimer = 0f;
-                if (Mathf.Max(e0, e1) > threshold && (moving || _restTimer > 0.4f))
+                if (advance > 0f && Mathf.Repeat(leg.Phase - from, 1f) < advance)
                 {
-                    int group = 1 - _lastGroup;
-                    if ((group == 0 ? e0 : e1) < 0.1f)
-                        group = _lastGroup;
-                    for (int i = 0; i < _legs.Length; i++)
-                        if (_legs[i].Group == group)
-                            Reseat(_legs[i], lead);
-                    _lastGroup = group;
+                    Lift(leg, rate);
+                    continue;
+                }
+                if (!leg.Planted)
+                {
+                    // Hanging (no surface was in reach): it grabs one as soon as there is.
+                    if (Target(leg, 0f, out Vector3 at, out Vector3 n))
+                        leg.Step(at, n, _up, Outward(leg, at), STEP_MAX);
+                    else
+                        leg.Dangle(transform.TransformPoint(leg.RestLocal), _up, dt);
+                    continue;
+                }
+                // A foot torn far off (the body fell, or slid round a corner): it steps now, out of turn, if few are up.
+                if (flying < 5 && Astray(leg))
+                {
+                    Lift(leg, SWING / (STEP_MIN * 1.4f));
+                    flying++;
                 }
             }
+
+            for (int i = 0; i < _legs.Length; i++)
+                _legs[i].Advance(dt, STEP_HEIGHT, SIDE_ARC, _up);
 
             Bob(dt);
             WorkFangs(Time.time);
             for (int i = 0; i < _legs.Length; i++)
-                _legs[i].Pose(transform, _up);
+                _legs[i].Pose(_look, _up, dt);
+        }
+
+        private float _phase;
+        private float _settle;   // cycles of tidying left
+
+        private static float Stance(float rate) => Mathf.Min((1f - SWING) / Mathf.Max(rate, 1e-3f), 1.5f);
+
+        // Lifts a foot towards where its rest spot will be half a stance after it lands, a little off it (the user: not
+        // always the same spot): along the leg mostly, hardly towards the neighbours.
+        private void Lift(SpiderLeg leg, float rate)
+        {
+            float duration = Mathf.Clamp(SWING / Mathf.Max(rate, 1e-3f), STEP_MIN, STEP_MAX);
+            leg.Jitter = leg.RestDir * Random.Range(-JITTER_ALONG, JITTER_ALONG)
+                         + Vector3.Cross(Vector3.up, leg.RestDir) * Random.Range(-JITTER_ACROSS, JITTER_ACROSS);
+            if (Target(leg, duration + Stance(rate) * 0.5f, out Vector3 at, out Vector3 normal))
+            {
+                if (!leg.Planted || Vector3.Distance(leg.Foot, at) > 0.15f)
+                    leg.Step(at, normal, _up, Outward(leg, at), duration);
+            }
+            else // nothing to stand on: it still swings (no snap), to hang in the air where the spot would be
+                leg.Step(at, normal, _up, Outward(leg, at), duration, false);
+        }
+
+        // The swing bows out away from the hip, on the plane it stands on.
+        private Vector3 Outward(SpiderLeg leg, Vector3 at)
+        {
+            Vector3 outward = Vector3.ProjectOnPlane((leg.Foot + at) * 0.5f - transform.TransformPoint(leg.HipLocal), _up);
+            return outward.sqrMagnitude > 1e-4f ? outward.normalized : Vector3.zero;
+        }
+
+        // How fast a leg's rest spot moves over the surface (the body walking and turning).
+        private Vector3 RestVelocity(SpiderLeg leg)
+        {
+            Vector3 r = transform.TransformPoint(leg.RestLocal) - transform.position;
+            return Vector3.ProjectOnPlane(_velocity + Vector3.Cross(_spin, r), _up);
+        }
+
+        // A planted foot past its reach, or swept far out of its own sector round the body (into a neighbour's).
+        private bool Astray(SpiderLeg leg)
+        {
+            Vector3 hip = transform.TransformPoint(leg.HipLocal);
+            if (Vector3.Distance(hip, leg.Foot) > leg.Reach + 0.2f)
+                return true;
+            Vector3 local = transform.InverseTransformPoint(leg.Foot) - leg.HipLocal;
+            local.y = 0f;
+            return local.sqrMagnitude > 1e-4f && Vector3.Angle(local, leg.RestDir) > ASTRAY;
+        }
+
+        private void PlantAll()
+        {
+            for (int i = 0; i < _legs.Length; i++)
+            {
+                SpiderLeg leg = _legs[i];
+                if (Target(leg, 0f, out Vector3 at, out Vector3 normal))
+                {
+                    leg.Foot = at;
+                    leg.Normal = normal;
+                    leg.Planted = true;
+                }
+                else
+                {
+                    leg.Foot = transform.TransformPoint(leg.RestLocal);
+                    leg.Normal = _up;
+                }
+            }
+        }
+
+        /// <summary>
+        /// The spot a foot wants to be on <paramref name="ahead"/> s from now: its rest spot (and this step's jitter,
+        /// kept within <see cref="SECTOR"/> of the rest bearing from the hip, so the feet keep their order round the
+        /// body) on the body as it will be then (walking and turning on). Found along the line from the hip out to it
+        /// (catches a wall the leg reaches out to), else straight down from it, else round the edge under it.
+        /// </summary>
+        private bool Target(SpiderLeg leg, float ahead, out Vector3 at, out Vector3 normal)
+        {
+            // Where the body will be.
+            // Turning on about its up only: a tilt (onto a wall, over a ridge) comes and goes, foreseeing it threw feet
+            // under the body.
+            float yaw = Vector3.Dot(_spin, _up);
+            float turn = Mathf.Clamp(yaw * ahead * Mathf.Rad2Deg, -45f, 45f);
+            Quaternion rotation = Quaternion.AngleAxis(turn, _up) * transform.rotation;
+            Vector3 position = transform.position + Vector3.ClampMagnitude(Vector3.ProjectOnPlane(_velocity, _up) * ahead, STRIDE * 1.5f);
+
+            // The spot in the body's space, kept in its sector.
+            Vector3 off = leg.RestLocal + leg.Jitter - leg.HipLocal;
+            float y = off.y;
+            off.y = 0f;
+            float bearing = Vector3.SignedAngle(leg.RestDir, off, Vector3.up);
+            if (Mathf.Abs(bearing) > SECTOR)
+                off = Quaternion.AngleAxis(Mathf.Clamp(bearing, -SECTOR, SECTOR) - bearing, Vector3.up) * off;
+            Vector3 local = leg.HipLocal + off + Vector3.up * y;
+
+            Vector3 hip = position + rotation * leg.HipLocal;
+            Vector3 rest = position + rotation * local;
+            Vector3 up = rotation * Vector3.up;
+            Vector3 reach = rest - hip;
+            float length = reach.magnitude;
+            Vector3 dir = reach / length;
+            // The line from the hip out to the spot, then the same line tipped up in steps (a wall right at the hip: the
+            // foot goes up onto it, not into the hip, where the leg folded and its knee flipped over).
+            // Only up a broad face (a house's wall), not a lamp post or a thin pillar: past those the foot goes on down
+            // to the ground.
+            Vector3 side = Vector3.Cross(dir, up).normalized;
+            for (int k = 0; k < 3; k++)
+            {
+                Vector3 ray = Vector3.RotateTowards(dir, up, k * 25f * Mathf.Deg2Rad, 0f);
+                if (!Cast(hip, ray, length * 1.35f, out RaycastHit hit))
+                    break;
+                if (Fits(leg, hip, rotation, hit, out at, out normal))
+                    return true;
+                if (!Broad(hip, ray, side, hit.distance))
+                    break;
+            }
+            // Straight down from the spot, then from spots nearer the hip on the same bearing (a ridge or an eave: the
+            // ground under the far spot is out of reach).
+            for (int k = 0; k < 3; k++)
+            {
+                Vector3 spot = Vector3.Lerp(hip, rest, 1f - k * 0.2f) + up * (y * k * 0.2f);
+                if (Cast(spot + up * (BODY_HEIGHT * 0.8f), -up, BODY_HEIGHT * 2.2f, out RaycastHit down) && Fits(leg, hip, rotation, down, out at, out normal))
+                    return true;
+            }
+            if (Cast(rest - up * (BODY_HEIGHT * 0.8f), (position - up * BODY_HEIGHT - rest).normalized, 3f, out RaycastHit edge)
+                && Fits(leg, hip, rotation, edge, out at, out normal))
+                return true;
+            at = rest;
+            normal = up;
+            return false;
+        }
+
+        // The face a ray hit spans a metre and more across it: the rays either side hit it about as far off.
+        private static bool Broad(Vector3 from, Vector3 dir, Vector3 side, float distance)
+        {
+            for (int s = -1; s <= 1; s += 2)
+                if (!Cast(from + side * (s * 0.6f), dir, distance + 1.5f, out RaycastHit hit) || Mathf.Abs(hit.distance - distance) > 0.8f)
+                    return false;
+            return true;
+        }
+
+        // A spot a foot can stand on: in the leg's reach, not tucked in at the hip (the leg would fold up), and on the
+        // leg's own bearing from the hip, give or take (not under the body or in a neighbour's way: the legs crossed).
+        private static bool Fits(SpiderLeg leg, Vector3 hip, Quaternion body, RaycastHit hit, out Vector3 at, out Vector3 normal)
+        {
+            at = hit.point;
+            normal = hit.normal;
+            float span = (hit.point - hip).magnitude;
+            if (span > leg.Reach + 0.3f || span < leg.Reach * MIN_SPAN)
+                return false;
+            Vector3 local = Quaternion.Inverse(body) * (hit.point - hip);
+            local.y = 0f;
+            return local.sqrMagnitude < 0.25f || Vector3.Angle(local, leg.RestDir) <= SECTOR + HIT_SECTOR;
         }
 
         // ---- The body's sway (the user: it should rock up and down a little as it walks) ----
@@ -557,90 +764,6 @@ namespace Game.AIKit.Adapters
             float breath = Mathf.Sin(Time.time * 2.3f) * 0.03f;
             _look.localPosition = new Vector3(0f, _bob + breath, 0f);
             _look.localRotation = Quaternion.Euler(_pitch, 0f, _roll);
-        }
-
-        private float GroupError(int group, Vector3 lead)
-        {
-            float worst = 0f;
-            for (int i = 0; i < _legs.Length; i++)
-            {
-                SpiderLeg leg = _legs[i];
-                if (leg.Group != group)
-                    continue;
-                if (!leg.Planted || !Ideal(leg, lead, out Vector3 at, out _))
-                {
-                    worst = Mathf.Max(worst, STEP_DISTANCE * 2f);
-                    continue;
-                }
-                worst = Mathf.Max(worst, Vector3.Distance(leg.Foot, at));
-            }
-            return worst;
-        }
-
-        // Starts a step to the leg's ideal spot (or lets it hang when there is no surface in reach).
-        private void Reseat(SpiderLeg leg, Vector3 lead)
-        {
-            // A spot a little off the rest spot each step (the user: not always the same one).
-            Vector2 j = Random.insideUnitCircle * JITTER;
-            leg.Jitter = new Vector3(j.x, 0f, j.y);
-            if (Ideal(leg, lead, out Vector3 at, out Vector3 normal))
-            {
-                if (Vector3.Distance(leg.Foot, at) > 0.12f || !leg.Planted)
-                {
-                    // The swing bows out away from the body, on the plane it stands on.
-                    Vector3 outward = Vector3.ProjectOnPlane(at - transform.position, _up);
-                    leg.Step(at, normal, _up, outward.sqrMagnitude > 1e-4f ? outward.normalized : Vector3.zero);
-                }
-            }
-            else
-                leg.Dangle(transform.TransformPoint(leg.RestLocal) + lead, _up);
-        }
-
-        private void PlantAll()
-        {
-            for (int i = 0; i < _legs.Length; i++)
-            {
-                SpiderLeg leg = _legs[i];
-                if (Ideal(leg, Vector3.zero, out Vector3 at, out Vector3 normal))
-                {
-                    leg.Foot = at;
-                    leg.Normal = normal;
-                    leg.Planted = true;
-                }
-                else
-                {
-                    leg.Foot = transform.TransformPoint(leg.RestLocal);
-                    leg.Normal = _up;
-                }
-            }
-        }
-
-        /// <summary>
-        /// The spot a foot wants to be on: along the line from the hip out to its rest spot (catches a wall the leg
-        /// reaches out to), else straight down from the rest spot, else round the edge under it (back towards the body).
-        /// </summary>
-        private bool Ideal(SpiderLeg leg, Vector3 lead, out Vector3 at, out Vector3 normal)
-        {
-            Vector3 hip = transform.TransformPoint(leg.HipLocal) + lead;
-            Vector3 rest = transform.TransformPoint(leg.RestLocal + leg.Jitter) + lead;
-            Vector3 reach = rest - hip;
-            float length = reach.magnitude;
-            Vector3 dir = reach / length;
-            RaycastHit hit;
-            if (Cast(hip, dir, length * 1.35f, out hit)
-                || Cast(rest + _up * (BODY_HEIGHT * 0.8f), -_up, BODY_HEIGHT * 1.8f, out hit)
-                || Cast(rest - _up * (BODY_HEIGHT * 0.8f), (transform.position - _up * BODY_HEIGHT - rest).normalized, 3f, out hit))
-            {
-                if ((hit.point - transform.TransformPoint(leg.HipLocal)).magnitude <= leg.Reach + 0.3f)
-                {
-                    at = hit.point;
-                    normal = hit.normal;
-                    return true;
-                }
-            }
-            at = rest;
-            normal = _up;
-            return false;
         }
 
         // ---- Where to go ----
