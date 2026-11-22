@@ -48,6 +48,11 @@ namespace Game.Horde
         public float FastChanceScale;
         /// <summary>No leaps at all above this tank speed.</summary>
         public float MaxLeapTankSpeed;
+        /// <summary>
+        /// No leaps onto a tank turning faster than this, rad/s (0: <see cref="TurnThreshold"/>, a tank that would shake
+        /// it off again). The cockroaches leap onto one pivoting on the spot too (the user).
+        /// </summary>
+        public float MaxLeapYawRate;
         /// <summary>Seconds between two leaps on the same tank (they come one by one).</summary>
         public float LeapGap;
         /// <summary>Horizontal leap speed: the flight lasts distance / this, clamped to [<see cref="LeapMinTime"/>, <see cref="LeapMaxTime"/>].</summary>
@@ -122,7 +127,8 @@ namespace Game.Horde
         /// </summary>
         public static float LeapChance(in HordeRidingSettings s, float tankSpeed, float yawRate = 0f)
         {
-            if (tankSpeed >= s.MaxLeapTankSpeed || math.abs(yawRate) > s.TurnThreshold)
+            float maxYaw = s.MaxLeapYawRate > 0f ? s.MaxLeapYawRate : s.TurnThreshold;
+            if (tankSpeed >= s.MaxLeapTankSpeed || math.abs(yawRate) > maxYaw)
                 return 0f;
             return tankSpeed <= s.SlowSpeed ? s.LeapChance : s.LeapChance * s.FastChanceScale;
         }

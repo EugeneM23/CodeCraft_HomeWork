@@ -153,6 +153,15 @@ namespace Game.Horde.Tests
         }
 
         [Test]
+        public void LeapChance_MaxLeapYawRate_LetsThemOntoAPivotingTank()
+        {
+            HordeRidingSettings s = HordeRidingSettings.Default;
+            s.MaxLeapYawRate = 6f;
+            Assert.AreEqual(s.LeapChance, HordeRiding.LeapChance(s, 0f, 2.5f), "a tank pivoting on the spot");
+            Assert.AreEqual(0f, HordeRiding.LeapChance(s, 0f, 6.5f), "faster than its limit: none");
+        }
+
+        [Test]
         public void LeapPoint_StartsAndEndsOnItsPoints_AndArcsAboveTheLine()
         {
             var from = new float3(0f, 0f, 0f);
