@@ -24,6 +24,17 @@ namespace Game.Voxels
         /// <summary>Glass voxels still in the windows (tests, the debug HUD).</summary>
         public int GlassCount => _glass.IsCreated ? _glass.Length : 0;
 
+        /// <summary>Where the <paramref name="index"/>-th glass voxel still in the windows is, in the world (its middle).</summary>
+        public bool TryGetGlassPoint(int index, out Vector3 world)
+        {
+            world = default;
+            if (!_glass.IsCreated || index < 0 || index >= _glass.Length || !_voxels.IsCreated)
+                return false;
+            int3 cell = VoxelMath.Coord(_glass[index], Size);
+            world = transform.TransformPoint(Origin + ((float3)cell + 0.5f) * VoxelSize);
+            return true;
+        }
+
         /// <summary>Main-thread ms the last glass listing took (SetGlass), for the cost.</summary>
         public static float LastGlassScanMs { get; private set; }
 
@@ -75,7 +86,8 @@ namespace Game.Voxels
         /// panes go as shards thrown out away from the blast; the frames stay; broken glass stays broken.
         /// </summary>
         /// <returns>How many glass voxels broke.</returns>
-        public int ShatterGlass(Vector3 worldPoint, float innerRadius, float outerRadius, int shardBudget = GLASS_SHARDS)
+        public int ShatterGlass(Vector3 worldPoint, float innerRadius, float outerRadius, int shardBudget = GLASS_SHARDS,
+            bool silent = false)
         {
             if (!_glass.IsCreated || _glass.Length == 0 || !_voxels.IsCreated || outerRadius <= 0f)
                 return 0;
@@ -98,7 +110,8 @@ namespace Game.Voxels
                 SolidCount -= broken;
                 MarkDirty(bounds[0], bounds[1]);
                 ThrowShards(removed, worldPoint, outerRadius, edge, shardBudget);
-                VoxelSignals.RaiseGlassShattered(worldPoint, broken);
+                if (!silent) // silent: a pane taken out on purpose (an open window), no breaking glass to hear
+                    VoxelSignals.RaiseGlassShattered(worldPoint, broken);
             }
 
             bounds.Dispose();

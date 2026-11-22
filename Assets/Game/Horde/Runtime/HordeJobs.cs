@@ -904,6 +904,7 @@ namespace Game.Horde
         public float TouchRange;
         public int ObstacleCount;
         public float DeltaTime;
+        public float Clock;
         public ProfilerMarker Marker;
 
         /// <summary>Within this far round the ring it heads straight for its place; further, it walks round the ring, m.</summary>
@@ -953,6 +954,13 @@ namespace Game.Horde
                 {
                     toTank = Tank.Center.xz - xz;
                     float speed = kind.Speed * SpeedScale[i];
+                    if (kind.Jerk > 0f)
+                    {
+                        // Stop-and-go, each on its own beat: a dash, a freeze, a dash (the cockroaches).
+                        float beat = math.frac(Clock * (1.1f + math.frac(i * 0.618034f) * 0.9f) + i * 0.381966f);
+                        float go = beat < 0.62f ? 1.45f : 0.08f;
+                        speed *= math.lerp(1f, go, kind.Jerk);
+                    }
                     // A crawler on the ground goes at the crawl clip's root speed against the run's (no hand sliding).
                     if (Crawling[i] != 0 && Settings.RunClipSpeed > 0.1f)
                         speed *= Settings.CrawlClipSpeed / Settings.RunClipSpeed;
@@ -1049,27 +1057,35 @@ namespace Game.Horde
                     push += d / dist;
                 }
 
+                float2 intent = wish; // where it means to go, before the crowd shoves it about
                 wish += push * Settings.SeparationStrength;
 
                 float2 v = math.lerp(Velocity[i], wish, blend);
 
-                // Heading: face the way it goes, or the tank while standing.
+                // Heading: face the way it goes, or the tank while standing. In a crush its velocity flicks about with
+                // every shove (the user: they twitched in a crowd), so a slow one faces where it means to go, small
+                // turns are let be, and the rest are eased into rather than snapped to.
                 float heading = Heading[i];
-                float2 face = math.lengthsq(v) > 0.04f ? v : toTank;
+                bool creeping = math.lengthsq(v) < 0.8f * 0.8f;
+                float2 face = !creeping ? v : math.lengthsq(intent) > 0.04f ? intent : toTank;
                 if (math.lengthsq(face) > 1e-4f)
                 {
                     float target = math.atan2(face.x, face.y);
                     float delta = target - heading;
                     delta -= math.floor((delta + math.PI) / (2f * math.PI)) * (2f * math.PI);
-                    heading += math.clamp(delta, -maxTurn, maxTurn);
-                    heading -= math.floor((heading + math.PI) / (2f * math.PI)) * (2f * math.PI);
+                    if (!creeping || math.abs(delta) > 0.25f)
+                    {
+                        float eased = delta * math.min(1f, 10f * DeltaTime);
+                        heading += math.clamp(eased, -maxTurn, maxTurn);
+                        heading -= math.floor((heading + math.PI) / (2f * math.PI)) * (2f * math.PI);
+                    }
                 }
 
-                // Move by the grid's step rule. The contact correction is capped to half a body a step (a crowd
-                // squeezed hard spreads over a few frames instead of jumping).
+                // Move by the grid's step rule. The contact correction is capped, and by time rather than per frame (a
+                // crowd squeezed hard spreads smoothly over a few tenths of a second instead of jittering apart).
                 float2 shift = contact * Settings.ContactStiffness;
                 float shiftLength = math.length(shift);
-                float maxShift = kind.Radius * 0.5f;
+                float maxShift = kind.Radius * math.min(0.5f, 15f * DeltaTime); // 5 jammed the streams in the holes (the user)
                 if (shiftLength > maxShift)
                     shift *= maxShift / shiftLength;
                 float2 next = xz + v * DeltaTime + shift;

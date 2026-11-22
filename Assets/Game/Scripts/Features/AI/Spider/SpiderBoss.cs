@@ -29,6 +29,7 @@ namespace Game.AIKit.Adapters
         private const float ARRIVE = 3f;            // m, a wander point is reached
         private const float CHASE_STOP = 7f;        // m off the player it stops and stares
         private const float CHASE_TIME = 18f;       // s it follows the player before wandering again
+        private const float CHASE_SHARE = 0f;      // the user: no chasing for now - it roams the map, over the houses
         private const float STUCK_TIME = 7f;        // s with no headway: a new goal
 
         private static readonly Color SKIN = new(0.13f, 0.11f, 0.12f);
@@ -98,13 +99,17 @@ namespace Game.AIKit.Adapters
             _forward = transform.forward;
             _up = Vector3.up;
             Build();
+            BuildHair();
             PickGoal();
             PlantAll();
+            // The tank's searchlight picks a boss out from far off (the user).
+            SearchlightTargets.Add(_look != null ? _look : transform);
         }
 
         private void OnDestroy()
         {
             s_alive.Remove(this);
+            SearchlightTargets.Remove(_look != null ? _look : transform);
             foreach (Material m in _materials)
                 Destroy(m);
         }
@@ -128,10 +133,19 @@ namespace Game.AIKit.Adapters
             Box(_look, "Head", new Vector3(0f, 0.08f, 1.25f), new Vector3(0.9f, 0.5f, 0.55f), skin);
             Box(_look, "FangL", new Vector3(-0.2f, -0.3f, 1.5f), new Vector3(0.14f, 0.45f, 0.14f), claws);
             Box(_look, "FangR", new Vector3(0.2f, -0.3f, 1.5f), new Vector3(0.14f, 0.45f, 0.14f), claws);
-            Box(_look, "EyeL", new Vector3(-0.22f, 0.22f, 1.53f), Vector3.one * 0.16f, eyes);
-            Box(_look, "EyeR", new Vector3(0.22f, 0.22f, 1.53f), Vector3.one * 0.16f, eyes);
-            Box(_look, "EyeL2", new Vector3(-0.36f, 0.14f, 1.5f), Vector3.one * 0.1f, eyes);
-            Box(_look, "EyeR2", new Vector3(0.36f, 0.14f, 1.5f), Vector3.one * 0.1f, eyes);
+            Box(_look, "EyeL", new Vector3(-0.22f, 0.22f, 1.55f), Vector3.one * 0.22f, eyes);
+            Box(_look, "EyeR", new Vector3(0.22f, 0.22f, 1.55f), Vector3.one * 0.22f, eyes);
+            Box(_look, "EyeL2", new Vector3(-0.38f, 0.12f, 1.52f), Vector3.one * 0.15f, eyes);
+            Box(_look, "EyeR2", new Vector3(0.38f, 0.12f, 1.52f), Vector3.one * 0.15f, eyes);
+            // Their glow on what is in front of it (the user: brighter, bigger eyes).
+            Light glare = new GameObject("EyeGlow").AddComponent<Light>();
+            glare.transform.SetParent(_look, false);
+            glare.transform.localPosition = new Vector3(0f, 0.2f, 1.9f);
+            glare.type = LightType.Point;
+            glare.color = EYES;
+            glare.intensity = 5f;
+            glare.range = 5f;
+            glare.shadows = LightShadows.None;
 
             var legs = new GameObject("Legs").transform;
             legs.SetParent(transform, false);
@@ -148,6 +162,201 @@ namespace Game.AIKit.Adapters
             };
         }
 
+        // ---- Domes (the roach's recipe, the user: round, not flat): a body part as layers of boxes, each narrower and
+        // shorter than the one under it ----
+
+        private struct Part
+        {
+            public float Z, Bottom, Width, Height, Depth;
+            public Part(float z, float bottom, float width, float height, float depth)
+            {
+                Z = z; Bottom = bottom; Width = width; Height = height; Depth = depth;
+            }
+        }
+
+        private static readonly Part THORAX = new(0.25f, -0.33f, 1.45f, 0.85f, 1.6f);
+        private static readonly Part ABDOMEN = new(-1.55f, -0.3f, 1.95f, 1.6f, 2.15f);
+        private static readonly Part HEAD = new(1.25f, -0.17f, 0.92f, 0.6f, 0.55f);
+        private static readonly float[] DomeW = { 1f, 0.86f, 0.64f, 0.36f };
+        private static readonly float[] DomeH = { 0.48f, 0.24f, 0.17f, 0.11f };
+        private static readonly float[] DomeD = { 1f, 0.97f, 0.92f, 0.84f };
+
+        private static void Dome(Transform parent, Part p, Material material)
+        {
+            float y = p.Bottom;
+            for (int l = 0; l < DomeW.Length; l++)
+            {
+                float h = p.Height * DomeH[l];
+                Box(parent, "Dome", new Vector3(0f, y + h * 0.5f, p.Z), new Vector3(p.Width * DomeW[l], h, p.Depth * DomeD[l]), material);
+                y += h;
+            }
+        }
+
+        // A random spot on a dome's top or flanks (no hair underneath), and the way out of it there.
+        private static Vector3 OnDome(Part p, out Vector3 normal)
+        {
+            float x = Random.Range(-0.5f, 0.5f) * p.Width;
+            float z = Random.Range(-0.5f, 0.5f) * p.Depth;
+            // The highest layer over this spot: the hair sits on its top.
+            float y = p.Bottom, top = p.Bottom;
+            for (int l = 0; l < DomeW.Length; l++)
+            {
+                y += p.Height * DomeH[l];
+                if (Mathf.Abs(x) <= p.Width * DomeW[l] * 0.5f && Mathf.Abs(z) <= p.Depth * DomeD[l] * 0.5f)
+                    top = y;
+            }
+            normal = new Vector3(x / (p.Width * 0.5f) * 0.9f, 1f, z / (p.Depth * 0.5f) * 0.6f).normalized;
+            return new Vector3(x, top, p.Z + z);
+        }
+
+        // A greasy shine in smears (the roach's recipe): smoothness from a noise map, wet smears and dull skin.
+        private static Texture2D s_grease;
+
+        private Material Greasy(Color color, float smoothness)
+        {
+            Material m = NewMaterial(color, false);
+            if (s_grease == null)
+            {
+                const int size = 32;
+                s_grease = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "SpiderGrease", wrapMode = TextureWrapMode.Repeat };
+                var px = new Color[size * size];
+                for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        float n = Mathf.PerlinNoise(x * 0.17f + 2.3f, y * 0.17f + 8.7f) * 0.7f + Mathf.PerlinNoise(x * 0.43f, y * 0.43f + 4f) * 0.3f;
+                        float wet = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 0.7f, n));
+                        px[y * size + x] = new Color(0f, 0f, 0f, Mathf.Lerp(0.15f, 1f, wet));
+                    }
+                s_grease.SetPixels(px);
+                s_grease.Apply();
+            }
+            m.SetTexture("_MetallicGlossMap", s_grease);
+            m.EnableKeyword("_METALLICSPECGLOSSMAP");
+            m.SetFloat("_Smoothness", smoothness);
+            return m;
+        }
+
+        // ---- Hair (the user: a hairy spider, the hairs swaying): thin cubes standing out of the body and along the
+        // legs, each swaying on its own and leaning back against the way the spider goes ----
+
+        private const int BODY_HAIRS = 0;            // the user: the old spider back - hair on the legs only
+        private const float HAIR_MIN = 0.4f;          // ...and longer, m
+        private const float HAIR_MAX = 0.95f;
+        private const int LEG_HAIRS = 46;           // per leg
+        private static readonly Color HAIR = new(0.15f, 0.13f, 0.13f);   // the skin's own dark, a touch lighter
+
+        private struct Hair
+        {
+            public Transform Pivot;
+            public Quaternion Rest;     // body hairs: its rest turn in the body's space
+            public float Phase;
+            public int Leg;             // -1: on the body; else the leg it grows on
+            public float Along;         // leg hairs: 0..2 along hip→knee→ankle
+            public float Around;        // leg hairs: the angle round the bone
+        }
+
+        private readonly List<Hair> _hairs = new();
+
+        private void BuildHair()
+        {
+            Material hair = NewMaterial(HAIR, false);
+            // Abdomen and thorax: points on their boxes (not underneath), the hair standing out of the face, tilted.
+            (Part part, int count)[] parts =
+            {
+                (ABDOMEN, BODY_HAIRS * 3 / 4),
+                (THORAX, BODY_HAIRS / 5),
+                (HEAD, BODY_HAIRS / 20)
+            };
+            foreach (var (part, count) in parts)
+                for (int i = 0; i < count; i++)
+                {
+                    // On the dome's skin, standing out of it, combed back (a coat, not sticks every way: it looked
+                    // bald, ill - the user).
+                    Vector3 p = OnDome(part, out Vector3 n);
+                    Vector3 dir = (n + Random.insideUnitSphere * 0.25f + Vector3.back * 0.55f + Vector3.up * 0.2f).normalized;
+                    Transform pivot = HairCube(_look, p, hair, Random.Range(HAIR_MIN, HAIR_MAX));
+                    pivot.localRotation = Quaternion.LookRotation(dir, Mathf.Abs(dir.y) > 0.9f ? Vector3.forward : Vector3.up);
+                    _hairs.Add(new Hair { Pivot = pivot, Rest = pivot.localRotation, Phase = Random.value * 100f, Leg = -1 });
+                }
+
+            // Along the legs: placed every frame on the bones (the legs move).
+            var legHairs = new GameObject("LegHairs").transform;
+            legHairs.SetParent(transform, false);
+            for (int l = 0; l < _legs.Length; l++)
+                for (int i = 0; i < LEG_HAIRS; i++)
+                {
+                    Transform pivot = HairCube(legHairs, Vector3.zero, hair, Random.Range(0.3f, 0.6f));
+                    _hairs.Add(new Hair
+                    {
+                        Pivot = pivot, Phase = Random.value * 100f, Leg = l,
+                        Along = Random.Range(0.05f, 1.9f), Around = Random.Range(-100f, 100f)
+                    });
+                }
+        }
+
+        private static Vector3 Abs(Vector3 v) => new(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
+
+        // A hair: a pivot at its root, a thin cube running out along the pivot's forward.
+        private static Transform HairCube(Transform parent, Vector3 at, Material material, float length)
+        {
+            var pivot = new GameObject("Hair").transform;
+            pivot.SetParent(parent, false);
+            pivot.localPosition = at;
+            // Thick at the root, thinner, a fine tip (the user: tapering hairs): three pieces end to end.
+            float[] share = { 0.42f, 0.34f, 0.24f };
+            float[] thick = { 0.045f, 0.028f, 0.013f };
+            float z = 0f;
+            for (int k = 0; k < share.Length; k++)
+            {
+                float piece = length * share[k];
+                GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(go.GetComponent<Collider>());
+                go.transform.SetParent(pivot, false);
+                go.transform.localPosition = new Vector3(0f, 0f, z + piece * 0.5f);
+                go.transform.localScale = new Vector3(thick[k], thick[k], piece * 1.04f);
+                Renderer r = go.GetComponent<Renderer>();
+                r.sharedMaterial = material;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                z += piece;
+            }
+            return pivot;
+        }
+
+        // Each hair sways on its own beat and leans back from the way the spider goes (and the faster, the more).
+        private void SwayHair()
+        {
+            float t = Time.time;
+            Vector3 local = transform.InverseTransformDirection(_velocity);
+            float leanX = Mathf.Clamp(-local.z * 6f, -30f, 30f);
+            float leanZ = Mathf.Clamp(local.x * 6f, -30f, 30f);
+            for (int i = 0; i < _hairs.Count; i++)
+            {
+                Hair h = _hairs[i];
+                float sx = (Mathf.PerlinNoise(t * 1.6f, h.Phase) - 0.5f) * 36f;
+                float sz = (Mathf.PerlinNoise(h.Phase, t * 1.9f) - 0.5f) * 36f;
+                Quaternion sway = Quaternion.Euler(sx - leanX, 0f, sz + leanZ);
+                if (h.Leg < 0)
+                {
+                    h.Pivot.localRotation = sway * h.Rest;
+                    continue;
+                }
+                SpiderLeg leg = _legs[h.Leg];
+                Vector3 a = h.Along < 1f ? leg.HipAt : leg.KneeAt;
+                Vector3 b = h.Along < 1f ? leg.KneeAt : leg.AnkleAt;
+                float k = h.Along < 1f ? h.Along : h.Along - 1f;
+                Vector3 bone = b - a;
+                if (bone.sqrMagnitude < 1e-6f)
+                    continue;
+                Vector3 up = Vector3.ProjectOnPlane(_up, bone);
+                if (up.sqrMagnitude < 1e-6f)
+                    up = Vector3.ProjectOnPlane(Vector3.forward, bone);
+                // Out of the bone at its angle round it, combed towards the foot.
+                Vector3 out_ = Quaternion.AngleAxis(h.Around, bone) * up.normalized;
+                Vector3 dir = (out_ + bone.normalized * 0.5f).normalized;
+                h.Pivot.SetPositionAndRotation(Vector3.Lerp(a, b, k), Quaternion.LookRotation(dir, bone) * sway);
+            }
+        }
+
         private Material NewMaterial(Color color, bool glow)
         {
             Shader lit = Shader.Find("Universal Render Pipeline/Lit");
@@ -156,7 +365,7 @@ namespace Game.AIKit.Adapters
             if (glow)
             {
                 m.EnableKeyword("_EMISSION");
-                m.SetColor("_EmissionColor", color * 3f);
+                m.SetColor("_EmissionColor", color * 12f); // the user: brighter eyes
             }
             _materials.Add(m);
             return m;
@@ -346,6 +555,7 @@ namespace Game.AIKit.Adapters
             _look.localPosition = new Vector3(0f, Mathf.Sin(Time.time * 2.3f) * 0.04f, 0f);
             for (int i = 0; i < _legs.Length; i++)
                 _legs[i].Pose(transform, _up);
+            SwayHair();
         }
 
         private float GroupError(int group, Vector3 lead)
@@ -463,7 +673,7 @@ namespace Game.AIKit.Adapters
             _bestTime = 0f;
             _player.Refresh();
             Transform player = _player.Transform;
-            _chasing = player != null && Random.value < 0.4f;
+            _chasing = player != null && Random.value < CHASE_SHARE;
             _goal = _chasing
                 ? Clamp(player.position)
                 : new Vector3(Random.Range(MapMin.x, MapMax.x), 0f, Random.Range(MapMin.y, MapMax.y));

@@ -20,6 +20,14 @@ Shader "Game/HordeVAT"
         _HordeScale ("Scale", Float) = 1
         _HueRange ("Hue range (+- share of the wheel, per zombie)", Range(0, 0.5)) = 0
         _SatRange ("Saturation range (+- share, per zombie)", Range(0, 1)) = 0.1
+        _SelfLit ("Self-lit (share of the albedo glowing, stands out in the dark)", Range(0, 1)) = 0
+        [HDR] _EyeColor ("Eye glow (HDR, blooms)", Color) = (0, 0, 0, 1)
+        _EyeUV ("Eye swatch in the atlas (u min, v min, u max, v max)", Vector) = (0.074, 0.0095, 0.078, 0.0115)
+        _EyeMinY ("Eye: mesh height above which the swatch is the eyes (below: the mouth)", Float) = 3.88
+        _EyeLeft ("Eye centres (mesh space): left", Vector) = (0.395, 4.01, 1.255, 0)
+        _EyeRight ("Eye centres (mesh space): right", Vector) = (0.5, 4.016, 1.259, 0)
+        _EyeRadius ("Eye glow radius round each centre (mesh units)", Float) = 0.1
+        _SheenSpots ("Oily sheen in patches (0: even; 1: wet spots and dull ones, the albedo alpha per part)", Range(0, 1)) = 0
     }
 
     // ------------------------------------------------------------------ URP
@@ -43,6 +51,14 @@ Shader "Game/HordeVAT"
             float4 _MainTex_ST;
             float _HueRange;
             float _SatRange;
+            float _SelfLit;
+            float4 _EyeColor;
+            float4 _EyeUV;
+            float _EyeMinY;
+            float4 _EyeLeft;
+            float4 _EyeRight;
+            float _EyeRadius;
+            float _SheenSpots;
         CBUFFER_END
 
         struct HordeAttributes
@@ -86,12 +102,22 @@ Shader "Game/HordeVAT"
                 float3 positionWS : TEXCOORD2;
                 float fogFactor : TEXCOORD3;
                 float tint : TEXCOORD4;
+                float eye : TEXCOORD5;
+                float sheen : TEXCOORD6;
             };
 
             Varyings Vert(HordeAttributes v, uint instanceId : SV_InstanceID)
             {
                 Varyings o;
                 o.tint = HordeTintSeed(instanceId);
+                // The eyes (the user: glowing): the atlas swatch of the eye sockets, above the mouth that shares it.
+                float swatch = (v.uv.x >= _EyeUV.x && v.uv.x <= _EyeUV.z && v.uv.y >= _EyeUV.y && v.uv.y <= _EyeUV.w && v.vertex.y > _EyeMinY) ? 1.0 : 0.0;
+                // Bigger (the user): a glow fading out round each eye's centre over the face round it, not the sockets alone.
+                float nearEye = min(distance(v.vertex.xyz, _EyeLeft.xyz), distance(v.vertex.xyz, _EyeRight.xyz));
+                o.eye = max(swatch, saturate(1.0 - nearEye / max(_EyeRadius, 1e-4)));
+                // Wet and dull patches (the cockroaches: an oily shell): a random value per mesh corner, blended across
+                // each face, so the sheen comes in smears rather than evenly.
+                o.sheen = frac(sin(dot(v.vertex.xyz, float3(12.9898, 78.233, 37.719))) * 43758.5453);
                 float3 wp;
                 float3 wn;
                 HordeVertex((uint)(v.uv1.x + 0.5), instanceId, v.vertex.xyz, v.normal, wp, wn);
@@ -120,12 +146,18 @@ Shader "Game/HordeVAT"
                 input.shadowMask = half4(1, 1, 1, 1);
 
                 SurfaceData surface = (SurfaceData)0;
-                surface.albedo = HordeTint(SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rgb * _Color.rgb, i.tint, _HueRange, _SatRange);
+                half4 albedo = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
+                surface.albedo = HordeTint(albedo.rgb * _Color.rgb, i.tint, _HueRange, _SatRange);
                 surface.metallic = 0;
                 surface.specular = half3(0, 0, 0);
-                surface.smoothness = _Smoothness;
+                // Patches (the user: not the whole body shining): mostly dull, a wet spot here and there, more on the
+                // parts whose albedo alpha says so (the shield).
+                float spot = albedo.a * smoothstep(0.62, 0.95, i.sheen);
+                surface.smoothness = saturate(_Smoothness * lerp(1.0, lerp(0.2, 1.35, spot), _SheenSpots));
                 surface.occlusion = 1;
-                surface.emission = SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, i.uv).rgb * _EmissionColor.rgb;
+                surface.emission = SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, i.uv).rgb * _EmissionColor.rgb
+                    + surface.albedo * _SelfLit; // the user: the crowd lighter than the dark round it
+                surface.emission += _EyeColor.rgb * i.eye;
                 surface.alpha = 1;
                 surface.normalTS = half3(0, 0, 1);
 

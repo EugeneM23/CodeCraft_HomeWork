@@ -219,9 +219,15 @@ namespace Game.AIKit.Adapters
             _damage = entity.GetDamage();
             _damageArgs = new TakeDamageArgs(entity);
             var look = new BloodLook();
+            // Their own spill (the cockroaches: a pale yellowish goo, the user); red blood when the options give none.
+            bool ownGoo = _options.bloodPalette != null && _options.bloodPalette.Length > 0;
+            if (ownGoo)
+                look.palette = _options.bloodPalette;
             _blood = look.ToVoxels();
             _bloodSize = look.dropSize;
-            _goo = new Color32[] { _blood[0], _blood[_blood.Length - 1], _blood[0], new Color(0.55f, 0.12f, 0.12f), new Color(0.7f, 0.28f, 0.28f) };
+            _goo = ownGoo
+                ? new Color32[] { _blood[0], _blood[_blood.Length - 1], _blood[0], _options.bloodPalette[0], _options.bloodPalette[_options.bloodPalette.Length - 1] }
+                : new Color32[] { _blood[0], _blood[_blood.Length - 1], _blood[0], new Color(0.55f, 0.12f, 0.12f), new Color(0.7f, 0.28f, 0.28f) };
             _acidDrops = new Color32[] { _art.acidColor, Color.Lerp(_art.acidColor, Color.black, 0.4f) };
             // A torn body's parts in the zombie's own colours, sampled from its atlas in the editor (the user; the crowd mesh
             // is not readable in play: Tools/Horde/Sample Torn Skins); TornSkin when the art has none.

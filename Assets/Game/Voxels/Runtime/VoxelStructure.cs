@@ -164,13 +164,13 @@ namespace Game.Voxels
         [Tooltip("Ground: wet mud below and in patches on top (MT_MudGround _MudWet).")]
         [SerializeField] private Color _mudWet = new(0.17f, 0.11f, 0.06f);
         [Tooltip("Rolling ground: grass on gentle slopes.")]
-        [SerializeField] private Color _grass = new(0.3f, 0.43f, 0.17f);
+        [SerializeField] private Color _grass = new(0.44f, 0.42f, 0.32f); // the user: grey and yellow, not green
         [Tooltip("Rolling ground: patches of deep green grass.")]
-        [SerializeField] private Color _grassLush = new(0.22f, 0.4f, 0.13f);
+        [SerializeField] private Color _grassLush = new(0.55f, 0.48f, 0.25f);
         [Tooltip("Rolling ground: patches of pale, yellowing grass.")]
-        [SerializeField] private Color _grassPale = new(0.44f, 0.5f, 0.24f);
+        [SerializeField] private Color _grassPale = new(0.47f, 0.47f, 0.43f);
         [Tooltip("Rolling ground: grass trodden into mud, at the edges of mud fields.")]
-        [SerializeField] private Color _muddyGrass = new(0.33f, 0.33f, 0.17f);
+        [SerializeField] private Color _muddyGrass = new(0.36f, 0.33f, 0.24f);
 
         [Header("Village houses — sombre, weathered")]
         [SerializeField] private Color _brickRed = new(0.36f, 0.19f, 0.15f);
@@ -212,7 +212,7 @@ namespace Game.Voxels
         [SerializeField] private Color _leavesDark = new(0.15f, 0.32f, 0.1f);
         [SerializeField] private Color _needles = new(0.12f, 0.29f, 0.16f);
         [Tooltip("Rolling ground: dry grass on the hilltops.")]
-        [SerializeField] private Color _dryGrass = new(0.52f, 0.48f, 0.26f);
+        [SerializeField] private Color _dryGrass = new(0.62f, 0.53f, 0.28f);
         [Tooltip("Rolling ground: bare earth on steep slopes and under the grass.")]
         [SerializeField] private Color _dirt = new(0.37f, 0.27f, 0.17f);
         [Tooltip("Rolling ground: rock on the steepest slopes and deep down.")]

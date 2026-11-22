@@ -19,6 +19,7 @@ namespace Game.AIKit.Adapters
         private const float HEIGHT = 34f;
         private const float MARGIN = 12f;
 
+        private const float ENEMY_HUE = 0.28f;   // green
         private MonoEntity _prefab;
         private readonly PlayerTank _player = new();
         private GUIStyle _style;
@@ -52,6 +53,8 @@ namespace Game.AIKit.Adapters
             WormPrototype.MapMax = _mapMax;
             SpiderBoss.MapMin = _mapMin;
             SpiderBoss.MapMax = _mapMax;
+            CentipedeBoss.MapMin = _mapMin;
+            CentipedeBoss.MapMax = _mapMax;
         }
 
         private void Update()
@@ -65,6 +68,8 @@ namespace Game.AIKit.Adapters
                 SpawnAlly();
             if (keyboard.uKey.wasPressedThisFrame)
                 WormPrototype.Spawn();
+            if (keyboard.iKey.wasPressedThisFrame)
+                SpawnCentipede();
             if (keyboard.pKey.wasPressedThisFrame)
                 SpawnSpider();
         }
@@ -76,6 +81,14 @@ namespace Game.AIKit.Adapters
         public AllyTankBrain SpawnAlly() => Place<AllyTankBrain>("[AllyTank]", ALLY_DISTANCE, false);
 
         /// <summary>The spider boss (P): on the ground some way off the player, on a random side, facing it.</summary>
+        /// <summary>The scolopendra boss (I): on the ground some way off the player, on a random side, facing it.</summary>
+        public CentipedeBoss SpawnCentipede()
+        {
+            if (!TryFindSpot(SPIDER_DISTANCE, true, out Vector3 at, out Vector3 center))
+                return null;
+            return CentipedeBoss.Spawn(at - Vector3.up * 0.6f, center - at);
+        }
+
         public SpiderBoss SpawnSpider()
         {
             if (!TryFindSpot(SPIDER_DISTANCE, true, out Vector3 at, out Vector3 center))
@@ -105,6 +118,12 @@ namespace Game.AIKit.Adapters
             look.y = 0f;
             MonoEntity tank = Instantiate(_prefab, at, Quaternion.LookRotation(look.sqrMagnitude > 0.01f ? look : Vector3.forward));
             tank.name = name;
+            // Enemies in green (the user), the player and allies keep the steel blue-grey; painted before the skin is built.
+            if (typeof(T) == typeof(EnemyTankBrain))
+                foreach (Game.Voxels.VoxelizedModel model in tank.GetComponentsInChildren<Game.Voxels.VoxelizedModel>(true))
+                    model.RepaintHue = ENEMY_HUE;
+            // Lamps (the user): enemies headlights and brake lights, allies a searchlight too.
+            tank.gameObject.AddComponent<TankLamps>().Init(typeof(T) != typeof(EnemyTankBrain));
             return tank.gameObject.AddComponent<T>();
         }
 
@@ -172,6 +191,11 @@ namespace Game.AIKit.Adapters
             // Row 4, under the worm's (U).
             if (GUI.Button(new Rect(x, y + 4f * (HEIGHT + 6f), WIDTH, HEIGHT), "+ Паук (P)", _buttonStyle))
                 SpawnSpider();
+            if (SandboxRoaches.Active != null
+                && GUI.Button(new Rect(x, y + 5f * (HEIGHT + 6f), WIDTH, HEIGHT), "+ Тараканы (Y)", _buttonStyle))
+                SandboxRoaches.Active.Release();
+            if (GUI.Button(new Rect(x, y + 6f * (HEIGHT + 6f), WIDTH, HEIGHT), "+ Сколопендра (I)", _buttonStyle))
+                SpawnCentipede();
         }
     }
 }

@@ -99,6 +99,10 @@ Shader "Game/Voxel"
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
+            // Globals (SandboxAtmosphere): how far (m) the fog's edge strays, and the size of its tongues (1/m). 0 — straight.
+            float _FogNoise;
+            float _FogNoiseScale;
+
             float Hash(float3 p)
             {
                 p = frac(p * 0.3183099 + 0.1);
@@ -171,7 +175,18 @@ Shader "Game/Voxel"
                     }
                 }
 
-                return GameLitFragment(s, input.positionCS, input.fogFactor);
+                // A ragged edge to the fog (the sandbox's mood, the user): the depth it is taken at strays by world-space
+                // noise, creeping slowly, so the fog comes in tongues and banks, not along one straight line.
+                half fog = input.fogFactor;
+                if (_FogNoise > 0.0)
+                {
+                    float3 view = TransformWorldToView(input.positionWS);
+                    float2 xz = input.positionWS.xz * _FogNoiseScale;
+                    float n = Noise(float3(xz, _Time.y * 0.06)) * 0.65 + Noise(float3(xz * 2.7, _Time.y * 0.11 + 7.0)) * 0.35;
+                    fog = ComputeFogFactorZ0ToFar(max(0.0, -view.z + (n * 2.0 - 1.0) * _FogNoise));
+                }
+
+                return GameLitFragment(s, input.positionCS, fog);
             }
             ENDHLSL
         }

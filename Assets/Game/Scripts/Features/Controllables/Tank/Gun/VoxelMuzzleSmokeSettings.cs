@@ -85,13 +85,13 @@ namespace Game
         public Color HotColor = new(1f, 0.55f, 0.15f, 1f);
         [Tooltip("Seconds the young cubes stay fire-coloured.")]
         public float HotTime = 0.12f;
-        public Color SmokeColor = new(0.62f, 0.62f, 0.64f, 1f);
+        public Color SmokeColor = new(0.85f, 0.85f, 0.88f, 1f);   // the user: brighter, it was lost in the dark
         [Tooltip("Colour the smoke ends at, as it thins.")]
-        public Color FadeColor = new(0.82f, 0.82f, 0.84f, 1f);
+        public Color FadeColor = new(0.95f, 0.95f, 0.97f, 1f);
         [Tooltip("Brightness of the fire-coloured cubes: above 1 they bloom.")]
         public float HotGlow = 4f;
         [Tooltip("How opaque a cube of smoke is at its thickest.")]
-        [Range(0f, 1f)] public float Opacity = 0.036f; // was 0.12: 20% clearer, then half again, then 25 % clearer (the user)
+        [Range(0f, 1f)] public float Opacity = 0.08f; // 0.036 was lost in the dark scene: brighter again (the user)
         [Tooltip("Share of its life a cube keeps its full opacity before thinning out.")]
         [Range(0f, 1f)] public float FadeStart = 0.3f;
 

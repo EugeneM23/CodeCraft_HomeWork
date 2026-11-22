@@ -37,6 +37,12 @@ namespace Game
         private IVariable<float> _range;
         private Rigidbody _tankBody;
 
+        /// <summary>
+        /// An AI tank's own aim (the ally): the point to fire at now, null to hold fire. Set, the player's focus
+        /// (CombatFocus) is not read.
+        /// </summary>
+        public System.Func<Vector3?> Point { get; set; }
+
         public AutoGunBehaviour(IEntity tank, IEnemyTargets targets, WeaponSettings settings,
             MachineGunRig rig = null, CasingField casings = null)
         {
@@ -83,9 +89,21 @@ namespace Game
                 _tracker.Range = _range.Value;
 
             Vector3 from = _rig != null ? _rig.Pivot.position : _firePoint.position;
+            Vector3 aim;
+            if (Point != null)
+            {
+                // An AI's gun (the ally): it fires where its brain says, when it says - not where the player's cursor is.
+                Vector3? point = Point();
+                if (point == null)
+                {
+                    _rig?.Rest(deltaTime, _yawSpeed, _pitchSpeed);
+                    return;
+                }
+                aim = point.Value;
+            }
             // No auto fire (the user's call): the gun shoots only while the right button is held, where the cannon
             // aims (CombatFocus); otherwise it rests facing forward.
-            if (!CombatFocus.Active || !_tracker.TryGetAimPoint(from, deltaTime, out Vector3 aim))
+            else if (!CombatFocus.Active || !_tracker.TryGetAimPoint(from, deltaTime, out aim))
             {
                 _rig?.Rest(deltaTime, _yawSpeed, _pitchSpeed);
                 return;

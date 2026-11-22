@@ -16,6 +16,9 @@ namespace Game.AIKit.Adapters
         [Tooltip("Baked crowd art (Tools/Horde/Bake Zombie VAT).")]
         public HordeArtConfig art;
 
+        [Tooltip("The cockroach look (Tools/Horde/Bake Roach VAT): Y in the sandbox lets a swarm of them out (SandboxRoaches).")]
+        public HordeArtConfig roachArt;
+
         [Header("Group")]
         [Tooltip("Crawlers in one group.")]
         public int groupSize = 20;

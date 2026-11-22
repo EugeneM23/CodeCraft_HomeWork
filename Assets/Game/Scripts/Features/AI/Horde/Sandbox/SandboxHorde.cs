@@ -97,7 +97,21 @@ namespace Game.AIKit.Adapters
                 return null;
             installer.gameObject.name = "[SandboxHorde]";
             installer.gameObject.AddComponent<SandboxHordeCounter>();
+            // Experiment (the user): a Silent Hill mood — fog at the edges, dim light, lamps; O toggles.
+            installer.gameObject.AddComponent<SandboxAtmosphere>().Init(s_config.mapMin, s_config.mapMax);
+            // Crows on the roofs that scatter when a house is hit (the user).
+            installer.gameObject.AddComponent<SandboxCrows>().Init(s_config.mapMin, s_config.mapMax);
+            // A light rain (the user); N toggles.
+            installer.gameObject.AddComponent<SandboxRain>();
+            // The user's horror track, looped, with the mood.
+            installer.gameObject.AddComponent<SandboxMusic>();
+            // Now and then a sound from inside a house the tank goes by (the user).
+            installer.gameObject.AddComponent<SandboxHouseSounds>();
             installer.gameObject.AddComponent<EnemyTankSpawner>().Init(s_config.enemyTank, s_config.mapMin, s_config.mapMax);
+            // Cockroaches (the user): the same zombies with another look, a second horde; Y lets a swarm out.
+            installer.gameObject.AddComponent<SandboxRoaches>().Init(s_config);
+            // In the cockroach houses a few run about inside, from window to window (the user).
+            installer.gameObject.AddComponent<SandboxHouseRoaches>();
             var behaviour = new SandboxHordeBehaviour(s_config, installer.Behaviour);
             installer.GetComponent<MonoEntity>().AddBehaviour(behaviour);
             s_active = behaviour;

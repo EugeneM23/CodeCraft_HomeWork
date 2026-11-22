@@ -85,7 +85,7 @@ namespace Game
         private readonly Queue<(Transform bomb, int frame)> _freeBombs = new(BOMB_POOL);
         private readonly Stack<Bomb> _freeBombData = new(BOMB_POOL);
         private float _next;
-        private bool _on = true;
+        private bool _on;   // the user: off at the start, only X turns the bombs on
         private bool _looped;
         private Light _flash;
         private float _flashTime = 1f;

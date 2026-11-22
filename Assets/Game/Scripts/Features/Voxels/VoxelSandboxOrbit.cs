@@ -74,7 +74,9 @@ namespace Game
 
         [Tooltip("Metres the mouse can push the view's middle about (off the lead's point) to peek that way; pushed on " +
                  "past the edge sideways, the camera turns. 0 — the mouse only turns it.")]
-        [SerializeField] private float _peekRadius = 3f;
+        [SerializeField] private float _peekRadius = 1.8f; // the user: 40 % smaller (was 3)
+        [Tooltip("Metres behind the hull's middle the camera's circle and the peek's disc are centred (the tank's rear).")]
+        [SerializeField] private float _rearShift = 0f; // the user: back in the middle
         [Tooltip("Metres of peek per degree the mouse would have turned the camera.")]
         [SerializeField] private float _peekPerDegree = 0.08f;
         [Tooltip("Degrees the camera turns down when the peek is pushed to the bottom of the screen (to the disc's edge).")]
@@ -345,7 +347,7 @@ namespace Game
 
         // ---- Temporary debug (the user): the camera's circle round the tank on the ground, and a lead slider ----
 
-        private const bool DEBUG_CIRCLE = true;
+        private const bool DEBUG_CIRCLE = false; // the user: off (the circles and sliders)
         private const int CIRCLE_POINTS = 64;
         private LineRenderer _circle;
         private LineRenderer _leadLine;
@@ -453,6 +455,11 @@ namespace Game
             Vector3 middle = body.position;
             if (body.TryGetComponent(out Rigidbody rb))
                 middle = rb.worldCenterOfMass;
+            // Back along the hull to its rear (the user): the circle and the peek's disc go round there.
+            Vector3 back = body.forward;
+            back.y = 0f;
+            if (back.sqrMagnitude > 1e-6f)
+                middle -= back.normalized * _rearShift;
             Vector3 to = middle - point.position;
             to.y = 0f;
             return to;

@@ -16,11 +16,15 @@ namespace Game
         public const int MAX = 1023;
 
         /// <summary>Cannon flash lights; the oldest is reused.</summary>
-        public const int LIGHTS = 2;
+        public const int LIGHTS = 4;
 
-        private const float FLASH_TIME = 0.09f;
-        private const float FLASH_INTENSITY = 30f;
-        private const float FLASH_RANGE = 9f;
+        // The cannon's flash (the user: a real flash of light) and the machine gun's, a short one per round.
+        private const float FLASH_TIME = 0.18f;
+        private const float FLASH_INTENSITY = 90f;
+        private const float FLASH_RANGE = 20f;
+        private const float MG_FLASH_TIME = 0.07f;
+        private const float MG_FLASH_INTENSITY = 30f;
+        private const float MG_FLASH_RANGE = 9f;
         private const float GRAVITY = 14f;
 
         private static readonly int InstanceColorId = Shader.PropertyToID("_InstColor");
@@ -41,6 +45,8 @@ namespace Game
         private readonly Vector4[] _colors = new Vector4[MAX];
         private readonly Light[] _lights = new Light[LIGHTS];
         private readonly float[] _lightAge = new float[LIGHTS];
+        private readonly float[] _lightTime = new float[LIGHTS];
+        private readonly float[] _lightPeak = new float[LIGHTS];
         private int _count;
         private int _nextLight;
         private Mesh _mesh;
@@ -127,6 +133,7 @@ namespace Game
                 l.enabled = false;
                 _lights[i] = l;
                 _lightAge[i] = FLASH_TIME;
+                _lightTime[i] = FLASH_TIME;
             }
         }
 
@@ -149,12 +156,7 @@ namespace Game
                     Spark(origin, Cone(forward, 0.4f) * Random.Range(14f, 32f), carry, Random.Range(0.25f, 0.6f),
                         Random.Range(0.025f, 0.045f));
 
-                Light light = _lights[_nextLight];
-                _lightAge[_nextLight] = 0f;
-                light.transform.position = origin + forward * 1.2f;
-                light.intensity = FLASH_INTENSITY;
-                light.enabled = true;
-                _nextLight = (_nextLight + 1) % LIGHTS;
+                Flash(origin + forward * 1.2f, FLASH_INTENSITY, FLASH_RANGE, FLASH_TIME);
             }
             else
             {
@@ -166,6 +168,7 @@ namespace Game
                 for (int k = 0; k < sparks; k++)
                     Spark(origin, Cone(forward, 0.35f) * Random.Range(10f, 22f), carry, Random.Range(0.12f, 0.3f),
                         Random.Range(0.015f, 0.025f));
+                Flash(origin + forward * 0.5f, MG_FLASH_INTENSITY, MG_FLASH_RANGE, MG_FLASH_TIME);
             }
         }
 
@@ -190,6 +193,20 @@ namespace Game
             _kind[i] = kind;
         }
 
+        // A flash of light at a muzzle: the next light of the pool, at full and fading out over its time.
+        private void Flash(Vector3 at, float intensity, float range, float time)
+        {
+            Light light = _lights[_nextLight];
+            _lightAge[_nextLight] = 0f;
+            _lightTime[_nextLight] = time;
+            _lightPeak[_nextLight] = intensity;
+            light.transform.position = at;
+            light.range = range;
+            light.intensity = intensity;
+            light.enabled = true;
+            _nextLight = (_nextLight + 1) % LIGHTS;
+        }
+
         private void Update()
         {
             float dt = Time.deltaTime;
@@ -198,12 +215,12 @@ namespace Game
 
             for (int i = 0; i < LIGHTS; i++)
             {
-                if (_lightAge[i] >= FLASH_TIME)
+                if (_lightAge[i] >= _lightTime[i])
                     continue;
                 _lightAge[i] += dt;
-                float f = 1f - Mathf.Clamp01(_lightAge[i] / FLASH_TIME);
-                _lights[i].intensity = FLASH_INTENSITY * f * f;
-                _lights[i].enabled = _lightAge[i] < FLASH_TIME;
+                float f = 1f - Mathf.Clamp01(_lightAge[i] / _lightTime[i]);
+                _lights[i].intensity = _lightPeak[i] * f * f;
+                _lights[i].enabled = _lightAge[i] < _lightTime[i];
             }
 
             // Flame brakes hard in the air and lifts a little; sparks keep going and fall.

@@ -90,6 +90,24 @@ namespace Game.Voxels
 
         [SerializeField] private Decal[] _decals = Array.Empty<Decal>();
 
+        /// <summary>A part's tone: all its colours times this (the user: the turret lightest, the hull darker).</summary>
+        [Serializable]
+        public struct PartShade
+        {
+            [Tooltip("The part root, as a path from this object (as in Parts).")]
+            public string Part;
+            [Tooltip("1 as painted, above 1 lighter, below darker.")]
+            public float Brightness;
+        }
+
+        [Tooltip("Tones per part, over the paint and camouflage: a gradient from the turret down to the hull.")]
+        [SerializeField] private PartShade[] _shades =
+        {
+            new() { Part = "HullVisual", Brightness = 0.8f },
+            new() { Part = "HullVisual/TurretVisual", Brightness = 1.25f },
+            new() { Part = "HullVisual/TurretVisual/Gun", Brightness = 1.1f }
+        };
+
         private readonly List<VoxelBody> _bodies = new();
 
         public IReadOnlyList<VoxelBody> Bodies => _bodies;
@@ -188,6 +206,8 @@ namespace Game.Voxels
 
                 PaintCamouflage(part, grid);
                 PaintDecals(part, grid);
+                Shade(part, grid);
+                Repaint(grid);
                 result.Add(new Part { Root = part, Renderers = pair.Value, Grid = grid });
             }
 
@@ -208,6 +228,44 @@ namespace Game.Voxels
 
             VoxelPaint.Camouflage(grid.Voxels, grid.Size, grid.Origin, _voxelSize,
                 transform.worldToLocalMatrix * part.localToWorldMatrix, grid.Palette, paint, MeshVoxelizer.VARIANTS, camo, _colorNoise);
+        }
+
+        private void Shade(Transform part, MeshVoxelizer.Result grid)
+        {
+            if (_shades == null)
+                return;
+            foreach (PartShade shade in _shades)
+            {
+                if (string.IsNullOrEmpty(shade.Part) || transform.Find(shade.Part) != part || Mathf.Approximately(shade.Brightness, 1f))
+                    continue;
+                for (int i = 1; i < grid.Palette.Length; i++)
+                {
+                    Color32 c = grid.Palette[i];
+                    grid.Palette[i] = new Color32((byte)Mathf.Min(255, c.r * shade.Brightness),
+                        (byte)Mathf.Min(255, c.g * shade.Brightness), (byte)Mathf.Min(255, c.b * shade.Brightness), c.a);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Another side's paint (the user: enemy tanks green): set before the model is built, every coloured voxel takes
+        /// this hue (0..1) and keeps its brightness; greys (tracks, steel) stay grey. Below 0: the model's own colours.
+        /// </summary>
+        public float RepaintHue { get; set; } = -1f;
+
+        private void Repaint(MeshVoxelizer.Result grid)
+        {
+            if (RepaintHue < 0f)
+                return;
+            for (int i = 1; i < grid.Palette.Length; i++)
+            {
+                Color32 c = grid.Palette[i];
+                Color.RGBToHSV(c, out _, out float s, out float v);
+                if (s < 0.08f)
+                    continue;
+                Color to = Color.HSVToRGB(RepaintHue, Mathf.Clamp(s * 1.1f, 0.3f, 0.6f), v);
+                grid.Palette[i] = new Color32((byte)(to.r * 255f), (byte)(to.g * 255f), (byte)(to.b * 255f), c.a);
+            }
         }
 
         private void PaintDecals(Transform part, MeshVoxelizer.Result grid)

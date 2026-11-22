@@ -18,6 +18,8 @@ StructuredBuffer<HordeInstance> _HordeInstances;
 Texture2D<float4> _HordeVat; // width = vertices; rows [0, frames) positions, [frames, 2 frames) normals
 float _HordeVatFrames;
 float _HordeScale;
+// Each one a little bigger or smaller, by up to this share (the cockroaches, the user: ±20 %); set on the material, 0: all alike.
+float _HordeSizeRange;
 float _HordeCorpse;
 float _HordeRingStart;
 float _HordeRingCapacity;
@@ -58,9 +60,14 @@ void HordeVertex(uint vertexId, uint svInstanceId, float3 meshPosition, float3 m
     p = lerp(_HordeVat.Load(a).xyz, _HordeVat.Load(b).xyz, t);
     n = lerp(_HordeVat.Load(a + int3(0, frames, 0)).xyz, _HordeVat.Load(b + int3(0, frames, 0)).xyz, t);
 
+    // Its own size from its tint seed (decorrelated from the hue): the same one every frame, so it does not pulse.
+    float f = frac(inst.animation.w);
+    float seed = f < 0.005 ? 0.5 : saturate((f - 0.01) / 0.98);
+    float size = 1.0 + (frac(seed * 13.7 + 0.21) * 2.0 - 1.0) * _HordeSizeRange;
+
     float s, c;
     sincos(inst.positionHeading.w, s, c);
-    worldPosition = float3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z) * _HordeScale + inst.positionHeading.xyz;
+    worldPosition = float3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z) * (_HordeScale * size) + inst.positionHeading.xyz;
     worldNormal = normalize(float3(c * n.x + s * n.z, n.y, -s * n.x + c * n.z));
 }
 

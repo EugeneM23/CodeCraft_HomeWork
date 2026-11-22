@@ -1,0 +1,37 @@
+using Game.Voxels;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Game
+{
+    /// <summary>
+    /// A light rain over the sandbox (the user): the voxel rain (VoxelRain) thinned out - fewer, fainter drops - and
+    /// without its own gloom, the mood (SandboxAtmosphere) already sets the light. On from the start; N turns it off and on.
+    /// </summary>
+    public sealed class SandboxRain : MonoBehaviour
+    {
+        private const int DROPS = 225;   // the user: halved twice more
+        private const float FALL = 11f;
+        private static readonly Color DROP = new(0.7f, 0.75f, 0.82f, 0.22f);
+        private static readonly Color SPLASH = new(0.75f, 0.8f, 0.88f, 0.35f);
+
+        private VoxelRain _rain;
+
+        private void Start()
+        {
+            GameObject go = new("SandboxRain");
+            go.SetActive(false);
+            go.transform.SetParent(transform, false);
+            _rain = go.AddComponent<VoxelRain>();
+            _rain.Configure(DROPS, DROP, SPLASH, FALL, 1f);
+            go.SetActive(true);
+        }
+
+        private void Update()
+        {
+            Keyboard keyboard = Keyboard.current;
+            if (_rain != null && keyboard != null && keyboard.nKey.wasPressedThisFrame)
+                _rain.enabled = !_rain.enabled;
+        }
+    }
+}

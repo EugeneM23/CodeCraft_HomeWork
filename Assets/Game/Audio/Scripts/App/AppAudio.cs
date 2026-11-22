@@ -122,6 +122,22 @@ namespace Game.AudioEngine.Adapters
             RequestMusic(null, false);
         }
 
+        /// <summary>The music off at once, no fade (the sandbox's own track takes over: not a second of the old one).</summary>
+        public void StopMusicNow()
+        {
+            _battle = false;
+            _elite = false;
+            _intensity.Forced = false;
+            _layers?.Stop(0f);
+            if (_currentCatalog == null && !_hasNext)
+                return;
+            _nextCatalog = null;
+            _hasNext = true;
+            SwitchToNext();
+            if (_musicPlayer != null)
+                _musicPlayer.Volume = 0f;
+        }
+
         /// <summary>All live horde monsters against the arena's limit, 0..1; smoothed before the layers hear it.</summary>
         public void SetBattleIntensity(float total01) => _intensity.SetTarget(total01);
 

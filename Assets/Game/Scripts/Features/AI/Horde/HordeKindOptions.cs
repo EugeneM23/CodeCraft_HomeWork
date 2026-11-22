@@ -41,6 +41,9 @@ namespace Game.AIKit.Adapters
         [Tooltip("Crushed only at or below this share of its full health (0: always).")]
         public float crushBelowHealth;
 
+        [Tooltip("Stop-and-go: 0 runs evenly, 1 dashes and freezes in turn (the cockroaches).")]
+        [Range(0f, 1f)] public float jerk;
+
         public static HordeKindOptions From(in HordeKind kind) => new()
         {
             speed = kind.Speed,
@@ -79,7 +82,8 @@ namespace Game.AIKit.Adapters
             StopDistance = stopDistance,
             BackOff = backOff,
             Crushable = crushable,
-            CrushBelowHealth = crushBelowHealth
+            CrushBelowHealth = crushBelowHealth,
+            Jerk = jerk
         };
     }
 }

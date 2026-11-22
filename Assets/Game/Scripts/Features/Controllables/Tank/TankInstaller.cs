@@ -54,7 +54,7 @@ namespace Game
         [SerializeField] private Transform _gunVisual;
         [Tooltip("How far (m) the barrel runs back on a shot.")]
         [SerializeField] private float _gunRecoilDistance = 0.6f;
-        [SerializeField] private float _gunKickTime = 0.05f;
+        [SerializeField] private float _gunKickTime = 0f;   // the user: the barrel snaps back in one frame
         [Tooltip("Seconds the barrel stays fully back before running out again.")]
         [SerializeField] private float _gunHoldTime = 0.12f;
         [Tooltip("Seconds the recuperator takes to run the barrel back into battery.")]
@@ -105,7 +105,7 @@ namespace Game
         [Tooltip("1 settles without overshoot; lower rocks a little before it settles.")]
         [SerializeField, Range(0f, 1.5f)] private float _dampingRatio = 0.4f;
         [Tooltip("Impulse (N·s) the cannon kicks the hull back with, at the muzzle.")]
-        [SerializeField] private float _recoilImpulse = 12000f;
+        [SerializeField] private float _recoilImpulse = 5200f;   // the user: a third of the old kick, then +30%
         [SerializeField] private TankTrackRig _leftTrack;
         [SerializeField] private TankTrackRig _rightTrack;
 

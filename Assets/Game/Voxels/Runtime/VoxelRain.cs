@@ -80,6 +80,19 @@ namespace Game.Voxels
         public int Drops => _drops;
         public int Splashes => _splashes.IsCreated ? _splashes.Length : 0;
 
+        /// <summary>
+        /// Sets the rain up before it is switched on (a component added at run time, disabled): how many drops, their
+        /// colour, how fast they fall and how much it darkens the day (1 - not at all).
+        /// </summary>
+        public void Configure(int drops, Color dropColor, Color splashColor, float fallSpeed, float gloom)
+        {
+            _drops = drops;
+            _dropColor = dropColor;
+            _splashColor = splashColor;
+            _fallSpeed = fallSpeed;
+            _gloom = gloom;
+        }
+
         /// <summary>What drops land on: everything but bullets, debris and Ignore Raycast.</summary>
         public int GroundMask { get; set; } = ~((1 << 2) | (1 << 12) | (1 << 15));
 

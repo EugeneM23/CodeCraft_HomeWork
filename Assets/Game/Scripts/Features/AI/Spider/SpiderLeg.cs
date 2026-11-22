@@ -34,6 +34,9 @@ namespace Game.AIKit.Adapters
 
         private readonly Transform _femur, _tibia, _claw, _knee, _ankle;
 
+        /// <summary>Where its bones were put last (hip, knee, the tibia's end): the hairs along them (SpiderBoss).</summary>
+        public Vector3 HipAt, KneeAt, AnkleAt;
+
         public SpiderLeg(Transform parent, Vector3 hipLocal, Vector3 restLocal, int group, Material material, Material claw)
         {
             HipLocal = hipLocal;
@@ -114,6 +117,9 @@ namespace Game.AIKit.Adapters
             _knee.position = knee;
             _knee.rotation = body.rotation;
             _ankle.position = tibiaEnd;
+            HipAt = hip;
+            KneeAt = knee;
+            AnkleAt = tibiaEnd;
             _ankle.rotation = body.rotation;
         }
 

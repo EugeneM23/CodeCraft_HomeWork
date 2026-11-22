@@ -91,6 +91,12 @@ namespace Game.Horde
         /// <summary>Crushed only at or below this share of its full health (0: always; the big one: 0.25).</summary>
         public float CrushBelowHealth;
 
+        /// <summary>
+        /// Stop-and-go (the cockroaches, the user: twitchy, repulsive): 0 runs evenly; 1 dashes and freezes in turn, each
+        /// one on its own beat.
+        /// </summary>
+        public float Jerk;
+
         /// <summary>The crawler's speed, m/s: the zombie run's root speed at the crawler's size (see <see cref="Crawler"/>).</summary>
         public const float CRAWLER_SPEED = 3.554f;
 

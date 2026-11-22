@@ -120,6 +120,7 @@ namespace Game.Horde
         private NativeArray<bool> _snapLive;
         private NativeArray<int> _version;
         private int _highWater;
+        private float _clock;   // seconds the simulation has run: the kinds' stop-and-go rhythm (HordeKind.Jerk)
         private int _areaDamageCount;
         private int _knockbackCount;
 
@@ -673,6 +674,7 @@ namespace Game.Horde
                     Settings = settings,
                     Tank = tank,
                     DeltaTime = dt,
+                    Clock = _clock += dt,
                     Marker = SteerMarker
                 }.ScheduleBatch(Capacity, BATCH, JobHandle.CombineDependencies(hash, slots));
 

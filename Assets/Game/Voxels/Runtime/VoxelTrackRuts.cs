@@ -183,7 +183,7 @@ namespace Game.Voxels
         private int _wheelsInMud;
         private int _wheelsOnDry;
         private Color32 _dust = new(95, 70, 45, 255);
-        private Color32 _grassColour = new(60, 100, 30, 255);
+        private Color32 _grassColour = new(112, 104, 72, 255); // the user: grey-yellow grass
 
         /// <summary>Share of the wheels in mud (0..1), eased; for the tank's speed.</summary>
         public float MudShare { get; private set; }

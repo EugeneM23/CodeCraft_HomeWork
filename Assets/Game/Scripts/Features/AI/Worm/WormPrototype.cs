@@ -33,12 +33,21 @@ namespace Game.AIKit.Adapters
 
         private readonly PlayerTank _player = new();
         private Transform _body;
+        private Light _glow;   // the light in the rift (the user: the crack lit from inside)
 
         /// <summary>A worm under the ground some way off the player, coming at it. Null — no player or no ground.</summary>
         public static WormPrototype Spawn()
         {
             WormPrototype worm = new GameObject("[Worm]").AddComponent<WormPrototype>();
             return worm;
+        }
+
+        private void OnDestroy()
+        {
+            if (_body != null)
+                SearchlightTargets.Remove(_body);
+            if (_glow != null)
+                SearchlightTargets.Remove(_glow.transform);
         }
 
         private IEnumerator Start()
@@ -104,6 +113,7 @@ namespace Game.AIKit.Adapters
                 if (Ground(wound, out Vector3 ground))
                     head = ground;
                 moved(head);
+                Glow(head);
 
                 while (travelled >= nextBite)
                 {
@@ -134,10 +144,10 @@ namespace Game.AIKit.Adapters
             }
         }
 
-        private const float JAG = 0.42f;            // m, how far each step of the rift jumps to a side
+        private const float JAG = 0.55f;            // m, how far each step of the rift jumps to a side
         private const float CRACK_SCALE = 1.2f;     // the rift's slabs (the user: 20 % bigger)
-        private const float SLIT_BITE = 0.49f;      // m, the rift's bites (the user: wider, then 30 % wider again)
-        private const float SLIT_STEP = 0.36f;      // m between them
+        private const float SLIT_BITE = 1f;         // m, the rift's bites (the user: wider, 30 % more, then 50 % more, then 35 % more)
+        private const float SLIT_STEP = 0.5f;       // m between them
         private const float BRANCH_CHANCE = 0.1f;
         private Vector3 _last;
         private bool _hasLast;
@@ -180,6 +190,42 @@ namespace Game.AIKit.Adapters
         }
 
         // The ground bursts and the body tears up out of it.
+        // A light in the rift at its head, glowing up out of the ground and flickering, as if something burns down there.
+        private void Glow(Vector3 head)
+        {
+            if (_glow == null)
+            {
+                _glow = new GameObject("RiftGlow").AddComponent<Light>();
+                _glow.transform.SetParent(transform, false);
+                _glow.type = LightType.Point;
+                _glow.color = new Color(1f, 0.42f, 0.12f);
+                _glow.range = 7f;
+                _glow.shadows = LightShadows.None;
+                // The searchlight follows the rift's head as it runs under the ground, as it does the worm's body (the user).
+                SearchlightTargets.Add(_glow.transform);
+            }
+            _glow.transform.position = head + Vector3.up * 0.6f;
+            _glow.intensity = 9f * Mathf.Lerp(0.6f, 1.2f, Mathf.PerlinNoise(Time.time * 7f, 0.3f));
+        }
+
+        private IEnumerator GlowOut(Vector3 at)
+        {
+            if (_glow == null)
+                yield break;
+            _glow.transform.position = at + Vector3.up * 1f;
+            _glow.range = 12f;
+            for (float t = 0f; t < 1f && _glow != null; t += Time.deltaTime)
+            {
+                _glow.intensity = Mathf.Lerp(40f, 0f, t);
+                yield return null;
+            }
+            if (_glow != null)
+            {
+                SearchlightTargets.Remove(_glow.transform);
+                Destroy(_glow.gameObject);
+            }
+        }
+
         private IEnumerator Burst(Vector3 at)
         {
             // Build-up: the ground shudders and splits round where it will come out.
@@ -194,6 +240,7 @@ namespace Game.AIKit.Adapters
 
             // The burst (the user: epic): a wide bite, a big spray of earth, the ground left heaved up round the hole.
             Bite(at, BURST_RADIUS * 1.3f, 12f, 140);
+            StartCoroutine(GlowOut(at)); // the rift's light flares with the burst and dies away
             Crumbs(at, 300, 8.4f, 18.2f, 2f);
             // A fountain of earth up out of the hole with it: bites from deep down throw their crumbs high.
             Bite(at + Vector3.down * 1.2f, BURST_RADIUS * 0.9f, 22f, 160);
@@ -205,6 +252,7 @@ namespace Game.AIKit.Adapters
             Destroy(_body.GetComponent<Collider>());
             _body.SetParent(transform, false);
             _body.localScale = BODY;
+            SearchlightTargets.Add(_body); // the searchlight picks it out from far off while it is up (the user)
             Renderer skin = _body.GetComponent<Renderer>();
             Shader lit = Shader.Find("Universal Render Pipeline/Lit");
             if (lit != null)

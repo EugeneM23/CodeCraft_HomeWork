@@ -49,6 +49,8 @@ namespace Game.AIKit.Adapters
         private const float JUMP_OUT = 2.5f;
         private const float JUMP_UP = 2f;
         private const float SPREAD = 0.5f;
+        private const float PAUSE_MIN = 1.2f;    // s from the hole opening to the first zombie out of it
+        private const float PAUSE_MAX = 2f;
 
         private sealed class Room
         {
@@ -56,6 +58,7 @@ namespace Game.AIKit.Adapters
             public Bounds Inside;
             public int Outer;
             public int Stock;
+            public bool Roaches;    // cockroaches live in this house, not zombies (the user)
         }
 
         private sealed class Hole
@@ -66,9 +69,123 @@ namespace Game.AIKit.Adapters
             public Vector3 Normal;
             public float Carry;
             public float Last;
+            public float BreakAt;   // the next bite out of the wall round the hole
+            public int Breaks;      // bites taken so far
+            public float ScreamAt;
+            public int Screams;
+        }
+
+        // ---- They break the wall as they come out (the user): bites round the hole, wider and higher, debris out ----
+        private const int BREAKS = 16;           // bites per hole at most (the user: they break out harder)
+        private const float BREAK_GAP_MIN = 0.2f;
+        private const float BREAK_GAP_MAX = 0.45f;
+        private const float BREAK_RADIUS_MIN = 0.7f;
+        private const float BREAK_RADIUS_MAX = 1.1f;
+        private const float BREAK_FORCE = 6.5f;
+        private const int BREAK_DEBRIS = 80;
+        private bool _breaking;                  // our own bites are not new holes
+
+        private void BreakWall(Hole hole, float now)
+        {
+            hole.BreakAt = now + Random.Range(BREAK_GAP_MIN, BREAK_GAP_MAX);
+            hole.Breaks++;
+            // Round the opening, wider as more come through; from inside the room, so the chips fly out.
+            float spread = 0.6f + hole.Breaks * 0.18f;
+            Vector3 wall = hole.Out - hole.Normal * OUTSIDE;
+            Vector3 at = wall + hole.Along * Random.Range(-spread, spread) + Vector3.up * Random.Range(0.2f, 2.3f)
+                - hole.Normal * 0.25f;
+            _breaking = true;
+            VoxelDamage.Blast(at, Random.Range(BREAK_RADIUS_MIN, BREAK_RADIUS_MAX), BREAK_FORCE, null, false, BREAK_DEBRIS);
+            _breaking = false;
+        }
+
+        // ---- They scream as they burst out (the user; the project's zombie attack cries, Resources/Sounds/ZombieScream):
+        // one as the first comes through, a few more while they pour out ----
+        private const string SCREAMS = "Sounds/ZombieScream";
+        private const int SCREAMS_PER_HOLE = 4;
+        private const float SCREAM_GAP_MIN = 0.7f;
+        private const float SCREAM_GAP_MAX = 1.8f;
+        private const float SCREAM_VOLUME = 1.3f;
+        private AudioClip[] _screams;
+        private AudioSource[] _voices;
+        private int _voice;
+
+        private void Scream(Hole hole, float now)
+        {
+            hole.ScreamAt = now + Random.Range(SCREAM_GAP_MIN, SCREAM_GAP_MAX);
+            hole.Screams++;
+            if (_screams == null)
+            {
+                _screams = Resources.LoadAll<AudioClip>(SCREAMS);
+                var go = new GameObject("[HouseZombieScreams]");
+                UnityEngine.Audio.AudioMixerGroup group = null;
+                foreach (UnityEngine.Audio.AudioMixerGroup g in Resources.FindObjectsOfTypeAll<UnityEngine.Audio.AudioMixerGroup>())
+                    if (g != null && g.name == "Effects")
+                        group = g;
+                _voices = new AudioSource[3];
+                for (int i = 0; i < _voices.Length; i++)
+                {
+                    var child = new GameObject("Voice");
+                    child.transform.SetParent(go.transform, false);
+                    AudioSource s = child.AddComponent<AudioSource>();
+                    s.playOnAwake = false;
+                    s.spatialBlend = 0.6f;
+                    s.rolloffMode = AudioRolloffMode.Linear;
+                    s.minDistance = 8f;
+                    s.maxDistance = 50f;
+                    s.dopplerLevel = 0f;
+                    s.outputAudioMixerGroup = group;
+                    _voices[i] = s;
+                }
+            }
+            if (_screams.Length == 0)
+                return;
+            AudioSource voice = _voices[_voice++ % _voices.Length];
+            if (voice == null)
+                return;
+            voice.transform.position = hole.Out + Vector3.up;
+            voice.pitch = Random.Range(0.85f, 1.15f);
+            voice.PlayOneShot(_screams[Random.Range(0, _screams.Length)], SCREAM_VOLUME);
         }
 
         private readonly HordeBehaviour _horde;
+        private HordeBehaviour _roaches;
+        private const float ROACH_HOUSES = 0.35f;  // share of the houses that hold cockroaches
+        private const int ROACH_STOCK = 2;         // a roach room holds twice as many
+
+        /// <summary>The houses full of cockroaches (SandboxHouseRoaches runs a few about inside them).</summary>
+        public readonly List<VoxelStructure> RoachHouses = new();
+
+        /// <summary>The house still has some left in it.</summary>
+        public bool HasStock(Transform house)
+        {
+            foreach (Room room in _rooms)
+                if (room.House == house && room.Stock > 0)
+                    return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Up to <paramref name="want"/> cockroaches out of the house's stock (SandboxHouseRoaches: hit, they pour out of
+        /// every window and crack). How many there were.
+        /// </summary>
+        public int TakeRoaches(Transform house, int want)
+        {
+            int taken = 0;
+            foreach (Room room in _rooms)
+            {
+                if (room.House != house || !room.Roaches || room.Stock <= 0)
+                    continue;
+                int n = Mathf.Min(room.Stock, want - taken);
+                room.Stock -= n;
+                taken += n;
+                if (taken >= want)
+                    break;
+            }
+            if (taken > 0)
+                Count();
+            return taken;
+        }
         private readonly List<Room> _rooms = new(64);
         private readonly List<Hole> _holes = new(32);
         private readonly List<VoxelStructure.Room> _scratch = new(8);
@@ -114,11 +231,20 @@ namespace Game.AIKit.Adapters
         private void Build()
         {
             _built = true;
+            _roaches ??= SandboxRoaches.Active?.Horde;
             foreach (VoxelStructure house in Object.FindObjectsByType<VoxelStructure>(FindObjectsSortMode.None))
             {
                 house.GetRooms(_scratch);
+                // Some houses are full of cockroaches instead (the user): more of them, they pour out as the zombies do.
+                bool roaches = _roaches != null && _scratch.Count > 0 && Random.value < ROACH_HOUSES;
+                if (roaches)
+                    RoachHouses.Add(house);
                 foreach (VoxelStructure.Room r in _scratch)
-                    _rooms.Add(new Room { House = house.transform, Inside = r.Inside, Outer = r.Outer, Stock = PerRoom });
+                    _rooms.Add(new Room
+                    {
+                        House = house.transform, Inside = r.Inside, Outer = r.Outer, Roaches = roaches,
+                        Stock = roaches ? PerRoom * ROACH_STOCK : PerRoom
+                    });
             }
 
             Count();
@@ -126,7 +252,7 @@ namespace Game.AIKit.Adapters
 
         private void OnCarved(Vector3 point, float radius, int voxels)
         {
-            if (!Enabled || radius * 2f < MIN_HOLE || voxels <= 0)
+            if (_breaking || !Enabled || radius * 2f < MIN_HOLE || voxels <= 0)
                 return;
             if (!_built)
                 Build();
@@ -154,7 +280,8 @@ namespace Game.AIKit.Adapters
                         Out = outWorld,
                         Along = room.House.TransformDirection(Vector3.Cross(Vector3.up, normal)).normalized,
                         Normal = room.House.TransformDirection(normal).normalized,
-                        Last = Time.time
+                        // A beat between the hit and the first one out (the user): the stream starts a moment later.
+                        Last = Time.time + Random.Range(PAUSE_MIN, PAUSE_MAX)
                     });
             }
         }
@@ -223,13 +350,20 @@ namespace Game.AIKit.Adapters
                 streams++;
                 // On the game's clock, not the frame's: the same stream at any frame rate.
                 float now = Time.time;
+                if (now < hole.Last)
+                    continue; // still the pause after the hit
+                if (hole.Breaks < BREAKS && now >= hole.BreakAt)
+                    BreakWall(hole, now);
+                if (!hole.Room.Roaches && hole.Screams < SCREAMS_PER_HOLE && now >= hole.ScreamAt)
+                    Scream(hole, now);
                 hole.Carry += RATE * Mathf.Max(0f, now - hole.Last);
                 hole.Last = now;
                 while (hole.Carry >= 1f && hole.Room.Stock > 0)
                 {
                     Vector3 at = hole.Out + hole.Along * Random.Range(-SPREAD, SPREAD);
                     Vector3 jump = hole.Normal * (JUMP_OUT * Random.Range(0.8f, 1.2f)) + Vector3.up * (JUMP_UP * Random.Range(0.8f, 1.2f));
-                    if (!_horde.SpawnDropping(at, jump))
+                    HordeBehaviour into = hole.Room.Roaches && _roaches != null ? _roaches : _horde;
+                    if (!into.SpawnDropping(at, jump))
                         break; // the horde is full or its queue is: next tick
                     hole.Carry -= 1f;
                     hole.Room.Stock--;

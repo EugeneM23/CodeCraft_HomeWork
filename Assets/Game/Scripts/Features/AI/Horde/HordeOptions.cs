@@ -67,6 +67,9 @@ namespace Game.AIKit.Adapters
 
         public int bloodDrops = 10;
 
+        [Tooltip("The colours of what spills from them (empty: red blood). The cockroaches: a pale yellowish goo (the user).")]
+        public Color[] bloodPalette;
+
         [Tooltip("Share of the crawlers that crawl on the ground instead of running (the art's crawl row; slower and low to hit), chosen at spawn.")]
         [Range(0f, 1f)]
         public float crawlShare = 0.3f;

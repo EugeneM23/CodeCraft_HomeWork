@@ -37,8 +37,11 @@ namespace Game.AIKit.Adapters
         private static readonly ProfilerMarker TickMarker = new("Horde.Riders");
 
         private readonly HordeRiderOptions _options;
-        private readonly Rider[] _riders = new Rider[MAX_RIDERS];
-        private readonly Point[] _points = new Point[MAX_RIDERS];
+        private readonly Rider[] _riders;
+        /// <summary>Places on the tank: the six of the zombies, or as many as the horde asks for (the cockroaches cover the whole hull).</summary>
+        private readonly int _capacity;
+        public const int MAX_CAPACITY = 64;
+        private readonly Point[] _points;
         private readonly int2[] _fallen = new int2[FALLEN_RING];
         private readonly float[] _fallenTime = new float[FALLEN_RING];
         private readonly HordeRenderer[] _renderers;
@@ -101,16 +104,19 @@ namespace Game.AIKit.Adapters
         public HordeRiders(HordeRiderOptions options, HordeArtConfig art, HordeOptions horde, float bodyScale)
         {
             _options = options ?? new HordeRiderOptions();
+            _capacity = math.clamp(_options.Settings.MaxRiders, MAX_RIDERS, MAX_CAPACITY);
+            _riders = new Rider[_capacity];
+            _points = new Point[_capacity];
             _renderers = new HordeRenderer[HordeKinds.COUNT];
             _drawn = new int[HordeKinds.COUNT];
             for (int k = 0; k < FALLEN_RING; k++)
                 _fallen[k] = new int2(-1, -1); // empty: no slot fell yet
-            _instances = new NativeArray<HordeInstance>(MAX_RIDERS * HordeKinds.COUNT, Allocator.Persistent);
+            _instances = new NativeArray<HordeInstance>(_capacity * HordeKinds.COUNT, Allocator.Persistent);
             if (art != null && art.mesh != null && art.material != null)
             {
                 for (int row = 0; row < HordeKinds.COUNT; row++)
                 {
-                    _renderers[row] = new HordeRenderer(art.mesh, art.material, MAX_RIDERS);
+                    _renderers[row] = new HordeRenderer(art.mesh, art.material, _capacity);
                     _renderers[row].SetLook(horde.Kind(row).RenderScale, art.TintOf(row), art.EmissionOf(row));
                 }
 
@@ -120,8 +126,10 @@ namespace Game.AIKit.Adapters
             }
 
             var look = new BloodLook();
+            if (horde?.bloodPalette != null && horde.bloodPalette.Length > 0)
+                look.palette = horde.bloodPalette; // the cockroaches: pale goo
             Color32[] blood = look.ToVoxels();
-            _goo = new Color32[] { blood[0], blood[blood.Length - 1], new Color(0.55f, 0.12f, 0.12f) };
+            _goo = new Color32[] { blood[0], blood[blood.Length - 1], horde?.bloodPalette != null && horde.bloodPalette.Length > 0 ? horde.bloodPalette[0] : new Color(0.55f, 0.12f, 0.12f) };
             _gooSize = look.dropSize * 3f;
             BodyScale = bodyScale;
         }
@@ -315,7 +323,7 @@ namespace Game.AIKit.Adapters
                 if (animator != null)
                     animator.Pose(Info(r, r.State), ref pose);
                 float3 frame = pose.Clip.Sample(pose.ClipTime);
-                _instances[row * MAX_RIDERS + _drawn[row]++] = new HordeInstance
+                _instances[row * _capacity + _drawn[row]++] = new HordeInstance
                 {
                     PositionHeading = new float4(pose.Feet, pose.Heading),
                     Animation = new float4(frame, row)
@@ -326,7 +334,7 @@ namespace Game.AIKit.Adapters
             {
                 if (_renderers[k] == null || _drawn[k] == 0)
                     continue;
-                _renderers[k].Upload(_instances, k * MAX_RIDERS, 0, _drawn[k]);
+                _renderers[k].Upload(_instances, k * _capacity, 0, _drawn[k]);
                 _renderers[k].Draw(_drawn[k], bounds);
             }
         }
@@ -373,7 +381,7 @@ namespace Game.AIKit.Adapters
 
         private void TryLeap(HordeSimulation simulation, in HordeRidingSettings s, float tankSpeed, float yawRate)
         {
-            int max = math.min(s.MaxRiders, MAX_RIDERS);
+            int max = math.min(s.MaxRiders, _capacity);
             if (_count >= max)
                 return;
             float chance = HordeRiding.LeapChance(s, tankSpeed, yawRate) * SCAN_INTERVAL;
@@ -650,6 +658,36 @@ namespace Game.AIKit.Adapters
             else
             {
                 top.Local = new Vector3(c.x, c.y + h.y, c.z - 0.2f * h.z);
+            }
+
+            // More places than the six (the cockroaches, the user: they cover the whole tank): a grid over the deck, the
+            // turret's roof included, each facing out from the middle a little askew, in a scattered order.
+            int extra = _capacity - MAX_RIDERS;
+            if (extra <= 0)
+                return;
+            int columns = Mathf.Max(3, Mathf.CeilToInt(Mathf.Sqrt(extra * h.x / Mathf.Max(h.z, 0.1f))));
+            int rows = Mathf.Max(3, Mathf.CeilToInt(extra / (float)columns));
+            int n = MAX_RIDERS;
+            var order = new System.Collections.Generic.List<Vector2>(columns * rows);
+            for (int r = 0; r < rows; r++)
+                for (int col = 0; col < columns; col++)
+                    order.Add(new Vector2(
+                        Mathf.Lerp(-0.85f, 0.85f, columns > 1 ? col / (float)(columns - 1) : 0.5f),
+                        Mathf.Lerp(-0.92f, 0.92f, rows > 1 ? r / (float)(rows - 1) : 0.5f)));
+            var shuffle = new Unity.Mathematics.Random(0x5EEDu);
+            for (int i = order.Count - 1; i > 0; i--)
+            {
+                int j = shuffle.NextInt(i + 1);
+                (order[i], order[j]) = (order[j], order[i]);
+            }
+            foreach (Vector2 g in order)
+            {
+                if (n >= _capacity)
+                    break;
+                var local = new Vector3(c.x + g.x * h.x, 0f, c.z + g.y * h.z);
+                float yaw = math.atan2(-g.x, -g.y) + shuffle.NextFloat(-0.6f, 0.6f); // facing in, as the six do
+                Set((HordeAttachPoint)n, local, yaw);
+                n++;
             }
         }
 
