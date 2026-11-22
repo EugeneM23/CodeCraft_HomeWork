@@ -75,6 +75,7 @@ namespace Game.Voxels
         private NativeArray<float> _floor, _water, _foamAmount, _scum, _foamNext, _scumNext, _tops;
         private NativeArray<float4> _flux;  // outflow to L, R, D, U (m/s of height)
         private NativeArray<float> _cap;    // most water a cell may hold: the room under a hull standing in it (bodies, each frame)
+        private NativeArray<float> _over;   // water drawn over a hull standing in it (its deck under water, the bow wave on it)
         private NativeArray<float2> _stir;  // what bodies moving in it push the floating scum with (m/s)
         private NativeArray<float4> _texels;
         private NativeArray<SurfaceVertex> _vertices;
@@ -97,6 +98,8 @@ namespace Game.Voxels
         private readonly Dictionary<Rigidbody, BodyState> _bodies = new();
         private readonly List<Rigidbody> _gone = new();
         private readonly List<int> _capped = new();
+        private readonly List<int> _stern = new();
+        private readonly List<int> _overCells = new();
         private static readonly Collider[] s_overlap = new Collider[512];
         private static readonly List<VoxelWater> s_all = new();
 
@@ -105,7 +108,7 @@ namespace Game.Voxels
             public Bounds Local;
             public bool Seen;
             public float Submerged;
-            public float SprayDebt;
+            public float WaterLevel = float.MinValue; // the level round it, smoothed (the dent under the hull aside)
             public float WakeDebt;
             public VoxelWaterCoat Coat; // rinsed in the water, coated with muck out of it (voxel skins only)
         }
@@ -170,8 +173,12 @@ namespace Game.Voxels
             _tops = new NativeArray<float>(n, Allocator.Persistent);
             _flux = new NativeArray<float4>(n, Allocator.Persistent);
             _cap = new NativeArray<float>(n, Allocator.Persistent);
+            _over = new NativeArray<float>(n, Allocator.Persistent);
             for (int i = 0; i < n; i++)
+            {
                 _cap[i] = float.MaxValue;
+                _over[i] = float.MinValue;
+            }
             _stir = new NativeArray<float2>(n, Allocator.Persistent);
             _texels = new NativeArray<float4>(n, Allocator.Persistent);
             _vertices = new NativeArray<SurfaceVertex>(n * QUADS_PER_CELL * 4, Allocator.Persistent);
@@ -470,7 +477,7 @@ namespace Game.Voxels
 
             new SurfaceJob
             {
-                Water = _water, Foam = _foamAmount, Scum = _scum, Floor = _floor,
+                Water = _water, Foam = _foamAmount, Scum = _scum, Floor = _floor, Over = _over,
                 Tops = _tops, Texels = _texels, Vertices = _vertices, Indices = _indices, Count = _quadCount,
                 Origin = _origin, Cell = _cell, Nx = _nx, Nz = _nz, HeightStep = _heightStep
             }.Run();
@@ -513,6 +520,9 @@ namespace Game.Voxels
             foreach (int i in _capped)
                 _cap[i] = float.MaxValue;
             _capped.Clear();
+            foreach (int i in _overCells)
+                _over[i] = float.MinValue;
+            _overCells.Clear();
             foreach (BodyState s in _bodies.Values)
                 s.Seen = false;
 
@@ -568,13 +578,23 @@ namespace Game.Voxels
                 return;
             }
 
-            CellOf(min, out int x0, out int z0);
-            CellOf(max, out int x1, out int z1);
+            // The footprint's cells and a band round it (the bow wave ahead, the trough astern).
+            const float PAD = 1.4f;
+            CellOf(min - new Vector3(PAD, 0f, PAD), out int x0, out int z0);
+            CellOf(max + new Vector3(PAD, 0f, PAD), out int x1, out int z1);
             x0 = Mathf.Max(1, x0); z0 = Mathf.Max(1, z0);
             x1 = Mathf.Min(_nx - 2, x1); z1 = Mathf.Min(_nz - 2, z1);
 
             Vector3 velocity = body.linearVelocity;
             float speed = new Vector2(velocity.x, velocity.z).magnitude;
+            // Which way along the hull it goes: +1 forward, -1 reversing.
+            float way = Vector3.Dot(velocity, t.forward) >= 0f ? 1f : -1f;
+            float level = state.WaterLevel > float.MinValue ? state.WaterLevel : Level;
+            // The bow wave (the user: a big wave that climbs onto the tank, no spray): as high as the speed and the depth.
+            float bow = Mathf.Clamp(speed * 0.07f, 0f, 0.45f) * Mathf.Clamp01(state.Submerged * 1.5f);
+            float heaped = 0f;
+            _stern.Clear();
+
             int wetCells = 0;
             float deepest = 0f;
             float highest = float.MinValue;
@@ -582,23 +602,41 @@ namespace Game.Voxels
             for (int x = x0; x <= x1; x++)
             {
                 int i = x + _nx * z;
-                if (_water[i] <= WET)
-                    continue;
                 float3 c = CellCentre(x, z);
                 float top = _floor[i] + _water[i];
-                if (top < Level + 0.6f) // round the hull too: the level it stands in, not the dent under it (and no odd spike)
+                if (_water[i] > WET && top < Level + 0.6f) // the level it stands in (no odd spike)
                     highest = Mathf.Max(highest, top);
-                Vector3 p = toLocal.MultiplyPoint3x4(new Vector3(c.x, top, c.z));
-                if (p.x < local.min.x || p.x > local.max.x || p.z < local.min.z || p.z > local.max.z)
+                Vector3 p = toLocal.MultiplyPoint3x4(new Vector3(c.x, level, c.z));
+                float along = way * (p.z - local.center.z); // forward of the hull's middle, the way it goes
+                float aside = Mathf.Abs(p.x - local.center.x) - local.extents.x;
+                bool inside = aside <= 0f && Mathf.Abs(p.z - local.center.z) <= local.extents.z;
+
+                if (!inside)
+                {
+                    if (bow <= 0f || aside > 0.35f || _water[i] <= WET)
+                        continue;
+                    float ahead = along - local.extents.z;
+                    if (ahead > 0f && ahead < 1.1f && top < level + bow + 0.1f)
+                    {
+                        // Water piles up in front of the bow and runs off in a V.
+                        float add = bow * 3f * dt * (1f - ahead / 1.1f);
+                        _water[i] += add;
+                        heaped += add;
+                        _foamAmount[i] = math.min(1f, _foamAmount[i] + dt * 1.5f);
+                    }
+                    else if (ahead < -2f * local.extents.z && ahead > -2f * local.extents.z - 1.4f)
+                        _stern.Add(i); // the trough it leaves astern pays for the bow wave
                     continue;
+                }
+
                 // The hull's bottom over this cell (the hull may be tilted).
                 float bottom = toWorld.MultiplyPoint3x4(new Vector3(p.x, local.min.y, p.z)).y;
                 // Under the hull when it is lower than the water round it (a cell it emptied stays under it).
-                if (bottom >= math.max(top, Level))
+                if (bottom >= math.max(top, level))
                     continue;
                 wetCells++;
-                deepest = Mathf.Max(deepest, math.max(top, Level) - bottom);
-                // The water where the hull is goes out to the sides and swells there: the bow wave and the wake.
+                deepest = Mathf.Max(deepest, math.max(top, level) - bottom);
+                // The water where the hull is goes out to the sides.
                 float room = math.max(0f, bottom - _floor[i]);
                 if (_water[i] > room)
                 {
@@ -609,9 +647,23 @@ namespace Game.Voxels
                 }
                 _cap[i] = room;
                 _capped.Add(i);
-                if (speed > 0.5f)
-                    _foamAmount[i] = math.min(1.2f, _foamAmount[i] + speed * 0.02f);
+                // Over the hull the water is drawn at the level round it: a deck under water is under water. Its front
+                // takes the bow wave, washing up over the glacis.
+                float front = Mathf.Clamp01((along / Mathf.Max(0.1f, local.extents.z) - 0.2f) / 0.8f);
+                _over[i] = level + bow * front * front;
+                _overCells.Add(i);
             }
+
+            // What heaped at the bow came out of the trough astern (the water stays as much as it was).
+            if (heaped > 0f && _stern.Count > 0)
+            {
+                float each = heaped / _stern.Count;
+                foreach (int i in _stern)
+                    _water[i] = math.max(0f, _water[i] - each);
+            }
+
+            if (highest > float.MinValue)
+                state.WaterLevel = state.WaterLevel > float.MinValue ? Mathf.Lerp(state.WaterLevel, highest, 1f - Mathf.Exp(-2f * dt)) : highest;
 
             float wasIn = state.Submerged;
             state.Submerged = wetCells > 0 ? Mathf.Clamp01(deepest / 0.5f) : 0f;
@@ -630,12 +682,14 @@ namespace Game.Voxels
             }
 
             // Into the water fast (dropped, thrown in): a splash the size of its fall.
-            if (wasIn <= 0.01f && velocity.y < -1.5f)
+            // Into the water from above (dropped, thrown in; not driving down the bank: the user saw drops flung metres up
+            // when the tank went in): a splash the size of its fall.
+            if (wasIn <= 0.01f && velocity.y < -3f && -velocity.y > speed)
             {
                 Vector3 at = toWorld.MultiplyPoint3x4(local.center);
                 at.y = SurfaceY(at);
                 float size = Mathf.Clamp01(local.size.x * local.size.z / 8f);
-                Splash(at, Mathf.Clamp(-velocity.y * 0.08f * (0.3f + size), 0.05f, 1.2f), velocity);
+                Splash(at, Mathf.Clamp(-velocity.y * 0.05f * (0.3f + size), 0.05f, 0.6f), velocity);
             }
 
             if (body.isKinematic)
@@ -648,53 +702,37 @@ namespace Game.Voxels
 
             if (speed < 0.6f)
                 return;
-            Spray(body, state, local, toWorld, velocity, speed, dt);
+            Churn(body, state, local, toWorld, velocity, speed, dt);
         }
 
-        /// <summary>Bow spray off the front and churned water thrown back off the sides (the tracks).</summary>
-        private void Spray(Rigidbody body, BodyState state, Bounds local, Matrix4x4 toWorld, Vector3 velocity, float speed, float dt)
+        /// <summary>
+        /// The tracks churn the water along both sides: foam, the scum swirled, now and then a drop or two (the user: no
+        /// heap of voxels thrown off the nose; the bow makes a wave instead).
+        /// </summary>
+        private void Churn(Rigidbody body, BodyState state, Bounds local, Matrix4x4 toWorld, Vector3 velocity, float speed, float dt)
         {
             Transform t = body.transform;
-            Vector3 forward = t.forward;
-            float ahead = Vector3.Dot(velocity, forward);
-            float front = ahead >= 0f ? local.max.z : local.min.z;
-            Vector3 heading = ahead >= 0f ? forward : -forward;
+            Vector3 heading = Vector3.Dot(velocity, t.forward) >= 0f ? t.forward : -t.forward;
             Vector3 side = t.right;
-            float deep = state.Submerged;
-
-            // Bow: a sheet of drops thrown ahead and up off the front, out to both corners.
-            state.SprayDebt += speed * speed * 7f * deep * dt;
-            while (state.SprayDebt >= 1f)
-            {
-                state.SprayDebt -= 1f;
-                float across = Random.Range(-1f, 1f);
-                Vector3 at = toWorld.MultiplyPoint3x4(new Vector3(local.center.x + across * local.extents.x, local.min.y, front));
-                at.y = SurfaceY(at) + 0.03f;
-                Vector3 v = heading * (speed * Random.Range(0.5f, 1.05f)) + side * (across * Random.Range(1f, 2.6f)) +
-                            Vector3.up * Random.Range(1.2f, 2.2f + speed * 0.35f);
-                AddDrop(at, v, Random.Range(0.06f, 0.11f), 2.5f);
-            }
-
-            // Wake: the tracks churn the water and throw it up and back along both sides.
-            state.WakeDebt += speed * 18f * deep * dt;
+            state.WakeDebt += speed * 10f * state.Submerged * dt;
             while (state.WakeDebt >= 1f)
             {
                 state.WakeDebt -= 1f;
                 float s = Random.value < 0.5f ? -1f : 1f;
                 float along = Random.Range(local.min.z, local.max.z);
-                Vector3 at = toWorld.MultiplyPoint3x4(new Vector3(local.center.x + s * local.extents.x, local.min.y, along));
+                Vector3 at = toWorld.MultiplyPoint3x4(new Vector3(local.center.x + s * (local.extents.x + 0.1f), local.min.y, along));
                 at.y = SurfaceY(at) + 0.03f;
-                Vector3 v = -heading * (speed * Random.Range(0.1f, 0.45f)) + side * (s * Random.Range(0.4f, 1.6f)) +
-                            Vector3.up * Random.Range(0.8f, 2.4f);
-                AddDrop(at, v, Random.Range(0.05f, 0.09f), 2f);
+                if (Random.value < 0.12f)
+                    AddDrop(at, -heading * (speed * Random.Range(0.1f, 0.3f)) + side * (s * Random.Range(0.3f, 0.9f)) +
+                                Vector3.up * Random.Range(0.6f, 1.4f), Random.Range(0.04f, 0.07f), 1.5f);
                 if (CellOf(at, out int x, out int z) && x > 0 && z > 0 && x < _nx - 1 && z < _nz - 1)
                 {
                     _foamAmount[x + _nx * z] = math.min(1.2f, _foamAmount[x + _nx * z] + 0.3f);
-                    // The tracks throw the scum about: a swirl off each side.
                     Stir(at, 0.5f, new Vector2(side.x, side.z) * (s * Random.Range(0.5f, 1.5f)) - new Vector2(heading.x, heading.z) * 0.5f);
                 }
             }
         }
+
 
         /// <summary>A body's solid colliders as one box in its own space.</summary>
         private static Bounds LocalBounds(Rigidbody body)
@@ -835,7 +873,7 @@ namespace Game.Voxels
                 return;
             _built = false;
             _floor.Dispose(); _water.Dispose(); _foamAmount.Dispose(); _scum.Dispose(); _foamNext.Dispose(); _scumNext.Dispose();
-            _tops.Dispose(); _flux.Dispose(); _cap.Dispose(); _stir.Dispose(); _texels.Dispose(); _vertices.Dispose(); _indices.Dispose();
+            _tops.Dispose(); _flux.Dispose(); _cap.Dispose(); _over.Dispose(); _stir.Dispose(); _texels.Dispose(); _vertices.Dispose(); _indices.Dispose();
             _quadCount.Dispose(); _drops.Dispose(); _dropMatrices.Dispose(); _dropCount.Dispose();
         }
 
@@ -1096,7 +1134,7 @@ namespace Game.Voxels
         [BurstCompile]
         private struct SurfaceJob : IJob
         {
-            [ReadOnly] public NativeArray<float> Water, Foam, Scum, Floor;
+            [ReadOnly] public NativeArray<float> Water, Foam, Scum, Floor, Over;
             public NativeArray<float> Tops;
             [WriteOnly] public NativeArray<float4> Texels;
             [WriteOnly] public NativeArray<SurfaceVertex> Vertices;
@@ -1111,15 +1149,16 @@ namespace Game.Voxels
             {
                 for (int i = 0; i < Water.Length; i++)
                 {
-                    if (Water[i] <= WET)
+                    if (!Wet(i))
                     {
                         Texels[i] = float4.zero;
                         continue;
                     }
                     float ground = Floor[i] - Origin.y;
-                    float top = math.max(math.round((ground + Water[i]) / HeightStep) * HeightStep, ground + 0.01f);
+                    float depth = math.max(Water[i], Over[i] - Floor[i]); // over a hull: the water drawn over its deck
+                    float top = math.max(math.round((ground + depth) / HeightStep) * HeightStep, ground + 0.01f);
                     Tops[i] = top;
-                    Texels[i] = new float4(top, math.saturate(Foam[i]), Water[i], 1f + math.saturate(Scum[i]));
+                    Texels[i] = new float4(top, math.saturate(Foam[i]), depth, 1f + math.saturate(Scum[i]));
                 }
 
                 int q = 0;
@@ -1128,7 +1167,7 @@ namespace Game.Voxels
                 for (int x = 0; x < Nx; x++)
                 {
                     int i = x + Nx * z;
-                    if (Water[i] <= WET)
+                    if (!Wet(i))
                         continue;
                     float3 c = Origin + new float3(x * Cell, 0f, z * Cell);
                     float2 cell = c.xz;
@@ -1150,6 +1189,8 @@ namespace Game.Voxels
                 Count.Value = q;
             }
 
+            private bool Wet(int i) => Water[i] > WET || Over[i] > Floor[i] + WET;
+
             private bool Side(int i, int nx, int nz, out float bottom)
             {
                 float top = Tops[i];
@@ -1159,7 +1200,7 @@ namespace Game.Voxels
                 else
                 {
                     int j = nx + Nx * nz;
-                    below = Water[j] > WET ? Tops[j] : math.max(Floor[j], Floor[i]) - Origin.y;
+                    below = Wet(j) ? Tops[j] : math.max(Floor[j], Floor[i]) - Origin.y;
                 }
                 bottom = Origin.y + below;
                 return below < top - 1e-4f;
