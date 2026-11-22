@@ -124,7 +124,7 @@ namespace Game.Tests
             Assert.That(sun, Is.Not.Null, "a sun");
             Assert.That(sun.shadows, Is.EqualTo(LightShadows.Soft), "soft sun shadows by day");
             Assert.That(RenderSettings.ambientMode, Is.EqualTo(AmbientMode.Trilight), "sky ambient by day");
-            Assert.That(ShadowDistance(), Is.LessThanOrEqualTo(SandboxSceneRig.Const<float>(typeof(SandboxDaylight), "SHADOW_DISTANCE") + 1e-3f), "shorter shadows by day");
+            Assert.That(ShadowDistance(), Is.LessThanOrEqualTo(SandboxSceneRig.Const<float>(typeof(SandboxDaylight), "SHADOW_DISTANCE") + 1e-3f), "the day's shadow distance");
             Assert.That(Pipeline<int>("shadowCascadeCount"), Is.EqualTo(SandboxSceneRig.Const<int>(typeof(SandboxDaylight), "SHADOW_CASCADES")), "one shadow cascade by day");
             Assert.That(Occlusion("Intensity"), Is.EqualTo(SandboxSceneRig.Const<float>(typeof(SandboxDaylight), "AO_INTENSITY")), "softer SSAO by day");
             Assert.That(Occlusion("DirectLightingStrength"), Is.EqualTo(SandboxSceneRig.Const<float>(typeof(SandboxDaylight), "AO_DIRECT")), "SSAO off the sunlight by day");

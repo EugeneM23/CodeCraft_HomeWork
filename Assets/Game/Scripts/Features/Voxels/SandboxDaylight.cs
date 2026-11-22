@@ -27,8 +27,8 @@ namespace Game
         // The sun's shadows by day (the user: fewer shadow casters, Performance.md's 500). Measured idle: casters are
         // counted per cascade, so one cascade is what cuts them (40 m, 2 cascades: 391; 26 m, 2: 614 - more, the near
         // cascade shrinks; 30 m, 1: 354). Set on the shared URP asset in memory, put back on leaving.
-        private const float SHADOW_DISTANCE = 30f;
-        private const int SHADOW_CASCADES = 1;
+        private const float SHADOW_DISTANCE = 60f;   // the user: at 30 m the day's shadows ended too near
+        private const int SHADOW_CASCADES = 2;       // two: sharp near the tank over the longer distance
 
         /// <summary>Day on. Off at the start; L, the debug panel or <see cref="SetDay"/> switch it.</summary>
         public static bool Day { get; private set; }
@@ -160,7 +160,7 @@ namespace Game
             {
                 _shadowDistance = _pipeline.shadowDistance;
                 _shadowCascades = _pipeline.shadowCascadeCount;
-                _pipeline.shadowDistance = Mathf.Min(_shadowDistance, SHADOW_DISTANCE);
+                _pipeline.shadowDistance = SHADOW_DISTANCE;
                 _pipeline.shadowCascadeCount = SHADOW_CASCADES;
             }
 
