@@ -13,7 +13,7 @@ Shader "Game/VoxelWater"
         _Scum ("Scum (green bog skin)", Color) = (0.2, 0.24, 0.08, 1)
         _Smoothness ("Smoothness", Range(0, 1)) = 0.9
         _DeepAt ("Fully deep at (m)", Float) = 0.9
-        _SlopeBoost ("Slope boost of the glints", Float) = 1.5
+        _SlopeBoost ("Slope boost of the glints", Float) = 2.5
         _GlintSharpness ("Glint sharpness", Float) = 400
         _GlintStrength ("Glint strength", Float) = 3
         _DropMode ("Drops (1) or columns (0)", Float) = 0
@@ -171,7 +171,7 @@ Shader "Game/VoxelWater"
                     // A column's top takes the slope of the water round it: the glints run with the waves.
                     if (normalWS.y > 0.5)
                     {
-                        float2 t = _WaterTexel.xy;
+                        float2 t = _WaterTexel.xy * 2.0; // two cells each way: the glints roll with the waves, not per cell
                         float h = c.x;
                         float4 l = Cell(uv - float2(t.x, 0));
                         float4 r = Cell(uv + float2(t.x, 0));
@@ -181,7 +181,7 @@ Shader "Game/VoxelWater"
                         float hr = r.w > 0.5 ? r.x : h;
                         float hd = d.w > 0.5 ? d.x : h;
                         float hu = u.w > 0.5 ? u.x : h;
-                        normalWS = normalize(float3((hl - hr) * _SlopeBoost, 2.0 * _WaterTexel.z, (hd - hu) * _SlopeBoost));
+                        normalWS = normalize(float3((hl - hr) * _SlopeBoost, 4.0 * _WaterTexel.z, (hd - hu) * _SlopeBoost));
                     }
                     else
                     {

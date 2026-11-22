@@ -40,7 +40,9 @@ namespace Game.Voxels
         [Tooltip("At the start the ground lower than the level (the transform's y) by at least this (m) is filled.")]
         [SerializeField] private float _minDepth = 0.03f;
         [Tooltip("Share of the flow kept each step (1/120 s): lower is thicker, a bog settles sooner.")]
-        [SerializeField] private float _viscosity = 0.993f;
+        [SerializeField] private float _viscosity = 0.996f;
+        [Tooltip("How much of the difference two neighbouring cells even out each step: kills short ripples, long waves run on.")]
+        [SerializeField] private float _smoothing = 0.015f;
         [Tooltip("How hard the water holds back a body fully in it (1/s of its horizontal speed).")]
         [SerializeField] private float _drag = 0.55f;
         [Tooltip("Share of the rectangle under scum (green bog skin) at the start.")]
@@ -295,7 +297,7 @@ namespace Game.Voxels
             if (!_built || power <= 0f)
                 return;
             float root = Mathf.Sqrt(power);
-            Push(at, 0.2f + 0.5f * root, -0.3f * root, 0.9f);
+            Push(at, 0.35f + 0.8f * root, -0.35f * root, 0.9f);
 
             Vector3 lean = new Vector3(way.x, 0f, way.z);
             lean = lean.sqrMagnitude > 1e-4f ? lean.normalized : Vector3.zero;
@@ -436,7 +438,7 @@ namespace Game.Voxels
                     new FlowJob
                     {
                         Floor = _floor, Water = _water, Flux = _flux, Nx = _nx, Nz = _nz,
-                        Cell = _cell, Gravity = -Physics.gravity.y, Viscosity = _viscosity, Dt = STEP
+                        Cell = _cell, Gravity = -Physics.gravity.y, Viscosity = _viscosity, Smooth = _smoothing, Dt = STEP
                     }.Run();
                 }
                 if (steps == 8)
@@ -481,7 +483,7 @@ namespace Game.Voxels
             {
                 _drizzleDebt -= 1f;
                 int x = Random.Range(1, _nx - 1), z = Random.Range(1, _nz - 1);
-                Dent(x + _nx * z, 0.003f);
+                Dent(x + _nx * z, 0.001f);
             }
         }
 
@@ -844,7 +846,7 @@ namespace Game.Voxels
             public NativeArray<float> Water;
             public NativeArray<float4> Flux;
             public int Nx, Nz;
-            public float Cell, Gravity, Viscosity, Dt;
+            public float Cell, Gravity, Viscosity, Smooth, Dt;
 
             public void Execute()
             {
@@ -880,6 +882,32 @@ namespace Game.Voxels
                                    (z > 0 ? Flux[i - Nx].w : 0f) + (z < Nz - 1 ? Flux[i + Nx].z : 0f);
                     Water[i] = math.max(0f, Water[i] + (inflow - (f.x + f.y + f.z + f.w)) * Dt);
                 }
+
+                // Short ripples die out, long waves run on (the user: a third of the small ripple, rich waves): each pair
+                // of wet neighbours evens out a little of its difference, which kills a wave the faster the shorter it is.
+                if (Smooth <= 0f)
+                    return;
+                for (int z = 0; z < Nz; z++)
+                for (int x = 0; x < Nx; x++)
+                {
+                    int i = x + Nx * z;
+                    if (Water[i] <= WET)
+                        continue;
+                    if (x < Nx - 1)
+                        Even(i, i + 1);
+                    if (z < Nz - 1)
+                        Even(i, i + Nx);
+                }
+            }
+
+            private void Even(int i, int j)
+            {
+                if (Water[j] <= WET)
+                    return;
+                float t = Smooth * ((Floor[i] + Water[i]) - (Floor[j] + Water[j]));
+                t = t > 0f ? math.min(t, Water[i] * 0.25f) : math.max(t, -Water[j] * 0.25f);
+                Water[i] -= t;
+                Water[j] += t;
             }
 
             // The push through one pipe grows with the drop in surface; waves run as fast as the water is deep.
@@ -997,7 +1025,7 @@ namespace Game.Voxels
                                 if (Water[i] > WET)
                                 {
                                     // Back in: a ring the size of the drop.
-                                    float dent = math.min(Water[i], d.Size * d.Size * 3f * math.min(1f, -d.Velocity.y * 0.25f));
+                                    float dent = math.min(Water[i], d.Size * d.Size * 1f * math.min(1f, -d.Velocity.y * 0.25f));
                                     Water[i] -= dent;
                                     Water[i - 1] += dent * 0.25f; Water[i + 1] += dent * 0.25f;
                                     Water[i - Nx] += dent * 0.25f; Water[i + Nx] += dent * 0.25f;
