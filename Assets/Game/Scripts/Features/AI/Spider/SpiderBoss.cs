@@ -28,12 +28,10 @@ namespace Game.AIKit.Adapters
         private const float PROBE_FORWARD = 1.5f;   // m, how far ahead the down-ahead and wrap rays start
         private const float GRAVITY = 18f;
 
-        // ---- The gait: a clock (phase 0..1) runs as fast as the fastest rest spot moves, STRIDE m a cycle; each foot
-        // lifts at its own phase, flies SWING of the cycle and lands where its rest spot will be half a stance later, so
-        // a planted foot sweeps evenly either side of its rest spot and never far ----
-        private const float STRIDE = 1.9f;          // m a rest spot travels per cycle
-        private const float SWING = 0.35f;          // share of the cycle a foot is in the air (at most three up)
-        private const float STEP_MIN = 0.2f;        // s, the quickest step (quicker ones snapped: the twitching)
+        // ---- The gait: each leg on its own (LateUpdate): a planted foot holds on until strained, then lifts and lands
+        // well ahead where its rest spot is going, a little off it each time ----
+        private const float STRIDE = 1.9f;          // m, how far ahead a landing spot is foreseen, a share of it
+        private const float STEP_MIN = 0.22f;       // s, the quickest step (quicker ones snapped: the twitching)
         private const float STEP_MAX = 0.5f;        // s, the slowest
         private const float STEP_HEIGHT = 0.7f;     // m, the arc of a full stride (shorter steps lower)
         private const float SIDE_ARC = 0.4f;        // m the swing bows out to the side (the user: an arc, not only up)
@@ -41,11 +39,10 @@ namespace Game.AIKit.Adapters
         private const float JITTER_ACROSS = 0.12f;  // m across the leg, towards a neighbour: kept small
         private const float SECTOR = 6f;            // deg a landing spot may lie off its rest bearing from the hip
         private const float RETARGET_SPEED = 3f;    // m/s a flying foot's aim may move (the body turned meanwhile)
-        private const float ASTRAY = 18f;           // deg off its rest bearing a planted foot is stepped out of turn
+        private const float ASTRAY = 20f;           // deg off its rest bearing (behind it) a planted foot holds at most
         private const float HIT_SECTOR = 12f;       // deg more a found spot may lie off the rest bearing than SECTOR
         private const float MIN_SPAN = 0.5f;       // share of a leg's reach a foot stands off its hip at least
         private const float REST_SETTLE = 0.3f;     // m, standing still it tidies feet further off than this
-        private const float SETTLE_RATE = 0.9f;     // cycles/s tidying the feet standing
 
         private const float ARRIVE = 3f;            // m, a wander point is reached
         private const float CHASE_STOP = 7f;        // m off the player it stops and stares
@@ -120,6 +117,7 @@ namespace Game.AIKit.Adapters
             s_alive.Add(this);
             _forward = transform.forward;
             _up = Vector3.up;
+            _groundY = transform.position.y - BODY_HEIGHT;
             Build();
             PickGoal();
             PlantAll();
@@ -210,7 +208,16 @@ namespace Game.AIKit.Adapters
         // A leg from the cephalothorax's flank at z.
         private static SpiderLeg Leg(Transform parent, int side, float z, Vector3 rest, float phase, Material skin, Material claws,
             float femur, float tibia) =>
-            new(parent, new Vector3(side * (THORAX_R.x - 0.05f), THORAX_AT.y, z), rest, phase, skin, claws, femur, tibia, 0.5f);
+            new(parent, new Vector3(side * (THORAX_R.x - 0.05f), THORAX_AT.y, z), new Vector3(rest.x * REST_OUT, rest.y, rest.z * REST_OUT),
+                phase, skin, claws, femur, tibia, 0.5f);
+
+        private const float FEET_LEAN = 1.2f;    // how much the plane of the planted feet tilts the body, against the rays' 1
+        private const float FEET_HEIGHT = 0.35f; // share of its height the body takes from its feet (the rest from the surface under it)
+
+        // The legs round the body in order (L1 L2 L3 L4 R4 R3 R2 R1).
+        private static readonly int[] RING = { 0, 2, 4, 6, 7, 5, 3, 1 };
+
+        private const float REST_OUT = 1.12f;   // the rest spots a little further out (the user: put the feet further)
 
         // The abdomen: a voxel ellipsoid, glossy black, the red spots on its back.
         private static void Abdomen(Transform parent)
@@ -451,18 +458,51 @@ namespace Game.AIKit.Adapters
                 }
             }
 
-            // The planted feet: the body leans by their mean normal too.
+            // The planted feet (the user: the body should follow its footholds, not only the surface under it): the
+            // plane through them tilts it - a foot set up a wall pitches the body towards the wall, so the others reach
+            // it easily - and their middle sets its height, with the surface under it.
             int planted = 0;
-            Vector3 feet = Vector3.zero;
+            Vector3 centre = Vector3.zero, feetNormals = Vector3.zero;
             for (int i = 0; i < _legs.Length; i++)
-            {
-                if (!_legs[i].Planted)
-                    continue;
-                feet += _legs[i].Normal;
-                planted++;
-            }
+                if (_legs[i].Planted)
+                {
+                    centre += _legs[i].Foot;
+                    feetNormals += _legs[i].Normal;
+                    planted++;
+                }
+            // The surfaces they stand on lean it too (a foot up a wall turns it up the wall).
             if (planted > 0)
-                normals += feet / planted * 1.2f;
+                normals += feetNormals / planted * 1.2f;
+            Vector3 feetUp = Vector3.zero;
+            if (planted >= 3)
+            {
+                centre /= planted;
+                // Newell's normal of the feet taken round the body in order.
+                Vector3 first = default, last = default;
+                bool any = false;
+                foreach (int i in RING)
+                {
+                    if (!_legs[i].Planted)
+                        continue;
+                    Vector3 q = _legs[i].Foot - centre;
+                    if (any)
+                        feetUp += Vector3.Cross(last, q);
+                    else
+                        first = q;
+                    last = q;
+                    any = true;
+                }
+                feetUp += Vector3.Cross(last, first);
+                if (Vector3.Dot(feetUp, _up) < 0f)
+                    feetUp = -feetUp;
+                if (feetUp.sqrMagnitude > 1e-6f)
+                {
+                    feetUp.Normalize();
+                    // Less so right at a wall it is turning up onto: there the wall leads.
+                    normals += feetUp * (FEET_LEAN * Mathf.Clamp01(ahead / PROBE_AHEAD));
+                }
+            }
+            Vector3 onFeet = centre + (feetUp.sqrMagnitude > 0f ? feetUp : _up) * BODY_HEIGHT;
 
             if (hasSurface && normals.sqrMagnitude > 1e-4f)
             {
@@ -471,15 +511,24 @@ namespace Game.AIKit.Adapters
                 // Along the forward, unless jammed against a wall it is still turning up onto.
                 if (!stop && ahead > BODY_HEIGHT * 0.55f)
                     p += _forward * (SPEED * _pace * dt);
-                // Keep the height over the surface.
-                Vector3 target = surface + _up * BODY_HEIGHT;
-                p = Vector3.Lerp(p, target, 1f - Mathf.Exp(-HEIGHT_RATE * dt));
+                // The height: over the surface, and over its feet - only up and down by them (their middle is always
+                // behind a walking body: taken whole it held the body back).
+                Vector3 move = surface + _up * BODY_HEIGHT - p;
+                if (planted >= 4)
+                {
+                    float rise = Mathf.Lerp(Vector3.Dot(move, _up), Vector3.Dot(onFeet - p, _up), FEET_HEIGHT * Mathf.Clamp01(ahead / PROBE_AHEAD));
+                    move += _up * (rise - Vector3.Dot(move, _up));
+                }
+                p += move * (1f - Mathf.Exp(-HEIGHT_RATE * dt));
             }
             else if (planted >= 3)
             {
-                // Clinging on by the feet alone (an odd corner): hold still, the feet will find a way.
+                // Clinging on by the feet alone (an edge, an odd corner): it goes on slowly, held up by its feet.
                 if (normals.sqrMagnitude > 1e-4f)
                     Turn(normals.normalized, 1f - Mathf.Exp(-UP_RATE * dt));
+                if (!stop)
+                    p += _forward * (SPEED * _pace * 0.5f * dt);
+                p += _up * (Vector3.Dot(onFeet - p, _up) * (1f - Mathf.Exp(-HEIGHT_RATE * 0.5f * dt)));
             }
             else
             {
@@ -518,73 +567,60 @@ namespace Game.AIKit.Adapters
             if (dt <= 0f || _legs == null)
                 return;
 
-            // ---- The clock: as fast as the fastest rest spot moves (walking and turning), STRIDE m a cycle ----
-            float motion = 0f, untidy = 0f;
-            for (int i = 0; i < _legs.Length; i++)
-            {
-                SpiderLeg leg = _legs[i];
-                motion = Mathf.Max(motion, RestVelocity(leg).magnitude);
-                if (leg.Planted)
-                    untidy = Mathf.Max(untidy, Vector3.ProjectOnPlane(
-                        leg.Foot - transform.TransformPoint(leg.RestLocal + leg.Jitter), _up).magnitude);
-            }
-            float rate = motion / STRIDE;
-            // Standing: one slow round of steps puts feet left astray back under it.
-            if (rate < SETTLE_RATE && untidy > REST_SETTLE)
-                _settle = 1f;
-            if (_settle > 0f)
-            {
-                rate = Mathf.Max(rate, SETTLE_RATE);
-                _settle -= rate * dt;
-            }
-            rate = Mathf.Min(rate, SWING / STEP_MIN);
-            float from = _phase;
-            float advance = rate * dt;
-            _phase = Mathf.Repeat(_phase + advance, 1f);
-
-            // Feet off the surface (in the air or hanging), and whose turn to lift it is.
+            // ---- Each leg on its own (the user: reach further, hold on longer, not one set formation): a planted foot
+            // stays put until it is strained - left far behind, swept to the edge of its sector, at the end of its
+            // reach, or its leg goes through a house - and only then lifts, the most strained first, while few are
+            // up and not next to a neighbour in the air; it lands well ahead, where its rest spot is going ----
             int off = 0;
             for (int i = 0; i < _legs.Length; i++)
                 if (!_legs[i].Planted)
                     off++;
-            _due ??= new bool[_legs.Length];
 
+            bool still = _velocity.sqrMagnitude < 0.09f && Mathf.Abs(_turnRate) < 3f;
+            _stillFor = still ? _stillFor + dt : 0f;
+            int worst = -1;
+            float worstStrain = 1f;
             for (int i = 0; i < _legs.Length; i++)
             {
                 SpiderLeg leg = _legs[i];
                 if (leg.Stepping)
                 {
                     // In the air: the aim follows where the rest spot is going (the body turned or slowed meanwhile).
-                    if (leg.Progress < 0.75f && (Time.frameCount + i) % 3 == 0 && Target(leg, leg.Remaining + Stance(rate) * 0.5f, out Vector3 at, out Vector3 n))
+                    if (leg.Progress < 0.75f && (Time.frameCount + i) % 3 == 0
+                        && Target(leg, Lead(leg, leg.Remaining), out Vector3 at, out Vector3 n))
                         leg.Retarget(at, n, RETARGET_SPEED);
-                    continue;
-                }
-                if (advance > 0f && Mathf.Repeat(leg.Phase - from, 1f) < advance)
-                    _due[i] = true;
-                // Its turn: it lifts unless three are off the surface already (the user: on a house it stood on 1-2
-                // feet); it waits for one to land.
-                if (_due[i] && leg.Planted && off < MAX_OFF)
-                {
-                    _due[i] = false;
-                    Lift(leg, rate);
-                    off++;
                     continue;
                 }
                 if (!leg.Planted)
                 {
                     // Hanging (no surface was in reach): it grabs one as soon as there is.
                     if (Target(leg, 0f, out Vector3 at, out Vector3 n))
-                        leg.Step(at, n, _up, Outward(leg, at), Mathf.Clamp(SWING / Mathf.Max(rate, 1e-3f), STEP_MIN, STEP_MAX));
+                        leg.Step(at, n, _up, Outward(leg, at), Duration(leg.Foot, at));
                     else
-                        leg.Dangle(InTheOpen(leg, transform.TransformPoint(leg.RestLocal)), _up, dt);
+                        leg.Dangle(InTheOpen(leg, Tucked(leg)), _up, dt);
                     continue;
                 }
-                // A foot torn far off (the body fell, or slid round a corner): it steps now, out of turn, if few are up.
-                if ((off < MAX_OFF || Torn(leg) || leg.Blocked > 0.25f) && Astray(leg))
+                float strain = Strain(leg, still);
+                bool urgent = Torn(leg) || leg.Blocked > 0.25f;
+                if (urgent)
+                    strain += 10f;
+                bool neighbourUp = (leg.Ahead != null && leg.Ahead.Stepping) || (leg.Behind != null && leg.Behind.Stepping);
+                if (strain >= worstStrain && (urgent || (off < MAX_OFF && !neighbourUp)))
                 {
-                    Lift(leg, SWING / (STEP_MIN * 1.4f));
-                    off++;
+                    worst = i;
+                    worstStrain = strain;
                 }
+            }
+            if (worst >= 0)
+                Lift(_legs[worst]);
+
+            // Standing about (idling on a house): now and then a foot is shifted a little (the user: idle motions).
+            if (_idle > 0f && (_fidget -= dt) <= 0f)
+            {
+                _fidget = Random.Range(1.2f, 3f);
+                SpiderLeg leg = _legs[Random.Range(0, _legs.Length)];
+                if (leg.Planted && off < MAX_OFF)
+                    Lift(leg);
             }
 
             for (int i = 0; i < _legs.Length; i++)
@@ -596,28 +632,69 @@ namespace Game.AIKit.Adapters
                 _legs[i].Pose(_look, _up, dt);
         }
 
-        private float _phase;
-        private bool[] _due;
-        private const int MAX_OFF = 3;      // feet off the surface at most, as a rule (five or more stand)
-        private float _settle;   // cycles of tidying left
+        private const int MAX_OFF = 3;            // feet off the surface at most, as a rule (five or more stand)
+        private const float HOLD = 1.9f;          // m a planted foot may fall behind its rest spot before it lifts (lift late)
+        private const float LAND_AHEAD = 1.4f;    // m ahead of its rest spot a foot lands (reach far)
+        private const float LEAD_SECTOR = 16f;    // deg ahead of its rest bearing a foot may land, the most
+        private const float FOOT_SPEED = 7f;      // m/s a foot swings
+        private float _stillFor;                  // s the body has stood still
+        private float _fidget;                    // s to the next idle shift of a foot
 
-        private static float Stance(float rate) => Mathf.Min((1f - SWING) / Mathf.Max(rate, 1e-3f), 1.5f);
-
-        // Lifts a foot towards where its rest spot will be half a stance after it lands, a little off it (the user: not
-        // always the same spot): along the leg mostly, hardly towards the neighbours.
-        private void Lift(SpiderLeg leg, float rate)
+        // How strained a planted foot is, 1 and over: it should lift.
+        private float Strain(SpiderLeg leg, bool still)
         {
-            float duration = Mathf.Clamp(SWING / Mathf.Max(rate, 1e-3f), STEP_MIN, STEP_MAX);
+            Vector3 hip = transform.TransformPoint(leg.HipLocal);
+            Vector3 local = transform.InverseTransformPoint(leg.Foot) - leg.HipLocal;
+            local.y = 0f;
+            float bearing = local.sqrMagnitude > 1e-4f ? Vector3.Angle(local, leg.RestDir) : 0f;
+            float behind = Vector3.ProjectOnPlane(transform.TransformPoint(leg.RestLocal + leg.Jitter) - leg.Foot, _up).magnitude;
+            float strain = Mathf.Max(behind / HOLD, bearing / ASTRAY, Vector3.Distance(hip, leg.Foot) / (leg.Reach + 0.1f));
+            // Standing still a while: feet far off their spots are tidied in.
+            if (still && _stillFor > 0.6f && _idle <= 0f && behind > REST_SETTLE * 2f)
+                strain = Mathf.Max(strain, 1f);
+            return strain;
+        }
+
+        // Seconds ahead to aim a foot: it lands LAND_AHEAD before its rest spot, the swing's time on top.
+        private float Lead(SpiderLeg leg, float swing)
+        {
+            float speed = RestVelocity(leg).magnitude;
+            return swing + (speed > 0.3f ? Mathf.Min(LAND_AHEAD / speed, 1.2f) : 0f);
+        }
+
+        private static float Duration(Vector3 from, Vector3 to) => Mathf.Clamp(Vector3.Distance(from, to) / FOOT_SPEED, STEP_MIN, STEP_MAX);
+
+        // Lifts a foot to land well ahead, a little off its rest spot (the user: not always the same spot): along the
+        // leg mostly, hardly towards the neighbours; never further ahead round the body than LEAD_SECTOR.
+        private void Lift(SpiderLeg leg)
+        {
             leg.Jitter = leg.RestDir * Random.Range(-JITTER_ALONG, JITTER_ALONG)
                          + Vector3.Cross(Vector3.up, leg.RestDir) * Random.Range(-JITTER_ACROSS, JITTER_ACROSS);
-            if (Target(leg, duration + Stance(rate) * 0.5f, out Vector3 at, out Vector3 normal))
+            float swing = STEP_MAX * 0.6f;
+            float ahead = Lead(leg, swing);
+            Vector3 at = default, normal = default;
+            bool found = false;
+            for (int tries = 0; tries < 3; tries++, ahead *= 0.5f)
+            {
+                found = Target(leg, ahead, out at, out normal);
+                Vector3 local = transform.InverseTransformPoint(at) - leg.HipLocal;
+                local.y = 0f;
+                if (!found || local.sqrMagnitude < 1e-4f || Vector3.Angle(local, leg.RestDir) <= LEAD_SECTOR)
+                    break;
+            }
+            float duration = Duration(leg.Foot, at);
+            if (found)
             {
                 if (!leg.Planted || Vector3.Distance(leg.Foot, at) > 0.15f)
                     leg.Step(at, normal, _up, Outward(leg, at), duration);
             }
             else // nothing to stand on: it still swings (no snap), to hang in the air where the spot would be
-                leg.Step(InTheOpen(leg, at), normal, _up, Outward(leg, at), duration, false);
+                leg.Step(InTheOpen(leg, Tucked(leg)), normal, _up, Outward(leg, at), duration, false);
         }
+
+        // Where a foot with nothing to stand on is held: drawn in towards the body and a little down, as a spider curls
+        // a leg it does not use (held out at its rest spot it stuck stiffly into the air off a wall).
+        private Vector3 Tucked(SpiderLeg leg) => transform.TransformPoint(leg.HipLocal + leg.RestDir * 2.3f + Vector3.down * 0.9f);
 
         // A point in the air for a hanging foot, short of any wall between the hip and it (it hung inside the house).
         private Vector3 InTheOpen(SpiderLeg leg, Vector3 at)
@@ -737,7 +814,7 @@ namespace Game.AIKit.Adapters
             for (int k = 0; k < SPOTS_OUT.Length; k++)
             {
                 Vector3 spot = hip + (rest - hip) * SPOTS_OUT[k] + up * (y * (1f - SPOTS_OUT[k]));
-                if (Cast(spot + up * (BODY_HEIGHT * 1.2f), -up, BODY_HEIGHT * 3.5f, out RaycastHit down))
+                if (Cast(spot + up * (BODY_HEIGHT * 1.2f), -up, BODY_HEIGHT * 4.5f, out RaycastHit down))
                     Consider(leg, hip, rotation, rest, down);
             }
             if (Cast(rest - up * (BODY_HEIGHT * 0.8f), (position - up * BODY_HEIGHT - rest).normalized, 3f, out RaycastHit edge))
@@ -772,7 +849,7 @@ namespace Game.AIKit.Adapters
 
         private static readonly List<Found> s_found = new();
         private static readonly float[] YAWS = { 0f, -10f, 10f };                 // deg off the leg's bearing
-        private static readonly float[] TILTS = { 0f, -20f, 25f, 50f, 75f, 100f };  // deg up (or down) off the line to the spot
+        private static readonly float[] TILTS = { 0f, -20f, 25f, -40f, 50f, -60f, 75f, 100f };  // deg up (or down: a roof falling away) off the line to the spot
         private static readonly float[] SPOTS_OUT = { 1f, 1.2f, 0.8f, 0.6f };      // share of the way out to the spot
 
         private static void Consider(SpiderLeg leg, Vector3 hip, Quaternion body, Vector3 rest, RaycastHit hit)
@@ -815,7 +892,7 @@ namespace Game.AIKit.Adapters
         private const float BOB_ROLL = 3.5f;    // deg it leans away from the side whose legs are up
         private const float BOB_PITCH = 2.5f;   // deg it noses down while the front legs are up
         private const float BOB_EASE = 10f;     // 1/s
-        private float _bob, _roll, _pitch;
+        private float _bob, _roll, _pitch, _sway;
 
         // Rises a little while a group of legs is in the air (the rest push it up), dips as they land; leans off the
         // side lifting more legs and noses down with the front ones; breathing a little on top.
@@ -844,14 +921,87 @@ namespace Game.AIKit.Adapters
             _roll = Mathf.Lerp(_roll, roll * BOB_ROLL, k);
             _pitch = Mathf.Lerp(_pitch, Mathf.Min(pitch, 1f) * BOB_PITCH, k);
             float breath = Mathf.Sin(Time.time * 2.3f) * 0.03f;
-            _look.localPosition = new Vector3(0f, _bob + breath, 0f);
-            _look.localRotation = Quaternion.Euler(_pitch, 0f, _roll);
+            // Standing idle it shifts its weight slowly from side to side and back to front.
+            _sway = Mathf.MoveTowards(_sway, _idle > 0f ? 1f : 0f, dt * 0.8f);
+            float t = Time.time;
+            float swayRoll = Mathf.Sin(t * 0.9f) * 3f * _sway, swayPitch = Mathf.Sin(t * 0.55f + 1f) * 2f * _sway;
+            float swayDip = (Mathf.Sin(t * 0.7f) * 0.5f - 0.5f) * 0.12f * _sway;
+            _look.localPosition = new Vector3(0f, _bob + breath + swayDip, 0f);
+            _look.localRotation = Quaternion.Euler(_pitch + swayPitch, 0f, _roll + swayRoll);
+        }
+
+        // ---- On a house (the user): now and then it stops up there and stands a while (shifting its weight, moving a
+        // foot, its fangs working), then turns round or crawls over to another side and stands again, then goes on ----
+
+        private const float ON_HOUSE = 2.5f;      // m over the ground it started on: it is up on a house
+        private const int HOUSE_STOPS = 2;        // stops on one house at most
+        private float _groundY;
+        private float _idle;                      // s it still stands idle
+        private int _houseStops;
+        private float _sinceStop;
+
+        // True while it stands idle (Steer does nothing else then).
+        private bool Idle(float dt)
+        {
+            bool onHouse = transform.position.y > _groundY + ON_HOUSE;
+            if (!onHouse && _idle <= 0f)
+            {
+                _houseStops = 0;
+                _sinceStop = 0f;
+                return false;
+            }
+            if (_idle > 0f)
+            {
+                if ((_idle -= dt) <= 0f)
+                    AfterIdle();
+                return _idle > 0f;
+            }
+            _sinceStop += dt;
+            if (_houseStops < HOUSE_STOPS && _sinceStop > 1.5f && Random.value < dt)
+                StartIdle();
+            return _idle > 0f;
+        }
+
+        private void StartIdle()
+        {
+            _idle = Random.Range(3f, 6f);
+            _houseStops++;
+            _sinceStop = 0f;
+            _fidget = 0.8f;
+        }
+
+        // Done standing: turn round, or over to another side of the house - or, stood enough, off somewhere else.
+        private void AfterIdle()
+        {
+            _idle = 0f;
+            if (_houseStops >= HOUSE_STOPS)
+            {
+                PickGoal();
+                return;
+            }
+            Vector3 p = transform.position;
+            Vector3 back = -Flat(_forward);
+            Vector3 way = Random.value < 0.5f && back.sqrMagnitude > 0.04f
+                ? back.normalized
+                : Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
+            SetGoal(Clamp(p + way * Random.Range(6f, 9f)));
+        }
+
+        private void SetGoal(Vector3 goal)
+        {
+            _goal = goal;
+            _chasing = false;
+            _goalTime = 0f;
+            _bestTime = 0f;
+            _bestDistance = Flat(_goal - transform.position).magnitude;
         }
 
         // ---- Where to go ----
 
         private void Steer(float dt)
         {
+            if (Idle(dt))
+                return;
             _goalTime += dt;
             _player.Refresh();
             Transform player = _player.Transform;
@@ -867,7 +1017,11 @@ namespace Game.AIKit.Adapters
             float distance = Flat(_goal - p).magnitude;
             if (!_chasing && distance < ARRIVE && _up.y > 0.6f)
             {
-                PickGoal();
+                // Got there up on a house: it stands a while first (Idle).
+                if (transform.position.y > _groundY + ON_HOUSE && _houseStops < HOUSE_STOPS)
+                    StartIdle();
+                else
+                    PickGoal();
                 return;
             }
             // No headway for a while (a dead end, a corner it cannot get round): somewhere else.
@@ -901,6 +1055,11 @@ namespace Game.AIKit.Adapters
         {
             Vector3 to = _goal - p;
             stop = _chasing && Flat(to).magnitude < CHASE_STOP && _up.y > 0.6f;
+            if (_idle > 0f)
+            {
+                stop = true; // standing idle: no walking, no turning
+                return Vector3.zero;
+            }
             Vector3 along = Vector3.ProjectOnPlane(to, _up);
             if (_up.y < 0.6f && Vector3.Dot(Flat(to), Flat(_up)) < 0f)
                 along = Vector3.ProjectOnPlane(Vector3.up, _up).normalized * 3f + along.normalized;
