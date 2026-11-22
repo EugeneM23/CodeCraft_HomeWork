@@ -293,6 +293,7 @@ namespace Game.Voxels
                 System.Array.Clear(_dirty, 0, chunks);
                 System.Array.Clear(_shapeDirty, 0, chunks);
                 System.Array.Clear(_busy, 0, chunks);
+                RedressChunks();
             }
             else
             {
@@ -1461,6 +1462,10 @@ namespace Game.Voxels
             VoxelSignals.RaiseDetached(transform.TransformPoint(gap), (float3)size * (0.5f * VoxelSize), piece.Count);
             // A pooled body (PieceFactory) if the game keeps one: its chunks and arrays are reused.
             VoxelBody body = PieceFactory?.Invoke();
+            // A building's rubble: a body made at the level's load with its chunks and boxes (VoxelRubble), if one of
+            // this many chunks is free: a ram's pieces made theirs in the frame of the hit (AddComponent, 45 KB).
+            if (body == null && HasStrength && RubbleFactory != null)
+                body = RubbleFactory(VoxelRubble.ChunksOf(size, _settings.ChunkSize));
             var grid = body != null ? body.TakeVoxels(size.x * size.y * size.z)
                 : new NativeArray<byte>(size.x * size.y * size.z, Allocator.Persistent);
 
@@ -1483,6 +1488,14 @@ namespace Game.Voxels
             if (!go.activeSelf)
                 go.SetActive(true);
             go.transform.SetPositionAndRotation(transform.position, transform.rotation);
+            // A pooled body keeps its Rigidbody, which still holds where it was put away (VoxelRubble fills them at
+            // y -1100): moved with the transform only, the next physics step put it back there, and it was let go as fallen out.
+            if (go.TryGetComponent(out Rigidbody pooled))
+            {
+                pooled.position = transform.position;
+                pooled.rotation = transform.rotation;
+            }
+
             go.transform.localScale = transform.lossyScale;
 
             VoxelBodySettings settings = _settings;
@@ -1613,6 +1626,8 @@ namespace Game.Voxels
         /// Sticks mud onto the body in voxels: empty cells in a sphere that touch the body's
         /// surface fill up with the colour, each with the given chance, and surface voxels there
         /// are stained with it. Mud a blast later knocks off like any other voxel.
+        /// The body's box colliders are kept: the layer of mud is drawn, not collided with (until something else
+        /// reshapes the chunk).
         /// </summary>
         public int Deposit(Vector3 worldCenter, float worldRadius, Color32 color, float chance)
         {
@@ -1676,8 +1691,10 @@ namespace Game.Voxels
 
             SolidCount += added;
             _looseCount += added + stained;
+            // Redrawn, its boxes kept: speckled mud on a smooth plate broke a skin chunk's 5 boxes into 76, and a hull's
+            // chunks took dozens of new BoxColliders (AddComponent) in one frame for a layer one voxel thick.
             if (added + stained > 0)
-                MarkDirty(lo, hi);
+                MarkDirty(lo, hi, false);
             return added;
         }
 
@@ -1791,13 +1808,16 @@ namespace Game.Voxels
                 _rigidbody.maxDepenetrationVelocity = 3f;
                 _rigidbody.maxAngularVelocity = MAX_SPIN;
 
-                if (!TryGetComponent(out VoxelImpactFracture added))
-                    added = gameObject.AddComponent<VoxelImpactFracture>();
-                if (_settings.FractureSpeed > 0f)
-                    added.MinSpeed = _settings.FractureSpeed;
-                if (_settings.Settle && !TryGetComponent(out VoxelSettle _))
-                    gameObject.AddComponent<VoxelSettle>();
+                if (!TryGetComponent(out VoxelImpactFracture _))
+                    gameObject.AddComponent<VoxelImpactFracture>();
             }
+
+            // A pooled body (VoxelRubble, VoxelCorpses) comes with its Rigidbody: what this body's settings ask of
+            // its pieces is set every time, not only when the Rigidbody is made.
+            if (_settings.FractureSpeed > 0f && TryGetComponent(out VoxelImpactFracture breaks))
+                breaks.MinSpeed = _settings.FractureSpeed;
+            if (_settings.Settle && !TryGetComponent(out VoxelSettle _))
+                gameObject.AddComponent<VoxelSettle>();
 
             _rigidbody.mass = mass;
             _rigidbody.isKinematic = true;
@@ -2284,6 +2304,25 @@ namespace Game.Voxels
             direction = (direction + Vector3.up * lift).normalized;
             float share = Mathf.Min(1f, BLAST_FULL_MASS / Mathf.Max(1f, mass));
             return direction * (force * falloff * share);
+        }
+
+        /// <summary>
+        /// Recycled chunks taken by a body of other settings (a pooled body becoming a house's piece): the layer and
+        /// material of this body, as CreateChunk gives a new one.
+        /// </summary>
+        private void RedressChunks()
+        {
+            Material material = VoxelFlash.LitByLight(_settings.Layer) ? VoxelFlash.WithoutFlash(_material) : _material;
+            for (int i = 0; i < _chunks.Length; i++)
+            {
+                Chunk chunk = _chunks[i];
+                if (chunk == null || chunk.GameObject == null)
+                    continue;
+                if (chunk.GameObject.layer != _settings.Layer)
+                    chunk.GameObject.layer = _settings.Layer;
+                if (chunk.Renderer.sharedMaterial != material)
+                    chunk.Renderer.sharedMaterial = material;
+            }
         }
 
         private Chunk CreateChunk(int index)

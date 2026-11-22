@@ -19,6 +19,12 @@ namespace Game.Voxels
         /// </summary>
         public static Func<VoxelBody> PieceFactory;
 
+        /// <summary>
+        /// Where a building's pieces come from when <see cref="PieceFactory"/> gives none: a pooled body of the given
+        /// number of chunks (VoxelRubble.Take), or null for a new one. Same contract as PieceFactory.
+        /// </summary>
+        public static Func<int, VoxelBody> RubbleFactory;
+
         private bool _recycled;
 
         /// <summary>Put away by Recycle and not yet Init again.</summary>

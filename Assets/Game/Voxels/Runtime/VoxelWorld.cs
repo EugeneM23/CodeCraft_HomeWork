@@ -486,6 +486,7 @@ namespace Game.Voxels
             RunSplits();
             SolveStructures();
             SoakBlood();
+            VoxelRubble.Prime(); // before the rebuild: a body filled now is built this frame
             RebuildDirty();
             if (Debris != null)
             {

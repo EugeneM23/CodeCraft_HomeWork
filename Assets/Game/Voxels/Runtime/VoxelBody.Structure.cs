@@ -105,6 +105,9 @@ namespace Game.Voxels
             if (_strength.IsCreated)
                 _strength.Dispose();
             _strength = strength;
+            // A standing building in the level: its rubble's bodies are made ready over the next frames.
+            if (IsStatic && Application.isPlaying)
+                VoxelRubble.PrepareFor(gameObject.scene);
         }
 
         /// <summary>Whether the voxel at a world point is solid.</summary>

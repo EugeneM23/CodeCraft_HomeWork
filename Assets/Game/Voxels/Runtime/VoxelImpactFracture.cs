@@ -11,8 +11,11 @@ namespace Game.Voxels
     [RequireComponent(typeof(VoxelBody))]
     public sealed class VoxelImpactFracture : MonoBehaviour, IVoxelFixedUpdate
     {
+        /// <summary>Slowest impact (m/s) that breaks a piece, unless its body's FractureSpeed says otherwise.</summary>
+        public const float DEFAULT_MIN_SPEED = 3.5f;
+
         /// <summary>Slowest impact (m/s) that breaks a piece.</summary>
-        [SerializeField] private float _minSpeed = 3.5f;
+        [SerializeField] private float _minSpeed = DEFAULT_MIN_SPEED;
 
         /// <summary>Slowest impact (m/s) that breaks this piece; a body's FractureSpeed sets it.</summary>
         public float MinSpeed
@@ -81,6 +84,7 @@ namespace Game.Voxels
         {
             _broken = false;
             _rigidbody = null;
+            _minSpeed = DEFAULT_MIN_SPEED; // the next body's FractureSpeed, if any, is set by MakeDynamic
             _still = 0f;
             Arm();
         }
