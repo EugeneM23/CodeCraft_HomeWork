@@ -21,7 +21,8 @@ namespace Game.Voxels.Tests
         /// hierarchy, its VoxelizedModel settings) changes on purpose, re-take it on the new prefab.
         /// </summary>
         // Re-taken 2026-11-19: Tank_01 now wears the Kawaii Tiger I (block meshes, old paint), an intended change.
-        private const ulong TANK_HASH_BEFORE_MOVE = 0x70510AC49901DFBAUL;
+        // Re-taken 2026-11-22: the blue-grey paint (MT_TigerI_Base and Tank_01's camouflage), an intended change.
+        private const ulong TANK_HASH_BEFORE_MOVE = 0x9BC39F14860B250AUL;
 
         [Test]
         public void VoxelizedModel_OnTank01_GivesTheSameGridsAndPalettesAsBeforeTheMove()
