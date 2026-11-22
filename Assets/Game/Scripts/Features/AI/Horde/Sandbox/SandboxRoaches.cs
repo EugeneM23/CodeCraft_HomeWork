@@ -49,7 +49,8 @@ namespace Game.AIKit.Adapters
             options.crawler.jerk = 1f; // dash, freeze, dash (the user: more repulsive)
             options.crawlShare = 0f;
             // What spills from a crushed or shot one: a pale yellowish goo, not blood (the user: more repulsive).
-            options.bloodPalette = new[] { new Color(0.86f, 0.82f, 0.6f), new Color(0.7f, 0.64f, 0.38f), new Color(0.93f, 0.9f, 0.78f) };
+            // A yellowish slime as dark as the zombies' blood, so it does not stand out (the user; was a pale cream).
+            options.bloodPalette = new[] { new Color(0.42f, 0.37f, 0.09f), new Color(0.31f, 0.27f, 0.06f), new Color(0.52f, 0.46f, 0.14f) };
             options.capacity = 4096;
             // They climb onto the tank (the user), the zombies do not: this horde leaps whatever the game's switch says.
             options.riders.enabled = true;

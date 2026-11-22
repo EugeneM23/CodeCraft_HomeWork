@@ -78,6 +78,7 @@ namespace Game.AIKit.Adapters
         private Color32[] _blood;
         /// <summary>Blood and meat: the goo a death and a squashed corpse throw (VoxelSpray.Goo).</summary>
         private Color32[] _goo;
+        private bool _splat;      // deaths splat (VoxelSpray.Splat): a horde with its own goo, the cockroaches
         private readonly List<Vector3> _squashed = new(16);
         /// <summary>Deaths whose goo waits for a later frame (bloodPerFrame a frame): a ring.</summary>
         private readonly Vector3[] _gooQueue = new Vector3[128];
@@ -225,6 +226,7 @@ namespace Game.AIKit.Adapters
                 look.palette = _options.bloodPalette;
             _blood = look.ToVoxels();
             _bloodSize = look.dropSize;
+            _splat = ownGoo;
             _goo = ownGoo
                 ? new Color32[] { _blood[0], _blood[_blood.Length - 1], _blood[0], _options.bloodPalette[0], _options.bloodPalette[_options.bloodPalette.Length - 1] }
                 : new Color32[] { _blood[0], _blood[_blood.Length - 1], _blood[0], new Color(0.55f, 0.12f, 0.12f), new Color(0.7f, 0.28f, 0.28f) };
@@ -964,6 +966,11 @@ namespace Game.AIKit.Adapters
                     else if (death.Cause == HordeDeathCause.Fell)
                     {
                         // Knocked down and left lying: it just stays there (a corpse), no burst.
+                    }
+                    else if (_splat)
+                    {
+                        // Their own goo (the cockroaches, the user): a splat - a puddle with rays ending in drops.
+                        VoxelSpray.Splat(at, _goo, _bloodSize * GOO_SIZE);
                     }
                     else if (sprays < _options.bloodPerFrame)
                     {

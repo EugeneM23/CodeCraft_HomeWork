@@ -112,6 +112,68 @@ namespace Game.Voxels
             return spawned;
         }
 
+        /// <summary>
+        /// A splat (the user's picture: a blob with tendrils ending in drops): goo thrown out low and flat all round in a few
+        /// rays of different lengths, each a string of drops landing one after another out from the body (slow ones near,
+        /// fast ones far) with a bigger drop at its tip, and a puddle of slow drops in the middle. The drops stick where
+        /// they land (VoxelDebris.GooDrop), so the pattern is left on the ground.
+        /// </summary>
+        /// <param name="reach">How far (m) the longest ray lands, about.</param>
+        /// <returns>Drops that flew.</returns>
+        public static int Splat(Vector3 at, IReadOnlyList<Color32> colors, float size, float reach = 2f)
+        {
+            VoxelWorld world = VoxelWorld.Instance;
+            VoxelDebris debris = world != null ? world.Debris : null;
+            if (debris == null || colors == null || colors.Count == 0)
+                return 0;
+
+            int spawned = 0;
+            // The middle: a puddle of slow drops falling round where it died.
+            for (int k = 0; k < SPLAT_MIDDLE; k++)
+            {
+                Vector2 d = Random.insideUnitCircle * 0.9f;
+                Vector3 velocity = new Vector3(d.x, Random.Range(0.4f, 1.2f), d.y);
+                if (debris.GooDrop(at + new Vector3(d.x, 0f, d.y) * 0.08f, velocity, colors[Random.Range(0, colors.Count)], size * Random.Range(1f, 1.5f)) < 0)
+                    return spawned;
+                spawned++;
+            }
+
+            // The rays: round the body, a little uneven, each its own length.
+            int rays = Random.Range(SPLAT_RAYS_MIN, SPLAT_RAYS_MAX + 1);
+            float turn = Random.value * 360f;
+            for (int r = 0; r < rays; r++)
+            {
+                float angle = (turn + r * 360f / rays + Random.Range(-14f, 14f)) * Mathf.Deg2Rad;
+                var way = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                float length = reach * Random.Range(0.45f, 1f);
+                Color32 color = colors[Random.Range(0, colors.Count)];
+                int drops = Mathf.Clamp(Mathf.RoundToInt(length / (size * 1.3f)), 3, SPLAT_RAY_DROPS);
+                for (int k = 0; k < drops; k++)
+                {
+                    // A low throw from the body's height lands at about speed * flight time out: the string's drops are
+                    // thrown slower near the body and faster to the tip, so they land in a line.
+                    float t = (k + 1f) / drops;
+                    float distance = length * t;
+                    float speed = distance / SPLAT_FLIGHT;
+                    var velocity = way * speed + Vector3.up * SPLAT_LIFT;
+                    bool tip = k == drops - 1;
+                    float s = size * (tip ? 1.7f : Mathf.Lerp(1.1f, 0.7f, t));
+                    if (debris.GooDrop(at + way * 0.1f, velocity, color, s) < 0)
+                        return spawned;
+                    spawned++;
+                }
+            }
+
+            return spawned;
+        }
+
+        private const int SPLAT_MIDDLE = 10;       // drops in the middle puddle
+        private const int SPLAT_RAYS_MIN = 7;      // rays round it
+        private const int SPLAT_RAYS_MAX = 11;
+        private const int SPLAT_RAY_DROPS = 7;     // drops in a ray at most (a swarm dies by dozens)
+        private const float SPLAT_FLIGHT = 0.48f;  // s a ray's drop is in the air, about (a hop of 1.2 m/s from ~0.6 m up)
+        private const float SPLAT_LIFT = 1.2f;     // m/s up: a short hop, not a fountain
+
         /// <summary>Clumps of several cubes in the goo (<see cref="Goo"/>): off (the user, the many-coloured balls).</summary>
         private const bool GOO_BLOBS = false;
 

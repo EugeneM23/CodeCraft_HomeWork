@@ -11,7 +11,11 @@ namespace Game.Voxels
     /// </summary>
     public static class VoxelBlood
     {
-        public const int SHADES = 3;
+        /// <summary>Three shades of red blood, then three of the cockroaches' yellowish slime (<see cref="SLIME"/>).</summary>
+        public const int SHADES = 6;
+
+        /// <summary>The first slime shade: the cockroaches' goo soaks in as voxels too, not as tiles (the user).</summary>
+        public const int SLIME = 3;
         public const int LEVELS = 4;
 
         /// <summary>Share of the way to <see cref="Earth"/> each churned step goes: the last step is 45 % earth.</summary>
@@ -20,7 +24,9 @@ namespace Game.Voxels
         /// <summary>Fresh blood soaked in, dark (sRGB): wet, as the alpha says (see MeshVoxelizer.WithWetness).</summary>
         private static readonly Color[] Fresh =
         {
-            new(0.27f, 0.018f, 0.014f), new(0.19f, 0.012f, 0.009f), new(0.12f, 0.007f, 0.006f)
+            new(0.27f, 0.018f, 0.014f), new(0.19f, 0.012f, 0.009f), new(0.12f, 0.007f, 0.006f),
+            // Slime: a dark yellowish ochre, about as dark as the blood so it does not stand out.
+            new(0.36f, 0.31f, 0.07f), new(0.27f, 0.23f, 0.05f), new(0.19f, 0.16f, 0.035f)
         };
 
         /// <summary>The earth it mixes toward (dark: churned blood reads as dark red-brown, not as pink).</summary>
@@ -50,12 +56,20 @@ namespace Game.Voxels
         /// Whether a drop of this colour is blood (it soaks into the ground) rather than acid, skin or anything else that
         /// lies as it is: clearly red, not bright.
         /// </summary>
-        public static bool IsBlood(float4 color) =>
-            color.x > 0.04f && color.x > color.y * 2.2f && color.x > color.z * 2.2f && color.x < 0.85f;
+        public static bool IsBlood(float4 color) => IsRed(color) || IsSlime(color);
 
         public static bool IsBlood(Color32 color) => IsBlood(new float4(color.r, color.g, color.b, 255f) / 255f);
 
-        /// <summary>The shade a drop of this colour soaks in as: by how dark it is.</summary>
-        public static int ShadeOf(float4 color) => color.x > 0.3f ? 0 : color.x > 0.2f ? 1 : 2;
+        private static bool IsRed(float4 color) =>
+            color.x > 0.04f && color.x > color.y * 2.2f && color.x > color.z * 2.2f && color.x < 0.85f;
+
+        /// <summary>The cockroaches' goo: yellowish (red and green close, little blue), not bright.</summary>
+        private static bool IsSlime(float4 color) =>
+            color.x > 0.08f && color.x < 0.8f && color.y > color.x * 0.7f && color.y < color.x * 1.05f && color.z < color.y * 0.5f;
+
+        /// <summary>The shade a drop of this colour soaks in as: its kind (blood or slime), then how dark it is.</summary>
+        public static int ShadeOf(float4 color) => IsSlime(color)
+            ? SLIME + (color.x > 0.4f ? 0 : color.x > 0.28f ? 1 : 2)
+            : color.x > 0.3f ? 0 : color.x > 0.2f ? 1 : 2;
     }
 }
