@@ -246,9 +246,9 @@ namespace Game
         // the renderer asset dirty, so the file on disk stays as it is. URP keeps the settings internal: by reflection,
         // once per switch. ----
 
-        private const float AO_INTENSITY = 0.5f;
-        private const float AO_RADIUS = 0.5f;
-        private const float AO_DIRECT = 0.1f;    // share of the AO on the sun's light: the sunlit faces stay clean
+        private const float AO_INTENSITY = 1.1f;    // the user: at 0.5 the day looked flat, "без оклюжена"
+        private const float AO_RADIUS = 0.9f;
+        private const float AO_DIRECT = 0.35f;   // share of the AO on the sun's light: some on the sunlit faces, not the night's full
         private const System.Reflection.BindingFlags ANY = System.Reflection.BindingFlags.Instance
             | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
         private readonly System.Collections.Generic.List<(object settings, float intensity, float radius, float direct)> _occlusion = new();
