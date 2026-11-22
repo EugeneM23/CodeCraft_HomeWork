@@ -59,7 +59,7 @@ namespace Game
         [Tooltip("The visible barrel group that recoils on a shot, sliding along its local Z.")]
         [SerializeField] private Transform _gunVisual;
         [Tooltip("How far (m) the barrel runs back on a shot.")]
-        [SerializeField] private float _gunRecoilDistance = 0.6f;
+        [SerializeField] private float _gunRecoilDistance = 1.2f; // the user: twice as far into the turret (was 0.6)
         [SerializeField] private float _gunKickTime = 0f;   // the user: the barrel snaps back in one frame
         [Tooltip("Seconds the barrel stays fully back before running out again.")]
         [SerializeField] private float _gunHoldTime = 0.12f;
