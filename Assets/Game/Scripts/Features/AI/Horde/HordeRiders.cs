@@ -36,6 +36,16 @@ namespace Game.AIKit.Adapters
         /// <summary>A seat past the armour's edge moves in this far a step, at most this many steps.</summary>
         private const float EDGE_STEP = 0.1f;
         private const int EDGE_STEPS = 12;
+        /// <summary>Scurriers at most (<see cref="HordeRidingSettings.Scurriers"/>).</summary>
+        public const int MAX_SCURRIERS = 24;
+        /// <summary>m over the armour a scurrier runs: on the backs of the seated ones.</summary>
+        private const float SCURRY_LAYER = 0.12f;
+        private const float SCURRY_SPEED_MIN = 1.2f;   // m/s of a dash
+        private const float SCURRY_SPEED_MAX = 2.4f;
+        private const float SCURRY_PAUSE_MIN = 0.1f;   // s it stops between dashes
+        private const float SCURRY_PAUSE_MAX = 0.8f;
+        private const float SCURRY_REACH = 1.2f;       // m: a dash is this long at most
+        private readonly int _scurriers;
 
         private static readonly ProfilerMarker TickMarker = new("Horde.Riders");
 
@@ -97,6 +107,14 @@ namespace Game.AIKit.Adapters
             public float3 Velocity;
             public float Heading;
             public HordeShakeCause Cause;
+            /// <summary>A scurrier: no seat, it runs about over the seated ones (in the hull's space, xz).</summary>
+            public bool Loose;
+            public bool Moving;
+            public float2 Spot;
+            public float2 Goal;
+            public float2 Way;
+            public float Pause;
+            public float Speed;
         }
 
         /// <summary>An attach point: feet and yaw in the hull's (or the turret's) space.</summary>
@@ -112,18 +130,19 @@ namespace Game.AIKit.Adapters
         {
             _options = options ?? new HordeRiderOptions();
             _capacity = math.clamp(_options.Settings.MaxRiders, MAX_RIDERS, MAX_CAPACITY);
-            _riders = new Rider[_capacity];
+            _scurriers = math.clamp(_options.Settings.Scurriers, 0, MAX_SCURRIERS);
+            _riders = new Rider[_capacity + _scurriers];
             _points = new Point[_capacity];
             _renderers = new HordeRenderer[HordeKinds.COUNT];
             _drawn = new int[HordeKinds.COUNT];
             for (int k = 0; k < FALLEN_RING; k++)
                 _fallen[k] = new int2(-1, -1); // empty: no slot fell yet
-            _instances = new NativeArray<HordeInstance>(_capacity * HordeKinds.COUNT, Allocator.Persistent);
+            _instances = new NativeArray<HordeInstance>(_riders.Length * HordeKinds.COUNT, Allocator.Persistent);
             if (art != null && art.mesh != null && art.material != null)
             {
                 for (int row = 0; row < HordeKinds.COUNT; row++)
                 {
-                    _renderers[row] = new HordeRenderer(art.mesh, art.material, _capacity);
+                    _renderers[row] = new HordeRenderer(art.mesh, art.material, _riders.Length);
                     _renderers[row].SetLook(horde.Kind(row).RenderScale, art.TintOf(row), art.EmissionOf(row));
                 }
 
@@ -255,8 +274,13 @@ namespace Game.AIKit.Adapters
                         continue;
                     }
 
-                    PointPose(r.Point, out float3 at, out float yaw);
-                    bool turret = _points[(int)r.Point].OnTurret;
+                    float3 at;
+                    float yaw;
+                    if (r.Loose)
+                        Scurry(ref r, dt, out at, out yaw);
+                    else
+                        PointPose(r.Point, out at, out yaw);
+                    bool turret = !r.Loose && _points[(int)r.Point].OnTurret;
                     float shake = r.State == HordeRiderState.Leaping ? 0f : turret ? turretShake : hullShake;
                     r.Grip = HordeRiding.Grip(s, r.Grip, shake, hits, dt);
                     if (r.Grip <= 0f)
@@ -283,7 +307,7 @@ namespace Game.AIKit.Adapters
                         case HordeRiderState.Clinging:
                             r.Feet = at;
                             r.Heading = yaw;
-                            if (r.StateTime >= s.ClingTime)
+                            if (!r.Loose && r.StateTime >= s.ClingTime) // a scurrier runs about, it does not tear
                             {
                                 SetState(ref r, HordeRiderState.Tearing);
                                 r.StrikeTimer = HordeRiding.StrikeInterval(s, r.Slot, r.Strikes) * 0.5f;
@@ -340,15 +364,16 @@ namespace Game.AIKit.Adapters
             {
                 Rider r = _riders[n];
                 int row = math.clamp(r.Kind, 0, HordeKinds.COUNT - 1);
-                var pose = new HordeRiderPose { Feet = r.Feet, Heading = r.Heading, Clip = ClipOf(r.State), ClipTime = r.AnimTime };
+                HordeClip clip = r.Loose && r.Moving && r.State == HordeRiderState.Clinging ? _run : ClipOf(r.State);
+                var pose = new HordeRiderPose { Feet = r.Feet, Heading = r.Heading, Clip = clip, ClipTime = r.AnimTime };
                 IHordeRiderAnimator animator = HordeRiderEvents.Animator;
                 if (animator != null)
                     animator.Pose(Info(r, r.State), ref pose);
                 float3 frame = pose.Clip.Sample(pose.ClipTime);
-                _instances[row * _capacity + _drawn[row]++] = new HordeInstance
+                _instances[row * _riders.Length + _drawn[row]++] = new HordeInstance
                 {
                     PositionHeading = new float4(pose.Feet, pose.Heading),
-                    Animation = new float4(frame, row)
+                    Animation = new float4(frame, HordeInstance.KindAndSeed(row, r.Slot)) // its own size and tint, as in the crowd
                 };
             }
 
@@ -356,7 +381,7 @@ namespace Game.AIKit.Adapters
             {
                 if (_renderers[k] == null || _drawn[k] == 0)
                     continue;
-                _renderers[k].Upload(_instances, k * _capacity, 0, _drawn[k]);
+                _renderers[k].Upload(_instances, k * _riders.Length, 0, _drawn[k]);
                 _renderers[k].Draw(_drawn[k], bounds);
             }
         }
@@ -404,7 +429,12 @@ namespace Game.AIKit.Adapters
         private void TryLeap(HordeSimulation simulation, in HordeRidingSettings s, float tankSpeed, float yawRate)
         {
             int max = math.min(s.MaxRiders, _capacity);
-            if (_count >= max)
+            int loose = 0;
+            for (int k = 0; k < _count; k++)
+                if (_riders[k].Loose)
+                    loose++;
+            bool seatFree = _count - loose < max;
+            if (!seatFree && loose >= _scurriers)
                 return;
             float chance = HordeRiding.LeapChance(s, tankSpeed, yawRate) * SCAN_INTERVAL;
             if (chance <= 0f)
@@ -432,20 +462,42 @@ namespace Game.AIKit.Adapters
                     continue;
                 if (_random.NextFloat() >= chance || FellRecently(i, simulation.Version(i), time, s.RejumpDelay))
                     continue;
-                int point = NearestFreePoint(p);
-                if (point < 0 || !simulation.BeginRide(i))
+                int point = seatFree ? NearestFreePoint(p) : -1;
+                bool scurrier = point < 0;
+                if (scurrier && loose >= _scurriers)
+                    return;
+                if (!simulation.BeginRide(i))
                     return;
 
-                _points[point].Taken = true;
-                PointPose((HordeAttachPoint)point, out float3 to, out _);
+                float3 to;
                 ref Rider r = ref _riders[_count++];
+                r = default;
+                if (scurrier)
+                {
+                    // No seat left: onto the deck anywhere, over the seated ones, to run about there.
+                    r.Loose = true;
+                    r.Spot = DeckSpot(new float2(0f, 0f), _hullHalf.x + _hullHalf.z);
+                    r.Goal = r.Spot;
+                    r.Pause = _random.NextFloat(SCURRY_PAUSE_MIN, SCURRY_PAUSE_MAX);
+                    to = ScurryFeet(r.Spot);
+                }
+                else
+                {
+                    _points[point].Taken = true;
+                    PointPose((HordeAttachPoint)point, out to, out _);
+                }
+
                 r = new Rider
                 {
+                    Loose = r.Loose,
+                    Spot = r.Spot,
+                    Goal = r.Goal,
+                    Pause = r.Pause,
                     Slot = i,
                     Version = simulation.Version(i),
                     Kind = (byte)simulation.GetKindOf(i),
                     State = HordeRiderState.None,
-                    Point = (HordeAttachPoint)point,
+                    Point = scurrier ? default : (HordeAttachPoint)point,
                     Duration = HordeRiding.LeapTime(s, math.distance(p, to)),
                     Grip = 1f,
                     LastHealth = simulation.GetHealth(i),
@@ -504,7 +556,8 @@ namespace Game.AIKit.Adapters
             away = math.normalizesafe(away, new float3(0f, 0f, 1f));
             r.Velocity = velocity + away * s.ThrowOut + new float3(0f, s.ThrowUp, 0f);
             r.Cause = cause;
-            _points[(int)r.Point].Taken = false;
+            if (!r.Loose)
+                _points[(int)r.Point].Taken = false;
             SetState(ref r, HordeRiderState.ShakenOff);
         }
 
@@ -548,7 +601,7 @@ namespace Game.AIKit.Adapters
         /// </summary>
         private void RiderDied(HordeSimulation simulation, HordeNavGrid grid, in Rider r)
         {
-            if (r.State != HordeRiderState.ShakenOff)
+            if (r.State != HordeRiderState.ShakenOff && !r.Loose)
                 _points[(int)r.Point].Taken = false;
 
             float3 drop = r.Feet;
@@ -769,6 +822,92 @@ namespace Game.AIKit.Adapters
             p.Local = parent.InverseTransformPoint(feet);
             p.Yaw = math.atan2(inParent.x, inParent.z);
             p.OnTurret = onTurret;
+        }
+
+        // ------------------------------------------------------------------ scurriers
+
+        /// <summary>
+        /// A scurrier's step: a dash to a spot on the deck, a short stop, a dash on somewhere else (the user: they run to
+        /// and fro over the seated ones). Its feet are on the armour's top there plus a layer: on their backs.
+        /// </summary>
+        private void Scurry(ref Rider r, float dt, out float3 feet, out float yaw)
+        {
+            if (r.State != HordeRiderState.Leaping)
+            {
+                if (r.Pause > 0f)
+                {
+                    r.Moving = false;
+                    r.Pause -= dt;
+                    if (r.Pause <= 0f)
+                    {
+                        r.Goal = DeckSpot(r.Spot, SCURRY_REACH);
+                        r.Speed = _random.NextFloat(SCURRY_SPEED_MIN, SCURRY_SPEED_MAX);
+                    }
+                }
+                else
+                {
+                    float2 d = r.Goal - r.Spot;
+                    float left = math.length(d);
+                    float step = r.Speed * dt;
+                    if (left <= step)
+                    {
+                        r.Spot = r.Goal;
+                        r.Moving = false;
+                        r.Pause = _random.NextFloat(SCURRY_PAUSE_MIN, SCURRY_PAUSE_MAX);
+                    }
+                    else
+                    {
+                        r.Way = d / left;
+                        r.Spot += r.Way * step;
+                        r.Moving = true;
+                    }
+                }
+            }
+
+            feet = ScurryFeet(r.Spot);
+            Transform frame = _hull != null ? _hull : _tank;
+            float2 way = math.lengthsq(r.Way) > 1e-6f ? r.Way : new float2(0f, 1f);
+            Vector3 forward = frame != null ? frame.rotation * new Vector3(way.x, 0f, way.y) : new Vector3(way.x, 0f, way.y);
+            yaw = math.atan2(forward.x, forward.z);
+        }
+
+        /// <summary>The feet over a deck spot (the hull's space, xz): the armour's top there (the turret's where it is higher) and a layer.</summary>
+        private float3 ScurryFeet(float2 spot)
+        {
+            Transform frame = _hull != null ? _hull : _tank;
+            if (frame == null)
+                return float3.zero;
+            Vector3 world = frame.TransformPoint(new Vector3(spot.x, _hullCenter.y + _hullHalf.y, spot.y));
+            float y = world.y;
+            bool any = false;
+            if (_hullSkin != null && _hullSkin.TryGetTop(world, out Vector3 deck))
+            {
+                y = deck.y;
+                any = true;
+            }
+            if (_turretSkin != null && _turretSkin.TryGetTop(world, out Vector3 roof) && (!any || roof.y > y))
+                y = roof.y;
+            return new float3(world.x, y + SCURRY_LAYER, world.z);
+        }
+
+        /// <summary>A spot on the deck within <paramref name="reach"/> of <paramref name="from"/> with armour under it (the middle when none is found).</summary>
+        private float2 DeckSpot(float2 from, float reach)
+        {
+            Transform frame = _hull != null ? _hull : _tank;
+            float2 c = new(_hullCenter.x, _hullCenter.z);
+            float2 half = new float2(_hullHalf.x, _hullHalf.z) * 0.85f;
+            if (math.lengthsq(from) < 1e-6f)
+                from = c;
+            for (int tries = 0; tries < 6; tries++)
+            {
+                float2 spot = math.clamp(from + _random.NextFloat2Direction() * _random.NextFloat(0.3f, reach), c - half, c + half);
+                if (frame == null || _hullSkin == null)
+                    return spot;
+                Vector3 world = frame.TransformPoint(new Vector3(spot.x, _hullCenter.y, spot.y));
+                if (_hullSkin.TryGetTop(world, out _))
+                    return spot;
+            }
+            return c;
         }
 
         private bool SkinReady() => _hullSkin != null && _hullSkin.SolidCount > 0;

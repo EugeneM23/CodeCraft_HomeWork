@@ -53,6 +53,11 @@ namespace Game.Horde
         /// it off again). The cockroaches leap onto one pivoting on the spot too (the user).
         /// </summary>
         public float MaxLeapYawRate;
+        /// <summary>
+        /// With every seat taken, this many more may still get on and scurry about over the ones seated (the user: the
+        /// cockroaches that found no place run to and fro on top of them). They do not tear at the armour. 0: none.
+        /// </summary>
+        public int Scurriers;
         /// <summary>Seconds between two leaps on the same tank (they come one by one).</summary>
         public float LeapGap;
         /// <summary>Horizontal leap speed: the flight lasts distance / this, clamped to [<see cref="LeapMinTime"/>, <see cref="LeapMaxTime"/>].</summary>

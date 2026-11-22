@@ -207,13 +207,14 @@ namespace Game.AIKit.Adapters.Tests
         }
 
         /// <summary>The SetUp's quick-leaping options with <paramref name="maxRiders"/> places; the riders made anew and bound.</summary>
-        private HordeRiderOptions Rebuild(int maxRiders = 6, bool alwaysLeap = false, HordeOptions horde = null)
+        private HordeRiderOptions Rebuild(int maxRiders = 6, bool alwaysLeap = false, HordeOptions horde = null, int scurriers = 0)
         {
             var options = new HordeRiderOptions { alwaysLeap = alwaysLeap };
             HordeRidingSettings s = HordeRidingSettings.Default;
             s.LeapChance = 1000f;
             s.LeapGap = 0f;
             s.MaxRiders = maxRiders;
+            s.Scurriers = scurriers;
             options.settings = s;
             _riders.Dispose();
             _riders = new HordeRiders(options, null, horde ?? new HordeOptions(), 1f);
@@ -243,6 +244,41 @@ namespace Game.AIKit.Adapters.Tests
                 Assert.LessOrEqual(math.abs(rider.Feet.x), HullHalf.x + 0.01f, "on the deck, not beside it (rider " + n + ")");
                 Assert.LessOrEqual(math.abs(rider.Feet.z), HullHalf.z + 0.01f, "on the deck, not beside it (rider " + n + ")");
             }
+        }
+
+        [Test]
+        public void SeatsTaken_ScurriersGetOn_OverTheSeated_RunAbout_AndDoNotTear()
+        {
+            Rebuild(2, scurriers: 3);
+            for (int i = 0; i < 12; i++)
+                _sim.Spawn(new float3(i % 2 == 0 ? 2.4f : -2.4f, 0f, -2.5f + (i / 2) * 1f), 0f);
+            Frame(120);
+
+            Assert.AreEqual(5, _riders.Count, "two seated and three scurriers, no more");
+            int tearing = 0, scurrying = 0;
+            var before = new float3[_riders.Count];
+            for (int n = 0; n < _riders.Count; n++)
+            {
+                HordeRiderInfo rider = _riders.GetRider(n);
+                before[n] = rider.Feet;
+                if (rider.State == HordeRiderState.Tearing)
+                    tearing++;
+                else if (rider.State == HordeRiderState.Clinging)
+                {
+                    scurrying++;
+                    Assert.Greater(rider.Feet.y, 1.6f + 0.05f, "over the seated ones, not in them");
+                    Assert.LessOrEqual(math.abs(rider.Feet.x), HullHalf.x + 0.01f, "on the deck");
+                }
+            }
+            Assert.AreEqual(2, tearing, "only the seated tear");
+            Assert.AreEqual(3, scurrying);
+
+            Frame(90);
+            int moved = 0;
+            for (int n = 0; n < _riders.Count; n++)
+                if (_riders.GetRider(n).State == HordeRiderState.Clinging && math.distance(before[n].xz, _riders.GetRider(n).Feet.xz) > 0.2f)
+                    moved++;
+            Assert.Greater(moved, 0, "they run about");
         }
 
         [Test]

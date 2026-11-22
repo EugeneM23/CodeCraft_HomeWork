@@ -162,6 +162,17 @@ namespace Game.Horde.Tests
         }
 
         [Test]
+        public void KindAndSeed_TheRowInTheWholePart_TheSlotsOwnSeedInTheFraction()
+        {
+            // The crowd and the riders draw a monster with this: the same slot keeps its size and tint as it leaps on.
+            float w = HordeInstance.KindAndSeed(2, 17);
+            Assert.AreEqual(2, (int)w);
+            Assert.AreEqual(w, HordeInstance.KindAndSeed(2, 17));
+            Assert.That(w - 2f, Is.InRange(0.01f, 0.99f));
+            Assert.AreNotEqual(w, HordeInstance.KindAndSeed(2, 18), "another slot, another seed");
+        }
+
+        [Test]
         public void LeapPoint_StartsAndEndsOnItsPoints_AndArcsAboveTheLine()
         {
             var from = new float3(0f, 0f, 0f);

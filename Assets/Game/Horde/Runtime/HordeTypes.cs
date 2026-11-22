@@ -359,6 +359,14 @@ namespace Game.Horde
 
         public float4 PositionHeading;
         public float4 Animation;
+
+        /// <summary>
+        /// Animation.w of a monster: its kind row in the whole part (the sort reads (int)w), its own seed in the fraction -
+        /// HordeVAT takes its tint and its size from it, kept 0.01..0.99 so 0 still means none. The same slot gives the
+        /// same seed wherever it is drawn (the crowd, the riders: the user saw a cockroach change size as it leapt on).
+        /// </summary>
+        public static float KindAndSeed(int kindRow, int slot) =>
+            kindRow + 0.01f + 0.98f * math.frac(slot * 0.6180339887f + 0.137f);
     }
 
     /// <summary>A clip in the VAT texture: <c>count</c> rows from <c>start</c>, played at <c>frameRate</c>.</summary>

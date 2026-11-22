@@ -63,6 +63,7 @@ namespace Game.AIKit.Adapters
             // Onto a tank pivoting on the spot too, and they hold on while it turns (the user: they could not get on).
             ride.MaxLeapYawRate = 6f;     // rad/s: about any turn
             ride.TurnThreshold = 3f;      // rad/s before a turn starts to shake them off (the zombies': 0.8)
+            ride.Scurriers = 14;          // the user: those with no place run about over the others, a few, not the swarm
             options.riders.settings = ride;
             HordeInstaller installer = HordeSpawn.CreateInScene(config.roachArt, options);
             installer.gameObject.name = "[SandboxRoaches]";
