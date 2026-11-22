@@ -238,7 +238,7 @@ namespace Game
             ChromaticAberration fringes = _profile.Add<ChromaticAberration>(true);
             fringes.intensity.Override(0f);
             Bloom bloom = _profile.Add<Bloom>(true);
-            bloom.threshold.Override(1.4f);
+            bloom.threshold.Override(1.05f); // at 1.4 the tracers and shells lost their glow and looked thin (the user)
         }
 
         // ---- The screen-space AO (PC_Renderer) by day: the night's (1.5, 1.2 m, and full on the direct light) made the
