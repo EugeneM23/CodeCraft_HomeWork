@@ -715,8 +715,12 @@ namespace Game.AIKit.Adapters
             bool any = false;
             if (tank.TryGetHullVisual(out Transform hull) && hull != null)
             {
+                // The turret sits under the hull's visual: left out, with all that is mounted on it (the searchlight and
+                // its 26 m beam, the laser) - they stretched the box, and riders' seats hung in the air (the user).
+                Transform turret = tank.TryGetTurretVisual(out Transform tv) ? tv : null;
                 foreach (Renderer r in hull.GetComponentsInChildren<Renderer>())
-                    any |= Encapsulate(ref local, any, r.transform, r.localBounds);
+                    if (turret == null || !r.transform.IsChildOf(turret))
+                        any |= Encapsulate(ref local, any, r.transform, r.localBounds);
             }
 
             if (!any)

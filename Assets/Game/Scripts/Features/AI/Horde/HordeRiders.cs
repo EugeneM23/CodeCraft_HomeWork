@@ -33,6 +33,9 @@ namespace Game.AIKit.Adapters
         private const float MAX_FALL = 3f;
         /// <summary>The corpse of one killed on the tank lies this far out from the hull's side.</summary>
         private const float DROP_OUT = 0.7f;
+        /// <summary>A seat past the armour's edge moves in this far a step, at most this many steps.</summary>
+        private const float EDGE_STEP = 0.1f;
+        private const int EDGE_STEPS = 12;
 
         private static readonly ProfilerMarker TickMarker = new("Horde.Riders");
 
@@ -645,6 +648,9 @@ namespace Game.AIKit.Adapters
             }
 
             feet = parent.TransformPoint(p.Local);
+            // A seat on the deck the turret has turned over: on the turret's roof there, as if it climbed over it, not in it.
+            if (!p.OnTurret && _turretSkin != null && _turretSkin.TryGetTop(feet, out Vector3 roof) && roof.y > feet.y)
+                feet.y = roof.y;
             Vector3 forward = parent.rotation * new Vector3(Mathf.Sin(p.Yaw), 0f, Mathf.Cos(p.Yaw));
             yaw = math.atan2(forward.x, forward.z);
         }
@@ -724,8 +730,25 @@ namespace Game.AIKit.Adapters
             Vector3 world = _tank.TransformPoint(new Vector3(local.x, _hullCenter.y, local.z));
             bool onTurret = false;
             float y = float.MinValue;
-            if (_hullSkin != null && _hullSkin.TryGetTop(world, out Vector3 deck))
-                y = deck.y;
+            // Past the armour's edge (the hull box takes in the tracks and the wheels): in towards the middle, a voxel's
+            // width at a time, till there is armour under it (the user: some hung in the air).
+            if (_hullSkin != null)
+            {
+                Vector3 middle = _tank.TransformPoint(new Vector3(_hullCenter.x, _hullCenter.y, _hullCenter.z));
+                for (int step = 0; step < EDGE_STEPS; step++)
+                {
+                    if (_hullSkin.TryGetTop(world, out Vector3 deck))
+                    {
+                        y = deck.y;
+                        break;
+                    }
+                    Vector3 inward = middle - world;
+                    inward.y = 0f;
+                    if (inward.sqrMagnitude < EDGE_STEP * EDGE_STEP)
+                        break;
+                    world += inward.normalized * EDGE_STEP;
+                }
+            }
             if (_turretSkin != null && _turretSkin.TryGetTop(world, out Vector3 roof) && roof.y > y)
             {
                 y = roof.y;
