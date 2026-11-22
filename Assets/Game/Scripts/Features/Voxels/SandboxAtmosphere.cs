@@ -29,8 +29,16 @@ namespace Game
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
         // A foggy dusk has no sharp shadows (the user): the sun casts none, the light is mostly the sky's, and the
         // screen-space AO (PC_Renderer) darkens the ground round houses and tanks instead.
-        private const float SUN = 0.22f;                       // share of the sun's intensity: what is left of the direct light
-        private static readonly Color SUN_TINT = new(0.85f, 0.9f, 1f);
+        private const float SUN = 0.26f;                       // share of the sun's intensity: the moon's light
+        private static readonly Color SUN_TINT = new(0.62f, 0.74f, 1f); // moonlight, cold (the user)
+        // The moon stands ahead of the camera, as high as the camera looks down (a little lower): its light glances off
+        // the wet roofs towards the eye (the user: glints on the roofs). It turns with the camera, slowly.
+        private const float MOON_DROP = 8f;                    // deg below the camera's own pitch
+        private const float MOON_FOLLOW = 1.5f;                // 1/s it swings after the camera
+        private static readonly int RoofSheenId = Shader.PropertyToID("_RoofSheen");
+        private static readonly Vector4 ROOF_SHEEN = new(2.6f, 0.78f, 0.2f, 1f); // over 2.6 m, smoothness, darker, on
+        private static readonly int RoofGlintId = Shader.PropertyToID("_RoofGlint");
+        private static readonly Vector4 ROOF_GLINT = new(220f, 5f, 0f, 0f); // the moon's glint in the puddles: sharpness, strength
         private static readonly Color AMBIENT = new(0.23f, 0.24f, 0.24f); // the sky's light, up from the old 0.176 for the sun's share; not the exposure: flashes keep their brightness
 
         private const float LAMP_STEP = 14f;                   // m between lamps, about
@@ -59,6 +67,7 @@ namespace Game
         private float _sunIntensity;
         private Color _sunColor;
         private LightShadows _sunShadows;
+        private Quaternion _sunRotation;
         private Camera _camera;
         private CameraClearFlags _clear;
         private Color _background;
@@ -105,9 +114,36 @@ namespace Game
             }
             RedWindows();
             KeepFog();
+            KeepMoon(deltaTime);
             Flicker();
             KeepHeadlight();
             KeepSearchlight();
+        }
+
+        private bool _moonAt;   // the moon has a direction (it swings from there)
+
+        // The moon ahead of the camera, its light falling back towards it off level faces: the camera's yaw, and the
+        // camera's pitch less MOON_DROP for its height. Follows the camera with a lag (no light jumping with every turn).
+        private void KeepMoon(float deltaTime)
+        {
+            if (_sun == null)
+                return;
+            Camera cam = _camera != null ? _camera : Camera.main; // perf-ok: cached by Unity since 2020.2
+            if (cam == null)
+                return;
+            Vector3 look = cam.transform.forward;
+            Vector3 flat = new(look.x, 0f, look.z);
+            if (flat.sqrMagnitude < 1e-4f)
+                return;
+            flat.Normalize();
+            float pitch = Mathf.Asin(Mathf.Clamp(-look.y, -1f, 1f)) * Mathf.Rad2Deg;
+            float elevation = Mathf.Clamp(pitch - MOON_DROP, 15f, 80f);
+            // The light comes from the moon (ahead and up) towards the camera's side.
+            Vector3 toMoon = flat * Mathf.Cos(elevation * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(elevation * Mathf.Deg2Rad);
+            Quaternion want = Quaternion.LookRotation(-toMoon, Vector3.up);
+            Transform sun = _sun.transform;
+            sun.rotation = _moonAt ? Quaternion.Slerp(sun.rotation, want, 1f - Mathf.Exp(-MOON_FOLLOW * deltaTime)) : want;
+            _moonAt = true;
         }
 
         private void OnDisable()
@@ -145,9 +181,11 @@ namespace Game
                 _sunIntensity = _sun.intensity;
                 _sunColor = _sun.color;
                 _sunShadows = _sun.shadows;
+                _sunRotation = _sun.transform.rotation;
                 _sun.intensity *= SUN;
                 _sun.color = SUN_TINT;
                 _sun.shadows = LightShadows.None;
+                _moonAt = false;
             }
 
             _camera = Camera.main; // perf-ok: once on toggle
@@ -162,6 +200,8 @@ namespace Game
             // A ragged edge to the fog (Game/Voxel): its depth strays up to this many metres in tongues this big.
             Shader.SetGlobalFloat(FogNoiseId, FOG_NOISE);
             Shader.SetGlobalFloat(FogNoiseScaleId, FOG_NOISE_SCALE);
+            Shader.SetGlobalVector(RoofSheenId, ROOF_SHEEN);
+            Shader.SetGlobalVector(RoofGlintId, ROOF_GLINT);
             MakeVolume();
             // The lamps a moment later: on the scene's first frame the ground has no colliders yet to stand them on.
             _lampsAt = Time.time + 1.5f;
@@ -185,7 +225,10 @@ namespace Game
                 _sun.intensity = _sunIntensity;
                 _sun.color = _sunColor;
                 _sun.shadows = _sunShadows;
+                _sun.transform.rotation = _sunRotation;
             }
+            Shader.SetGlobalVector(RoofSheenId, Vector4.zero);
+            Shader.SetGlobalVector(RoofGlintId, Vector4.zero);
             if (_camera != null)
             {
                 _camera.clearFlags = _clear;

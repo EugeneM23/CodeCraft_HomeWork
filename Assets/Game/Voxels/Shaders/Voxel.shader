@@ -106,6 +106,10 @@ Shader "Game/Voxel"
             // Globals (SandboxAtmosphere): how far (m) the fog's edge strays, and the size of its tongues (1/m). 0 — straight.
             float _FogNoise;
             float _FogNoiseScale;
+            // Global (SandboxAtmosphere): x height (m, world) over which up faces are wet roofs, y their smoothness,
+            // z how much darker wet makes them, w on (> 0) / off.
+            float4 _RoofSheen;
+            float4 _RoofGlint;
 
             float Hash(float3 p)
             {
@@ -160,6 +164,24 @@ Shader "Game/Voxel"
                     s.smoothness = lerp(_Glossiness, _WetSmoothness, saturate(sheen));
                 }
 
+                // Wet roofs under the moon (the sandbox's mood, the user: glints on the roofs): faces looking up, high
+                // over the ground, turn glossy in patches - the moon's highlight runs over them.
+                if (_RoofSheen.w > 0.0 && normalWS.y > 0.5 && input.positionWS.y > _RoofSheen.x)
+                {
+                    float patches = Noise(input.positionWS * 1.3) * 0.7 + Noise(input.positionWS * 4.1) * 0.3;
+                    float k = saturate((input.positionWS.y - _RoofSheen.x) * 2.0) * lerp(0.45, 1.0, saturate(patches * 1.4 - 0.15));
+                    s.smoothness = max(s.smoothness, lerp(_Glossiness, _RoofSheen.y, k));
+                    albedo *= 1.0 - _RoofSheen.z * k;
+                    // The moon in the wet: a tight, bright reflection of the main light on top of the BRDF's own (the
+                    // moon is dim, its lobe alone hardly showed). _RoofGlint: x sharpness, y strength.
+                    Light moon = GetMainLight();
+                    half3 h = SafeNormalize(moon.direction + GetWorldSpaceNormalizeViewDir(input.positionWS));
+                    // Only where water stands (the wettest patches), so the moon breaks into glints, not one white roof.
+                    float puddle = smoothstep(0.55, 0.8, patches);
+                    float glint = pow(saturate(dot(normalWS, h)), _RoofGlint.x) * _RoofGlint.y * k * puddle;
+                    s.emission += moon.color * glint;
+                }
+
                 s.albedo = albedo;
                 s.metallic = _Metallic;
 
@@ -175,7 +197,7 @@ Shader "Game/Voxel"
                         float x = d2 / r2;
                         float atten = saturate(5.0 * (1.0 - x)) / (1.0 + 25.0 * x);
                         float ndl = saturate(dot(normalWS, toLight * rsqrt(max(d2, 1e-4))));
-                        s.emission = albedo * (1.0 - _Metallic) * _VoxelFlashColor.rgb * (atten * ndl);
+                        s.emission += albedo * (1.0 - _Metallic) * _VoxelFlashColor.rgb * (atten * ndl);
                     }
                 }
 
