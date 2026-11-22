@@ -424,6 +424,25 @@ namespace Game.Voxels
         /// <summary>Blood on a track: 0 left, 1 right (0..1).</summary>
         public float TrackBlood(int side) => _trackBlood[side];
 
+        /// <summary>
+        /// Prototype (VoxelWater): the tracks in water rinse a <paramref name="share"/> of their belts' mud and blood off.
+        /// </summary>
+        public void Rinse(float share)
+        {
+            share = Mathf.Clamp01(share);
+            if (share <= 0f || (_beltMud <= 0f && _trackBlood[0] <= 0f && _trackBlood[1] <= 0f))
+                return;
+            _beltMud *= 1f - share;
+            _trackBlood[0] *= 1f - share;
+            _trackBlood[1] *= 1f - share;
+            for (int s = 0; s < 2; s++)
+                if (_trackBlood[s] < 0.01f)
+                    _trackBlood[s] = 0f;
+            if (_beltMud < 0.01f)
+                _beltMud = 0f;
+            TintBelt();
+        }
+
         /// <summary>The rearmost wheel of a bloody track presses a red print where it rolls; the more blood, the denser.</summary>
         /// <param name="inRut">On mud, in a rut: wider (up its walls) and a step fresher, or the dark wet mud swallows it.</param>
         private void PrintBlood(int wheel, VoxelBody ground, Vector3 point, bool inRut = false)

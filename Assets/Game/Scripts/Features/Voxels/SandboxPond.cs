@@ -17,12 +17,12 @@ namespace Game
         private const float LONG = 24f;          // m, along the map's edge
         private const float SHORT = 16f;         // m, in from it
         private const float CELL = 0.1f;
-        private const float BOWL_SLOPE = 8f;     // deg: banks the tank drives down and up; about 0.6 m deep in the middle
+        private const float BOWL_SLOPE = 12.5f;  // deg: banks the tank drives down and up; about 1 m deep in the middle (the user: the hull under, the turret out)
         private const float BOWL_STEP = 4f;      // m between the bowls dug along the long side
-        private const float LEVEL_UNDER_GROUND = 0.1f;
+        private const float LEVEL_UNDER_GROUND = 0.05f;
         private const float MAP_HALF = 40f;      // the sandbox's map, SandboxHordeConfig mapMin/mapMax
         private const float EDGE_GAP = 4f;       // m of bank left between the pond and the map's edge
-        private const float SPILL_ROOM = 3f;     // m of land round the pond the water may run onto (a broken bank)
+        private const float SPILL_ROOM = 8f;     // m of land round the pond the water may run onto (a broken bank; the user ran past 3)
         private const float DRIZZLE = 0.4f;      // rings a second per m² while it rains: a few, the bog stays still (the user)
 
         private VoxelWater _water;

@@ -30,6 +30,7 @@ namespace Game.Voxels
         private const int MAX_DROPS = 6000;
         private const float WET = 0.008f;   // m of water a cell needs to count as water
         private const int QUADS_PER_CELL = 3; // room in the mesh buffers: a top and a couple of sides a cell, on average
+        private const int EDGE_SOAK = 6;      // cells along the rectangle's edge where water soaks away
 
         [Tooltip("Size (m) of the rectangle, X and Z, centred on the transform: the pond and the land round it it may run onto.")]
         [SerializeField] private Vector2 _size = new(12f, 8f);
@@ -104,6 +105,7 @@ namespace Game.Voxels
             public float Submerged;
             public float SprayDebt;
             public float WakeDebt;
+            public VoxelWaterCoat Coat; // rinsed in the water, coated with muck out of it (voxel skins only)
         }
 
         /// <summary>Every water that is built.</summary>
@@ -175,7 +177,7 @@ namespace Game.Voxels
             _dropCount = new NativeReference<int>(Allocator.Persistent);
 
             for (int i = 0; i < n; i++)
-                _floor[i] = Level - 1f;
+                _floor[i] = Level + 5f; // no ground found (off the map): dry, a wall
             ScanRows(0, _nz, true);
             int wet = 0;
             float noise = Random.value * 100f;
@@ -516,6 +518,8 @@ namespace Game.Voxels
                 if (!_bodies.TryGetValue(body, out BodyState state))
                 {
                     state = new BodyState { Local = LocalBounds(body) };
+                    if (body.GetComponent<VoxelizedModel>() != null)
+                        state.Coat = body.TryGetComponent(out VoxelWaterCoat coat) ? coat : body.gameObject.AddComponent<VoxelWaterCoat>();
                     _bodies.Add(body, state);
                 }
                 if (state.Seen)
@@ -564,6 +568,7 @@ namespace Game.Voxels
             float speed = new Vector2(velocity.x, velocity.z).magnitude;
             int wetCells = 0;
             float deepest = 0f;
+            float highest = float.MinValue;
             for (int z = z0; z <= z1; z++)
             for (int x = x0; x <= x1; x++)
             {
@@ -572,6 +577,8 @@ namespace Game.Voxels
                     continue;
                 float3 c = CellCentre(x, z);
                 float top = _floor[i] + _water[i];
+                if (top < Level + 0.6f) // round the hull too: the level it stands in, not the dent under it (and no odd spike)
+                    highest = Mathf.Max(highest, top);
                 Vector3 p = toLocal.MultiplyPoint3x4(new Vector3(c.x, top, c.z));
                 if (p.x < local.min.x || p.x > local.max.x || p.z < local.min.z || p.z > local.max.z)
                     continue;
@@ -597,6 +604,9 @@ namespace Game.Voxels
             state.Submerged = wetCells > 0 ? Mathf.Clamp01(deepest / 0.5f) : 0f;
             if (wetCells == 0)
                 return;
+
+            if (state.Coat != null && deepest > 0.15f && highest > float.MinValue)
+                state.Coat.InWater(highest, dt);
 
             // What floats is dragged along with the hull and churned round it (the user: the scum mixes as we drive).
             if (speed > 0.2f)
@@ -881,6 +891,10 @@ namespace Game.Voxels
                     float inflow = (x > 0 ? Flux[i - 1].y : 0f) + (x < Nx - 1 ? Flux[i + 1].x : 0f) +
                                    (z > 0 ? Flux[i - Nx].w : 0f) + (z < Nz - 1 ? Flux[i + Nx].z : 0f);
                     Water[i] = math.max(0f, Water[i] + (inflow - (f.x + f.y + f.z + f.w)) * Dt);
+                    // At the rectangle's edge water soaks away into the ground: it thins out there, no straight wall of
+                    // water where the simulation ends (the user drove past it).
+                    if (x < EDGE_SOAK || z < EDGE_SOAK || x >= Nx - EDGE_SOAK || z >= Nz - EDGE_SOAK)
+                        Water[i] *= 0.97f;
                 }
 
                 // Short ripples die out, long waves run on (the user: a third of the small ripple, rich waves): each pair
