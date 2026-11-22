@@ -209,6 +209,7 @@ namespace Game
             SearchlightBeams.Remove(_searchBeam);
             if (_searchlight != null)
                 Destroy(_searchlight.gameObject);
+            ClearBeamCone();
             _flicker.Clear();
         }
 
@@ -711,6 +712,111 @@ namespace Game
             _searchBeam.innerSpotAngle = 24f; // a sharper edge to the spot
             _searchBeam.shadows = LightShadows.None; // new lights in battle cast no shadows (Performance.md, Render)
             SearchlightBeams.Add(_searchBeam); // the house cockroaches run from it (SandboxHouseRoaches)
+            MakeBeamCone();
+        }
+
+        // ---- The beam itself in the fog (the user: a soft ray from the searchlight) ----
+        private const float BEAM_LENGTH = 26f;     // m it shows for, fading out along it
+        private const float BEAM_HALF_ANGLE = 9f;  // deg: narrower than the light's spot, the bright core of it
+        private const float BEAM_START = 0.12f;    // m: its radius at the lens
+        private const int BEAM_SIDES = 20;
+        private const int BEAM_RINGS = 10;         // along it: the fog is worked out per vertex
+        private const string BEAM_MATERIAL = "Vfx/LightBeam";
+        private static readonly int StrengthId = Shader.PropertyToID("_Strength");
+        private Material _beamMaterial;
+        private Mesh _beamMesh;
+        private float _beamStrength;
+        private float _beamPower = -1f;
+
+        private void MakeBeamCone()
+        {
+            Material shared = Resources.Load<Material>(BEAM_MATERIAL);
+            if (shared == null)
+            {
+                Shader shader = Shader.Find("Game/LightBeam");
+                if (shader == null)
+                    return;
+                shared = new Material(shader);
+            }
+            _beamMaterial = new Material(shared); // its strength follows the tank's power
+            _beamStrength = _beamMaterial.GetFloat(StrengthId);
+            _beamMesh = ConeMesh(BEAM_LENGTH, BEAM_START, BEAM_LENGTH * Mathf.Tan(BEAM_HALF_ANGLE * Mathf.Deg2Rad));
+
+            GameObject cone = new("BeamCone");
+            cone.transform.SetParent(_searchlight, false);
+            cone.transform.localPosition = new Vector3(0f, 0f, 0.23f);
+            cone.AddComponent<MeshFilter>().sharedMesh = _beamMesh;
+            MeshRenderer r = cone.AddComponent<MeshRenderer>();
+            r.sharedMaterial = _beamMaterial;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+        }
+
+        private void KeepBeamCone()
+        {
+            if (_beamMaterial == null || Mathf.Approximately(_beamPower, _power))
+                return;
+            _beamPower = _power;
+            _beamMaterial.SetFloat(StrengthId, _beamStrength * _power);
+        }
+
+        private void ClearBeamCone()
+        {
+            if (_beamMaterial != null)
+                Destroy(_beamMaterial);
+            if (_beamMesh != null)
+                Destroy(_beamMesh);
+            _beamMaterial = null;
+            _beamMesh = null;
+            _beamPower = -1f;
+        }
+
+        /// <summary>
+        /// An open cone along +Z from radius <paramref name="r0"/> at 0 to <paramref name="r1"/> at
+        /// <paramref name="length"/>: uv.x round it, uv.y along it (0 at the lamp), normals out from its axis.
+        /// </summary>
+        public static Mesh ConeMesh(float length, float r0, float r1)
+        {
+            int ring = BEAM_SIDES + 1;
+            var vertices = new Vector3[ring * (BEAM_RINGS + 1)];
+            var normals = new Vector3[vertices.Length];
+            var uvs = new Vector2[vertices.Length];
+            for (int j = 0; j <= BEAM_RINGS; j++)
+            {
+                float v = j / (float)BEAM_RINGS;
+                float radius = Mathf.Lerp(r0, r1, v);
+                for (int i = 0; i < ring; i++)
+                {
+                    float u = i / (float)BEAM_SIDES;
+                    float a = u * Mathf.PI * 2f;
+                    Vector3 round = new(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                    int k = j * ring + i;
+                    vertices[k] = round * radius + new Vector3(0f, 0f, v * length);
+                    normals[k] = round;
+                    uvs[k] = new Vector2(u, v);
+                }
+            }
+
+            var triangles = new int[BEAM_SIDES * BEAM_RINGS * 6];
+            int t = 0;
+            for (int j = 0; j < BEAM_RINGS; j++)
+            for (int i = 0; i < BEAM_SIDES; i++)
+            {
+                int a = j * ring + i;
+                int b = a + ring;
+                triangles[t++] = a;
+                triangles[t++] = b;
+                triangles[t++] = a + 1;
+                triangles[t++] = a + 1;
+                triangles[t++] = b;
+                triangles[t++] = b + 1;
+            }
+
+            var mesh = new Mesh { name = "SearchlightBeam", vertices = vertices, normals = normals, uv = uvs, triangles = triangles };
+            mesh.bounds = new Bounds(new Vector3(0f, 0f, length * 0.5f), new Vector3(r1 * 2f, r1 * 2f, length));
+            return mesh;
         }
 
         private void KeepSearchlight()
@@ -733,6 +839,7 @@ namespace Game
             }
             _searchlight.gameObject.SetActive(true);
             _searchBeam.intensity = SEARCH_INTENSITY * _power; // it shorts with the rest of the tank's lamps
+            KeepBeamCone();
             // Mounted on the turret (the user: fine if it rocks with the tank): it sits on its roof and leans with it.
             // The visible turret, which rocks on the hull's springs (the pivot does not: the light floated over it).
             Transform mount = tank.TryGetTurretVisual(out Transform turretVisual) && turretVisual != null ? turretVisual : pivot;
@@ -760,16 +867,15 @@ namespace Game
 
         // ---- Following monsters (the user: it lost them too easily and flicked to the houses) ----
 
-        private const float GROUP_RADIUS = 6f;   // m: zombies this close together make a group it follows
         private const float HOLD = 2.5f;         // s it keeps on the last place it saw them before it looks about again
         private const float SWITCH = 0.6f;       // another target takes over only once this much nearer (share of the distance)
-        private const float FOLLOW = 2.5f;        // how fast its point slides after the group (1/s)
+        private const float FOLLOW = 5f;          // how fast its point slides after the group (1/s): keeps up with a chase
         private Vector3 _trackPoint;
         private float _trackUntil;
         private bool _trackingBoss;
         private bool _tracking;
 
-        // The monsters to light: the nearest boss or the densest group of zombies, whichever is nearer — the one it is on
+        // The monsters to light: the nearest boss or the nearest zombies (FindGroup), whichever is nearer — the one it is on
         // keeps it until the other is much nearer; its point slides after the group, not from zombie to zombie; and if
         // they are lost a moment it holds on where they were. False: nothing to follow, look about.
         private bool Track(GameContext game)
@@ -817,8 +923,10 @@ namespace Game
         private bool _haveGroup;
         private Vector3 _group;
 
-        // The densest group in reach, unless it is the crowd at the hull (that would point it straight down): then the
-        // nearest one past the hull.
+        // The monsters nearest the tank, past the ones on its armour (the user: when they chase it, the light's middle is
+        // on the nearest ones). The middle of the crowd round the nearest one, so the spot holds the front of the pack,
+        // not one zombie; at the monsters' own height (TryFindDensest answers at the height it is asked from: asked from
+        // the light, the point hung metres over their heads and the beam went past them).
         private bool FindGroup(GameContext game, Vector3 at, out Vector3 group)
         {
             group = default;
@@ -826,21 +934,18 @@ namespace Game
                 return false;
 
             Vector3 tank = _lampsOf != null ? _lampsOf.position : at;
-            if (all.TryFindDensest(at, SEARCH_RANGE, GROUP_RADIUS, out Vector3 dense) &&
-                Flat(dense - tank).magnitude > SEARCH_MIN + 1f)
-            {
-                group = dense;
-                return true;
-            }
+            if (!all.TryFindNearestBeyond(tank, SEARCH_MIN, SEARCH_RANGE, out EnemyRef _, out Vector3 nearest))
+                return false;
 
-            if (all.TryFindNearestBeyond(at, SEARCH_MIN, SEARCH_RANGE, out EnemyRef _, out Vector3 one))
-            {
-                group = one;
-                return true;
-            }
-
-            return false;
+            group = nearest;
+            if (all.TryFindDensest(nearest, FRONT_REACH, FRONT_RADIUS, out Vector3 front) &&
+                Flat(front - tank).magnitude > SEARCH_MIN)
+                group = front; // at nearest.y
+            return true;
         }
+
+        private const float FRONT_REACH = 3f;   // m from the nearest monster the spot's middle may move to the bulk of them
+        private const float FRONT_RADIUS = 2.5f; // m: the patch the light's spot covers there, about
 
         private const float HOUSE_RANGE = 40f;
         private VoxelBody _house;
