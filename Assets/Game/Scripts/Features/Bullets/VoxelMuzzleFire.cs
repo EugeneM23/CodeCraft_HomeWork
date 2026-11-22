@@ -111,6 +111,9 @@ namespace Game
             }
         }
 
+        /// <summary>Makes the pool now (CombatPoolPrewarm, at the level's start): on the first shot it was 120 KB in that frame.</summary>
+        public static void Warm() => _ = Instance;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatic()
         {

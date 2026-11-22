@@ -81,6 +81,9 @@ namespace Game
             Instance.Ignite(point, FLICKER_LIFE, FLICKER_INTENSITY, LIGHT_RANGE);
         }
 
+        /// <summary>Makes the pool now (CombatPoolPrewarm, at the level's start), not in the frame of the first hit.</summary>
+        public static void Warm() => _ = Instance;
+
         private static BulletHotSpots Instance
         {
             get

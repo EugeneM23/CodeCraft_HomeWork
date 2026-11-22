@@ -9,6 +9,10 @@ namespace Game.Tests
     /// </summary>
     public sealed class ShellHitSparksTests
     {
+        // Before too: lights and sparks another test left burning in the shared pools are not ours.
+        [SetUp]
+        public void SetUp() => TearDown();
+
         [TearDown]
         public void TearDown()
         {
@@ -23,7 +27,6 @@ namespace Game.Tests
         [Test]
         public void HeHit_ThrowsSeveralTimesABulletsSparks_AndABrighterWiderLight()
         {
-            // Counted from what the pool held before: sparks another test left alive must not count as ours.
             int before = VoxelSparks.Alive;
             VoxelSparks.Emit(Vector3.zero, Vector3.up, Vector3.down);
             int bullet = VoxelSparks.Alive - before;

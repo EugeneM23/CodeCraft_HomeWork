@@ -65,6 +65,7 @@ namespace Game
         private GameFactory _factory;
         private int _delay = START_DELAY_FRAMES;
         private bool _planned;
+        private bool _sharedWarm;
         private bool _done;
         private int _next;
 
@@ -100,6 +101,17 @@ namespace Game
             {
                 _planned = true;
                 Plan();
+                return;
+            }
+
+            // The shared fire pools that make themselves on first use: muzzle flames, sparks, hot points.
+            if (!_sharedWarm)
+            {
+                _sharedWarm = true;
+                VoxelMuzzleFire.Warm();
+                VoxelSparks.Warm();
+                BulletHotSpots.Warm();
+                VoxelBlastSmoke.Warm();
                 return;
             }
 

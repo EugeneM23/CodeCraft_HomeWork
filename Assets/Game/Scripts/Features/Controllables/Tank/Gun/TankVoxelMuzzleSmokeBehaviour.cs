@@ -1,8 +1,12 @@
 using Atomic.Elements;
 using Atomic.Entities;
+using Game.Voxels;
+using Unity.Collections;
+using Unity.Mathematics;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Random = UnityEngine.Random;
 
 namespace Game
 {
@@ -39,8 +43,20 @@ namespace Game
         private readonly float[] _burst = new float[MAX];
         // Which shot made the cube: the latest shot's own shell flies through its smoke without parting it.
         private readonly int[] _shot = new int[MAX];
-        private readonly Matrix4x4[] _matrices = new Matrix4x4[MAX];
-        private readonly Vector4[] _colors = new Vector4[MAX];
+        // The same cubes for the Burst step (VoxelMuzzleSmokeStepJob), and what it draws.
+        private NativeArray<float3> _nPosition;
+        private NativeArray<float3> _nVelocity;
+        private NativeArray<float> _nAge;
+        private NativeArray<float> _nLife;
+        private NativeArray<float> _nSize;
+        private NativeArray<float3> _nStart;
+        private NativeArray<float3> _nOffset;
+        private NativeArray<float> _nExtend;
+        private NativeArray<float> _nBurst;
+        private NativeArray<int> _nShot;
+        private NativeArray<int> _nCount;
+        private NativeArray<Matrix4x4> _nMatrices;
+        private NativeArray<Vector4> _nColors;
         private readonly Matrix4x4[] _batchMatrices = new Matrix4x4[BATCH];
         private readonly Vector4[] _batchColors = new Vector4[BATCH];
         private MaterialPropertyBlock _block;
@@ -75,6 +91,7 @@ namespace Game
             _fireEvent = null;
             _weapon = null;
             _count = 0;
+            Release();
         }
 
         private void OnFire()
@@ -206,90 +223,62 @@ namespace Game
                 VoxelPuffField.Apply(_position, _velocity, _size, _count, deltaTime, s.ReactToWorld, s.ReactToTanks, _extend,
                     _weapon, _shot, _shotNumber);
 
-            float damp = Mathf.Exp(-s.Drag * deltaTime);
-            Vector3 rise = Vector3.up * (s.Rise * deltaTime);
-            float grid = s.Grid;
+            // The cubes' frame in Burst (VoxelMuzzleSmokeStepJob): in C# it was 0.6 ms a frame under fire.
+            Allocate();
+            NativeArray<Vector3>.Copy(_position, _nPosition.Reinterpret<Vector3>(), _count);
+            NativeArray<Vector3>.Copy(_velocity, _nVelocity.Reinterpret<Vector3>(), _count);
+            NativeArray<float>.Copy(_age, _nAge, _count);
+            NativeArray<float>.Copy(_life, _nLife, _count);
+            NativeArray<float>.Copy(_size, _nSize, _count);
+            NativeArray<Vector3>.Copy(_start, _nStart.Reinterpret<Vector3>(), _count);
+            NativeArray<Vector3>.Copy(_offset, _nOffset.Reinterpret<Vector3>(), _count);
+            NativeArray<float>.Copy(_extend, _nExtend, _count);
+            NativeArray<float>.Copy(_burst, _nBurst, _count);
+            NativeArray<int>.Copy(_shot, _nShot, _count);
+            _nCount[0] = _count;
 
-            for (int i = 0; i < _count; i++)
+            new VoxelMuzzleSmokeStepJob
             {
-                _age[i] += deltaTime;
-                if (_age[i] >= _life[i])
-                {
-                    // Swap the last live cube into this slot and look at the slot again.
-                    _count--;
-                    _position[i] = _position[_count];
-                    _velocity[i] = _velocity[_count];
-                    _age[i] = _age[_count];
-                    _life[i] = _life[_count];
-                    _size[i] = _size[_count];
-                    _start[i] = _start[_count];
-                    _offset[i] = _offset[_count];
-                    _extend[i] = _extend[_count];
-                    _burst[i] = _burst[_count];
-                    _shot[i] = _shot[_count];
-                    i--;
-                    continue;
-                }
+                DeltaTime = deltaTime,
+                Damp = Mathf.Exp(-s.Drag * deltaTime),
+                Rise = new float3(0f, s.Rise * deltaTime, 0f),
+                Grid = s.Grid,
+                Creep = s.Creep,
+                BurstCreep = s.BurstCreep,
+                BurstSwell = s.BurstSwell,
+                EjectSharpness = s.EjectSharpness,
+                Opacity = s.Opacity,
+                FadeStart = s.FadeStart,
+                HotTime = s.HotTime,
+                HotColor = (Vector4)(s.HotColor * s.HotGlow),
+                SmokeColor = (Vector4)s.SmokeColor,
+                FadeColor = (Vector4)s.FadeColor,
+                Count = _nCount,
+                Position = _nPosition,
+                Velocity = _nVelocity,
+                Age = _nAge,
+                Life = _nLife,
+                Size = _nSize,
+                Start = _nStart,
+                Offset = _nOffset,
+                Extend = _nExtend,
+                Burst = _nBurst,
+                Shot = _nShot,
+                Matrices = _nMatrices,
+                Colors = _nColors
+            }.RunNow();
 
-                if (_extend[i] > 0f)
-                {
-                    // Jet phase: spat out fast, braking into its place in the jet.
-                    float x = _age[i] / _extend[i];
-                    if (x < 1f)
-                    {
-                        float ease = 1f - Mathf.Pow(1f - x, Mathf.Max(1f, s.EjectSharpness));
-                        _position[i] = _start[i] + _offset[i] * ease;
-                    }
-                    else
-                    {
-                        _position[i] = _start[i] + _offset[i];
-                        _extend[i] = 0f;
-                    }
-                }
-                else
-                {
-                    Vector3 v = _velocity[i];
-                    // Keep a slowed cube creeping sideways, along where it was already heading: the cloud spreads.
-                    float flat = Mathf.Sqrt(v.x * v.x + v.z * v.z);
-                    if (flat > 1e-4f)
-                    {
-                        float push = s.Creep * (1f + (s.BurstCreep - 1f) * _burst[i]) * deltaTime / flat;
-                        v.x += v.x * push;
-                        v.z += v.z * push;
-                    }
-                    _velocity[i] = v * damp + rise;
-                    _position[i] += _velocity[i] * deltaTime;
-                }
-
-                float t = _age[i] / _life[i];
-                // Swells from 40 % to its full edge, holds, then shrinks by half as it thins.
-                float grow = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.25f));
-                float shrink = 1f - 0.5f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.6f) / 0.4f));
-                // Bursting smoke keeps swelling over its life.
-                float swell = 1f + (s.BurstSwell - 1f) * _burst[i] * Mathf.Clamp01(t * 1.5f);
-                float edge = Mathf.Lerp(0.4f, 1f, grow) * shrink * swell * _size[i];
-                float alpha = s.Opacity * (1f - Mathf.SmoothStep(0f, 1f,
-                    Mathf.Clamp01((t - s.FadeStart) / Mathf.Max(0.01f, 1f - s.FadeStart))));
-
-                Vector3 p = _position[i];
-                if (grid > 0.001f)
-                    p = new Vector3(Mathf.Round(p.x / grid) * grid, Mathf.Round(p.y / grid) * grid,
-                        Mathf.Round(p.z / grid) * grid);
-                // TRS with no turn and an even scale, filled in directly: TRS costs more per cube.
-                _matrices[i] = new Matrix4x4 { m00 = edge, m11 = edge, m22 = edge, m03 = p.x, m13 = p.y, m23 = p.z, m33 = 1f };
-
-                Color c;
-                if (_age[i] < s.HotTime)
-                {
-                    // Fire: bright and nearly solid, cooling to smoke.
-                    float k = _age[i] / Mathf.Max(0.001f, s.HotTime);
-                    c = Color.Lerp(s.HotColor * s.HotGlow, s.SmokeColor, k);
-                    alpha = Mathf.Lerp(Mathf.Max(alpha, 0.85f), alpha, k);
-                }
-                else
-                    c = Color.Lerp(s.SmokeColor, s.FadeColor, t);
-                _colors[i] = new Vector4(c.r, c.g, c.b, alpha);
-            }
+            _count = _nCount[0];
+            NativeArray<Vector3>.Copy(_nPosition.Reinterpret<Vector3>(), _position, _count);
+            NativeArray<Vector3>.Copy(_nVelocity.Reinterpret<Vector3>(), _velocity, _count);
+            NativeArray<float>.Copy(_nAge, _age, _count);
+            NativeArray<float>.Copy(_nLife, _life, _count);
+            NativeArray<float>.Copy(_nSize, _size, _count);
+            NativeArray<Vector3>.Copy(_nStart.Reinterpret<Vector3>(), _start, _count);
+            NativeArray<Vector3>.Copy(_nOffset.Reinterpret<Vector3>(), _offset, _count);
+            NativeArray<float>.Copy(_nExtend, _extend, _count);
+            NativeArray<float>.Copy(_nBurst, _burst, _count);
+            NativeArray<int>.Copy(_nShot, _shot, _count);
 
             if (_count == 0)
                 return;
@@ -300,11 +289,49 @@ namespace Game
             for (int start = 0; start < _count; start += BATCH)
             {
                 int n = Mathf.Min(BATCH, _count - start);
-                System.Array.Copy(_matrices, start, _batchMatrices, 0, n);
-                System.Array.Copy(_colors, start, _batchColors, 0, n);
+                NativeArray<Matrix4x4>.Copy(_nMatrices, start, _batchMatrices, 0, n);
+                NativeArray<Vector4>.Copy(_nColors, start, _batchColors, 0, n);
                 _block.SetVectorArray(InstanceColorId, _batchColors);
                 Graphics.DrawMeshInstanced(s_mesh, 0, s_material, _batchMatrices, n, _block, ShadowCastingMode.Off, false);
             }
+        }
+
+        private void Allocate()
+        {
+            if (_nPosition.IsCreated)
+                return;
+            _nPosition = new NativeArray<float3>(MAX, Allocator.Persistent);
+            _nVelocity = new NativeArray<float3>(MAX, Allocator.Persistent);
+            _nAge = new NativeArray<float>(MAX, Allocator.Persistent);
+            _nLife = new NativeArray<float>(MAX, Allocator.Persistent);
+            _nSize = new NativeArray<float>(MAX, Allocator.Persistent);
+            _nStart = new NativeArray<float3>(MAX, Allocator.Persistent);
+            _nOffset = new NativeArray<float3>(MAX, Allocator.Persistent);
+            _nExtend = new NativeArray<float>(MAX, Allocator.Persistent);
+            _nBurst = new NativeArray<float>(MAX, Allocator.Persistent);
+            _nShot = new NativeArray<int>(MAX, Allocator.Persistent);
+            _nCount = new NativeArray<int>(1, Allocator.Persistent);
+            _nMatrices = new NativeArray<Matrix4x4>(MAX, Allocator.Persistent);
+            _nColors = new NativeArray<Vector4>(MAX, Allocator.Persistent);
+        }
+
+        private void Release()
+        {
+            if (!_nPosition.IsCreated)
+                return;
+            _nPosition.Dispose();
+            _nVelocity.Dispose();
+            _nAge.Dispose();
+            _nLife.Dispose();
+            _nSize.Dispose();
+            _nStart.Dispose();
+            _nOffset.Dispose();
+            _nExtend.Dispose();
+            _nBurst.Dispose();
+            _nShot.Dispose();
+            _nCount.Dispose();
+            _nMatrices.Dispose();
+            _nColors.Dispose();
         }
 
         internal static Material LoadMaterial()

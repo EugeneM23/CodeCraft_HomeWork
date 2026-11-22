@@ -46,13 +46,18 @@ namespace Game
         /// </summary>
         public static void Emit(Vector3 point, Vector3 normal, Vector3 direction, int count = 26, float power = 1f)
         {
-            if (s_instance == null)
-            {
-                var go = new GameObject("<VoxelSparks>");
-                s_instance = go.AddComponent<VoxelSparks>();
-                s_instance.Init();
-            }
+            Warm();
             s_instance.Spray(point, normal, direction, count, Mathf.Max(0.1f, power));
+        }
+
+        /// <summary>Makes the pool now (CombatPoolPrewarm, at the level's start), not in the frame of the first hit.</summary>
+        public static void Warm()
+        {
+            if (s_instance != null)
+                return;
+            var go = new GameObject("<VoxelSparks>");
+            s_instance = go.AddComponent<VoxelSparks>();
+            s_instance.Init();
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
