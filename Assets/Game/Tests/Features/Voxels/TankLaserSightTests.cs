@@ -41,6 +41,16 @@ namespace Game.Tests
         }
 
         [Test]
+        public void Emitter_SitsOverTheGun_OutFromTheTurretsMiddle()
+        {
+            Vector3 at = TankLaserSight.MountPoint(new Vector3(1f, 0f, 1f), new Vector3(1f, 1.2f, 4f), Vector3.forward, Vector3.up, 0.9f, 0.3f);
+
+            Assert.AreEqual(1f, at.x, 1e-4f, "on the gun's line");
+            Assert.AreEqual(1.9f, at.z, 1e-4f, "0.9 m out from the turret's middle");
+            Assert.AreEqual(1.5f, at.y, 1e-4f, "0.3 m over the gun's axis");
+        }
+
+        [Test]
         public void NothingInTheWay_EndsAtItsReach()
         {
             Assert.IsFalse(TankLaserSight.Cast(new Vector3(0f, 500f, 0f), Vector3.up, null, out Vector3 end));
