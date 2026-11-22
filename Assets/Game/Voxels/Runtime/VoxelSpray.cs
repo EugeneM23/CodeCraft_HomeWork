@@ -120,7 +120,7 @@ namespace Game.Voxels
         /// </summary>
         /// <param name="reach">How far (m) the longest ray lands, about.</param>
         /// <returns>Drops that flew.</returns>
-        public static int Splat(Vector3 at, IReadOnlyList<Color32> colors, float size, float reach = 2f)
+        public static int Splat(Vector3 at, IReadOnlyList<Color32> colors, float size, float reach = 2.2f)
         {
             VoxelWorld world = VoxelWorld.Instance;
             VoxelDebris debris = world != null ? world.Debris : null;
@@ -131,8 +131,8 @@ namespace Game.Voxels
             // The middle: a puddle of slow drops falling round where it died.
             for (int k = 0; k < SPLAT_MIDDLE; k++)
             {
-                Vector2 d = Random.insideUnitCircle * 0.9f;
-                Vector3 velocity = new Vector3(d.x, Random.Range(0.4f, 1.2f), d.y);
+                Vector2 d = Random.insideUnitCircle * 0.82f;
+                Vector3 velocity = new Vector3(d.x, Random.Range(0.7f, 2f), d.y);
                 if (debris.GooDrop(at + new Vector3(d.x, 0f, d.y) * 0.08f, velocity, colors[Random.Range(0, colors.Count)], size * Random.Range(1f, 1.5f)) < 0)
                     return spawned;
                 spawned++;
@@ -171,8 +171,8 @@ namespace Game.Voxels
         private const int SPLAT_RAYS_MIN = 7;      // rays round it
         private const int SPLAT_RAYS_MAX = 11;
         private const int SPLAT_RAY_DROPS = 7;     // drops in a ray at most (a swarm dies by dozens)
-        private const float SPLAT_FLIGHT = 0.48f;  // s a ray's drop is in the air, about (a hop of 1.2 m/s from ~0.6 m up)
-        private const float SPLAT_LIFT = 1.2f;     // m/s up: a short hop, not a fountain
+        private const float SPLAT_FLIGHT = 0.58f;  // reach per m/s thrown (was 0.48 with a 1.2 m/s hop: a higher hop carries 1.21x as far)
+        private const float SPLAT_LIFT = 2f;       // m/s up: a hop, not a fountain (the user: the goo flies a little longer, ~1.3x; was 1.2)
 
         /// <summary>Clumps of several cubes in the goo (<see cref="Goo"/>): off (the user, the many-coloured balls).</summary>
         private const bool GOO_BLOBS = false;
