@@ -15,13 +15,13 @@ namespace Game
     public sealed class SandboxDaylight : MonoBehaviour
     {
         private static readonly Color SKY = new(0.5f, 0.68f, 0.92f);            // the camera's background, the haze
-        private static readonly Color AMBIENT_SKY = new(0.5f, 0.58f, 0.72f);
-        private static readonly Color AMBIENT_EQUATOR = new(0.44f, 0.45f, 0.43f);
+        private static readonly Color AMBIENT_SKY = new(0.56f, 0.64f, 0.78f);   // a little more sky (the user: brighter, cleaner)
+        private static readonly Color AMBIENT_EQUATOR = new(0.5f, 0.5f, 0.48f);
         private static readonly Color AMBIENT_GROUND = new(0.24f, 0.22f, 0.19f);
         private const float HAZE_START = 45f;   // m: the haze only greys the far side of the map
         private const float HAZE_END = 220f;
         private static readonly Color SUN_COLOR = new(1f, 0.96f, 0.88f);         // warm, early afternoon
-        private const float SUN_INTENSITY = 1.9f;
+        private const float SUN_INTENSITY = 2.3f;   // the user: a bit more sun
         private static readonly Vector3 SUN_ANGLES = new(52f, 140f, 0f);        // high, from the side: shadows read
         private const float SHADOW_STRENGTH = 0.85f;                             // soft: the ambient lifts them
         // The sun's shadows by day (the user: fewer shadow casters, Performance.md's 500). Measured idle: casters are
@@ -174,6 +174,7 @@ namespace Game
             }
 
             MakeVolume();
+            SoftenOcclusion();
         }
 
         private void Restore()
@@ -212,6 +213,7 @@ namespace Game
             if (_profile != null)
                 Destroy(_profile);
             _volume = null;
+            RestoreOcclusion();
             _profile = null;
         }
 
@@ -227,10 +229,70 @@ namespace Game
             _volume.sharedProfile = _profile;
 
             ColorAdjustments grade = _profile.Add<ColorAdjustments>(true);
-            grade.saturation.Override(8f);
-            grade.contrast.Override(6f);
+            grade.saturation.Override(4f);
+            grade.contrast.Override(-4f); // the sun brings its own contrast: a flatter grade reads cleaner (the user: dirty)
             grade.postExposure.Override(0f);
+
+            // The camera profile's colour fringes and its bloom from 1.0 smeared the sunlit ground (the user: dirty):
+            // no fringes by day, and only what outshines the sun (flashes, fire) blooms.
+            ChromaticAberration fringes = _profile.Add<ChromaticAberration>(true);
+            fringes.intensity.Override(0f);
+            Bloom bloom = _profile.Add<Bloom>(true);
+            bloom.threshold.Override(1.4f);
         }
+
+        // ---- The screen-space AO (PC_Renderer) by day: the night's (1.5, 1.2 m, and full on the direct light) made the
+        // sunlit ground grimy (the user). Its live settings are swapped for the day's and put back after; nothing marks
+        // the renderer asset dirty, so the file on disk stays as it is. URP keeps the settings internal: by reflection,
+        // once per switch. ----
+
+        private const float AO_INTENSITY = 0.5f;
+        private const float AO_RADIUS = 0.5f;
+        private const float AO_DIRECT = 0.1f;    // share of the AO on the sun's light: the sunlit faces stay clean
+        private const System.Reflection.BindingFlags ANY = System.Reflection.BindingFlags.Instance
+            | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+        private readonly System.Collections.Generic.List<(object settings, float intensity, float radius, float direct)> _occlusion = new();
+
+        private void SoftenOcclusion()
+        {
+            _occlusion.Clear();
+            if (_pipeline == null)
+                return;
+            foreach (ScriptableRendererData data in _pipeline.rendererDataList)
+            {
+                if (data == null)
+                    continue;
+                foreach (ScriptableRendererFeature feature in data.rendererFeatures)
+                {
+                    if (feature == null || feature.GetType().Name != "ScreenSpaceAmbientOcclusion")
+                        continue;
+                    object settings = feature.GetType().GetField("m_Settings", ANY)?.GetValue(feature);
+                    if (settings == null)
+                        continue;
+                    _occlusion.Add((settings, Get(settings, "Intensity"), Get(settings, "Radius"), Get(settings, "DirectLightingStrength")));
+                    Set(settings, "Intensity", AO_INTENSITY);
+                    Set(settings, "Radius", AO_RADIUS);
+                    Set(settings, "DirectLightingStrength", AO_DIRECT);
+                }
+            }
+        }
+
+        private void RestoreOcclusion()
+        {
+            foreach ((object settings, float intensity, float radius, float direct) in _occlusion)
+            {
+                Set(settings, "Intensity", intensity);
+                Set(settings, "Radius", radius);
+                Set(settings, "DirectLightingStrength", direct);
+            }
+            _occlusion.Clear();
+        }
+
+        private static float Get(object settings, string field) =>
+            settings.GetType().GetField(field, ANY)?.GetValue(settings) is float f ? f : 0f;
+
+        private static void Set(object settings, string field, float value) =>
+            settings.GetType().GetField(field, ANY)?.SetValue(settings, value);
 
         private static Light FindSun()
         {

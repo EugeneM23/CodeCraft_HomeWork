@@ -126,6 +126,8 @@ namespace Game.Tests
             Assert.That(RenderSettings.ambientMode, Is.EqualTo(AmbientMode.Trilight), "sky ambient by day");
             Assert.That(ShadowDistance(), Is.LessThanOrEqualTo(SandboxSceneRig.Const<float>(typeof(SandboxDaylight), "SHADOW_DISTANCE") + 1e-3f), "shorter shadows by day");
             Assert.That(Pipeline<int>("shadowCascadeCount"), Is.EqualTo(SandboxSceneRig.Const<int>(typeof(SandboxDaylight), "SHADOW_CASCADES")), "one shadow cascade by day");
+            Assert.That(Occlusion("Intensity"), Is.EqualTo(SandboxSceneRig.Const<float>(typeof(SandboxDaylight), "AO_INTENSITY")), "softer SSAO by day");
+            Assert.That(Occlusion("DirectLightingStrength"), Is.EqualTo(SandboxSceneRig.Const<float>(typeof(SandboxDaylight), "AO_DIRECT")), "SSAO off the sunlight by day");
         }
 
         // Objects that would pile up if a switch forgot to destroy them; the street lamps' own glass (one material a
@@ -162,6 +164,28 @@ namespace Game.Tests
         // The pipeline asset's shadow distance (by name: this assembly does not reference URP).
         private static float ShadowDistance() => Pipeline<float>("shadowDistance");
 
+        // A field of the current renderer's SSAO settings (URP keeps them internal; the first renderer is the one in use here).
+        private static float Occlusion(string field)
+        {
+            const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            Object pipeline = GraphicsSettings.currentRenderPipeline;
+            var renderers = (System.Array)pipeline.GetType().GetField("m_RendererDataList", any).GetValue(pipeline);
+            foreach (object data in renderers)
+            {
+                if (data == null)
+                    continue;
+                foreach (object feature in (System.Collections.IEnumerable)data.GetType().GetProperty("rendererFeatures").GetValue(data))
+                {
+                    if (feature == null || feature.GetType().Name != "ScreenSpaceAmbientOcclusion")
+                        continue;
+                    object settings = feature.GetType().GetField("m_Settings", any).GetValue(feature);
+                    return (float)settings.GetType().GetField(field, any).GetValue(settings);
+                }
+            }
+            Assert.Fail("no SSAO feature on the renderer");
+            return 0f;
+        }
+
         private static T Pipeline<T>(string property)
         {
             Object pipeline = GraphicsSettings.currentRenderPipeline;
@@ -194,6 +218,7 @@ namespace Game.Tests
             public Vector4 RoofSheen, RoofGlint, Puddles;
             public float ShadowDistance;
             public int ShadowCascades;
+            public float AoIntensity, AoRadius, AoDirect;
             public bool Searchlight, Raining, Headlights, Volume;
 
             public static Snapshot Take(SandboxAtmosphere night)
@@ -209,6 +234,9 @@ namespace Game.Tests
                     Ambient = RenderSettings.ambientLight,
                     ShadowDistance = SandboxDaylightSceneTests.ShadowDistance(),
                     ShadowCascades = Pipeline<int>("shadowCascadeCount"),
+                    AoIntensity = Occlusion("Intensity"),
+                    AoRadius = Occlusion("Radius"),
+                    AoDirect = Occlusion("DirectLightingStrength"),
                     SunIntensity = sun != null ? sun.intensity : -1f,
                     SunColor = sun != null ? sun.color : Color.clear,
                     SunShadows = sun != null ? sun.shadows : LightShadows.None,
@@ -235,6 +263,9 @@ namespace Game.Tests
                 Assert.AreEqual(was.Ambient, Ambient, $"{when}: ambient");
                 Assert.AreEqual(was.ShadowDistance, ShadowDistance, $"{when}: the pipeline's shadow distance");
                 Assert.AreEqual(was.ShadowCascades, ShadowCascades, $"{when}: the pipeline's shadow cascades");
+                Assert.AreEqual(was.AoIntensity, AoIntensity, $"{when}: SSAO intensity");
+                Assert.AreEqual(was.AoRadius, AoRadius, $"{when}: SSAO radius");
+                Assert.AreEqual(was.AoDirect, AoDirect, $"{when}: SSAO on direct light");
                 Assert.That(SunIntensity, Is.EqualTo(was.SunIntensity).Within(1e-4f), $"{when}: sun intensity");
                 Assert.AreEqual(was.SunColor, SunColor, $"{when}: sun colour");
                 Assert.AreEqual(was.SunShadows, SunShadows, $"{when}: sun shadows");
