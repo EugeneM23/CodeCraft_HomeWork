@@ -124,6 +124,8 @@ namespace Game.Tests
             Assert.That(sun, Is.Not.Null, "a sun");
             Assert.That(sun.shadows, Is.EqualTo(LightShadows.Soft), "soft sun shadows by day");
             Assert.That(RenderSettings.ambientMode, Is.EqualTo(AmbientMode.Trilight), "sky ambient by day");
+            Assert.That(ShadowDistance(), Is.LessThanOrEqualTo(SandboxSceneRig.Const<float>(typeof(SandboxDaylight), "SHADOW_DISTANCE") + 1e-3f), "shorter shadows by day");
+            Assert.That(Pipeline<int>("shadowCascadeCount"), Is.EqualTo(SandboxSceneRig.Const<int>(typeof(SandboxDaylight), "SHADOW_CASCADES")), "one shadow cascade by day");
         }
 
         // Objects that would pile up if a switch forgot to destroy them; the street lamps' own glass (one material a
@@ -157,6 +159,16 @@ namespace Game.Tests
             return n;
         }
 
+        // The pipeline asset's shadow distance (by name: this assembly does not reference URP).
+        private static float ShadowDistance() => Pipeline<float>("shadowDistance");
+
+        private static T Pipeline<T>(string property)
+        {
+            Object pipeline = GraphicsSettings.currentRenderPipeline;
+            Assert.That(pipeline, Is.Not.Null, "a render pipeline");
+            return (T)pipeline.GetType().GetProperty(property).GetValue(pipeline);
+        }
+
         private static Light Sun()
         {
             foreach (Light l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
@@ -180,6 +192,8 @@ namespace Game.Tests
             public Color Background;
             public float FogNoise;
             public Vector4 RoofSheen, RoofGlint, Puddles;
+            public float ShadowDistance;
+            public int ShadowCascades;
             public bool Searchlight, Raining, Headlights, Volume;
 
             public static Snapshot Take(SandboxAtmosphere night)
@@ -193,6 +207,8 @@ namespace Game.Tests
                     FogColor = RenderSettings.fogColor,
                     AmbientMode = RenderSettings.ambientMode,
                     Ambient = RenderSettings.ambientLight,
+                    ShadowDistance = SandboxDaylightSceneTests.ShadowDistance(),
+                    ShadowCascades = Pipeline<int>("shadowCascadeCount"),
                     SunIntensity = sun != null ? sun.intensity : -1f,
                     SunColor = sun != null ? sun.color : Color.clear,
                     SunShadows = sun != null ? sun.shadows : LightShadows.None,
@@ -217,6 +233,8 @@ namespace Game.Tests
                 Assert.AreEqual(was.FogColor, FogColor, $"{when}: fog colour");
                 Assert.AreEqual(was.AmbientMode, AmbientMode, $"{when}: ambient mode");
                 Assert.AreEqual(was.Ambient, Ambient, $"{when}: ambient");
+                Assert.AreEqual(was.ShadowDistance, ShadowDistance, $"{when}: the pipeline's shadow distance");
+                Assert.AreEqual(was.ShadowCascades, ShadowCascades, $"{when}: the pipeline's shadow cascades");
                 Assert.That(SunIntensity, Is.EqualTo(was.SunIntensity).Within(1e-4f), $"{when}: sun intensity");
                 Assert.AreEqual(was.SunColor, SunColor, $"{when}: sun colour");
                 Assert.AreEqual(was.SunShadows, SunShadows, $"{when}: sun shadows");

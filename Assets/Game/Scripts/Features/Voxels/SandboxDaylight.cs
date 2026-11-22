@@ -24,6 +24,11 @@ namespace Game
         private const float SUN_INTENSITY = 1.9f;
         private static readonly Vector3 SUN_ANGLES = new(52f, 140f, 0f);        // high, from the side: shadows read
         private const float SHADOW_STRENGTH = 0.85f;                             // soft: the ambient lifts them
+        // The sun's shadows by day (the user: fewer shadow casters, Performance.md's 500). Measured idle: casters are
+        // counted per cascade, so one cascade is what cuts them (40 m, 2 cascades: 391; 26 m, 2: 614 - more, the near
+        // cascade shrinks; 30 m, 1: 354). Set on the shared URP asset in memory, put back on leaving.
+        private const float SHADOW_DISTANCE = 30f;
+        private const int SHADOW_CASCADES = 1;
 
         /// <summary>Day on. Off at the start; L, the debug panel or <see cref="SetDay"/> switch it.</summary>
         public static bool Day { get; private set; }
@@ -52,6 +57,9 @@ namespace Game
         private Color _background;
         private Volume _volume;
         private VolumeProfile _profile;
+        private UniversalRenderPipelineAsset _pipeline;
+        private float _shadowDistance;
+        private int _shadowCascades;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -147,6 +155,15 @@ namespace Game
                 _sun.transform.rotation = Quaternion.Euler(SUN_ANGLES);
             }
 
+            _pipeline = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (_pipeline != null)
+            {
+                _shadowDistance = _pipeline.shadowDistance;
+                _shadowCascades = _pipeline.shadowCascadeCount;
+                _pipeline.shadowDistance = Mathf.Min(_shadowDistance, SHADOW_DISTANCE);
+                _pipeline.shadowCascadeCount = SHADOW_CASCADES;
+            }
+
             _camera = Camera.main; // perf-ok: once on switching
             if (_camera != null)
             {
@@ -179,6 +196,12 @@ namespace Game
                 _sun.shadowStrength = _sunShadowStrength;
                 _sun.transform.rotation = _sunRotation;
             }
+            if (_pipeline != null)
+            {
+                _pipeline.shadowDistance = _shadowDistance;
+                _pipeline.shadowCascadeCount = _shadowCascades;
+            }
+            _pipeline = null;
             if (_camera != null)
             {
                 _camera.clearFlags = _clear;
