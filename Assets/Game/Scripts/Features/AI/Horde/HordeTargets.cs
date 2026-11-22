@@ -17,6 +17,12 @@ namespace Game.AIKit.Adapters
         /// <summary>Middle of the body over the feet at render scale 1 (the Regax model), m.</summary>
         public const float BODY_HEIGHT = 1.3f;
 
+        /// <summary>
+        /// m over its feet up to which a monster is hit by a shot (Raycast), however low its body: the gun's axis is about
+        /// 1.16 m up and a level shot flew over the cockroaches (the user). Taller monsters keep their own middle.
+        /// </summary>
+        public const float HIT_TOP = 1.3f;
+
         private HordeSimulation _simulation;
 
         public HordeTargets(HordeSimulation simulation = null) => _simulation = simulation;
@@ -116,6 +122,15 @@ namespace Game.AIKit.Adapters
                 if (!_simulation.IsSlotLive(i))
                     continue;
                 float3 c = Center(i);
+                // A low body (a cockroach, a crawler) is hit as a column from its middle up to HIT_TOP over its feet (the
+                // user: shells and the MG flew over the cockroaches): the column's point nearest the ray stands in for it.
+                float top = _simulation.GetTargetPosition(i).y + HIT_TOP;
+                if (top > c.y)
+                {
+                    float flat = math.lengthsq(ab.xz);
+                    float tx = flat > 1e-8f ? math.saturate(math.dot(c.xz - a.xz, ab.xz) / flat) : 0f;
+                    c.y = math.clamp(a.y + ab.y * tx, c.y, top);
+                }
                 float reach = BodyRadius(i) + radius;
                 float t = lengthSq > 1e-8f ? math.saturate(math.dot(c - a, ab) / lengthSq) : 0f;
                 float3 closest = a + ab * t;

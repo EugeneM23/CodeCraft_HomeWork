@@ -91,6 +91,22 @@ namespace Game.AIKit.Adapters.Tests
         }
 
         [Test]
+        public void Raycast_ALevelShotAtTheGunsHeight_HitsALowMonster_NotOneBeside()
+        {
+            // A crawler's body is low; a level shot 1.16 m up (the cannon's axis) went over it.
+            int low = Spawn(10f, 10f);
+
+            Assert.IsTrue(_source.Raycast(new Vector3(0f, 1.16f, 10f), new Vector3(30f, 1.16f, 10f), 0.3f,
+                out int index, out _, out Vector3 at), "hit as a column up to HIT_TOP");
+            Assert.AreEqual(low, index);
+            Assert.Less(at.x, 10f, "met on the near side");
+            Assert.IsFalse(_source.Raycast(new Vector3(0f, 1.16f, 12f), new Vector3(30f, 1.16f, 12f), 0.3f, out _, out _, out _),
+                "2 m to the side: missed");
+            Assert.IsFalse(_source.Raycast(new Vector3(0f, 2.5f, 10f), new Vector3(30f, 2.5f, 10f), 0.3f, out _, out _, out _),
+                "well over the column: missed");
+        }
+
+        [Test]
         public void Raycast_HitsTheFirstBodyOnTheWay_AndMissesBeside()
         {
             int first = Spawn(10f, 10f);
