@@ -112,6 +112,8 @@ namespace Game.AIKit.Adapters
             installer.gameObject.AddComponent<SandboxRoaches>().Init(s_config);
             // In the cockroach houses a few run about inside, from window to window (the user).
             installer.gameObject.AddComponent<SandboxHouseRoaches>();
+            // A laser sight on the cannon, to see where we shoot (the user).
+            installer.gameObject.AddComponent<TankLaserSight>();
             var behaviour = new SandboxHordeBehaviour(s_config, installer.Behaviour);
             installer.GetComponent<MonoEntity>().AddBehaviour(behaviour);
             s_active = behaviour;

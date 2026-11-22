@@ -1,0 +1,50 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Game.Tests
+{
+    /// <summary>The laser sight's ray: the first thing in the barrel's way, not the tank's own parts.</summary>
+    public sealed class TankLaserSightTests
+    {
+        private readonly List<GameObject> _objects = new();
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (GameObject go in _objects)
+                if (go != null)
+                    Object.DestroyImmediate(go);
+            _objects.Clear();
+        }
+
+        private GameObject Box(string name, Vector3 at, Transform parent = null)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.position = at;
+            if (parent == null)
+                _objects.Add(go);
+            Physics.SyncTransforms();
+            return go;
+        }
+
+        [Test]
+        public void Ends_AtTheFirstWall_PassingOverTheTanksOwnParts()
+        {
+            GameObject tank = Box("Tank", new Vector3(0f, 0f, 2f));
+            Box("Wall", new Vector3(0f, 0f, 10f));
+
+            Assert.IsTrue(TankLaserSight.Cast(Vector3.zero, Vector3.forward, tank.transform, out Vector3 end));
+            Assert.AreEqual(9.5f, end.z, 1e-3f, "the near face of the wall, not the tank before it");
+        }
+
+        [Test]
+        public void NothingInTheWay_EndsAtItsReach()
+        {
+            Assert.IsFalse(TankLaserSight.Cast(new Vector3(0f, 500f, 0f), Vector3.up, null, out Vector3 end));
+            Assert.Greater(end.y, 520f);
+        }
+    }
+}
