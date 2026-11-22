@@ -37,7 +37,7 @@ namespace Game.Voxels
         [Tooltip("Edge (m) of a column: the world's voxel.")]
         [SerializeField] private float _cell = 0.1f;
         [Tooltip("The tops are drawn in steps this high (m): blocky like the voxels round it.")]
-        [SerializeField] private float _heightStep = 0.04f;
+        [SerializeField] private float _heightStep = 0.015f;
         [Tooltip("At the start the ground lower than the level (the transform's y) by at least this (m) is filled.")]
         [SerializeField] private float _minDepth = 0.03f;
         [Tooltip("Share of the flow kept each step (1/120 s): lower is thicker, a bog settles sooner.")]
@@ -98,7 +98,6 @@ namespace Game.Voxels
         private readonly Dictionary<Rigidbody, BodyState> _bodies = new();
         private readonly List<Rigidbody> _gone = new();
         private readonly List<int> _capped = new();
-        private readonly List<int> _stern = new();
         private readonly List<int> _overCells = new();
         private static readonly Collider[] s_overlap = new Collider[512];
         private static readonly List<VoxelWater> s_all = new();
@@ -578,8 +577,8 @@ namespace Game.Voxels
                 return;
             }
 
-            // The footprint's cells and a band round it (the bow wave ahead, the trough astern).
-            const float PAD = 1.4f;
+            // The footprint's cells and a band round it (the swell ahead and alongside, the hollow astern).
+            const float PAD = 2.4f;
             CellOf(min - new Vector3(PAD, 0f, PAD), out int x0, out int z0);
             CellOf(max + new Vector3(PAD, 0f, PAD), out int x1, out int z1);
             x0 = Mathf.Max(1, x0); z0 = Mathf.Max(1, z0);
@@ -591,9 +590,7 @@ namespace Game.Voxels
             float way = Vector3.Dot(velocity, t.forward) >= 0f ? 1f : -1f;
             float level = state.WaterLevel > float.MinValue ? state.WaterLevel : Level;
             // The bow wave (the user: a big wave that climbs onto the tank, no spray): as high as the speed and the depth.
-            float bow = Mathf.Clamp(speed * 0.07f, 0f, 0.45f) * Mathf.Clamp01(state.Submerged * 1.5f);
-            float heaped = 0f;
-            _stern.Clear();
+            float bow = Mathf.Clamp(speed * 0.06f, 0f, 0.35f) * Mathf.Clamp01(state.Submerged * 1.5f);
 
             int wetCells = 0;
             float deepest = 0f;
@@ -613,19 +610,20 @@ namespace Game.Voxels
 
                 if (!inside)
                 {
-                    if (bow <= 0f || aside > 0.35f || _water[i] <= WET)
+                    if (bow <= 0f || _water[i] <= WET)
                         continue;
-                    float ahead = along - local.extents.z;
-                    if (ahead > 0f && ahead < 1.1f && top < level + bow + 0.1f)
-                    {
-                        // Water piles up in front of the bow and runs off in a V.
-                        float add = bow * 3f * dt * (1f - ahead / 1.1f);
-                        _water[i] += add;
-                        heaped += add;
-                        _foamAmount[i] = math.min(1f, _foamAmount[i] + dt * 1.5f);
-                    }
-                    else if (ahead < -2f * local.extents.z && ahead > -2f * local.extents.z - 1.4f)
-                        _stern.Add(i); // the trough it leaves astern pays for the bow wave
+                    // The water round a hull pushing through it (the user: smooth, shaped like water flowing round the
+                    // tank): a swell at the bow that parts and wraps along both sides, a hollow astern. The water there
+                    // is drawn towards that shape; from it the flow itself spreads the V of the wake behind.
+                    float shape = HullWave(along - local.extents.z, aside, local.extents.z);
+                    if (shape == 0f)
+                        continue;
+                    float want = level + bow * shape - _floor[i];
+                    if (want <= 0f)
+                        continue;
+                    _water[i] += (want - _water[i]) * (1f - Mathf.Exp(-6f * dt));
+                    if (shape > 0.6f)
+                        _foamAmount[i] = math.min(0.8f, _foamAmount[i] + dt * 0.8f);
                     continue;
                 }
 
@@ -649,18 +647,12 @@ namespace Game.Voxels
                 _capped.Add(i);
                 // Over the hull the water is drawn at the level round it: a deck under water is under water. Its front
                 // takes the bow wave, washing up over the glacis.
-                float front = Mathf.Clamp01((along / Mathf.Max(0.1f, local.extents.z) - 0.2f) / 0.8f);
-                _over[i] = level + bow * front * front;
+                float front = Mathf.Clamp01((along / Mathf.Max(0.1f, local.extents.z) - 0.3f) / 0.7f);
+                front = front * front * (3f - 2f * front);
+                _over[i] = level + bow * 0.8f * front;
                 _overCells.Add(i);
             }
 
-            // What heaped at the bow came out of the trough astern (the water stays as much as it was).
-            if (heaped > 0f && _stern.Count > 0)
-            {
-                float each = heaped / _stern.Count;
-                foreach (int i in _stern)
-                    _water[i] = math.max(0f, _water[i] - each);
-            }
 
             if (highest > float.MinValue)
                 state.WaterLevel = state.WaterLevel > float.MinValue ? Mathf.Lerp(state.WaterLevel, highest, 1f - Mathf.Exp(-2f * dt)) : highest;
@@ -703,6 +695,35 @@ namespace Game.Voxels
             if (speed < 0.6f)
                 return;
             Churn(body, state, local, toWorld, velocity, speed, dt);
+        }
+
+        /// <summary>
+        /// The shape of the water round a hull moving through it, in shares of the bow wave's height (smooth, no edges):
+        /// <paramref name="ahead"/> m forward of the bow (negative: alongside or behind), <paramref name="aside"/> m out from
+        /// the hull's side (negative: in line with the hull), <paramref name="halfLength"/> the hull's half length.
+        /// A swell at the bow, parting into ridges that wrap along both sides and sink towards the stern; a hollow
+        /// along the rear half and astern.
+        /// </summary>
+        private static float HullWave(float ahead, float aside, float halfLength)
+        {
+            float length = 2f * halfLength;
+            float outSide = Mathf.Max(0f, aside);
+            // The swell in front of the bow: highest a hand ahead of it, across the bow and a little past its corners.
+            float bow = Mathf.Exp(-Sq((ahead - 0.15f) / 0.55f)) * Mathf.Exp(-Sq(outSide / 0.7f)) * (ahead > -0.3f ? 1f : Mathf.Exp(-Sq((ahead + 0.3f) / 0.4f)));
+            // Alongside: from the bow (0) to the stern (1).
+            float back = Mathf.Clamp01(-ahead / length);
+            float beside = aside > -0.05f && ahead < 0.2f && ahead > -length - 0.3f ? 1f : 0f;
+            // The ridge the swell parts into, close along the side, sinking and drifting out towards the stern.
+            float ridge = beside * Mathf.Exp(-Sq((outSide - 0.2f - 0.5f * back) / (0.35f + 0.3f * back))) * (1f - back * 0.75f) * 0.75f
+                          * Smooth01((0.1f - ahead) / 0.6f); // it takes over from the swell past the bow
+            // The hollow along the rear half and astern.
+            float hollow = beside * Mathf.Exp(-Sq((outSide - 0.1f) / 0.45f)) * Smooth01((back - 0.45f) / 0.55f) * 0.4f;
+            float stern = Mathf.Exp(-Sq((ahead + length + 0.4f) / 0.7f)) * Mathf.Exp(-Sq(outSide / 0.8f)) * 0.45f;
+            float shape = bow + ridge - hollow - stern;
+            return Mathf.Abs(shape) < 0.02f ? 0f : shape;
+
+            static float Sq(float v) => v * v;
+            static float Smooth01(float v) { v = Mathf.Clamp01(v); return v * v * (3f - 2f * v); }
         }
 
         /// <summary>
