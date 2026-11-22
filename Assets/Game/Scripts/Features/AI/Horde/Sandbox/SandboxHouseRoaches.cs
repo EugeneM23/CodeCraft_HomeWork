@@ -19,12 +19,36 @@ namespace Game.AIKit.Adapters
         private const int PER_HOUSE_MAX = 4;
         private const float SCALE = 0.5f;          // a bit smaller than the swarm's
         private static readonly RaycastHit[] WallHits = new RaycastHit[128]; // Measure's rays at a house's walls
-        private const float SPEED_MIN = 0.8f;      // m/s, calm (the user: they ran too fast)
-        private const float SPEED_MAX = 1.5f;
-        private const float PANIC = 3.2f;          // speed when frightened: a bolt
-        private const float STOP_MIN = 0.6f;       // s still
-        private const float STOP_MAX = 3.5f;
-        private const float WANDER = 4f;           // m: how far along the walls the next spot is, at most
+        // How they go (the user: chaotic, wilful - a sharp dash, a dead stop, a think, off somewhere else): short dashes
+        // that bend as they go, sometimes swerve to a new spot or freeze for a blink on the way; between them a pause
+        // with the head jerking about, and a quick turn to the new way before it is off.
+        private const float SPEED_MIN = 1.1f;      // m/s of a dash
+        private const float SPEED_MAX = 2.2f;
+        private const float PANIC = 2.2f;          // times the speed when frightened: a bolt
+        private const float ACCEL = 14f;           // m/s² up to speed: off at once
+        private const float STOP_MIN = 0.25f;      // s it stands and thinks
+        private const float STOP_MAX = 2.2f;
+        private const float LONG_STOP = 0.2f;      // share of the stops that last longer (up to STOP_LONG)
+        private const float STOP_LONG = 4.5f;
+        private const float WANDER_MIN = 0.4f;     // m: how far the next spot is
+        private const float WANDER = 2.6f;
+        private const float SWERVE = 0.45f;        // chance a second that it swerves to a new spot mid-dash
+        private const float FREEZE = 0.35f;        // chance a second that it freezes mid-dash a blink
+        private const float FREEZE_MIN = 0.08f;    // s
+        private const float FREEZE_MAX = 0.35f;
+        private const float BEND = 55f;            // deg the dash bends off straight at most, slowly wandering
+        private const float LOOK_MIN = 0.2f;       // s between the head's jerks while it stands
+        private const float LOOK_MAX = 0.7f;
+        private const float AIM = 0.12f;           // s it turns to the new way before it runs
+
+        // Smoothness (the user: jerks at corners and ledges looked like bugs).
+        private const float CORNER = 0.22f;        // m either side of a corner the wall's normal is rounded over
+        private const float FOLLOW_POS = 22f;      // 1/s the drawn place follows the worked-out one
+        private const float FOLLOW_ROT = 16f;      // 1/s the drawn turn follows
+        private const float SNAP_EASE = 14f;       // 1/s the depth to the real wall eases
+        private const float SNAP_JUMP = 0.6f;      // m: a sudden deeper hit is a gap or a window's recess, not the wall
+        private const float DEEP = 0.4f;           // m in from the band past which a corner is not rounded
+        private const float SLIDE = 1.2f;          // m/s over its own speed the drawn place may catch up at, at most
         private const float TO_WINDOW = 0.3f;      // share of the walks that end at a window
         private const float GO_IN = 0.5f;          // share of those that go in there
         private const float OFF_WALL = 0.05f;      // m out from the wall's face
@@ -58,8 +82,8 @@ namespace Game.AIKit.Adapters
 
             public Vector3 Point(float u, float v)
             {
-                Wall(u, out Vector3 start, out Vector3 along, out Vector3 normal, out float s);
-                Vector3 p = start + along * s + normal * OFF_WALL;
+                Wall(u, out Vector3 start, out Vector3 along, out _, out float s);
+                Vector3 p = start + along * s + SmoothNormal(u) * OFF_WALL;
                 p.y = Ground + v;
                 return p;
             }
@@ -67,6 +91,21 @@ namespace Game.AIKit.Adapters
             public Vector3 Normal(float u)
             {
                 Wall(u, out _, out _, out Vector3 normal, out _);
+                return normal;
+            }
+
+            /// <summary>
+            /// The wall's normal, rounded over the corners: within <see cref="CORNER"/> of one it turns half-way to the
+            /// next wall's at the corner itself, so a roach going round it turns with it instead of flipping 90° in a frame.
+            /// </summary>
+            public Vector3 SmoothNormal(float u)
+            {
+                Wall(u, out _, out Vector3 along, out Vector3 normal, out float s);
+                float length = Mathf.Abs(along.x) > 0.5f ? Lx : Lz;
+                if (s < CORNER)
+                    return Vector3.Slerp(normal, Normal(u - s - 0.01f), 0.5f * (1f - s / CORNER));
+                if (length - s < CORNER)
+                    return Vector3.Slerp(normal, Normal(u + (length - s) + 0.01f), 0.5f * (1f - (length - s) / CORNER));
                 return normal;
             }
 
@@ -130,6 +169,14 @@ namespace Game.AIKit.Adapters
             public float Depth;      // how far in (+) or out (-) of the band the real wall is under it, eased
             public Vector3 Face = Vector3.up;
             public Matrix4x4 Matrix;
+            public float Velocity;   // m/s now (it speeds up to Speed, stops dead)
+            public bool Resume;      // the stop is a freeze mid-dash: on to the same spot after it
+            public float Look;       // deg the head is turned from Face while it stands
+            public float LookAt;     // when the head jerks again
+            public float AimUntil;   // turning to the new way before it runs
+            public bool Posed;       // has a drawn pose to ease from
+            public Vector3 Pos;      // the drawn place and turn, eased after the worked-out ones
+            public Quaternion Rot;
         }
 
         private readonly List<Runner> _runners = new();
@@ -376,19 +423,40 @@ namespace Game.AIKit.Adapters
             }
             else
             {
-                float reach = r.Scared ? WANDER * 1.6f : WANDER;
-                r.TU = Mathf.Repeat(r.U + Random.Range(-reach, reach), h.Surface.Length);
-                r.TV = Mathf.Clamp(r.V + Random.Range(-reach, reach) * 0.6f, 0.3f, h.Surface.Top);
+                // Any way at all, a short or a longer dash; frightened, further.
+                float reach = Random.Range(WANDER_MIN, WANDER) * (r.Scared ? 1.8f : 1f);
+                float angle = Random.Range(0f, Mathf.PI * 2f);
+                r.TU = Mathf.Repeat(r.U + Mathf.Cos(angle) * reach, h.Surface.Length);
+                r.TV = Mathf.Clamp(r.V + Mathf.Sin(angle) * reach, 0.3f, h.Surface.Top);
             }
             r.Speed = Random.Range(SPEED_MIN, SPEED_MAX) * (r.Scared ? PANIC : 1f);
+            r.Resume = false;
             r.Doing = Doing.Run;
+            // A quick turn to the new way first (not when it bolts from a beam, or swerves mid-dash).
+            r.AimUntil = r.Scared || r.Velocity > 0.1f ? t : t + AIM;
         }
+
+        // The way to the spot in (u, v), bent off straight by a slow wander (less as it gets there).
+        private static Vector2 Way(Runner r, Surface s, float t, out float left)
+        {
+            float du = s.Delta(r.U, r.TU);
+            float dv = r.TV - r.V;
+            left = Mathf.Sqrt(du * du + dv * dv);
+            if (left < 1e-4f)
+                return Vector2.zero;
+            Vector2 way = new(du / left, dv / left);
+            float bend = (Mathf.PerlinNoise(t * 1.3f, r.Phase) - 0.5f) * 2f * BEND * Mathf.Clamp01(left / 1.2f);
+            return (Vector2)(Quaternion.Euler(0f, 0f, bend) * way);
+        }
+
+        // The (u, v) way as a direction on the wall at u.
+        private static Vector3 OnBand(Surface s, float u, Vector2 way) => s.Along(u) * way.x + Vector3.up * way.y;
 
         private void Step(Runner r, float t, float dt)
         {
             Surface s = r.House.Surface;
             r.Hidden = false;
-            Vector3 normal = s.Normal(r.U);
+            Vector3 normal = s.SmoothNormal(r.U);
             Vector3 pos = s.Point(r.U, r.V);
 
             // A beam on it (the user): it does not hide, it bolts - across the wall, fast, till it is out of the light.
@@ -403,37 +471,75 @@ namespace Game.AIKit.Adapters
             {
                 case Doing.Wait:
                 {
-                    // Still on the wall, feelers twitching: turning about now and then.
-                    float look = r.Phase * 7f + Mathf.Sin(t * 1.7f + r.Phase) * 35f + (Mathf.PerlinNoise(t * 3f, r.Phase) - 0.5f) * 40f;
-                    rot = OnWall(normal, Quaternion.AngleAxis(look, normal) * r.Face);
+                    // Stands and thinks, the head jerking from one way to another now and then (the drawn turn eases
+                    // fast, so a jerk reads as a quick look, not a snap).
+                    if (!r.Resume && t >= r.LookAt)
+                    {
+                        r.LookAt = t + Random.Range(LOOK_MIN, LOOK_MAX);
+                        r.Look = Random.Range(-70f, 70f);
+                    }
+                    rot = OnWall(normal, Quaternion.AngleAxis(r.Look, normal) * r.Face);
                     if (t >= r.WaitUntil)
-                        Choose(r, t);
+                    {
+                        if (r.Resume)
+                        {
+                            r.Resume = false;
+                            r.Doing = Doing.Run;
+                            r.AimUntil = t;
+                        }
+                        else
+                            Choose(r, t);
+                    }
                     break;
                 }
                 case Doing.Run:
                 {
-                    float du = s.Delta(r.U, r.TU);
-                    float dv = r.TV - r.V;
-                    float left = Mathf.Sqrt(du * du + dv * dv);
-                    float step = r.Speed * dt;
-                    Vector3 way = s.Along(r.U) * du + Vector3.up * dv;
+                    Vector2 way = Way(r, s, t, out float left);
+                    Vector3 face = OnBand(s, r.U, way);
+                    if (face.sqrMagnitude > 1e-4f)
+                        r.Face = face.normalized;
+                    if (t < r.AimUntil)
+                    {
+                        // Turning to the new way on the spot.
+                        rot = OnWall(normal, r.Face);
+                        break;
+                    }
+
+                    // Off at once, stops dead at the spot.
+                    r.Velocity = Mathf.MoveTowards(r.Velocity, r.Speed, ACCEL * dt);
+                    float step = r.Velocity * dt;
                     if (left <= step)
                     {
                         r.U = r.TU;
                         r.V = r.TV;
+                        r.Velocity = 0f;
                         Arrive(r, t);
                     }
                     else
                     {
-                        r.U = Mathf.Repeat(r.U + du / left * step, s.Length);
-                        r.V += dv / left * step;
+                        r.U = Mathf.Repeat(r.U + way.x * step, s.Length);
+                        r.V = Mathf.Clamp(r.V + way.y * step, 0.2f, s.Top + 0.3f);
+                        // Wilful: now and then a swerve to somewhere else, or a freeze for a blink, and on.
+                        if (!r.Scared && r.Window < 0)
+                        {
+                            float roll = Random.value;
+                            if (roll < SWERVE * dt)
+                                Choose(r, t);
+                            else if (roll < (SWERVE + FREEZE) * dt)
+                            {
+                                r.Velocity = 0f;
+                                r.Resume = true;
+                                r.Look = 0f;
+                                r.Doing = Doing.Wait;
+                                r.WaitUntil = t + Random.Range(FREEZE_MIN, FREEZE_MAX);
+                            }
+                        }
                     }
-                    if (way.sqrMagnitude > 1e-4f)
-                        r.Face = way.normalized;
-                    normal = s.Normal(r.U);
+                    normal = s.SmoothNormal(r.U);
                     Vector3 side = Vector3.Cross(normal, r.Face);
-                    pos = s.Point(r.U, r.V) + side * (Mathf.Sin(t * 14f + r.Phase) * 0.05f)
-                          + normal * (Mathf.Abs(Mathf.Sin(t * 22f + r.Phase)) * 0.012f);
+                    float gait = Mathf.Clamp01(r.Velocity / SPEED_MIN); // the wriggle goes with the speed
+                    pos = s.Point(r.U, r.V) + side * (Mathf.Sin(t * 16f + r.Phase) * 0.04f * gait)
+                          + normal * (Mathf.Abs(Mathf.Sin(t * 24f + r.Phase)) * 0.01f * gait);
                     rot = OnWall(normal, r.Face);
                     break;
                 }
@@ -443,7 +549,8 @@ namespace Game.AIKit.Adapters
                     Window w = r.House.Windows[r.Window];
                     r.T += dt / THROUGH;
                     float k = Mathf.SmoothStep(0f, 1f, Mathf.Min(r.T, 1f));
-                    pos = Vector3.Lerp(s.Point(w.Spot.x, w.Spot.y), w.Glass - w.Out * INSIDE_DEPTH, k);
+                    // From where it stood on the real wall (the band's point less the depth it had), not the band's box.
+                    pos = Vector3.Lerp(s.Point(w.Spot.x, w.Spot.y) - w.Out * (r.Depth - OFF_WALL), w.Glass - w.Out * INSIDE_DEPTH, k);
                     rot = Quaternion.Slerp(OnWall(w.Out, r.Face), Quaternion.LookRotation(-w.Out, Vector3.up), Mathf.Min(1f, k * 2f));
                     if (r.T >= 1f)
                     {
@@ -469,6 +576,8 @@ namespace Game.AIKit.Adapters
                         r.Window = pick;
                         r.T = 0f;
                         r.Doing = Doing.Exit;
+                        // The real wall's depth at this window, so it comes out onto the bricks, not the band's box.
+                        r.Depth = WallDepth(r, s.Point(w.Spot.x, w.Spot.y), w.Out, r.Depth);
                     }
                     break;
                 }
@@ -477,7 +586,7 @@ namespace Game.AIKit.Adapters
                     Window w = r.House.Windows[r.Window];
                     r.T += dt / THROUGH;
                     float k = Mathf.SmoothStep(0f, 1f, Mathf.Min(r.T, 1f));
-                    pos = Vector3.Lerp(w.Glass - w.Out * INSIDE_DEPTH, s.Point(w.Spot.x, w.Spot.y), k);
+                    pos = Vector3.Lerp(w.Glass - w.Out * INSIDE_DEPTH, s.Point(w.Spot.x, w.Spot.y) - w.Out * (r.Depth - OFF_WALL), k);
                     rot = Quaternion.Slerp(Quaternion.LookRotation(w.Out, Vector3.up), OnWall(w.Out, Vector3.up), Mathf.Max(0f, k * 2f - 1f));
                     if (r.T >= 1f)
                     {
@@ -493,28 +602,63 @@ namespace Game.AIKit.Adapters
             // On the wall itself (the user: they ran off in the air beside the house): the band is only a box round the
             // house, so a ray in to the real surface puts it on the bricks wherever the wall steps in or out.
             if (r.Doing == Doing.Wait || r.Doing == Doing.Run)
-                pos = Snap(r, pos, normal);
-            r.Matrix = Matrix4x4.TRS(pos, rot, Vector3.one * (SCALE * r.Size));
+            {
+                // The rounded corner only where the wall is near the band: where it is set deep in (an L-shaped house's
+                // notch), turning the normal would swing the roach round on that long lever.
+                Vector3 snapNormal = Vector3.Slerp(s.Normal(r.U), normal, Mathf.Clamp01(1f - Mathf.Abs(r.Depth) / DEEP));
+                pos = Snap(r, pos, snapNormal, dt);
+            }
+
+            // The drawn pose eases after the worked-out one: round a corner, over a ledge or a sill it turns and steps
+            // in a moment, not in a frame. Out of sight it starts afresh (it comes out at another window).
+            if (r.Hidden || !r.Posed)
+            {
+                r.Pos = pos;
+                r.Rot = rot;
+                r.Posed = !r.Hidden;
+            }
+            else
+            {
+                // Never faster than it runs and a bit: what is left of a jump is a quick slide, not a blink.
+                Vector3 eased = Vector3.Lerp(r.Pos, pos, 1f - Mathf.Exp(-FOLLOW_POS * dt));
+                float most = (r.Velocity * 1.2f + SLIDE) * dt;
+                r.Pos = r.Doing is Doing.Run or Doing.Wait ? Vector3.MoveTowards(r.Pos, eased, most) : eased;
+                r.Rot = Quaternion.Slerp(r.Rot, rot, 1f - Mathf.Exp(-FOLLOW_ROT * dt));
+            }
+            r.Matrix = Matrix4x4.TRS(r.Pos, r.Rot, Vector3.one * (SCALE * r.Size));
         }
 
         private static readonly RaycastHit[] Hits = new RaycastHit[8];
 
         // The wall's real face under the band's point: the first hit on the house going in from a little outside. Where
         // the house has nothing there (a corner cut in, a gap), it keeps the offset it had.
-        private static Vector3 Snap(Runner r, Vector3 pos, Vector3 normal)
+        // Eased by time (it was half-way each frame: a step at 30 and at 120 frames a second alike); a hit suddenly much
+        // deeper is a gap or a window's recess it walks over, not a wall to dive into.
+        private static Vector3 Snap(Runner r, Vector3 pos, Vector3 normal, float dt)
+        {
+            float depth = WallDepth(r, pos, normal, float.NaN);
+            if (!float.IsNaN(depth))
+            {
+                if (r.Posed && depth - r.Depth > SNAP_JUMP)
+                    depth = r.Depth;
+                r.Depth = r.Posed ? Mathf.Lerp(r.Depth, depth, 1f - Mathf.Exp(-SNAP_EASE * dt)) : depth;
+            }
+            return pos - normal * (r.Depth - OFF_WALL);
+        }
+
+        // How far in from the band's point the house's real face is (the first hit going in), or the fallback.
+        private static float WallDepth(Runner r, Vector3 pos, Vector3 normal, float fallback)
         {
             VoxelBody body = r.House.Body;
             if (body == null)
-                return pos;
+                return fallback;
             Vector3 from = pos + normal * 1.5f;
             int n = Physics.RaycastNonAlloc(from, -normal, Hits, 5f, 1 << body.gameObject.layer, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
             for (int i = 0; i < n; i++)
                 if (Hits[i].distance < best && Hits[i].collider.transform.IsChildOf(body.transform))
                     best = Hits[i].distance;
-            if (best < float.MaxValue)
-                r.Depth = Mathf.Lerp(r.Depth, best - 1.5f, 0.5f);
-            return pos - normal * (r.Depth - OFF_WALL);
+            return best < float.MaxValue ? best - 1.5f : fallback;
         }
 
         private void Arrive(Runner r, float t)
@@ -538,7 +682,10 @@ namespace Game.AIKit.Adapters
         private static void Rest(Runner r, float t)
         {
             r.Doing = Doing.Wait;
-            r.WaitUntil = t + Random.Range(STOP_MIN, STOP_MAX);
+            r.Resume = false;
+            r.Velocity = 0f;
+            r.WaitUntil = t + (Random.value < LONG_STOP ? Random.Range(STOP_MAX, STOP_LONG) : Random.Range(STOP_MIN, STOP_MAX));
+            r.LookAt = t + Random.Range(0.05f, LOOK_MAX);
             r.Phase = Random.value * 50f;
         }
 
