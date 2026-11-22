@@ -3,22 +3,22 @@ using UnityEngine;
 namespace Game.AIKit.Adapters
 {
     /// <summary>
-    /// One leg of <see cref="SpiderBoss"/>: hip, femur, tibia and claw out of cubes. The claw's tip is planted at a point
+    /// One leg of <see cref="SpiderBoss"/>: hip, femur, tibia and claw out of thin cubes, its lengths its own. The claw's tip is planted at a point
     /// a raycast found (ground, wall, roof) and stays there while the body walks on; the knee and ankle come from a
     /// 2-bone analytic IK (law of cosines), the claw itself points into the surface along its normal.
     /// </summary>
     internal sealed class SpiderLeg
     {
-        private const float FEMUR = 1.5f;
-        private const float TIBIA = 1.6f;
-        private const float CLAW = 0.55f;
-        private const float FEMUR_THICK = 0.26f;
-        private const float TIBIA_THICK = 0.19f;
-        private const float CLAW_THICK = 0.11f;
-        private const float KNEE_KNOB = 0.27f;
+        // A widow's legs (the user: much longer, thin, no hair): long femur and tibia, a fine tip.
+        private const float FEMUR_THICK = 0.15f;
+        private const float TIBIA_THICK = 0.11f;
+        private const float CLAW_THICK = 0.06f;
+        private const float KNEE_KNOB = 0.18f;
+
+        private readonly float _femurLength, _tibiaLength, _clawLength;
 
         /// <summary>Hip to ankle at full stretch: past this the foot is torn off and stepped anew.</summary>
-        public const float REACH = FEMUR + TIBIA;
+        public float Reach { get; }
 
         public readonly Vector3 HipLocal;
         public readonly Vector3 RestLocal;
@@ -34,11 +34,16 @@ namespace Game.AIKit.Adapters
 
         private readonly Transform _femur, _tibia, _claw, _knee, _ankle;
 
-        /// <summary>Where its bones were put last (hip, knee, the tibia's end): the hairs along them (SpiderBoss).</summary>
+        /// <summary>Where its bones were put last (hip, knee, the tibia's end).</summary>
         public Vector3 HipAt, KneeAt, AnkleAt;
 
-        public SpiderLeg(Transform parent, Vector3 hipLocal, Vector3 restLocal, int group, Material material, Material claw)
+        public SpiderLeg(Transform parent, Vector3 hipLocal, Vector3 restLocal, int group, Material material, Material claw,
+            float femur, float tibia, float tip)
         {
+            _femurLength = femur;
+            _tibiaLength = tibia;
+            _clawLength = tip;
+            Reach = femur + tibia;
             HipLocal = hipLocal;
             RestLocal = restLocal;
             Group = group;
@@ -104,11 +109,11 @@ namespace Game.AIKit.Adapters
             // The claw goes into the surface steeply: from the tip back out along the normal, leaning a little to the hip.
             Vector3 toHip = Vector3.ProjectOnPlane(hip - Foot, Normal);
             Vector3 clawDir = (Normal * 0.85f + (toHip.sqrMagnitude > 1e-4f ? toHip.normalized : Vector3.zero) * 0.4f).normalized;
-            Vector3 ankle = Foot + clawDir * CLAW;
+            Vector3 ankle = Foot + clawDir * _clawLength;
 
             // Two bones, hip → ankle, the knee bending up and out (a spider's high knees).
             Vector3 pole = bodyUp + outward * 0.6f;
-            Vector3 tibiaEnd = SolveTwoBone(hip, ankle, FEMUR, TIBIA, pole, out Vector3 knee);
+            Vector3 tibiaEnd = SolveTwoBone(hip, ankle, _femurLength, _tibiaLength, pole, out Vector3 knee);
 
             Place(_femur, hip, knee, FEMUR_THICK, bodyUp);
             Place(_tibia, knee, tibiaEnd, TIBIA_THICK, bodyUp);
@@ -162,7 +167,9 @@ namespace Game.AIKit.Adapters
             Object.Destroy(go.GetComponent<Collider>());
             go.name = name;
             go.transform.SetParent(parent, false);
-            go.GetComponent<Renderer>().sharedMaterial = material;
+            Renderer r = go.GetComponent<Renderer>();
+            r.sharedMaterial = material;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // the sun casts none in the mood; thin legs' shadows were noise
             return go.transform;
         }
     }

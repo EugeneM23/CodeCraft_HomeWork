@@ -4,25 +4,26 @@ using UnityEngine;
 namespace Game.AIKit.Adapters
 {
     /// <summary>
-    /// Prototype (the user): the spider boss — a body and six legs out of cubes, walking about the sandbox and over the
+    /// Prototype (the user): the spider boss, a karakurt - a voxel body (glossy black, red spots on the abdomen) on eight
+    /// long thin legs, walking about the sandbox and over the
     /// voxel houses (up a wall, over the roof, down the far side). No fighting yet: only the walk and the legs.
     /// <para>The body follows the surface under it: a few rays (down, ahead, down-ahead and one wrapping round an outer
     /// edge) plus the planted feet give the mean normal its up turns to; it moves along its forward on that plane. The
-    /// legs walk in a tripod gait (<see cref="SpiderLeg"/>): three planted while the other three swing.</para>
+    /// legs walk in two groups (<see cref="SpiderLeg"/>): four planted while the other four swing.</para>
     /// P in the sandbox (EnemyTankSpawner).
     /// </summary>
     public sealed class SpiderBoss : MonoBehaviour
     {
-        private const float BODY_HEIGHT = 1.25f;    // m, body centre above the surface it walks on
+        private const float BODY_HEIGHT = 1.45f;    // m, body centre above the surface it walks on (long legs, high knees)
         private const float SPEED = 3.4f;           // m/s
         private const float TURN_SPEED = 110f;      // deg/s
         private const float UP_RATE = 5f;           // how fast the body's up follows the surface, 1/s
         private const float HEIGHT_RATE = 8f;       // how fast it keeps its height over the surface, 1/s
         private const float PROBE_AHEAD = 2.2f;     // m, the ray that finds a wall in front
         private const float PROBE_FORWARD = 1.5f;   // m, how far ahead the down-ahead and wrap rays start
-        private const float STEP_TIME = 0.2f;       // s a foot is in the air
-        private const float STEP_DISTANCE = 0.85f;  // m a planted foot may lag behind its ideal spot before it steps
-        private const float STEP_HEIGHT = 0.55f;    // m, the arc
+        private const float STEP_TIME = 0.24f;      // s a foot is in the air
+        private const float STEP_DISTANCE = 1.3f;   // m a planted foot may lag behind its ideal spot before it steps (long legs: long strides)
+        private const float STEP_HEIGHT = 0.8f;     // m, the arc
         private const float REST_SETTLE = 0.25f;    // m, standing still it tidies its feet past this
         private const float GRAVITY = 18f;
 
@@ -32,10 +33,9 @@ namespace Game.AIKit.Adapters
         private const float CHASE_SHARE = 0f;      // the user: no chasing for now - it roams the map, over the houses
         private const float STUCK_TIME = 7f;        // s with no headway: a new goal
 
-        private static readonly Color SKIN = new(0.13f, 0.11f, 0.12f);
-        private static readonly Color MARKS = new(0.55f, 0.08f, 0.05f);
+        private static readonly Color SKIN = new(0.035f, 0.03f, 0.035f);   // a widow's black
         private static readonly Color CLAWS = new(0.05f, 0.05f, 0.05f);
-        private static readonly Color EYES = new(1f, 0.15f, 0.05f);
+        private static readonly Color EYES = new(1f, 0.04f, 0.02f);
 
         private static readonly RaycastHit[] s_hits = new RaycastHit[24];
         private static readonly List<SpiderBoss> s_alive = new();
@@ -99,7 +99,6 @@ namespace Game.AIKit.Adapters
             _forward = transform.forward;
             _up = Vector3.up;
             Build();
-            BuildHair();
             PickGoal();
             PlantAll();
             // The tank's searchlight picks a boss out from far off (the user).
@@ -114,258 +113,178 @@ namespace Game.AIKit.Adapters
                 Destroy(m);
         }
 
-        // ---- The cubes ----
+        // ---- The look (the user: like a karakurt - a widow): a small rounded cephalothorax with fangs and eight eyes, a
+        // big round glossy black abdomen with red spots, eight long thin hairless legs. The body is voxels in the game's
+        // own look (VoxelChunkMesh.FromGrid, Game/Voxel: alpha under 255 is wet - the gloss); the legs thin cubes ----
+
+        private const float VOXEL = 0.1f;                  // m, the body's voxels
+        private static readonly Vector3 ABDOMEN_AT = new(0f, 0.4f, -1.15f);   // its middle, in the body's space
+        private static readonly Vector3 ABDOMEN_R = new(0.8f, 0.68f, 0.92f);  // its half sizes, m (the user: a little smaller)
+        private static readonly Vector3 THORAX_AT = new(0f, 0f, 0.45f);
+        private static readonly Vector3 THORAX_R = new(0.5f, 0.3f, 0.6f);
+        private static readonly Color32 BLACK = new(14, 12, 14, 120);   // glossy: wet 0.53
+        private static readonly Color32 BLACK_DULL = new(20, 18, 20, 200);
+        private static readonly Color32 RED = new(235, 36, 20, 255);   // dry: the wet darkening dimmed the spots
+        private static readonly Color32 FANG = new(40, 8, 8, 140);
+
+        // The karakurt's 13 red spots: (across -1..1, along -1..1 back to front) over the abdomen's top and flanks.
+        private static readonly Vector2[] SPOTS =
+        {
+            new(0f, 0.7f), new(-0.45f, 0.55f), new(0.45f, 0.55f),
+            new(-0.25f, 0.2f), new(0.25f, 0.2f), new(-0.75f, 0.15f), new(0.75f, 0.15f),
+            new(0f, -0.15f), new(-0.5f, -0.3f), new(0.5f, -0.3f),
+            new(-0.25f, -0.6f), new(0.25f, -0.6f), new(0f, -0.85f)
+        };
+        private const float SPOT_RADIUS = 0.13f;           // m: round dots apart, not one smear
 
         private void Build()
         {
-            Material skin = NewMaterial(SKIN, false);
-            Material marks = NewMaterial(MARKS, false);
-            Material claws = NewMaterial(CLAWS, false);
-            Material eyes = NewMaterial(EYES, true);
+            Material skin = NewMaterial(SKIN, false, 0.75f);   // the legs: glossy black
+            Material claws = NewMaterial(CLAWS, false, 0.6f);
+            Material eyes = NewMaterial(EYES, true, 0.9f);
 
             _look = new GameObject("Body").transform;
             _look.SetParent(transform, false);
-            // Cephalothorax with the legs on its sides, the big abdomen behind and raised, the head in front.
-            Box(_look, "Thorax", new Vector3(0f, 0f, 0.25f), new Vector3(1.4f, 0.65f, 1.6f), skin);
-            Box(_look, "Abdomen", new Vector3(0f, 0.35f, -1.55f), new Vector3(1.9f, 1.3f, 2.1f), skin);
-            Box(_look, "Mark", new Vector3(0f, 1.0f, -1.55f), new Vector3(0.7f, 0.06f, 1.2f), marks);
-            Box(_look, "MarkBar", new Vector3(0f, 1.0f, -1.3f), new Vector3(1.3f, 0.06f, 0.25f), marks);
-            Box(_look, "Head", new Vector3(0f, 0.08f, 1.25f), new Vector3(0.9f, 0.5f, 0.55f), skin);
-            Box(_look, "FangL", new Vector3(-0.2f, -0.3f, 1.5f), new Vector3(0.14f, 0.45f, 0.14f), claws);
-            Box(_look, "FangR", new Vector3(0.2f, -0.3f, 1.5f), new Vector3(0.14f, 0.45f, 0.14f), claws);
-            Box(_look, "EyeL", new Vector3(-0.22f, 0.22f, 1.55f), Vector3.one * 0.22f, eyes);
-            Box(_look, "EyeR", new Vector3(0.22f, 0.22f, 1.55f), Vector3.one * 0.22f, eyes);
-            Box(_look, "EyeL2", new Vector3(-0.38f, 0.12f, 1.52f), Vector3.one * 0.15f, eyes);
-            Box(_look, "EyeR2", new Vector3(0.38f, 0.12f, 1.52f), Vector3.one * 0.15f, eyes);
+            Abdomen(_look);
+            Cephalothorax(_look);
+            Eyes(_look, eyes);
             // Their glow on what is in front of it (the user: brighter, bigger eyes).
             Light glare = new GameObject("EyeGlow").AddComponent<Light>();
             glare.transform.SetParent(_look, false);
-            glare.transform.localPosition = new Vector3(0f, 0.2f, 1.9f);
+            glare.transform.localPosition = new Vector3(0f, 0.25f, 2.3f); // ahead, off its own body
             glare.type = LightType.Point;
             glare.color = EYES;
-            glare.intensity = 5f;
-            glare.range = 5f;
+            glare.intensity = 2.5f;
+            glare.range = 3.5f;
             glare.shadows = LightShadows.None;
 
             var legs = new GameObject("Legs").transform;
             legs.SetParent(transform, false);
             float h = BODY_HEIGHT;
-            // Tripods: left-front, right-middle, left-rear step together; then the other three.
+            // Eight legs from the cephalothorax's sides, long (the user: much longer): the first and the last pairs the
+            // longest, as a widow's. Two groups of four step in turn: L1, R2, L3, R4, then the others.
             _legs = new[]
             {
-                new SpiderLeg(legs, new Vector3(-0.6f, 0f, 0.8f), new Vector3(-2.0f, -h, 2.1f), 0, skin, claws),
-                new SpiderLeg(legs, new Vector3(0.6f, 0f, 0.8f), new Vector3(2.0f, -h, 2.1f), 1, skin, claws),
-                new SpiderLeg(legs, new Vector3(-0.7f, 0f, 0.2f), new Vector3(-2.5f, -h, 0.3f), 1, skin, claws),
-                new SpiderLeg(legs, new Vector3(0.7f, 0f, 0.2f), new Vector3(2.5f, -h, 0.3f), 0, skin, claws),
-                new SpiderLeg(legs, new Vector3(-0.6f, 0f, -0.35f), new Vector3(-2.1f, -h, -1.7f), 0, skin, claws),
-                new SpiderLeg(legs, new Vector3(0.6f, 0f, -0.35f), new Vector3(2.1f, -h, -1.7f), 1, skin, claws),
+                Leg(legs, -1, 0.85f, new Vector3(-2.6f, -h, 3.8f), 0, skin, claws, 2.7f, 3.1f),
+                Leg(legs, 1, 0.85f, new Vector3(2.6f, -h, 3.8f), 1, skin, claws, 2.7f, 3.1f),
+                Leg(legs, -1, 0.6f, new Vector3(-3.7f, -h, 1.5f), 1, skin, claws, 2.3f, 2.6f),
+                Leg(legs, 1, 0.6f, new Vector3(3.7f, -h, 1.5f), 0, skin, claws, 2.3f, 2.6f),
+                Leg(legs, -1, 0.3f, new Vector3(-3.6f, -h, -0.9f), 0, skin, claws, 2.2f, 2.5f),
+                Leg(legs, 1, 0.3f, new Vector3(3.6f, -h, -0.9f), 1, skin, claws, 2.2f, 2.5f),
+                Leg(legs, -1, 0.05f, new Vector3(-2.7f, -h, -3.4f), 1, skin, claws, 2.6f, 3.0f),
+                Leg(legs, 1, 0.05f, new Vector3(2.7f, -h, -3.4f), 0, skin, claws, 2.6f, 3.0f),
             };
         }
 
-        // ---- Domes (the roach's recipe, the user: round, not flat): a body part as layers of boxes, each narrower and
-        // shorter than the one under it ----
+        // A leg from the cephalothorax's flank at z.
+        private static SpiderLeg Leg(Transform parent, int side, float z, Vector3 rest, int group, Material skin, Material claws,
+            float femur, float tibia) =>
+            new(parent, new Vector3(side * (THORAX_R.x - 0.05f), THORAX_AT.y, z), rest, group, skin, claws, femur, tibia, 0.5f);
 
-        private struct Part
+        // The abdomen: a voxel ellipsoid, glossy black, the red spots on its back.
+        private static void Abdomen(Transform parent)
         {
-            public float Z, Bottom, Width, Height, Depth;
-            public Part(float z, float bottom, float width, float height, float depth)
+            Color32[,,] grid = Ellipsoid(ABDOMEN_R, out Vector3 origin);
+            int nx = grid.GetLength(0), ny = grid.GetLength(1), nz = grid.GetLength(2);
+            for (int x = 0; x < nx; x++)
+            for (int y = 0; y < ny; y++)
+            for (int z = 0; z < nz; z++)
             {
-                Z = z; Bottom = bottom; Width = width; Height = height; Depth = depth;
-            }
-        }
-
-        private static readonly Part THORAX = new(0.25f, -0.33f, 1.45f, 0.85f, 1.6f);
-        private static readonly Part ABDOMEN = new(-1.55f, -0.3f, 1.95f, 1.6f, 2.15f);
-        private static readonly Part HEAD = new(1.25f, -0.17f, 0.92f, 0.6f, 0.55f);
-        private static readonly float[] DomeW = { 1f, 0.86f, 0.64f, 0.36f };
-        private static readonly float[] DomeH = { 0.48f, 0.24f, 0.17f, 0.11f };
-        private static readonly float[] DomeD = { 1f, 0.97f, 0.92f, 0.84f };
-
-        private static void Dome(Transform parent, Part p, Material material)
-        {
-            float y = p.Bottom;
-            for (int l = 0; l < DomeW.Length; l++)
-            {
-                float h = p.Height * DomeH[l];
-                Box(parent, "Dome", new Vector3(0f, y + h * 0.5f, p.Z), new Vector3(p.Width * DomeW[l], h, p.Depth * DomeD[l]), material);
-                y += h;
-            }
-        }
-
-        // A random spot on a dome's top or flanks (no hair underneath), and the way out of it there.
-        private static Vector3 OnDome(Part p, out Vector3 normal)
-        {
-            float x = Random.Range(-0.5f, 0.5f) * p.Width;
-            float z = Random.Range(-0.5f, 0.5f) * p.Depth;
-            // The highest layer over this spot: the hair sits on its top.
-            float y = p.Bottom, top = p.Bottom;
-            for (int l = 0; l < DomeW.Length; l++)
-            {
-                y += p.Height * DomeH[l];
-                if (Mathf.Abs(x) <= p.Width * DomeW[l] * 0.5f && Mathf.Abs(z) <= p.Depth * DomeD[l] * 0.5f)
-                    top = y;
-            }
-            normal = new Vector3(x / (p.Width * 0.5f) * 0.9f, 1f, z / (p.Depth * 0.5f) * 0.6f).normalized;
-            return new Vector3(x, top, p.Z + z);
-        }
-
-        // A greasy shine in smears (the roach's recipe): smoothness from a noise map, wet smears and dull skin.
-        private static Texture2D s_grease;
-
-        private Material Greasy(Color color, float smoothness)
-        {
-            Material m = NewMaterial(color, false);
-            if (s_grease == null)
-            {
-                const int size = 32;
-                s_grease = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "SpiderGrease", wrapMode = TextureWrapMode.Repeat };
-                var px = new Color[size * size];
-                for (int y = 0; y < size; y++)
-                    for (int x = 0; x < size; x++)
+                if (grid[x, y, z].a == 0)
+                    continue;
+                Vector3 p = origin + (new Vector3(x, y, z) + Vector3.one * 0.5f) * VOXEL; // from the middle
+                if (p.y < -ABDOMEN_R.y * 0.15f)
+                    continue; // the spots are on the back and flanks only
+                // The spot's centre on the shell: its (across, along) on the top, raised onto the ellipsoid.
+                foreach (Vector2 s in SPOTS)
+                {
+                    float sx = s.x * ABDOMEN_R.x * 0.95f, sz = s.y * ABDOMEN_R.z * 0.95f;
+                    float k = 1f - (sx * sx) / (ABDOMEN_R.x * ABDOMEN_R.x) - (sz * sz) / (ABDOMEN_R.z * ABDOMEN_R.z);
+                    var centre = new Vector3(sx, ABDOMEN_R.y * Mathf.Sqrt(Mathf.Max(0f, k)), sz);
+                    if ((p - centre).sqrMagnitude < SPOT_RADIUS * SPOT_RADIUS)
                     {
-                        float n = Mathf.PerlinNoise(x * 0.17f + 2.3f, y * 0.17f + 8.7f) * 0.7f + Mathf.PerlinNoise(x * 0.43f, y * 0.43f + 4f) * 0.3f;
-                        float wet = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 0.7f, n));
-                        px[y * size + x] = new Color(0f, 0f, 0f, Mathf.Lerp(0.15f, 1f, wet));
+                        grid[x, y, z] = RED;
+                        break;
                     }
-                s_grease.SetPixels(px);
-                s_grease.Apply();
+                }
             }
-            m.SetTexture("_MetallicGlossMap", s_grease);
-            m.EnableKeyword("_METALLICSPECGLOSSMAP");
-            m.SetFloat("_Smoothness", smoothness);
-            return m;
+            VoxelChunkMesh.FromGrid("Abdomen", grid, VOXEL, ABDOMEN_AT + origin, parent);
         }
 
-        // ---- Hair (the user: a hairy spider, the hairs swaying): thin cubes standing out of the body and along the
-        // legs, each swaying on its own and leaning back against the way the spider goes ----
-
-        private const int BODY_HAIRS = 0;            // the user: the old spider back - hair on the legs only
-        private const float HAIR_MIN = 0.4f;          // ...and longer, m
-        private const float HAIR_MAX = 0.95f;
-        private const int LEG_HAIRS = 46;           // per leg
-        private static readonly Color HAIR = new(0.15f, 0.13f, 0.13f);   // the skin's own dark, a touch lighter
-
-        private struct Hair
+        // The cephalothorax and the head in front of it (one rounded piece), the waist to the abdomen, the fangs.
+        private static void Cephalothorax(Transform parent)
         {
-            public Transform Pivot;
-            public Quaternion Rest;     // body hairs: its rest turn in the body's space
-            public float Phase;
-            public int Leg;             // -1: on the body; else the leg it grows on
-            public float Along;         // leg hairs: 0..2 along hip→knee→ankle
-            public float Around;        // leg hairs: the angle round the bone
-        }
+            Color32[,,] grid = Ellipsoid(THORAX_R, out Vector3 origin);
+            VoxelChunkMesh.FromGrid("Cephalothorax", grid, VOXEL, THORAX_AT + origin, parent);
 
-        private readonly List<Hair> _hairs = new();
+            // The waist (pedicel): a short narrow neck between the two.
+            var waist = new Color32[2, 2, 3];
+            Fill(waist, BLACK_DULL);
+            VoxelChunkMesh.FromGrid("Waist", waist, VOXEL, new Vector3(-0.1f, 0f, THORAX_AT.z - THORAX_R.z - 0.25f), parent);
 
-        private void BuildHair()
-        {
-            Material hair = NewMaterial(HAIR, false);
-            // Abdomen and thorax: points on their boxes (not underneath), the hair standing out of the face, tilted.
-            (Part part, int count)[] parts =
+            // The fangs (chelicerae): two thick stubs down from the front, a dark red hook at their ends, turned in.
+            for (int side = -1; side <= 1; side += 2)
             {
-                (ABDOMEN, BODY_HAIRS * 3 / 4),
-                (THORAX, BODY_HAIRS / 5),
-                (HEAD, BODY_HAIRS / 20)
-            };
-            foreach (var (part, count) in parts)
-                for (int i = 0; i < count; i++)
-                {
-                    // On the dome's skin, standing out of it, combed back (a coat, not sticks every way: it looked
-                    // bald, ill - the user).
-                    Vector3 p = OnDome(part, out Vector3 n);
-                    Vector3 dir = (n + Random.insideUnitSphere * 0.25f + Vector3.back * 0.55f + Vector3.up * 0.2f).normalized;
-                    Transform pivot = HairCube(_look, p, hair, Random.Range(HAIR_MIN, HAIR_MAX));
-                    pivot.localRotation = Quaternion.LookRotation(dir, Mathf.Abs(dir.y) > 0.9f ? Vector3.forward : Vector3.up);
-                    _hairs.Add(new Hair { Pivot = pivot, Rest = pivot.localRotation, Phase = Random.value * 100f, Leg = -1 });
-                }
-
-            // Along the legs: placed every frame on the bones (the legs move).
-            var legHairs = new GameObject("LegHairs").transform;
-            legHairs.SetParent(transform, false);
-            for (int l = 0; l < _legs.Length; l++)
-                for (int i = 0; i < LEG_HAIRS; i++)
-                {
-                    Transform pivot = HairCube(legHairs, Vector3.zero, hair, Random.Range(0.3f, 0.6f));
-                    _hairs.Add(new Hair
-                    {
-                        Pivot = pivot, Phase = Random.value * 100f, Leg = l,
-                        Along = Random.Range(0.05f, 1.9f), Around = Random.Range(-100f, 100f)
-                    });
-                }
-        }
-
-        private static Vector3 Abs(Vector3 v) => new(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
-
-        // A hair: a pivot at its root, a thin cube running out along the pivot's forward.
-        private static Transform HairCube(Transform parent, Vector3 at, Material material, float length)
-        {
-            var pivot = new GameObject("Hair").transform;
-            pivot.SetParent(parent, false);
-            pivot.localPosition = at;
-            // Thick at the root, thinner, a fine tip (the user: tapering hairs): three pieces end to end.
-            float[] share = { 0.42f, 0.34f, 0.24f };
-            float[] thick = { 0.045f, 0.028f, 0.013f };
-            float z = 0f;
-            for (int k = 0; k < share.Length; k++)
-            {
-                float piece = length * share[k];
-                GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(go.GetComponent<Collider>());
-                go.transform.SetParent(pivot, false);
-                go.transform.localPosition = new Vector3(0f, 0f, z + piece * 0.5f);
-                go.transform.localScale = new Vector3(thick[k], thick[k], piece * 1.04f);
-                Renderer r = go.GetComponent<Renderer>();
-                r.sharedMaterial = material;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                z += piece;
-            }
-            return pivot;
-        }
-
-        // Each hair sways on its own beat and leans back from the way the spider goes (and the faster, the more).
-        private void SwayHair()
-        {
-            float t = Time.time;
-            Vector3 local = transform.InverseTransformDirection(_velocity);
-            float leanX = Mathf.Clamp(-local.z * 6f, -30f, 30f);
-            float leanZ = Mathf.Clamp(local.x * 6f, -30f, 30f);
-            for (int i = 0; i < _hairs.Count; i++)
-            {
-                Hair h = _hairs[i];
-                float sx = (Mathf.PerlinNoise(t * 1.6f, h.Phase) - 0.5f) * 36f;
-                float sz = (Mathf.PerlinNoise(h.Phase, t * 1.9f) - 0.5f) * 36f;
-                Quaternion sway = Quaternion.Euler(sx - leanX, 0f, sz + leanZ);
-                if (h.Leg < 0)
-                {
-                    h.Pivot.localRotation = sway * h.Rest;
-                    continue;
-                }
-                SpiderLeg leg = _legs[h.Leg];
-                Vector3 a = h.Along < 1f ? leg.HipAt : leg.KneeAt;
-                Vector3 b = h.Along < 1f ? leg.KneeAt : leg.AnkleAt;
-                float k = h.Along < 1f ? h.Along : h.Along - 1f;
-                Vector3 bone = b - a;
-                if (bone.sqrMagnitude < 1e-6f)
-                    continue;
-                Vector3 up = Vector3.ProjectOnPlane(_up, bone);
-                if (up.sqrMagnitude < 1e-6f)
-                    up = Vector3.ProjectOnPlane(Vector3.forward, bone);
-                // Out of the bone at its angle round it, combed towards the foot.
-                Vector3 out_ = Quaternion.AngleAxis(h.Around, bone) * up.normalized;
-                Vector3 dir = (out_ + bone.normalized * 0.5f).normalized;
-                h.Pivot.SetPositionAndRotation(Vector3.Lerp(a, b, k), Quaternion.LookRotation(dir, bone) * sway);
+                var fang = new Color32[2, 4, 2];
+                Fill(fang, BLACK);
+                VoxelChunkMesh.FromGrid(side < 0 ? "FangL" : "FangR", fang, VOXEL,
+                    new Vector3(side < 0 ? -0.25f : 0.05f, -0.45f, THORAX_AT.z + THORAX_R.z - 0.2f), parent);
+                var hook = new Color32[1, 2, 1];
+                Fill(hook, FANG);
+                VoxelChunkMesh.FromGrid(side < 0 ? "HookL" : "HookR", hook, VOXEL,
+                    new Vector3(side < 0 ? -0.1f : 0f, -0.65f, THORAX_AT.z + THORAX_R.z - 0.15f), parent);
             }
         }
 
-        private Material NewMaterial(Color color, bool glow)
+        // Eight eyes: two rows of four on the front of the head, glowing red, the middle pair the biggest.
+        private static void Eyes(Transform parent, Material eyes)
+        {
+            float front = THORAX_AT.z + THORAX_R.z - 0.12f;
+            float top = THORAX_AT.y + THORAX_R.y - 0.02f;
+            float[] across = { -0.24f, -0.08f, 0.08f, 0.24f };
+            for (int i = 0; i < 4; i++)
+            {
+                float big = i == 1 || i == 2 ? 0.1f : 0.07f;
+                Box(parent, "Eye", new Vector3(across[i], top, front), Vector3.one * big, eyes);
+                Box(parent, "Eye", new Vector3(across[i] * 1.15f, top - 0.1f, front + 0.06f), Vector3.one * 0.07f, eyes);
+            }
+        }
+
+        // A voxel ellipsoid of half sizes r (m), glossy black; origin: its grid's min corner from its middle.
+        private static Color32[,,] Ellipsoid(Vector3 r, out Vector3 origin)
+        {
+            int nx = Mathf.CeilToInt(r.x * 2f / VOXEL), ny = Mathf.CeilToInt(r.y * 2f / VOXEL), nz = Mathf.CeilToInt(r.z * 2f / VOXEL);
+            origin = -new Vector3(nx, ny, nz) * (VOXEL * 0.5f);
+            var grid = new Color32[nx, ny, nz];
+            for (int x = 0; x < nx; x++)
+            for (int y = 0; y < ny; y++)
+            for (int z = 0; z < nz; z++)
+            {
+                Vector3 p = origin + (new Vector3(x, y, z) + Vector3.one * 0.5f) * VOXEL;
+                float d = (p.x * p.x) / (r.x * r.x) + (p.y * p.y) / (r.y * r.y) + (p.z * p.z) / (r.z * r.z);
+                if (d <= 1f)
+                    grid[x, y, z] = y < ny / 3 ? BLACK_DULL : BLACK; // the underside a little duller
+            }
+            return grid;
+        }
+
+        private static void Fill(Color32[,,] grid, Color32 c)
+        {
+            for (int x = 0; x < grid.GetLength(0); x++)
+            for (int y = 0; y < grid.GetLength(1); y++)
+            for (int z = 0; z < grid.GetLength(2); z++)
+                grid[x, y, z] = c;
+        }
+
+        private Material NewMaterial(Color color, bool glow, float smoothness)
         {
             Shader lit = Shader.Find("Universal Render Pipeline/Lit");
             var m = new Material(lit != null ? lit : Shader.Find("Standard")) { color = color };
-            m.SetFloat("_Smoothness", 0.25f);
+            m.SetFloat("_Smoothness", smoothness);
             if (glow)
             {
                 m.EnableKeyword("_EMISSION");
-                m.SetColor("_EmissionColor", color * 12f); // the user: brighter eyes
+                m.SetColor("_EmissionColor", color * 3f); // bright, still red (at 12 the bloom washed them white)
             }
             _materials.Add(m);
             return m;
@@ -525,13 +444,13 @@ namespace Game.AIKit.Adapters
                         Reseat(leg, lead);
                     continue;
                 }
-                if (Vector3.Distance(transform.TransformPoint(leg.HipLocal), leg.Foot) > SpiderLeg.REACH + 0.3f)
+                if (Vector3.Distance(transform.TransformPoint(leg.HipLocal), leg.Foot) > leg.Reach + 0.3f)
                     Reseat(leg, lead);
             }
 
             if (!stepping)
             {
-                // Tripod: the group whose feet lag the most steps, the two groups taking turns.
+                // The group whose feet lag the most steps, the two groups taking turns.
                 float e0 = GroupError(0, lead), e1 = GroupError(1, lead);
                 bool moving = _velocity.sqrMagnitude > 0.25f;
                 float threshold = moving ? STEP_DISTANCE : REST_SETTLE;
@@ -555,7 +474,6 @@ namespace Game.AIKit.Adapters
             _look.localPosition = new Vector3(0f, Mathf.Sin(Time.time * 2.3f) * 0.04f, 0f);
             for (int i = 0; i < _legs.Length; i++)
                 _legs[i].Pose(transform, _up);
-            SwayHair();
         }
 
         private float GroupError(int group, Vector3 lead)
@@ -623,7 +541,7 @@ namespace Game.AIKit.Adapters
                 || Cast(rest + _up * (BODY_HEIGHT * 0.8f), -_up, BODY_HEIGHT * 1.8f, out hit)
                 || Cast(rest - _up * (BODY_HEIGHT * 0.8f), (transform.position - _up * BODY_HEIGHT - rest).normalized, 3f, out hit))
             {
-                if ((hit.point - transform.TransformPoint(leg.HipLocal)).magnitude <= SpiderLeg.REACH + 0.3f)
+                if ((hit.point - transform.TransformPoint(leg.HipLocal)).magnitude <= leg.Reach + 0.3f)
                 {
                     at = hit.point;
                     normal = hit.normal;

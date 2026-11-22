@@ -112,6 +112,32 @@ namespace Game.AIKit.Adapters
             return Finish("[GroundLump]", parent, ground);
         }
 
+        /// <summary>
+        /// A mesh of <paramref name="voxel"/>-sized voxels from a colour grid (alpha 0: empty; below 255: wet, glossy -
+        /// Game/Voxel reads alpha as dryness), only the outer faces, with the voxel material. <paramref name="origin"/> is
+        /// where the grid's min corner sits in the parent's space. A creature's body (the spider), not a voxel body: no
+        /// colliders, nothing breaks.
+        /// </summary>
+        public static Transform FromGrid(string name, Color32[,,] grid, float voxel, Vector3 origin, Transform parent)
+        {
+            if (s_material == null)
+                TerrainAt(Vector3.zero, out _);
+            int nx = grid.GetLength(0), ny = grid.GetLength(1), nz = grid.GetLength(2);
+            bool Empty(int a, int b, int c) => a < 0 || b < 0 || c < 0 || a >= nx || b >= ny || c >= nz || grid[a, b, c].a == 0;
+            Begin();
+            for (int x = 0; x < nx; x++)
+            for (int y = 0; y < ny; y++)
+            for (int z = 0; z < nz; z++)
+            {
+                Color32 c = grid[x, y, z];
+                if (c.a == 0)
+                    continue;
+                Cube(origin + new Vector3(x, y, z) * voxel, voxel, c, Empty(x, y + 1, z), Empty(x, y - 1, z),
+                    Empty(x - 1, y, z), Empty(x + 1, y, z), Empty(x, y, z - 1), Empty(x, y, z + 1), c);
+            }
+            return Finish(name, parent, null);
+        }
+
         // ---- As real voxel bodies (the user: our ground, and the tank breaks it) ----
 
         /// <summary>
