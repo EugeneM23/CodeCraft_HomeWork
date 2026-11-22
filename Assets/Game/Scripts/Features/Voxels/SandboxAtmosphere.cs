@@ -27,9 +27,11 @@ namespace Game
         private static readonly int FogNoiseId = Shader.PropertyToID("_FogNoise");
         private static readonly int FogNoiseScaleId = Shader.PropertyToID("_FogNoiseScale");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
-        private const float SUN = 0.32f;                       // share of the sun's intensity (the user: 20 % darker again)
+        // A foggy dusk has no sharp shadows (the user): the sun casts none, the light is mostly the sky's, and the
+        // screen-space AO (PC_Renderer) darkens the ground round houses and tanks instead.
+        private const float SUN = 0.22f;                       // share of the sun's intensity: what is left of the direct light
         private static readonly Color SUN_TINT = new(0.85f, 0.9f, 1f);
-        private static readonly Color AMBIENT = new(0.176f, 0.184f, 0.184f); // the user: 20 % darker (the sun too), not the exposure: flashes keep their brightness
+        private static readonly Color AMBIENT = new(0.23f, 0.24f, 0.24f); // the sky's light, up from the old 0.176 for the sun's share; not the exposure: flashes keep their brightness
 
         private const float LAMP_STEP = 14f;                   // m between lamps, about
         private const float LAMP_HEIGHT = 3.6f;
@@ -56,6 +58,7 @@ namespace Game
         private Light _sun;
         private float _sunIntensity;
         private Color _sunColor;
+        private LightShadows _sunShadows;
         private Camera _camera;
         private CameraClearFlags _clear;
         private Color _background;
@@ -141,8 +144,10 @@ namespace Game
             {
                 _sunIntensity = _sun.intensity;
                 _sunColor = _sun.color;
+                _sunShadows = _sun.shadows;
                 _sun.intensity *= SUN;
                 _sun.color = SUN_TINT;
+                _sun.shadows = LightShadows.None;
             }
 
             _camera = Camera.main; // perf-ok: once on toggle
@@ -179,6 +184,7 @@ namespace Game
             {
                 _sun.intensity = _sunIntensity;
                 _sun.color = _sunColor;
+                _sun.shadows = _sunShadows;
             }
             if (_camera != null)
             {
