@@ -29,8 +29,17 @@ namespace Game.AIKit.Adapters
         public bool Planted;
         public bool Stepping;
 
-        private Vector3 _from, _to, _fromNormal, _toNormal;
+        private Vector3 _from, _to, _fromNormal, _toNormal, _outward;
         private float _t;
+
+        /// <summary>
+        /// This step's offset of the foot's spot from its rest spot, in the body's space (the user: not always the same
+        /// spot): drawn anew before each step, kept while the foot stands.
+        /// </summary>
+        public Vector3 Jitter;
+
+        /// <summary>How far through its step the foot is, 0..1 (0 while it stands).</summary>
+        public float Progress => Stepping ? Mathf.Clamp01(_t) : 0f;
 
         private readonly Transform _femur, _tibia, _claw, _knee, _ankle;
 
@@ -56,9 +65,13 @@ namespace Game.AIKit.Adapters
             _ankle.localScale = Vector3.one * (KNEE_KNOB * 0.7f);
         }
 
-        /// <summary>Lifts the foot off and carries it along an arc to <paramref name="to"/>, planted there on landing.</summary>
-        public void Step(Vector3 to, Vector3 normal, Vector3 bodyUp)
+        /// <summary>
+        /// Lifts the foot off and carries it along an arc to <paramref name="to"/>, planted there on landing; the arc
+        /// bows out along <paramref name="outward"/> (away from the body) as well as up.
+        /// </summary>
+        public void Step(Vector3 to, Vector3 normal, Vector3 bodyUp, Vector3 outward)
         {
+            _outward = outward;
             _from = Foot;
             _fromNormal = Planted ? Normal : bodyUp;
             _to = to;
@@ -69,7 +82,7 @@ namespace Game.AIKit.Adapters
         }
 
         /// <summary>Moves a stepping foot on; true on the frame it lands.</summary>
-        public bool Advance(float dt, float stepTime, float stepHeight, Vector3 bodyUp)
+        public bool Advance(float dt, float stepTime, float stepHeight, float sideArc, Vector3 bodyUp)
         {
             if (!Stepping)
                 return false;
@@ -86,7 +99,9 @@ namespace Game.AIKit.Adapters
             // Up and over along the mean of the two surfaces and the body: a foot going from the ground onto a wall
             // swings out round the corner, not through it; it comes down onto the surface at the end, claw first.
             Vector3 lift = (_fromNormal + _toNormal + bodyUp).normalized;
-            Foot = Vector3.Lerp(_from, _to, s) + lift * (Mathf.Sin(_t * Mathf.PI) * stepHeight);
+            // And out to the side (the user: not only up - an arc): the foot swings wide of the body and back in.
+            float bow = Mathf.Sin(_t * Mathf.PI);
+            Foot = Vector3.Lerp(_from, _to, s) + lift * (bow * stepHeight) + _outward * (bow * sideArc);
             Normal = Vector3.Slerp(_fromNormal, _toNormal, s);
             return false;
         }

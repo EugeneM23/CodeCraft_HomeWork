@@ -24,6 +24,8 @@ namespace Game.AIKit.Adapters
         private const float STEP_TIME = 0.24f;      // s a foot is in the air
         private const float STEP_DISTANCE = 1.3f;   // m a planted foot may lag behind its ideal spot before it steps (long legs: long strides)
         private const float STEP_HEIGHT = 0.8f;     // m, the arc
+        private const float SIDE_ARC = 0.55f;       // m the swing bows out to the side (the user: an arc, not only up)
+        private const float JITTER = 0.4f;          // m a foot lands off its rest spot, at most (the user: not always the same spot)
         private const float REST_SETTLE = 0.25f;    // m, standing still it tidies its feet past this
         private const float GRAVITY = 18f;
 
@@ -125,7 +127,6 @@ namespace Game.AIKit.Adapters
         private static readonly Color32 BLACK = new(14, 12, 14, 120);   // glossy: wet 0.53
         private static readonly Color32 BLACK_DULL = new(20, 18, 20, 200);
         private static readonly Color32 RED = new(235, 36, 20, 255);   // dry: the wet darkening dimmed the spots
-        private static readonly Color32 FANG = new(40, 8, 8, 140);
 
         // The karakurt's 13 red spots: (across -1..1, along -1..1 back to front) over the abdomen's top and flanks.
         private static readonly Vector2[] SPOTS =
@@ -147,6 +148,7 @@ namespace Game.AIKit.Adapters
             _look.SetParent(transform, false);
             Abdomen(_look);
             Cephalothorax(_look);
+            Fangs(_look);
             Eyes(_look, eyes);
             // Their glow on what is in front of it (the user: brighter, bigger eyes).
             Light glare = new GameObject("EyeGlow").AddComponent<Light>();
@@ -211,7 +213,7 @@ namespace Game.AIKit.Adapters
             VoxelChunkMesh.FromGrid("Abdomen", grid, VOXEL, ABDOMEN_AT + origin, parent);
         }
 
-        // The cephalothorax and the head in front of it (one rounded piece), the waist to the abdomen, the fangs.
+        // The cephalothorax and the head in front of it (one rounded piece), the waist to the abdomen.
         private static void Cephalothorax(Transform parent)
         {
             Color32[,,] grid = Ellipsoid(THORAX_R, out Vector3 origin);
@@ -222,18 +224,61 @@ namespace Game.AIKit.Adapters
             Fill(waist, BLACK_DULL);
             VoxelChunkMesh.FromGrid("Waist", waist, VOXEL, new Vector3(-0.1f, 0f, THORAX_AT.z - THORAX_R.z - 0.25f), parent);
 
-            // The fangs (chelicerae): two thick stubs down from the front, a dark red hook at their ends, turned in.
-            for (int side = -1; side <= 1; side += 2)
+        }
+
+        // ---- The fangs (the user: add fangs - the old stubs hardly showed): two big chelicerae from under the front of
+        // the head, going down and forward in steps, each ending in a glossy dark red fang hooked inward. Each hangs from a
+        // pivot at its root and works slowly open and shut ----
+
+        private const int FANG_W = 3, FANG_H = 8, FANG_L = 6;   // voxels
+        private const float FANG_OPEN = 16f;                    // deg they open at most
+        private const float FANG_RATE = 2.6f;                   // 1/s, the working
+        private static readonly Color32 FANG_TIP = new(120, 12, 10, 150);
+        private Transform _fangL, _fangR;
+
+        private void Fangs(Transform parent)
+        {
+            _fangL = Fang(parent, -1);
+            _fangR = Fang(parent, 1);
+        }
+
+        private static Transform Fang(Transform parent, int side)
+        {
+            var grid = new Color32[FANG_W, FANG_H, FANG_L];
+            // The chelicera: a 3x3 column from the root down, a voxel further forward every two layers.
+            for (int y = 3; y < FANG_H; y++)
             {
-                var fang = new Color32[2, 4, 2];
-                Fill(fang, BLACK);
-                VoxelChunkMesh.FromGrid(side < 0 ? "FangL" : "FangR", fang, VOXEL,
-                    new Vector3(side < 0 ? -0.25f : 0.05f, -0.45f, THORAX_AT.z + THORAX_R.z - 0.2f), parent);
-                var hook = new Color32[1, 2, 1];
-                Fill(hook, FANG);
-                VoxelChunkMesh.FromGrid(side < 0 ? "HookL" : "HookR", hook, VOXEL,
-                    new Vector3(side < 0 ? -0.1f : 0f, -0.65f, THORAX_AT.z + THORAX_R.z - 0.15f), parent);
+                int z0 = (FANG_H - 1 - y) / 2;
+                for (int x = 0; x < FANG_W; x++)
+                for (int z = z0; z < z0 + 3 && z < FANG_L; z++)
+                    grid[x, y, z] = BLACK;
             }
+            // The fang: one voxel thick on the inner side, forward, then hooked back and in.
+            int inner = side < 0 ? FANG_W - 1 : 0;
+            int across = side < 0 ? FANG_W - 2 : 1;
+            grid[inner, 2, 4] = FANG_TIP;
+            grid[inner, 2, 5] = FANG_TIP;
+            grid[inner, 1, 5] = FANG_TIP;
+            grid[inner, 0, 4] = FANG_TIP;
+            grid[across, 0, 4] = FANG_TIP;
+
+            var pivot = new GameObject(side < 0 ? "FangL" : "FangR").transform;
+            pivot.SetParent(parent, false);
+            // The root under the front of the head, a little apart.
+            pivot.localPosition = new Vector3(side * 0.17f, THORAX_AT.y - 0.08f, THORAX_AT.z + THORAX_R.z - 0.3f);
+            VoxelChunkMesh.FromGrid("Chelicera", grid, VOXEL, new Vector3(-FANG_W * 0.5f, -FANG_H, 0f) * VOXEL, pivot);
+            return pivot;
+        }
+
+        // Opening and shutting slowly, a little out of step with each other.
+        private void WorkFangs(float t)
+        {
+            if (_fangL == null)
+                return;
+            float open = (Mathf.Sin(t * FANG_RATE) * 0.5f + 0.5f) * FANG_OPEN;
+            float other = (Mathf.Sin(t * FANG_RATE + 0.6f) * 0.5f + 0.5f) * FANG_OPEN;
+            _fangL.localRotation = Quaternion.Euler(-open * 0.3f, 0f, -open);
+            _fangR.localRotation = Quaternion.Euler(-other * 0.3f, 0f, other);
         }
 
         // Eight eyes: two rows of four on the front of the head, glowing red, the middle pair the biggest.
@@ -429,7 +474,7 @@ namespace Game.AIKit.Adapters
             bool stepping = false;
             for (int i = 0; i < _legs.Length; i++)
             {
-                _legs[i].Advance(dt, STEP_TIME, STEP_HEIGHT, _up);
+                _legs[i].Advance(dt, STEP_TIME, STEP_HEIGHT, SIDE_ARC, _up);
                 stepping |= _legs[i].Stepping;
             }
 
@@ -470,10 +515,48 @@ namespace Game.AIKit.Adapters
                 }
             }
 
-            // Breathing a little; leaning on the supports does the rest.
-            _look.localPosition = new Vector3(0f, Mathf.Sin(Time.time * 2.3f) * 0.04f, 0f);
+            Bob(dt);
+            WorkFangs(Time.time);
             for (int i = 0; i < _legs.Length; i++)
                 _legs[i].Pose(transform, _up);
+        }
+
+        // ---- The body's sway (the user: it should rock up and down a little as it walks) ----
+        private const float BOB = 0.11f;        // m it rises mid-step, the stepping legs' push
+        private const float BOB_ROLL = 3.5f;    // deg it leans away from the side whose legs are up
+        private const float BOB_PITCH = 2.5f;   // deg it noses down while the front legs are up
+        private const float BOB_EASE = 10f;     // 1/s
+        private float _bob, _roll, _pitch;
+
+        // Rises a little while a group of legs is in the air (the rest push it up), dips as they land; leans off the
+        // side lifting more legs and noses down with the front ones; breathing a little on top.
+        private void Bob(float dt)
+        {
+            float lift = 0f, roll = 0f, pitch = 0f;
+            int up = 0;
+            for (int i = 0; i < _legs.Length; i++)
+            {
+                SpiderLeg leg = _legs[i];
+                if (!leg.Stepping)
+                    continue;
+                float s = Mathf.Sin(leg.Progress * Mathf.PI);
+                lift += s;
+                roll += Mathf.Sign(leg.HipLocal.x) * s;
+                pitch += leg.HipLocal.z > 0.5f ? s : 0f;
+                up++;
+            }
+            if (up > 0)
+            {
+                lift /= up;
+                roll /= up;
+            }
+            float k = 1f - Mathf.Exp(-BOB_EASE * dt);
+            _bob = Mathf.Lerp(_bob, lift * BOB - BOB * 0.35f, k); // and sinks a little between steps
+            _roll = Mathf.Lerp(_roll, roll * BOB_ROLL, k);
+            _pitch = Mathf.Lerp(_pitch, Mathf.Min(pitch, 1f) * BOB_PITCH, k);
+            float breath = Mathf.Sin(Time.time * 2.3f) * 0.03f;
+            _look.localPosition = new Vector3(0f, _bob + breath, 0f);
+            _look.localRotation = Quaternion.Euler(_pitch, 0f, _roll);
         }
 
         private float GroupError(int group, Vector3 lead)
@@ -497,10 +580,17 @@ namespace Game.AIKit.Adapters
         // Starts a step to the leg's ideal spot (or lets it hang when there is no surface in reach).
         private void Reseat(SpiderLeg leg, Vector3 lead)
         {
+            // A spot a little off the rest spot each step (the user: not always the same one).
+            Vector2 j = Random.insideUnitCircle * JITTER;
+            leg.Jitter = new Vector3(j.x, 0f, j.y);
             if (Ideal(leg, lead, out Vector3 at, out Vector3 normal))
             {
                 if (Vector3.Distance(leg.Foot, at) > 0.12f || !leg.Planted)
-                    leg.Step(at, normal, _up);
+                {
+                    // The swing bows out away from the body, on the plane it stands on.
+                    Vector3 outward = Vector3.ProjectOnPlane(at - transform.position, _up);
+                    leg.Step(at, normal, _up, outward.sqrMagnitude > 1e-4f ? outward.normalized : Vector3.zero);
+                }
             }
             else
                 leg.Dangle(transform.TransformPoint(leg.RestLocal) + lead, _up);
@@ -532,7 +622,7 @@ namespace Game.AIKit.Adapters
         private bool Ideal(SpiderLeg leg, Vector3 lead, out Vector3 at, out Vector3 normal)
         {
             Vector3 hip = transform.TransformPoint(leg.HipLocal) + lead;
-            Vector3 rest = transform.TransformPoint(leg.RestLocal) + lead;
+            Vector3 rest = transform.TransformPoint(leg.RestLocal + leg.Jitter) + lead;
             Vector3 reach = rest - hip;
             float length = reach.magnitude;
             Vector3 dir = reach / length;
