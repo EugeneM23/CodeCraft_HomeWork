@@ -971,6 +971,11 @@ namespace Game
         // to the eaves and the roof (the user); with no house, about the ground before the turret. Monsters come first.
         private const float GLANCE_MIN = 0.3f;   // s a glance holds, at least
         private const float GLANCE_MAX = 1f;
+        // Mostly the ground floor, the upper storeys now and then, the roof rarely (the user: the other way round from
+        // before, when it was even up the wall and a quarter on the roof). Height share = value^GLANCE_LOW: about 60 %
+        // of the glances in the lower third of the wall.
+        private const float GLANCE_LOW = 2.2f;
+        private const float GLANCE_ROOF = 0.07f;
         private float _glanceUntil;
         private Vector2 _glance;                 // house: share across its face and up it; ground: yaw (deg) and reach (m)
         private VoxelBody _glancedHouse;
@@ -1069,9 +1074,9 @@ namespace Game
                 // House: a share across its face (-1..1), a height share (0 the foot .. 1 the eaves), and on the roof or
                 // not. Ground: a yaw and a reach.
                 _glance = atHouse
-                    ? new Vector2(Random.Range(-0.9f, 0.9f), Random.value)
+                    ? new Vector2(Random.Range(-0.9f, 0.9f), Mathf.Pow(Random.value, GLANCE_LOW))
                     : new Vector2(Random.Range(-80f, 80f), Random.Range(8f, 26f));
-                _glanceRoof = atHouse && Random.value < 0.25f;
+                _glanceRoof = atHouse && Random.value < GLANCE_ROOF;
             }
 
             // The tremor of a hand on the light while it holds.
