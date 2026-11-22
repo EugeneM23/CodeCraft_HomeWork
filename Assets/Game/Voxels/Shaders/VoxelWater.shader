@@ -1,21 +1,21 @@
 // Voxel water (VoxelWater, prototype): the pond's surface mesh (cell tops and open steps) and its spray drops (instanced). Per cell the
 // water's texture (_WaterTex: x top over the level, y foam, z depth to the ground, w water) tells the colour
 // (shallow to deep), the foam and the top's slope: the flat tops of the voxel columns take their neighbours'
-// slope for their normal, so the sun or the moon glints off single cells as the waves run. Murky bog water (the user):
-// brown, murky but liquid and glossy, patches of green scum the simulation drifts (w); lit like the voxels plus a glint.
+// slope for their normal. Boggy mud (the user: not see-through, no glinting): opaque thick brown-green muck,
+// only a faint dull sheen, patches of green scum the simulation drifts (w); lit like the voxels.
 Shader "Game/VoxelWater"
 {
     Properties
     {
-        _Shallow ("Shallow (alpha: opacity)", Color) = (0.25, 0.19, 0.1, 0.9)
-        _Deep ("Deep (alpha: opacity)", Color) = (0.15, 0.12, 0.065, 0.96)
-        _FoamColor ("Foam / Drops", Color) = (0.42, 0.36, 0.24, 0.95)
-        _Scum ("Scum (green bog skin)", Color) = (0.2, 0.24, 0.08, 1)
-        _Smoothness ("Smoothness", Range(0, 1)) = 0.9
+        _Shallow ("Shallow", Color) = (0.25, 0.2, 0.11, 1)
+        _Deep ("Deep", Color) = (0.17, 0.16, 0.08, 1)
+        _FoamColor ("Foam / Drops", Color) = (0.36, 0.3, 0.19, 1)
+        _Scum ("Scum (green bog skin)", Color) = (0.21, 0.25, 0.08, 1)
+        _Smoothness ("Smoothness", Range(0, 1)) = 0.42
         _DeepAt ("Fully deep at (m)", Float) = 0.9
-        _SlopeBoost ("Slope boost of the glints", Float) = 2.5
-        _GlintSharpness ("Glint sharpness", Float) = 400
-        _GlintStrength ("Glint strength", Float) = 3
+        _SlopeBoost ("Slope boost of the glints", Float) = 1.5
+        _GlintSharpness ("Glint sharpness", Float) = 40
+        _GlintStrength ("Glint strength", Float) = 0.08
         _DropMode ("Drops (1) or columns (0)", Float) = 0
         [NoScaleOffset] _WaterTex ("Water cells", 2D) = "black" {}
         _WaterRect ("Rect: x0 z0 1/sx 1/sz", Vector) = (0, 0, 1, 1)
@@ -24,14 +24,14 @@ Shader "Game/VoxelWater"
 
     SubShader
     {
-        Tags { "RenderType" = "Transparent" "Queue" = "Transparent-10" "RenderPipeline" = "UniversalPipeline" "IgnoreProjector" = "True" }
+        Tags { "RenderType" = "Opaque" "Queue" = "Geometry+10" "RenderPipeline" = "UniversalPipeline" }
 
-        // First the columns' depth alone (URP draws SRPDefaultUnlit before UniversalForward for each draw): the lit
-        // pass then colours only the water's front faces, not the inner sides of the columns through each other.
+        // Depth for the depth prepass (SSAO, soft particles): the muck is opaque, the ground under it is hidden.
+
         Pass
         {
-            Name "WaterDepth"
-            Tags { "LightMode" = "SRPDefaultUnlit" }
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
             ZWrite On
             ColorMask 0
             Cull Back
@@ -63,8 +63,7 @@ Shader "Game/VoxelWater"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
-            Blend SrcAlpha OneMinusSrcAlpha
-            ZWrite Off
+            ZWrite On
             ZTest LEqual
             Cull Back
 
@@ -196,8 +195,8 @@ Shader "Game/VoxelWater"
                 GameSurface s = GameSurfaceDefault(input.positionWS, normalWS);
                 s.albedo = albedo;
                 s.metallic = 0;
-                // Wet mud gleams, but less than clear water; scum and froth are dull.
-                s.smoothness = lerp(lerp(_Smoothness, 0.45, scum), 0.4, foam);
+                // Wet muck has a faint dull sheen; scum and froth none.
+                s.smoothness = lerp(lerp(_Smoothness, 0.2, scum), 0.25, foam);
 
                 // The sun's or the moon's glint: off the open water only.
                 Light main = GetMainLight();
@@ -206,9 +205,9 @@ Shader "Game/VoxelWater"
                 s.emission = main.color * (pow(saturate(dot(normalWS, hv)), _GlintSharpness) * _GlintStrength * (1.0 - foam) * (1.0 - scum));
 
                 half4 color = GameLitFragment(s, input.positionCS, input.fogFactor);
-                // Seen at a glance it reflects more and hides the bottom.
-                half fresnel = GamePow5(1.0 - saturate(dot(normalWS, v)));
-                color.a = saturate(alpha + fresnel * 0.4);
+
+
+                color.a = 1; // opaque muck: nothing of the bottom shows through
                 return color;
             }
             ENDHLSL

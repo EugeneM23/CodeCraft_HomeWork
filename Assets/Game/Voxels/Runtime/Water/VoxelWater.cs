@@ -58,10 +58,10 @@ namespace Game.Voxels
         [SerializeField] private bool _buildOnStart = true;
 
         [Header("Look")]
-        [SerializeField] private Color _shallow = new(0.25f, 0.19f, 0.1f, 0.9f);
-        [SerializeField] private Color _deep = new(0.15f, 0.12f, 0.065f, 0.96f);
-        [SerializeField] private Color _foam = new(0.42f, 0.36f, 0.24f, 0.95f);
-        [SerializeField] private Color _dropColor = new(0.36f, 0.31f, 0.21f, 0.92f);
+        [SerializeField] private Color _shallow = new(0.25f, 0.2f, 0.11f, 1f);
+        [SerializeField] private Color _deep = new(0.17f, 0.16f, 0.08f, 1f);
+        [SerializeField] private Color _foam = new(0.36f, 0.3f, 0.19f, 1f);
+        [SerializeField] private Color _dropColor = new(0.33f, 0.28f, 0.18f, 1f);
 
         private struct Drop
         {
@@ -340,6 +340,15 @@ namespace Game.Voxels
             return kept;
 
             static float Sq(float v) => v * v;
+        }
+
+        /// <summary>Water pushed out from under a hull into cell <paramref name="j"/>; out of the basin it stays where it was.</summary>
+        private void Spill(int j, float amount, int from)
+        {
+            if (_basin[j] != 0)
+                _water[j] += amount;
+            else
+                _water[from] += amount;
         }
 
         /// <summary>Keeps the water's total from growing (the hull wave and rubble must not add any): scaled back to what it was.</summary>
@@ -721,7 +730,7 @@ namespace Game.Voxels
 
                 if (!inside)
                 {
-                    if (bow <= 0f || _water[i] <= WET)
+                    if (bow <= 0f || _water[i] <= WET || _basin[i] == 0) // the wave keeps to the basin
                         continue;
                     // The water round a hull pushing through it (the user: smooth, shaped like water flowing round the
                     // tank): a swell at the bow that parts and wraps along both sides, a hollow astern. The water there
@@ -755,7 +764,7 @@ namespace Game.Voxels
                     float excess = _water[i] - room;
                     _water[i] = room;
                     float share = excess * 0.25f;
-                    _water[i - 1] += share; _water[i + 1] += share; _water[i - _nx] += share; _water[i + _nx] += share;
+                    Spill(i - 1, share, i); Spill(i + 1, share, i); Spill(i - _nx, share, i); Spill(i + _nx, share, i);
                 }
                 _cap[i] = room;
                 _capped.Add(i);
@@ -1090,6 +1099,8 @@ namespace Game.Voxels
                     // water where the simulation ends (the user drove past it).
                     if (x < EDGE_SOAK || z < EDGE_SOAK || x >= Nx - EDGE_SOAK || z >= Nz - EDGE_SOAK)
                         Water[i] *= 0.97f;
+                    else if (Basin[i] == 0)
+                        Water[i] *= 0.97f; // out of the basin (pushed onto the bank): it soaks away, never runs on
                 }
 
                 // Short ripples die out, long waves run on (the user: a third of the small ripple, rich waves): each pair
