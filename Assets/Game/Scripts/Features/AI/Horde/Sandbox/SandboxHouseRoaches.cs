@@ -18,7 +18,7 @@ namespace Game.AIKit.Adapters
         private const int PER_HOUSE_MIN = 2;
         private const int PER_HOUSE_MAX = 4;
         private const float SCALE = 0.5f;          // a bit smaller than the swarm's
-        private const float SIZE_RANGE = 0.4f;     // ± share each is bigger or smaller (the user: more difference; the swarm's _HordeSizeRange too)
+        private const float SIZE_RANGE = 0.32f;    // ± share each is bigger or smaller (the user: more difference; the swarm's _HordeSizeRange too)
         private static readonly RaycastHit[] WallHits = new RaycastHit[128]; // Measure's rays at a house's walls
         // How they go (the user: chaotic, wilful - a sharp dash, a dead stop, a think, off somewhere else): short dashes
         // that bend as they go, sometimes swerve to a new spot or freeze for a blink on the way; between them a pause
