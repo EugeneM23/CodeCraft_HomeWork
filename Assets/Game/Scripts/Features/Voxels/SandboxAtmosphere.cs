@@ -717,7 +717,7 @@ namespace Game
 
         // ---- The beam itself in the fog (the user: a soft ray from the searchlight) ----
         private const float BEAM_LENGTH = 26f;     // m it shows for, fading out along it
-        private const float BEAM_HALF_ANGLE = 9f;  // deg: narrower than the light's spot, the bright core of it
+        private const float BEAM_HALF_ANGLE = 12f; // deg: a little narrower than the light's spot (16°), its edge soft (the user: more blurred)
         private const float BEAM_START = 0.12f;    // m: its radius at the lens
         private const int BEAM_SIDES = 20;
         private const int BEAM_RINGS = 10;         // along it: the fog is worked out per vertex
@@ -934,6 +934,19 @@ namespace Game
                 return false;
 
             Vector3 tank = _lampsOf != null ? _lampsOf.position : at;
+
+            // They are at the tank already (the user): the light goes straight onto the tank, where they cling to it.
+            if (all.CountInRadius(tank, CLOSE) > 0)
+            {
+                if (!all.TryFindDensest(tank, CLOSE, CLOSE_RADIUS, out group))
+                    group = tank;
+                // Not straight under the lamp (no way to aim there): onto the hull before it.
+                Vector3 off = Flat(group - at);
+                if (off.magnitude < CLOSE_MIN && _lampsOf != null)
+                    group += Flat(_lampsOf.forward).normalized * (CLOSE_MIN - off.magnitude);
+                return true;
+            }
+
             if (!all.TryFindNearestBeyond(tank, SEARCH_MIN, SEARCH_RANGE, out EnemyRef _, out Vector3 nearest))
                 return false;
 
@@ -944,6 +957,9 @@ namespace Game
             return true;
         }
 
+        private const float CLOSE = 4.5f;        // m from the tank: monsters this near are lit on the tank itself
+        private const float CLOSE_RADIUS = 2f;   // m: the patch of them on the hull it centres on
+        private const float CLOSE_MIN = 1f;      // m out from under the lamp the spot is put, at least
         private const float FRONT_REACH = 3f;   // m from the nearest monster the spot's middle may move to the bulk of them
         private const float FRONT_RADIUS = 2.5f; // m: the patch the light's spot covers there, about
 
