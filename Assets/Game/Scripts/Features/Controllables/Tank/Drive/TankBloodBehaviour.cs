@@ -148,6 +148,10 @@ namespace Game
                         Track = stain.Track, Amount = stain.Amount
                     });
 
+                if (_count == 0)
+                    return;
+
+                CacheBounds();
                 int budget = Mathf.Min(MAX_STAINS_PER_STEP, STAINS_PER_STEP + _count / BACKLOG_PER_STAIN);
                 s_clock.Restart();
                 int tracks = 0;
@@ -289,6 +293,24 @@ namespace Game
             }
         }
 
+        /// <summary>
+        /// The skin parts' world bounds for this step's stains (<see cref="VoxelBody.WorldBounds"/> is 8 transforms): a stain
+        /// looks for skin at up to 25 spots, each over every part, and worked them out afresh at each (2-3 ms a step).
+        /// </summary>
+        private Bounds[] _partBounds = new Bounds[32];
+
+        private void CacheBounds()
+        {
+            IReadOnlyList<VoxelBody> parts = _skin.Bodies;
+            if (_partBounds.Length < parts.Count)
+                _partBounds = new Bounds[parts.Count];
+            for (int b = 0; b < parts.Count; b++)
+            {
+                VoxelBody part = parts[b];
+                _partBounds[b] = part != null && part.IsCreated ? part.WorldBounds : default;
+            }
+        }
+
         /// <summary>Whether skin lies at or a few voxels under a point (VoxelBody.TryGetColor): cheap, no sphere is scanned.</summary>
         private bool OnSkin(Vector3 point)
         {
@@ -296,7 +318,7 @@ namespace Game
             for (int b = 0; b < parts.Count; b++)
             {
                 VoxelBody part = parts[b];
-                if (part != null && part.IsCreated && part.SolidCount > 0 && part.WorldBounds.Contains(point) &&
+                if (part != null && part.IsCreated && part.SolidCount > 0 && _partBounds[b].Contains(point) &&
                     part.TryGetColor(point, out _))
                     return true;
             }
@@ -311,7 +333,7 @@ namespace Game
             for (int b = 0; b < parts.Count; b++)
             {
                 VoxelBody part = parts[b];
-                if (part != null && part.IsCreated && part.SolidCount > 0 && part.WorldBounds.SqrDistance(point) <= radius * radius)
+                if (part != null && part.IsCreated && part.SolidCount > 0 && _partBounds[b].SqrDistance(point) <= radius * radius)
                     _near.Add(part);
             }
 

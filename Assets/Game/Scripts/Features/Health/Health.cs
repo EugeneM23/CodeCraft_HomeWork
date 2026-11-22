@@ -86,7 +86,13 @@ namespace Game
         /// itself — DamageUseCase's DamageTakenEvent — has to hear it here, or the killing blow
         /// reaches no one.
         /// </remarks>
-        public bool Reduce(int range, Action onReduced)
+        public bool Reduce(int range, Action onReduced) => Reduce(range, static done => done?.Invoke(), onReduced);
+
+        /// <summary>
+        /// <see cref="Reduce(int, Action)"/> with the callback's state passed in: a static lambda and a struct state
+        /// make no closure, so a hit allocates nothing.
+        /// </summary>
+        public bool Reduce<TState>(int range, Action<TState> onReduced, TState state)
         {
             if (range < 0)
                 throw new Exception($"Range can't be less than zero! Actual range {range}");
@@ -100,7 +106,7 @@ namespace Game
             this.current = Math.Max(0, this.current - range);
             this.OnStateChanged?.Invoke();
             this.OnHealthChanged?.Invoke(this.current);
-            onReduced?.Invoke();
+            onReduced?.Invoke(state);
 
             if (this.current == 0)
                 this.OnHealthEmpty?.Invoke();

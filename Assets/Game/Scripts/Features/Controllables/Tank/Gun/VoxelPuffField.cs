@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Game.Voxels;
+using Unity.Collections;
 using Unity.Profiling;
 using UnityEngine;
 
@@ -214,24 +215,105 @@ namespace Game
 
                 if (walls && (i + frame) % WALL_STRIDE == 0)
                 {
-                    // Where it will be by its next check: anything static in the way stops it there.
+                    // Where it will be by its next check: anything static in the way stops it there. Gathered into one
+                    // batch (RaycastCommand) and answered after the loop.
                     float speed = v.magnitude;
                     float reach = speed * deltaTime * WALL_STRIDE + half + SKIN;
                     Vector3 dir = speed > 1e-3f ? v / speed : Vector3.down;
-                    if (Physics.Raycast(p, dir, out RaycastHit hit, reach, VoxelSmoke.WallMask,
-                            QueryTriggerInteraction.Ignore) && hit.rigidbody == null)
-                    {
-                        // Up to the wall, then along it: the smoke spreads over what it meets.
-                        p = hit.point + hit.normal * (half + SKIN);
-                        float into = Vector3.Dot(v, hit.normal);
-                        if (into < 0f)
-                            v -= hit.normal * into;
-                        v *= 0.85f;
-                    }
+                    QueueRay(i, p, dir, reach);
                 }
 
                 position[i] = p;
                 velocity[i] = v;
+            }
+
+            if (s_rayCount > 0)
+                ApplyWalls(position, velocity, size);
+        }
+
+        // The wall checks of one Apply: one batch on the job threads instead of a Physics.Raycast per cube.
+        private static NativeArray<RaycastCommand> s_rays;
+        private static NativeArray<RaycastHit> s_rayHits;
+        private static int[] s_rayCube = new int[64];
+        private static int s_rayCount;
+
+        /// <summary>The wall-check batch made at the level's start (CombatPoolPrewarm), not on the first shot.</summary>
+        public static void Warm()
+        {
+            if (!s_rays.IsCreated)
+                GrowRays(256);
+        }
+
+        private static void QueueRay(int cube, Vector3 from, Vector3 dir, float reach)
+        {
+            if (!s_rays.IsCreated || s_rayCount == s_rays.Length)
+                GrowRays(Mathf.Max(256, s_rayCount * 2));
+
+            s_rays[s_rayCount] = new RaycastCommand(from, dir,
+                new QueryParameters(VoxelSmoke.WallMask, false, QueryTriggerInteraction.Ignore, false), reach);
+            s_rayCube[s_rayCount] = cube;
+            s_rayCount++;
+        }
+
+        private static void GrowRays(int length)
+        {
+            var rays = new NativeArray<RaycastCommand>(length, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+            var hits = new NativeArray<RaycastHit>(length, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+            if (s_rays.IsCreated)
+            {
+                NativeArray<RaycastCommand>.Copy(s_rays, rays, s_rayCount);
+                s_rays.Dispose();
+                s_rayHits.Dispose();
+            }
+            else
+            {
+                Application.quitting += DisposeRays;
+#if UNITY_EDITOR
+                UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += DisposeRays;
+#endif
+            }
+
+            s_rays = rays;
+            s_rayHits = hits;
+            System.Array.Resize(ref s_rayCube, length);
+        }
+
+        private static void DisposeRays()
+        {
+            if (s_rays.IsCreated)
+                s_rays.Dispose();
+            if (s_rayHits.IsCreated)
+                s_rayHits.Dispose();
+            Application.quitting -= DisposeRays;
+#if UNITY_EDITOR
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= DisposeRays;
+#endif
+        }
+
+        private static void ApplyWalls(Vector3[] position, Vector3[] velocity, float[] size)
+        {
+            int count = s_rayCount;
+            s_rayCount = 0;
+            NativeArray<RaycastCommand> rays = s_rays.GetSubArray(0, count);
+            NativeArray<RaycastHit> hits = s_rayHits.GetSubArray(0, count);
+            RaycastCommand.ScheduleBatch(rays, hits, 32, 1).Complete();
+
+            for (int r = 0; r < count; r++)
+            {
+                RaycastHit hit = hits[r];
+                Collider wall = hit.collider;
+                if (wall == null || wall.attachedRigidbody != null)
+                    continue;
+
+                int i = s_rayCube[r];
+                float half = size != null ? size[i] * 0.5f : 0.1f;
+                Vector3 v = velocity[i];
+                // Up to the wall, then along it: the smoke spreads over what it meets.
+                position[i] = hit.point + hit.normal * (half + SKIN);
+                float into = Vector3.Dot(v, hit.normal);
+                if (into < 0f)
+                    v -= hit.normal * into;
+                velocity[i] = v * 0.85f;
             }
         }
 

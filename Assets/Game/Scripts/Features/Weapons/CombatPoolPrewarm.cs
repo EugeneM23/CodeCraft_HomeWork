@@ -112,6 +112,7 @@ namespace Game
                 VoxelSparks.Warm();
                 BulletHotSpots.Warm();
                 VoxelBlastSmoke.Warm();
+                VoxelPuffField.Warm();
                 return;
             }
 

@@ -26,7 +26,8 @@ namespace Game
             // DamageTakenEvent, so raising the event after Reduce returned reached no one on the
             // killing blow — no blood, no hurt sound. Subscribers still see the reduced health and
             // tell the killing blow by it (TakeDamageAnimBehaviour does).
-            if (!health.Reduce(damage, () => damageEvent.Invoke(args)))
+            // State, not a closure: a closure was garbage on every hit.
+            if (!health.Reduce(damage, static hit => hit.Event.Invoke(hit.Args), (Event: damageEvent, Args: args)))
                 damageEvent.Invoke(args); // nothing left to take, but it is still a hit
         }
     }

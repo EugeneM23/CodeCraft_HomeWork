@@ -773,24 +773,15 @@ namespace Game
             bool haveBoss = SearchlightTargets.TryNearest(at, BOSS_RANGE, out Transform boss);
             float bossD = haveBoss ? Flat(boss.position - at).magnitude : float.MaxValue;
 
-            bool haveGroup = false;
-            Vector3 group = default;
-            if (game.TryGetEnemyTargets(out IEnemyTargets targets) && targets is EnemyTargets all)
+            // The group search (about 90 counts over the horde) runs GROUP_EVERY s apart, not every frame: its point
+            // slides after the group anyway.
+            if (t >= _groupNext)
             {
-                Vector3 tank = _lampsOf != null ? _lampsOf.position : at;
-                // The densest group in reach, unless it is the crowd at the hull (that would point it straight down):
-                // then the nearest one past the hull.
-                if (all.TryFindDensest(at, SEARCH_RANGE, GROUP_RADIUS, out Vector3 dense) && Flat(dense - tank).magnitude > SEARCH_MIN + 1f)
-                {
-                    group = dense;
-                    haveGroup = true;
-                }
-                else if (all.TryFindNearestBeyond(at, SEARCH_MIN, SEARCH_RANGE, out EnemyRef _, out Vector3 one))
-                {
-                    group = one;
-                    haveGroup = true;
-                }
+                _groupNext = t + GROUP_EVERY;
+                _haveGroup = FindGroup(game, at, out _group);
             }
+            bool haveGroup = _haveGroup;
+            Vector3 group = _group;
             float groupD = haveGroup ? Flat(group - at).magnitude : float.MaxValue;
 
             if (haveBoss || haveGroup)
@@ -812,6 +803,36 @@ namespace Game
             if (_tracking && t < _trackUntil)
                 return true; // lost them a moment: stay on where they were
             _tracking = false;
+            return false;
+        }
+
+        private const float GROUP_EVERY = 0.2f;  // s between group searches
+        private float _groupNext;
+        private bool _haveGroup;
+        private Vector3 _group;
+
+        // The densest group in reach, unless it is the crowd at the hull (that would point it straight down): then the
+        // nearest one past the hull.
+        private bool FindGroup(GameContext game, Vector3 at, out Vector3 group)
+        {
+            group = default;
+            if (!game.TryGetEnemyTargets(out IEnemyTargets targets) || targets is not EnemyTargets all)
+                return false;
+
+            Vector3 tank = _lampsOf != null ? _lampsOf.position : at;
+            if (all.TryFindDensest(at, SEARCH_RANGE, GROUP_RADIUS, out Vector3 dense) &&
+                Flat(dense - tank).magnitude > SEARCH_MIN + 1f)
+            {
+                group = dense;
+                return true;
+            }
+
+            if (all.TryFindNearestBeyond(at, SEARCH_MIN, SEARCH_RANGE, out EnemyRef _, out Vector3 one))
+            {
+                group = one;
+                return true;
+            }
+
             return false;
         }
 
