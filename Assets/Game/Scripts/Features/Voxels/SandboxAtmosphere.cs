@@ -38,7 +38,10 @@ namespace Game
         private static readonly int RoofSheenId = Shader.PropertyToID("_RoofSheen");
         private static readonly Vector4 ROOF_SHEEN = new(2.6f, 0.78f, 0.2f, 1f); // over 2.6 m, smoothness, darker, on
         private static readonly int RoofGlintId = Shader.PropertyToID("_RoofGlint");
-        private static readonly Vector4 ROOF_GLINT = new(220f, 5f, 0f, 0f); // the moon's glint in the puddles: sharpness, strength
+        private static readonly Vector4 ROOF_GLINT = new(220f, 5f, 0.3f, 0f); // the moon's glint: sharpness, strength, the ground puddles' share
+        // Puddles on the grass (the user): up to 0.25 m over the ground, noise 0.33/m (patches of 2-3 m), 22 % of the grass.
+        private static readonly int GroundPuddlesId = Shader.PropertyToID("_GroundPuddles");
+        private static readonly Vector4 GROUND_PUDDLES = new(0.25f, 0.33f, 0.22f, 1f);
         private static readonly Color AMBIENT = new(0.23f, 0.24f, 0.24f); // the sky's light, up from the old 0.176 for the sun's share; not the exposure: flashes keep their brightness
 
         private const float LAMP_STEP = 14f;                   // m between lamps, about
@@ -202,6 +205,7 @@ namespace Game
             Shader.SetGlobalFloat(FogNoiseScaleId, FOG_NOISE_SCALE);
             Shader.SetGlobalVector(RoofSheenId, ROOF_SHEEN);
             Shader.SetGlobalVector(RoofGlintId, ROOF_GLINT);
+            Shader.SetGlobalVector(GroundPuddlesId, GROUND_PUDDLES);
             MakeVolume();
             // The lamps a moment later: on the scene's first frame the ground has no colliders yet to stand them on.
             _lampsAt = Time.time + 1.5f;
@@ -229,6 +233,7 @@ namespace Game
             }
             Shader.SetGlobalVector(RoofSheenId, Vector4.zero);
             Shader.SetGlobalVector(RoofGlintId, Vector4.zero);
+            Shader.SetGlobalVector(GroundPuddlesId, Vector4.zero);
             if (_camera != null)
             {
                 _camera.clearFlags = _clear;

@@ -110,6 +110,16 @@ Shader "Game/Voxel"
             // z how much darker wet makes them, w on (> 0) / off.
             float4 _RoofSheen;
             float4 _RoofGlint;
+            float4 _GroundPuddles;
+
+            // The moon in the wet: a tight, bright reflection of the main light on top of the BRDF's own (the moon is
+            // dim, its lobe alone hardly showed). _RoofGlint: x sharpness, y strength, z the puddles' share of it.
+            half3 MoonGlint(half3 normalWS, float3 positionWS)
+            {
+                Light moon = GetMainLight();
+                half3 h = SafeNormalize(moon.direction + GetWorldSpaceNormalizeViewDir(positionWS));
+                return moon.color * (pow(saturate(dot(normalWS, h)), _RoofGlint.x) * _RoofGlint.y);
+            }
 
             float Hash(float3 p)
             {
@@ -172,14 +182,25 @@ Shader "Game/Voxel"
                     float k = saturate((input.positionWS.y - _RoofSheen.x) * 2.0) * lerp(0.45, 1.0, saturate(patches * 1.4 - 0.15));
                     s.smoothness = max(s.smoothness, lerp(_Glossiness, _RoofSheen.y, k));
                     albedo *= 1.0 - _RoofSheen.z * k;
-                    // The moon in the wet: a tight, bright reflection of the main light on top of the BRDF's own (the
-                    // moon is dim, its lobe alone hardly showed). _RoofGlint: x sharpness, y strength.
-                    Light moon = GetMainLight();
-                    half3 h = SafeNormalize(moon.direction + GetWorldSpaceNormalizeViewDir(input.positionWS));
                     // Only where water stands (the wettest patches), so the moon breaks into glints, not one white roof.
-                    float puddle = smoothstep(0.55, 0.8, patches);
-                    float glint = pow(saturate(dot(normalWS, h)), _RoofGlint.x) * _RoofGlint.y * k * puddle;
-                    s.emission += moon.color * glint;
+                    s.emission += MoonGlint(normalWS, input.positionWS) * (k * smoothstep(0.55, 0.8, patches));
+                }
+
+                // Puddles on the grass (the user): level ground faces whose colour is the grass's (olive: much less blue
+                // than red and green; the grey stones stay dry) lie under water in noise patches a few metres across -
+                // darker, mirror-smooth, the moon glinting in them. _GroundPuddles: x up to what height (m), y noise
+                // scale (1/m), z the share of the grass under water (0..1), w on.
+                if (_GroundPuddles.w > 0.0 && normalWS.y > 0.5 && input.positionWS.y < _GroundPuddles.x)
+                {
+                    float top = max(albedo.r, albedo.g);
+                    float grass = saturate(((albedo.r + albedo.g) * 0.5 - albedo.b) / max(top, 1e-3) * 3.0 - 0.6);
+                    float n = Noise(input.positionWS * _GroundPuddles.y) * 0.75 + Noise(input.positionWS * _GroundPuddles.y * 3.3) * 0.25;
+                    float edge = 1.0 - _GroundPuddles.z;
+                    float water = smoothstep(edge, edge + 0.06, n) * grass;
+                    albedo *= 1.0 - 0.45 * water;
+                    s.smoothness = lerp(s.smoothness, 0.93, water);
+                    // A whole puddle faces the moon at once: a share of the roofs' glint (_RoofGlint.z), or it goes white.
+                    s.emission += MoonGlint(normalWS, input.positionWS) * (water * _RoofGlint.z);
                 }
 
                 s.albedo = albedo;
