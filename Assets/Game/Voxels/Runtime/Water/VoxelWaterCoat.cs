@@ -19,13 +19,15 @@ namespace Game.Voxels
         private const int COAT_PER_FRAME = 24;
         private const float COAT_RADIUS = 0.28f;
         private const float DRIP_TIME = 8f;       // s the clots drip off
+        private const float DRIPS_PER_SECOND = 14f; // drops of muck off the hull at first, fewer as it drains
         private const float DRY_DELAY = 20f;      // s the coat stays whole
         private const float DRY_TIME = 60f;       // s it then takes to flake away
 
         // The bog's muck, wet (alpha is dryness: low is wet and glossy, Game/Voxel).
         private static readonly Color32[] Muck =
         {
-            new(62, 47, 27, 40), new(45, 36, 21, 30), new(54, 63, 24, 60)
+            // Lighter than the dark plate (the user saw no coat at night) and very wet: it shines.
+            new(104, 80, 46, 14), new(78, 62, 36, 10), new(86, 98, 38, 22)
         };
 
         private VoxelizedModel _skin;
@@ -38,6 +40,7 @@ namespace Game.Voxels
         private int _coatLeft;
         private float _outAt = -100f;
         private readonly List<VoxelBody> _parts = new();
+        private float _dripDebt;
 
         private void Awake()
         {
@@ -91,6 +94,9 @@ namespace Game.Voxels
                 _inWater = false;
                 _outAt = Time.time;
                 _coatLeft = COAT_SPOTS;
+                // The tracks carry the muck on: wet prints until it wears off (VoxelTrackRuts.Soak).
+                if (_ruts != null)
+                    _ruts.Soak(1f);
             }
             if (_inWater)
                 return;
@@ -108,6 +114,7 @@ namespace Game.Voxels
                 for (int i = 0; i < bodies.Count; i++)
                     if (bodies[i] != null)
                         bodies[i].ShakeOff(share, bodies[i].WorldBounds.center, 0.05f, 2);
+                Drip(dt * DRIPS_PER_SECOND * (1f - since / DRIP_TIME));
             }
             else if (since > DRY_DELAY && since < DRY_DELAY + DRY_TIME)
             {
@@ -116,6 +123,24 @@ namespace Game.Voxels
                 for (int i = 0; i < bodies.Count; i++)
                     if (bodies[i] != null)
                         bodies[i].Wash(share, bodies[i].WorldBounds.center, 0.2f, 1);
+            }
+        }
+
+        /// <summary>Muck drips off the hull's lower edges onto the ground (VoxelDebris drops: they stain where they land).</summary>
+        private void Drip(float count)
+        {
+            VoxelDebris debris = VoxelWorld.Instance != null ? VoxelWorld.Instance.Debris : null;
+            if (debris == null || _parts.Count == 0)
+                return;
+            _dripDebt += count;
+            while (_dripDebt >= 1f)
+            {
+                _dripDebt -= 1f;
+                VoxelBody part = _parts[Random.Range(0, _parts.Count)];
+                if (part == null || !part.TryGetSurfacePoint(3f, out Vector3 at))
+                    continue;
+                Vector3 v = Vector3.down * Random.Range(0.2f, 0.8f) + Random.insideUnitSphere * 0.2f;
+                debris.Drop(at, v, Muck[Random.Range(0, Muck.Length)], Random.Range(0.04f, 0.07f));
             }
         }
 
@@ -147,7 +172,7 @@ namespace Game.Voxels
                 if (y > _waterline + Random.Range(-0.12f, 0.05f))
                     continue;
                 Color32 muck = Muck[Random.Range(0, Muck.Length)];
-                part.Paint(at, COAT_RADIUS * Random.Range(0.7f, 1.3f), muck, 0.6f);
+                part.Paint(at, COAT_RADIUS * Random.Range(0.7f, 1.3f), muck, 0.85f);
                 if (Random.value < 0.25f)
                     part.Deposit(at, COAT_RADIUS * 0.6f, muck, 0.35f);
             }

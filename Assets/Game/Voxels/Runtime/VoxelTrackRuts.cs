@@ -178,6 +178,12 @@ namespace Game.Voxels
         private float _gearDebt;
         private float _crumbDebt;
         private float _beltMud;
+
+        /// <summary>Prototype (VoxelWater): bog muck on the belts after the water (0..1), worn off over WET_WEAR m.</summary>
+        private float _trackWet;
+        private const float WET_WEAR = 30f;
+        /// <summary>A wet print: dark bog muck, glossy (alpha is dryness, Game/Voxel).</summary>
+        private static readonly Color32 WetPrint = new(48, 38, 24, 20);
         private float _cleanDebt;
         private int _wheelsOnGround;
         private int _wheelsInMud;
@@ -314,6 +320,10 @@ namespace Game.Voxels
                 TintBelt();
             }
 
+            // Muck from the bog wears off the belts as they run (wet prints, Soak).
+            if (_trackWet > 0f)
+                _trackWet = Mathf.Max(0f, _trackWet - travelled / WET_WEAR);
+
             // Blood on a track wears off as it runs: its prints fade with it.
             if (_trackBlood[0] > 0f || _trackBlood[1] > 0f)
             {
@@ -423,6 +433,22 @@ namespace Game.Voxels
 
         /// <summary>Blood on a track: 0 left, 1 right (0..1).</summary>
         public float TrackBlood(int side) => _trackBlood[side];
+
+        /// <summary>
+        /// Prototype (VoxelWater): out of the bog the belts carry its muck (<paramref name="amount"/> 0..1): they look caked and lay
+        /// wet, dark, glossy prints that fade as it wears off over WET_WEAR m.
+        /// </summary>
+        public void Soak(float amount)
+        {
+            _trackWet = Mathf.Clamp01(Mathf.Max(_trackWet, amount));
+            _beltMud = Mathf.Max(_beltMud, 0.9f * amount);
+            if (_block == null)
+            {
+                _block = new MaterialPropertyBlock();
+                FindRunningGear();
+            }
+            TintBelt();
+        }
 
         /// <summary>
         /// Prototype (VoxelWater): the tracks in water rinse a <paramref name="share"/> of their belts' mud and blood off.
@@ -540,11 +566,16 @@ namespace Game.Voxels
             // surface takes the brown of the earth beneath. Nothing is dug out.
             // Cobbles and flags take no print at all.
             if (soil == TerrainSoil.Paved)
+            {
+                if (_trackWet > 0.1f)
+                    ground.Paint(hit.point - Vector3.up * 0.04f, _dryBiteRadius, WetPrint, _trodden * _trackWet, true);
                 return;
+            }
 
             if (!mud)
             {
-                ground.Paint(hit.point - Vector3.up * 0.04f, _dryBiteRadius, _dust, _trodden, true);
+                // Out of the bog (VoxelWaterCoat, Soak) the prints are wet muck, dark and glossy, until it wears off.
+                ground.Paint(hit.point - Vector3.up * 0.04f, _dryBiteRadius, _trackWet > 0.1f ? WetPrint : _dust, _trodden, true);
                 return;
             }
 
