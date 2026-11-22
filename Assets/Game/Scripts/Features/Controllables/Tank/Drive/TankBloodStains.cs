@@ -23,6 +23,7 @@ namespace Game
             public bool Clots;
             public bool Track;
             public float Amount;
+            public bool Slime;   // the cockroaches' slime, not blood: the track's prints and belt take its colour
         }
 
         private static readonly Stain[] Ring = new Stain[CAPACITY];
@@ -49,8 +50,8 @@ namespace Game
         /// user: the tracks, nothing else), its belt reddens and it leaves bloody prints for a while (VoxelTrackRuts).
         /// <paramref name="heaviness"/> (0..1, the part's size) is how much blood it takes.
         /// </summary>
-        public static void Squash(Vector3 ground, float heaviness) =>
-            Add(new Stain { Point = ground, Radius = 0.6f, Track = true, Amount = 0.5f + 0.5f * Mathf.Clamp01(heaviness) });
+        public static void Squash(Vector3 ground, float heaviness, bool slime = false) =>
+            Add(new Stain { Point = ground, Radius = 0.6f, Track = true, Amount = 0.5f + 0.5f * Mathf.Clamp01(heaviness), Slime = slime });
 
         public static void Add(in Stain stain)
         {

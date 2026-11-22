@@ -76,6 +76,7 @@ namespace Game
             public bool Clots;
             public bool Track;
             public float Amount;
+            public bool Slime;
         }
 
         private readonly Rigidbody _body;
@@ -145,7 +146,7 @@ namespace Game
                     Enqueue(new LocalStain
                     {
                         Local = frame.InverseTransformPoint(stain.Point), Radius = stain.Radius, Clots = stain.Clots,
-                        Track = stain.Track, Amount = stain.Amount
+                        Track = stain.Track, Amount = stain.Amount, Slime = stain.Slime
                     });
 
                 if (_count == 0)
@@ -168,7 +169,7 @@ namespace Game
                     _head = (_head + 1) % _queue.Length;
                     _count--;
                     if (next.Track)
-                        LayOnTrack(frame.TransformPoint(next.Local), next.Radius, next.Amount);
+                        LayOnTrack(frame.TransformPoint(next.Local), next.Radius, next.Amount, next.Slime);
                     else
                         Lay(frame.TransformPoint(next.Local), next.Radius, next.Clots);
                 }
@@ -219,10 +220,10 @@ namespace Game
         }
 
         /// <summary>A squash under a track: that track's voxel parts round the spot, and its belt and prints.</summary>
-        private void LayOnTrack(Vector3 point, float radius, float amount)
+        private void LayOnTrack(Vector3 point, float radius, float amount, bool slime)
         {
             if (_ruts != null)
-                _ruts.AddTrackBlood(point, amount);
+                _ruts.AddTrackBlood(point, amount, slime);
 
             if (!_trackPartsFound)
             {

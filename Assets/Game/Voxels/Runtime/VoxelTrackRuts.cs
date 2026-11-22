@@ -160,6 +160,9 @@ namespace Game.Voxels
         /// under the rear wheel was laid at the front a contact length ago, so it prints only once the tank has run that far.
         /// </summary>
         private readonly float[] _pendingBlood = new float[2];
+        // The blood on a track is the cockroaches' slime (VoxelBlood.SLIME shades): its prints and belt take the slime's colour.
+        private readonly bool[] _trackSlime = new bool[2];
+        private readonly bool[] _pendingSlime = new bool[2];
         private readonly float[] _pendingRun = new float[2];
         /// <summary>From the front road wheel to the rear one, m (FindWheels).</summary>
         private float _contactLength;
@@ -174,6 +177,7 @@ namespace Game.Voxels
         private const float BLOOD_PICKUP = 0.02f;
         private const float BLOOD_PICKUP_MAX = 0.35f;
         private static readonly Color BloodBelt = new(0.32f, 0.02f, 0.015f, 1f);
+        private static readonly Color SlimeBelt = new(0.36f, 0.31f, 0.07f, 1f);
         private MaterialPropertyBlock _block;
         private float _gearDebt;
         private float _crumbDebt;
@@ -304,6 +308,7 @@ namespace Game.Voxels
                 if (_pendingRun[s] > 0f)
                     continue;
                 _trackBlood[s] = Mathf.Clamp01(_trackBlood[s] + _pendingBlood[s]);
+                _trackSlime[s] = _pendingSlime[s];
                 _pendingBlood[s] = 0f;
                 if (_block == null)
                 {
@@ -408,10 +413,12 @@ namespace Game.Voxels
         /// on any ground, cobbles too, strong for a few metres and fading as the blood wears off over
         /// <see cref="_bloodWearDistance"/>. Only the track on the side of <paramref name="worldPoint"/> takes it.
         /// </summary>
-        public void AddTrackBlood(Vector3 worldPoint, float amount)
+        /// <param name="slime">It is the cockroaches' slime, not blood: the prints and the belt take its colour.</param>
+        public void AddTrackBlood(Vector3 worldPoint, float amount, bool slime = false)
         {
             int side = transform.InverseTransformPoint(worldPoint).x >= 0f ? 1 : 0;
             _trackBlood[side] = Mathf.Clamp01(_trackBlood[side] + amount);
+            _trackSlime[side] = slime;
             if (_block == null)
             {
                 _block = new MaterialPropertyBlock();
@@ -435,10 +442,11 @@ namespace Game.Voxels
             // Soaked in like any blood (it stays, the tracks churn it further), a little churned already: the fresher the
             // blood on the track, the redder the print.
             int level = _trackBlood[side] > 0.5f ? 1 : 2;
+            int shade = (_trackSlime[side] ? VoxelBlood.SLIME : 0) + Random.Range(0, 2);
             if (inRut)
-                ground.PaintBlood(point, _bloodPrintRadius * 1.4f, Random.Range(0, 2), level - 1, Mathf.Min(0.95f, chance + 0.15f));
+                ground.PaintBlood(point, _bloodPrintRadius * 1.4f, shade, level - 1, Mathf.Min(0.95f, chance + 0.15f));
             else
-                ground.PaintBlood(point - Vector3.up * 0.04f, _bloodPrintRadius, Random.Range(0, 2), level, chance);
+                ground.PaintBlood(point - Vector3.up * 0.04f, _bloodPrintRadius, shade, level, chance);
         }
 
         /// <summary>A bite under one wheel, once it has rolled far enough since the last.</summary>
@@ -504,6 +512,9 @@ namespace Game.Voxels
                 {
                     soakedShade = shade;
                     soakedLevel = level;
+                    // What the track takes along is what it drove through: blood or the cockroaches' slime.
+                    if (fresh > 0)
+                        _pendingSlime[transform.InverseTransformPoint(position).x >= 0f ? 1 : 0] = shade >= VoxelBlood.SLIME;
                     Color32 churned = VoxelBlood.Colour(shade, level + 1);
                     if (mud)
                         _mud = churned;
@@ -940,7 +951,7 @@ namespace Game.Voxels
                 Renderer belt = _belt[i];
                 belt.GetPropertyBlock(_block);
                 Color colour = Color.Lerp(_beltColours[i], mud, _beltMud * 0.85f);
-                colour = Color.Lerp(colour, BloodBelt.gamma, _trackBlood[_beltSide[i]] * 0.9f);
+                colour = Color.Lerp(colour, (_trackSlime[_beltSide[i]] ? SlimeBelt : BloodBelt).gamma, _trackBlood[_beltSide[i]] * 0.9f);
                 colour.a = 1f;
                 _block.SetColor(ColorId, colour);
                 belt.SetPropertyBlock(_block);

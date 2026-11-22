@@ -848,7 +848,7 @@ namespace Game.AIKit.Adapters
                     Vector3 side = right * Mathf.Sign(Vector3.Dot(at - centre, right));
                     VoxelSpray.Goo(at, Vector3.up + side * 0.7f, SQUASH_DROPS, 5.5f, 0.45f, _goo, _bloodSize * GOO_SIZE,
                         velocity * 0.25f, 0.4f);
-                    TankBloodStains.Squash(_squashed[i], 0.6f);
+                    TankBloodStains.Squash(_squashed[i], 0.6f, _splat);
                 }
             }
         }
@@ -869,7 +869,7 @@ namespace Game.AIKit.Adapters
                     _tornSkins != null && _tornSkins.Length > 1 && _tornSkins[1] != null && _tornSkins[1].Length > 0 ? _tornSkins[1] : TornSkin,
                     VoxelSpray.UNDER_HULL_DROP_SIZE, VoxelSpray.UNDER_HULL_BIT_SIZE, inherit);
 
-            TankBloodStains.Squash(position, 0.6f);
+            TankBloodStains.Squash(position, 0.6f, _splat);
         }
 
         /// <summary>Skin of a torn body's chunks: the zombie's greens.</summary>
