@@ -37,13 +37,13 @@ namespace Game.Voxels
         [Tooltip("Edge (m) of a column: the world's voxel.")]
         [SerializeField] private float _cell = 0.1f;
         [Tooltip("The tops are drawn in steps this high (m): blocky like the voxels round it.")]
-        [SerializeField] private float _heightStep = 0.025f;
+        [SerializeField] private float _heightStep = 0.04f;
         [Tooltip("At the start the ground lower than the level (the transform's y) by at least this (m) is filled.")]
         [SerializeField] private float _minDepth = 0.03f;
         [Tooltip("Share of the flow kept each step (1/120 s): lower is thicker, a bog settles sooner.")]
-        [SerializeField] private float _viscosity = 0.996f;
+        [SerializeField] private float _viscosity = 0.99f;
         [Tooltip("How much of the difference two neighbouring cells even out each step: kills short ripples, long waves run on.")]
-        [SerializeField] private float _smoothing = 0.015f;
+        [SerializeField] private float _smoothing = 0.03f;
         [Tooltip("How hard the water holds back a body fully in it (1/s of its horizontal speed).")]
         [SerializeField] private float _drag = 0.55f;
         [Tooltip("Share of the rectangle under scum (green bog skin) at the start.")]
@@ -74,6 +74,7 @@ namespace Game.Voxels
         private float3 _origin; // the corner cell's centre, at the level
         private NativeArray<float> _floor, _water, _foamAmount, _scum, _foamNext, _scumNext, _tops;
         private NativeArray<float4> _flux;  // outflow to L, R, D, U (m/s of height)
+        private NativeArray<float> _cap;    // most water a cell may hold: the room under a hull standing in it (bodies, each frame)
         private NativeArray<float2> _stir;  // what bodies moving in it push the floating scum with (m/s)
         private NativeArray<float4> _texels;
         private NativeArray<SurfaceVertex> _vertices;
@@ -95,6 +96,7 @@ namespace Game.Voxels
 
         private readonly Dictionary<Rigidbody, BodyState> _bodies = new();
         private readonly List<Rigidbody> _gone = new();
+        private readonly List<int> _capped = new();
         private static readonly Collider[] s_overlap = new Collider[512];
         private static readonly List<VoxelWater> s_all = new();
 
@@ -167,6 +169,9 @@ namespace Game.Voxels
             _scumNext = new NativeArray<float>(n, Allocator.Persistent);
             _tops = new NativeArray<float>(n, Allocator.Persistent);
             _flux = new NativeArray<float4>(n, Allocator.Persistent);
+            _cap = new NativeArray<float>(n, Allocator.Persistent);
+            for (int i = 0; i < n; i++)
+                _cap[i] = float.MaxValue;
             _stir = new NativeArray<float2>(n, Allocator.Persistent);
             _texels = new NativeArray<float4>(n, Allocator.Persistent);
             _vertices = new NativeArray<SurfaceVertex>(n * QUADS_PER_CELL * 4, Allocator.Persistent);
@@ -439,7 +444,7 @@ namespace Game.Voxels
                     steps++;
                     new FlowJob
                     {
-                        Floor = _floor, Water = _water, Flux = _flux, Nx = _nx, Nz = _nz,
+                        Floor = _floor, Water = _water, Flux = _flux, Cap = _cap, Nx = _nx, Nz = _nz,
                         Cell = _cell, Gravity = -Physics.gravity.y, Viscosity = _viscosity, Smooth = _smoothing, Dt = STEP
                     }.Run();
                 }
@@ -504,6 +509,10 @@ namespace Game.Voxels
 
         private void Bodies(float dt)
         {
+            // Last frame's hulls are gone from where they stood: those cells take water again.
+            foreach (int i in _capped)
+                _cap[i] = float.MaxValue;
+            _capped.Clear();
             foreach (BodyState s in _bodies.Values)
                 s.Seen = false;
 
@@ -584,10 +593,11 @@ namespace Game.Voxels
                     continue;
                 // The hull's bottom over this cell (the hull may be tilted).
                 float bottom = toWorld.MultiplyPoint3x4(new Vector3(p.x, local.min.y, p.z)).y;
-                if (bottom >= top)
+                // Under the hull when it is lower than the water round it (a cell it emptied stays under it).
+                if (bottom >= math.max(top, Level))
                     continue;
                 wetCells++;
-                deepest = Mathf.Max(deepest, top - bottom);
+                deepest = Mathf.Max(deepest, math.max(top, Level) - bottom);
                 // The water where the hull is goes out to the sides and swells there: the bow wave and the wake.
                 float room = math.max(0f, bottom - _floor[i]);
                 if (_water[i] > room)
@@ -597,7 +607,10 @@ namespace Game.Voxels
                     float share = excess * 0.25f;
                     _water[i - 1] += share; _water[i + 1] += share; _water[i - _nx] += share; _water[i + _nx] += share;
                 }
-                _foamAmount[i] = math.min(1.2f, _foamAmount[i] + speed * 0.02f);
+                _cap[i] = room;
+                _capped.Add(i);
+                if (speed > 0.5f)
+                    _foamAmount[i] = math.min(1.2f, _foamAmount[i] + speed * 0.02f);
             }
 
             float wasIn = state.Submerged;
@@ -822,7 +835,7 @@ namespace Game.Voxels
                 return;
             _built = false;
             _floor.Dispose(); _water.Dispose(); _foamAmount.Dispose(); _scum.Dispose(); _foamNext.Dispose(); _scumNext.Dispose();
-            _tops.Dispose(); _flux.Dispose(); _stir.Dispose(); _texels.Dispose(); _vertices.Dispose(); _indices.Dispose();
+            _tops.Dispose(); _flux.Dispose(); _cap.Dispose(); _stir.Dispose(); _texels.Dispose(); _vertices.Dispose(); _indices.Dispose();
             _quadCount.Dispose(); _drops.Dispose(); _dropMatrices.Dispose(); _dropCount.Dispose();
         }
 
@@ -852,7 +865,7 @@ namespace Game.Voxels
         [BurstCompile]
         private struct FlowJob : IJob
         {
-            [ReadOnly] public NativeArray<float> Floor;
+            [ReadOnly] public NativeArray<float> Floor, Cap;
             public NativeArray<float> Water;
             public NativeArray<float4> Flux;
             public int Nx, Nz;
@@ -920,6 +933,8 @@ namespace Game.Voxels
                     return;
                 float t = Smooth * ((Floor[i] + Water[i]) - (Floor[j] + Water[j]));
                 t = t > 0f ? math.min(t, Water[i] * 0.25f) : math.max(t, -Water[j] * 0.25f);
+                if ((t > 0f && Water[j] >= Cap[j]) || (t < 0f && Water[i] >= Cap[i]))
+                    return; // not into a cell under a hull
                 Water[i] -= t;
                 Water[j] += t;
             }
@@ -928,6 +943,9 @@ namespace Game.Voxels
             private float Pipe(float f, float h, float d, int j, float k)
             {
                 float dj = Water[j];
+                // A cell under a hull is full at the hull's bottom: nothing flows back in (no churn round a tank standing still).
+                if (dj >= Cap[j])
+                    return 0f;
                 float drop = h - (Floor[j] + dj);
                 float depth = math.clamp(math.max(d, dj), 0.02f, 0.6f);
                 return math.max(0f, f + k * depth * drop);
