@@ -143,7 +143,7 @@ namespace Game.Horde.EditorTools
             material.SetFloat("_SheenSpots", 1f);
             material.SetColor("_EyeColor", Color.black); // the user: no glowing eyes on the roaches
             material.SetFloat("_SelfLit", 0.12f); // the body a little brighter in the dark (the user)
-            material.SetFloat("_HordeSizeRange", 0.2f); // the user: each roach a little bigger or smaller, ±20 %
+            material.SetFloat("_HordeSizeRange", 0.4f); // the user: each roach bigger or smaller, ±40 % (was ±20 %: too alike)
             material.SetTexture("_MainTex", palette);
             material.SetTexture("_EmissionMap", null);
             material.SetTexture("_HordeVat", vat);

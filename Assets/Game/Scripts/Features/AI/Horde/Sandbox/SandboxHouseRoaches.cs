@@ -18,6 +18,7 @@ namespace Game.AIKit.Adapters
         private const int PER_HOUSE_MIN = 2;
         private const int PER_HOUSE_MAX = 4;
         private const float SCALE = 0.5f;          // a bit smaller than the swarm's
+        private const float SIZE_RANGE = 0.4f;     // ± share each is bigger or smaller (the user: more difference; the swarm's _HordeSizeRange too)
         private static readonly RaycastHit[] WallHits = new RaycastHit[128]; // Measure's rays at a house's walls
         // How they go (the user: chaotic, wilful - a sharp dash, a dead stop, a think, off somewhere else): short dashes
         // that bend as they go, sometimes swerve to a new spot or freeze for a blink on the way; between them a pause
@@ -164,7 +165,7 @@ namespace Game.AIKit.Adapters
             public float Phase;
             public bool Scared;
             public bool Hidden;
-            public float Size = 1f;   // each a little bigger or smaller (the user: ±20 %)
+            public float Size = 1f;   // each bigger or smaller (SIZE_RANGE)
             public int Id;
             public float Depth;      // how far in (+) or out (-) of the band the real wall is under it, eased
             public Vector3 Face = Vector3.up;
@@ -310,7 +311,7 @@ namespace Game.AIKit.Adapters
                 Vector3 holeNormal = NearestFace(s, point);
                 for (int i = 0; i < n; i++)
                 {
-                    var p = new Pourer { House = h, StartAt = t + Random.Range(0f, POUR_TIME) * (i / (float)n + 0.1f), Size = Random.Range(0.8f, 1.2f) };
+                    var p = new Pourer { House = h, StartAt = t + Random.Range(0f, POUR_TIME) * (i / (float)n + 0.1f), Size = Random.Range(1f - SIZE_RANGE, 1f + SIZE_RANGE) };
                     if (h.Windows.Count > 0 && Random.value < 0.75f)
                     {
                         Window w = h.Windows[Random.Range(0, h.Windows.Count)];
@@ -738,7 +739,7 @@ namespace Game.AIKit.Adapters
                         U = Random.Range(0f, surface.Length),
                         V = Random.Range(0.5f, surface.Top),
                         Phase = Random.value * 50f,
-                        Size = Random.Range(0.8f, 1.2f)
+                        Size = Random.Range(1f - SIZE_RANGE, 1f + SIZE_RANGE)
                     };
                     r.WaitUntil = Time.time + Random.Range(0f, STOP_MAX);
                     r.Id = ++_ids;

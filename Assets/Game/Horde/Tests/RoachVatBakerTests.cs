@@ -83,7 +83,7 @@ namespace Game.Horde.Tests
             // _HordeSizeRange is set by the baker; it survives on disk only if the shader declares it as a property.
             Material material = Load().material;
             Assert.IsTrue(material.HasProperty("_HordeSizeRange"), "Game/HordeVAT declares _HordeSizeRange in its Properties");
-            Assert.AreEqual(0.2f, material.GetFloat("_HordeSizeRange"), 1e-4f, "each roach ±20 % in size");
+            Assert.AreEqual(0.4f, material.GetFloat("_HordeSizeRange"), 1e-4f, "each roach ±40 % in size");
         }
 
         [Test]
