@@ -29,6 +29,26 @@ namespace Game.EditorTools
 
         private const float KNOLL_HEIGHT = 1.5f;
 
+        private const string SANDBOX_SCENE = "Assets/Game/Voxels/Scenes/VoxelSandbox.unity";
+
+        /// <summary>The sandbox's map: what the village replaces.</summary>
+        private static readonly string[] RemovedRoots = { "<Town>", "<Ramps>", "<Ground>", "TargetTank" };
+
+        /// <summary>The sandbox's cameras, placed against the tank: they move with it.</summary>
+        private static readonly string[] CameraRoots = { "[CameraRoot]", "[WoT Camera]" };
+
+        /// <summary>The tank starts where the main road passes this x (m): a few metres in from the west entrance.</summary>
+        private const float SPAWN_X = -30f;
+
+        /// <summary>Dropped onto the road from a little above, so it never starts inside the ground.</summary>
+        private const float SPAWN_LIFT = 0.3f;
+
+        /// <summary>The tank's suspension and the ground checks look for this layer (the sandbox's ground is on it).</summary>
+        private const string GROUND_LAYER = "Ground";
+
+        /// <summary>Gate in the graveyard fence and the ramp up the knoll: wide enough for the tank.</summary>
+        private const float GATE_WIDTH = 5.5f;
+
         /// <summary>A road on the plan: a chain of cubic Bezier pieces in picture pixels (SVG "M p0 C c1 c2 p1 C ...").</summary>
         private readonly struct Road
         {
@@ -129,10 +149,24 @@ namespace Game.EditorTools
         {
             LoadMaterials();
 
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-            SetupCameraAndLight(scene);
+            // The sandbox scene gives the player's tank, its cameras, the game and player contexts and the HUD;
+            // its own map (town, ramps, voxel ground, monsters, the target tank) is taken out.
+            EnsureFolder(Path.GetDirectoryName(SCENE_PATH)!.Replace('\\', '/'));
+            // Over the old file, not delete-and-copy: the scene keeps its GUID (its .meta) from one build to the next.
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(SCENE_PATH) != null)
+            {
+                File.Copy(SANDBOX_SCENE, SCENE_PATH, true);
+                AssetDatabase.ImportAsset(SCENE_PATH, ImportAssetOptions.ForceUpdate);
+            }
+            else
+                AssetDatabase.CopyAsset(SANDBOX_SCENE, SCENE_PATH);
+            Scene scene = EditorSceneManager.OpenScene(SCENE_PATH, OpenSceneMode.Single);
+            // Opening the scene unloads assets nothing refers to: take the materials again.
+            LoadMaterials();
+            Transform tank = StripSandbox(scene);
 
             var root = new GameObject("<Village>").transform;
+            SceneManager.MoveGameObjectToScene(root.gameObject, scene);
             BuildGround(root);
             BuildKnoll(root);
             BuildRoads(root);
@@ -142,11 +176,78 @@ namespace Game.EditorTools
             BuildGraveyard(root);
             BuildPolice(root);
             BuildDiner(root);
+            BuildBorder(root);
 
-            EnsureFolder(Path.GetDirectoryName(SCENE_PATH)!.Replace('\\', '/'));
+            if (tank != null)
+                PlaceTank(scene, tank);
+            else
+                Debug.LogWarning("[Village] No tank found (VoxelSandboxStart.Vehicle): the scene has no player tank.");
+
             EditorSceneManager.SaveScene(scene, SCENE_PATH);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[Village] Blockout built: {SCENE_PATH}");
+            Debug.Log($"[Village] Blockout built: {SCENE_PATH}, tank {(tank != null ? tank.name : "none")}");
+        }
+
+        /// <summary>
+        /// Takes the sandbox's map out of the copied scene and switches its air bombs off; returns the player's tank
+        /// (the Rigidbody root of VoxelSandboxStart.Vehicle). The horde, the night mood and the debug panel come only
+        /// in scenes named VoxelSandbox (SandboxHorde, DebugPanel), so this scene has none of them.
+        /// </summary>
+        private static Transform StripSandbox(Scene scene)
+        {
+            Transform tank = null;
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (System.Array.IndexOf(RemovedRoots, root.name) >= 0 || root.name.StartsWith("Regax_"))
+                {
+                    Object.DestroyImmediate(root);
+                    continue;
+                }
+
+                VoxelSandboxStart start = root.GetComponentInChildren<VoxelSandboxStart>(true);
+                if (start != null && start.Vehicle != null)
+                {
+                    Rigidbody body = start.Vehicle.GetComponentInParent<Rigidbody>();
+                    if (body == null)
+                        body = start.Vehicle.GetComponentInChildren<Rigidbody>();
+                    if (body != null)
+                        tank = body.transform;
+                }
+            }
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            foreach (VoxelAirStrike strike in root.GetComponentsInChildren<VoxelAirStrike>(true))
+                strike.enabled = false;
+            return tank;
+        }
+
+        /// <summary>
+        /// Puts the tank on the main road near the west entrance, facing along the road (east), and carries the
+        /// cameras with it: the follow and the orbit keep the pose the scene gives them against the tank.
+        /// </summary>
+        private static void PlaceTank(Scene scene, Transform tank)
+        {
+            List<Vector3> road = Sample(Roads[0].Points, 10);
+            int i = 0;
+            while (i < road.Count - 2 && road[i].x < SPAWN_X)
+                i++;
+            Vector3 along = road[i + 1] - road[i];
+            Vector3 spawn = road[i];
+
+            Vector3 oldPosition = tank.position;
+            Quaternion turn = Quaternion.Euler(0f, Mathf.Atan2(along.x, along.z) * Mathf.Rad2Deg - tank.eulerAngles.y, 0f);
+            // The sandbox's voxel ground was flat at 0 like this one: the tank keeps its height over it.
+            Vector3 newPosition = new(spawn.x, oldPosition.y + SPAWN_LIFT, spawn.z);
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (System.Array.IndexOf(CameraRoots, root.name) < 0)
+                    continue;
+                Transform rig = root.transform;
+                rig.SetPositionAndRotation(newPosition + turn * (rig.position - oldPosition), turn * rig.rotation);
+            }
+
+            tank.SetPositionAndRotation(newPosition, turn * tank.rotation);
         }
 
         /// <summary>Batchmode entry: builds the scene and renders the review shots into Logs/Village.</summary>
@@ -204,31 +305,35 @@ namespace Game.EditorTools
             Object.DestroyImmediate(go);
         }
 
-        private static void SetupCameraAndLight(Scene scene)
-        {
-            foreach (GameObject go in scene.GetRootGameObjects())
-            {
-                if (go.TryGetComponent(out Camera camera))
-                {
-                    go.transform.position = new Vector3(0f, 55f, -62f);
-                    go.transform.rotation = Quaternion.LookRotation(new Vector3(0f, 0f, 2f) - go.transform.position);
-                    camera.farClipPlane = 400f;
-                }
-                else if (go.TryGetComponent(out Light light))
-                {
-                    go.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
-                    light.shadows = LightShadows.Soft;
-                    light.intensity = 2.2f;
-                }
-            }
-            // A flat, bright ambient so the shaded sides still read their colour in a greybox.
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.55f, 0.57f, 0.62f);
-        }
-
         private static void BuildGround(Transform root)
         {
-            Box(root, "Ground", new Vector3(0f, -0.5f, 0f), new Vector3(MAP, 1f, MAP), 0f, "Ground");
+            OnGround(Box(root, "Ground", new Vector3(0f, -0.5f, 0f), new Vector3(MAP, 1f, MAP), 0f, "Ground"));
+        }
+
+        /// <summary>A low wall round the map's edge, so the tank cannot drive off it.</summary>
+        private static void BuildBorder(Transform root)
+        {
+            var parent = Group(root, "Border");
+            const float h = 1.2f;
+            const float t = 0.3f;
+            float e = MAP * 0.5f + t * 0.5f;
+            Box(parent, "Border_N", new Vector3(0f, h * 0.5f, e), new Vector3(MAP + 2f * t, h, t), 0f, "Fence");
+            Box(parent, "Border_S", new Vector3(0f, h * 0.5f, -e), new Vector3(MAP + 2f * t, h, t), 0f, "Fence");
+            Box(parent, "Border_E", new Vector3(e, h * 0.5f, 0f), new Vector3(t, h, MAP), 0f, "Fence");
+            Box(parent, "Border_W", new Vector3(-e, h * 0.5f, 0f), new Vector3(t, h, MAP), 0f, "Fence");
+        }
+
+        private static Transform OnGround(Transform t)
+        {
+            t.gameObject.layer = LayerMask.NameToLayer(GROUND_LAYER);
+            return t;
+        }
+
+        /// <summary>Flat paint on the ground (roads, the pond, graves): seen, not driven on, so no collider to catch the tracks.</summary>
+        private static Transform NoCollider(Transform t)
+        {
+            Object.DestroyImmediate(t.GetComponent<Collider>());
+            return t;
         }
 
         /// <summary>The church stands on a knoll: two stacked flat tiers under the graveyard and a ramp up from the lane.</summary>
@@ -244,18 +349,24 @@ namespace Game.EditorTools
             size.z = north - south;
 
             float half = KNOLL_HEIGHT * 0.5f;
-            Box(parent, "Tier_Low", new Vector3(centre.x, half * 0.5f, centre.z), new Vector3(size.x, half, size.z), 0f, "Knoll");
-            Box(parent, "Tier_High", new Vector3(centre.x, half * 1.5f, centre.z + 1f),
-                new Vector3(size.x - 4f, half, size.z - 2f), 0f, "Knoll");
+            OnGround(Box(parent, "Tier_Low", new Vector3(centre.x, half * 0.5f, centre.z), new Vector3(size.x, half, size.z), 0f, "Knoll"));
+            OnGround(Box(parent, "Tier_High", new Vector3(centre.x, half * 1.5f, centre.z + 1f),
+                new Vector3(size.x - 4f, half, size.z - 2f), 0f, "Knoll"));
 
-            // Ramp: the lane's end climbs from the ground to the top tier.
+            // Ramp: the lane climbs from the ground to the top tier's edge (2 m in from the knoll's foot), over the
+            // low tier's step; its top face runs from the ground at its foot to KNOLL_HEIGHT at the top.
             Vector3 laneEnd = World(Roads[1].Points[^1]);
-            float rampLength = 6f;
+            const float rampLength = 9f;
+            const float thickness = 0.4f;
+            float top = south + 2f;
+            float foot = top - rampLength;
             float angle = Mathf.Atan2(KNOLL_HEIGHT, rampLength) * Mathf.Rad2Deg;
             float slope = Mathf.Sqrt(rampLength * rampLength + KNOLL_HEIGHT * KNOLL_HEIGHT);
-            var ramp = Box(parent, "Ramp", new Vector3(laneEnd.x, KNOLL_HEIGHT * 0.5f - 0.05f, south + rampLength * 0.5f - 1.5f),
-                new Vector3(3.4f, 0.1f, slope), 0f, "Lane");
-            ramp.localRotation = Quaternion.Euler(-angle, 0f, 0f);
+            Quaternion tilt = Quaternion.Euler(-angle, 0f, 0f);
+            Vector3 surfaceMid = new(laneEnd.x, KNOLL_HEIGHT * 0.5f, (foot + top) * 0.5f);
+            var ramp = OnGround(Box(parent, "Ramp", surfaceMid - tilt * Vector3.up * (thickness * 0.5f),
+                new Vector3(GATE_WIDTH - 0.5f, thickness, slope + 0.6f), 0f, "Lane"));
+            ramp.localRotation = tilt;
         }
 
         private static void BuildRoads(Transform root)
@@ -274,8 +385,8 @@ namespace Game.EditorTools
                     Vector3 d = b - a;
                     float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
                     // A little longer than the segment, so the bends have no gaps.
-                    Box(group, $"Segment_{i:00}", (a + b) * 0.5f + Vector3.up * y,
-                        new Vector3(road.Width, STRIP_THICKNESS, d.magnitude + road.Width * 0.3f), yaw, road.Material);
+                    NoCollider(Box(group, $"Segment_{i:00}", (a + b) * 0.5f + Vector3.up * y,
+                        new Vector3(road.Width, STRIP_THICKNESS, d.magnitude + road.Width * 0.3f), yaw, road.Material));
                 }
             }
         }
@@ -306,6 +417,7 @@ namespace Game.EditorTools
             pond.transform.localPosition = World(PondCentre, 0.02f);
             pond.transform.localScale = new Vector3(2f * PondRadii.x / PX, 0.02f, 2f * PondRadii.y / PX);
             pond.GetComponent<Renderer>().sharedMaterial = Materials["Water"];
+            NoCollider(pond.transform);
         }
 
         /// <summary>Each house: a 3 m body and a 1.5 m roof block with a small overhang.</summary>
@@ -351,7 +463,7 @@ namespace Game.EditorTools
             const float t = 0.15f;
             float y = KNOLL_HEIGHT + h * 0.5f;
             float gateX = World(Roads[1].Points[^1]).x;
-            const float gate = 3.6f;
+            const float gate = GATE_WIDTH;
 
             Box(group, "Fence_N", new Vector3(c.x, y, north), new Vector3(size.x, h, t), 0f, "Fence");
             Box(group, "Fence_W", new Vector3(c.x - halfX, y, (north + south) * 0.5f), new Vector3(t, h, north - south), 0f, "Fence");
@@ -371,7 +483,7 @@ namespace Game.EditorTools
                 for (float x = inner; side * (outer - x) >= 0f; x += side * 1.6f)
                 {
                     for (float z = south + 1.5f; z <= north - 1f; z += 2f)
-                        Box(group, $"Grave_{index++:00}", new Vector3(x, KNOLL_HEIGHT + 0.4f, z), new Vector3(0.6f, 0.8f, 0.15f), 0f, "Grave");
+                        NoCollider(Box(group, $"Grave_{index++:00}", new Vector3(x, KNOLL_HEIGHT + 0.4f, z), new Vector3(0.6f, 0.8f, 0.15f), 0f, "Grave"));
                 }
             }
         }
