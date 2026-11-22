@@ -99,7 +99,7 @@ namespace Game.EditorTools
         private static readonly Building Church = new("Church", 360, 88, 76, 40, 0);
         private static readonly Building Graveyard = new("Graveyard", 360, 93, 128, 74, 0);
         private static readonly Building Police = new("PoliceStation", 408, 222, 84, 44, -8);
-        private static readonly Building Diner = new("Diner", 172, 375, 100, 46, 6);
+        private static readonly Building Diner = new("Diner", 136, 386, 84, 46, 6);
         private static readonly Vector2 PondCentre = new(520, 452);
         private static readonly Vector2 PondRadii = new(44, 28);
 
