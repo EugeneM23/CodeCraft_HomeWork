@@ -87,7 +87,7 @@ namespace Game.Voxels
 
         [Header("Blood on the tracks")]
         [Tooltip("Metres a track runs until the blood of a squash (AddTrackBlood) has worn off it: its prints fade over this.")]
-        [SerializeField] private float _bloodWearDistance = 15f;
+        [SerializeField] private float _bloodWearDistance = 5f; // the user: tracks smeared blood over the whole map (was 15)
         [Tooltip("Half the width (m) of the bloody print a track leaves.")]
         [SerializeField] private float _bloodPrintRadius = 0.24f;
 
@@ -885,8 +885,8 @@ namespace Game.Voxels
                 if (body == null)
                     continue;
                 // Stains first: one over mud stuck on turns back to that mud, which the shake then takes.
-                removed += body.Wash(share, centre, _shudderKick, _shudderClods / 2, twist);
-                removed += body.ShakeOff(share, centre, _shudderKick, _shudderClods, twist);
+                removed += body.Wash(share, centre, _shudderKick, _shudderClods / 2, twist, true);
+                removed += body.ShakeOff(share, centre, _shudderKick, _shudderClods, twist, true);
             }
 
             if (_beltMud > 0f)

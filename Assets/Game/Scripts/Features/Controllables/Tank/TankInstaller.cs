@@ -62,9 +62,9 @@ namespace Game
         [SerializeField] private float _gunRecoilDistance = 1.2f; // the user: twice as far into the turret (was 0.6)
         [SerializeField] private float _gunKickTime = 0f;   // the user: the barrel snaps back in one frame
         [Tooltip("Seconds the barrel stays fully back before running out again.")]
-        [SerializeField] private float _gunHoldTime = 0.12f;
+        [SerializeField] private float _gunHoldTime = 0.06f; // the user: the gun comes back faster (was 0.12)
         [Tooltip("Seconds the recuperator takes to run the barrel back into battery.")]
-        [SerializeField] private float _gunReturnTime = 0.8f;
+        [SerializeField] private float _gunReturnTime = 0.4f; // the user: twice as fast (was 0.8)
         [Tooltip("Most the visible gun nods on its trunnion (degrees) as the hull rocks.")]
         [SerializeField, Min(0f)] private float _gunSwayLimit = 12f;
         [Tooltip("The gun's own swing on the trunnion (Hz).")]

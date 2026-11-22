@@ -600,7 +600,7 @@ namespace Game.Voxels
         /// motion plus <paramref name="kick"/> out from <paramref name="from"/> and
         /// <paramref name="twist"/> round it (m/s; a wet dog's shake). Returns how many.
         /// </summary>
-        public int Wash(float share, Vector3 from, float kick, int debrisBudget, float twist = 0f)
+        public int Wash(float share, Vector3 from, float kick, int debrisBudget, float twist = 0f, bool keepBlood = false)
         {
             if (_beneath == null || _stained == 0 || !_voxels.IsCreated || share <= 0f)
                 return 0;
@@ -627,6 +627,10 @@ namespace Game.Voxels
 
                 // Under loose mud since: ShakeOff takes the mud and gives back what was beneath.
                 if (_loose[material])
+                    continue;
+
+                // The user: a shot no longer cleans blood off the tank.
+                if (keepBlood && VoxelBlood.IsBlood(_palette[material]))
                     continue;
 
                 if (Random.value > share)
@@ -694,7 +698,7 @@ namespace Game.Voxels
         /// it falls off as clods with the body's own motion plus <paramref name="kick"/> out from
         /// <paramref name="from"/> and <paramref name="twist"/> round it. Returns how many came off.
         /// </summary>
-        public int ShakeOff(float share, Vector3 from, float kick, int debrisBudget, float twist = 0f)
+        public int ShakeOff(float share, Vector3 from, float kick, int debrisBudget, float twist = 0f, bool keepBlood = false)
         {
             // No loose mud on the body: nothing to scan for (driving on dry ground asks ten times a second).
             if (!_voxels.IsCreated || share <= 0f || _looseCount <= 0)
@@ -712,7 +716,8 @@ namespace Game.Voxels
                 byte material = _voxels[i];
                 if (material == 0 || !_loose[material])
                     continue;
-                if (Random.value > share)
+                // Blood clots stay on through a shot (the user), and still count as loose.
+                if (Random.value > share || keepBlood && VoxelBlood.IsBlood(_palette[material]))
                 {
                     left++;
                     continue;
