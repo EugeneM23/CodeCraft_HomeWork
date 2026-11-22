@@ -22,6 +22,7 @@ namespace Game
         private const float LEVEL_UNDER_GROUND = 0.1f;
         private const float MAP_HALF = 40f;      // the sandbox's map, SandboxHordeConfig mapMin/mapMax
         private const float EDGE_GAP = 4f;       // m of bank left between the pond and the map's edge
+        private const float SPILL_ROOM = 3f;     // m of land round the pond the water may run onto (a broken bank)
         private const float DRIZZLE = 0.4f;      // rings a second per m² while it rains: a few, the bog stays still (the user)
 
         private VoxelWater _water;
@@ -108,7 +109,7 @@ namespace Game
             go.transform.SetParent(transform, false);
             go.transform.position = new Vector3(centre.x, groundY - LEVEL_UNDER_GROUND, centre.z);
             _water = go.AddComponent<VoxelWater>();
-            _water.Configure(spot.Size, CELL, false);
+            _water.Configure(spot.Size + Vector2.one * (2f * SPILL_ROOM), CELL, false);
             _water.Build();
             Water = _water;
             Debug.Log($"[SandboxPond] pond {spot.Size.x}x{spot.Size.y} m at {centre} (tank at {origin})");

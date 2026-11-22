@@ -10,47 +10,52 @@ using Random = UnityEngine.Random;
 namespace Game.Voxels
 {
     /// <summary>
-    /// Prototype: voxel water in a pond. A level rectangle (centred on the transform, its y the still water's level) is
-    /// cut into columns one voxel across; the ones over ground lower than the level are water. Their tops move as a height
-    /// field (waves spread, bounce off the shore and settle; still when nothing stirs it), drawn as one mesh of cell tops in
-    /// steps of a few centimetres and the steps between them, glossy and a little see-through (Game/VoxelWater). Splashes throw voxel drops of its own
-    /// that fly, fall back and ring the water where they land.
+    /// Prototype: voxel water in a pond (a bog, the user). A rectangle centred on the transform is cut into columns one voxel
+    /// across; each holds some water over its ground (the rest of the rectangle is dry land the water may yet run onto).
+    /// The water is a volume that flows ("virtual pipes" between neighbouring cells): it levels out, makes waves that run
+    /// and settle, and runs into any hole or crack that opens in its bed or bank (the ground under it is looked at again,
+    /// a few rows a frame), so a shell that breaks the shore lets it pour out into the crater. Scum and foam float on it and
+    /// are carried by its flow, so a tank driving through stirs and drags them. Drawn as one mesh of cell tops in steps of
+    /// a few centimetres and the steps between them (Game/VoxelWater). Splashes throw voxel drops of its own that fly, fall
+    /// back and ring the water where they land.
     ///
     /// What disturbs it: <see cref="Splash"/> (a shell, a bullet: <see cref="Cross"/>; anything that drops in), and the
     /// rigid bodies standing in it (the tank): their hulls push the water aside, the water holds them back a little and
-    /// they throw bow spray and wake. Wave, drop and drawing loops are Burst jobs run from here (in Game.Voxels).
-    /// Nothing in it is a GameObject per cell; it needs only the ground under it (colliders) when it is built.
+    /// they throw bow spray and wake. Flow, drift, drop and drawing loops are Burst jobs run from here (in Game.Voxels).
     /// </summary>
     public sealed class VoxelWater : MonoBehaviour, IVoxelLateUpdate
     {
         private const int BATCH = 1023;
-        private const float STEP = 1f / 60f;
+        private const float STEP = 1f / 120f;
         private const int MAX_DROPS = 6000;
+        private const float WET = 0.008f;   // m of water a cell needs to count as water
+        private const int QUADS_PER_CELL = 3; // room in the mesh buffers: a top and a couple of sides a cell, on average
 
-        [Tooltip("Size (m) of the water's rectangle, X and Z, centred on the transform. Its y is the still water's level.")]
+        [Tooltip("Size (m) of the rectangle, X and Z, centred on the transform: the pond and the land round it it may run onto.")]
         [SerializeField] private Vector2 _size = new(12f, 8f);
         [Tooltip("Edge (m) of a column: the world's voxel.")]
         [SerializeField] private float _cell = 0.1f;
         [Tooltip("The tops are drawn in steps this high (m): blocky like the voxels round it.")]
         [SerializeField] private float _heightStep = 0.025f;
-        [Tooltip("A cell is water where the ground lies at least this far (m) under the level.")]
+        [Tooltip("At the start the ground lower than the level (the transform's y) by at least this (m) is filled.")]
         [SerializeField] private float _minDepth = 0.03f;
-        [Tooltip("How far waves run per step: higher is faster (stable under 0.5).")]
-        [SerializeField] private float _waveSpeed = 0.35f;
-        [Tooltip("Share of a wave's speed kept each step (1/60 s).")]
-        [SerializeField] private float _damping = 0.985f;
-        [Tooltip("Height (m) of the slow swell that always runs over it: 0, a bog lies still until something stirs it (the user).")]
-        [SerializeField] private float _swell = 0f;
+        [Tooltip("Share of the flow kept each step (1/120 s): lower is thicker, a bog settles sooner.")]
+        [SerializeField] private float _viscosity = 0.993f;
         [Tooltip("How hard the water holds back a body fully in it (1/s of its horizontal speed).")]
         [SerializeField] private float _drag = 0.55f;
+        [Tooltip("Share of the rectangle under scum (green bog skin) at the start.")]
+        [Range(0f, 1f)]
+        [SerializeField] private float _scumShare = 0.18f;
         [Tooltip("What the ground is: rays down from over the water look for it.")]
         [SerializeField] private LayerMask _groundMask = ~((1 << 2) | (1 << 12) | (1 << 15) | (1 << 16));
+        [Tooltip("Rows of cells whose ground is looked at again each frame (it may have been blown away).")]
+        [SerializeField] private int _rescanRows = 12;
         [Tooltip("Build on Start (a water put in a scene by hand); off when a script digs the ground first and calls Build.")]
         [SerializeField] private bool _buildOnStart = true;
 
         [Header("Look")]
-        [SerializeField] private Color _shallow = new(0.27f, 0.2f, 0.11f, 0.97f);
-        [SerializeField] private Color _deep = new(0.13f, 0.11f, 0.06f, 0.99f);
+        [SerializeField] private Color _shallow = new(0.25f, 0.19f, 0.1f, 0.9f);
+        [SerializeField] private Color _deep = new(0.15f, 0.12f, 0.065f, 0.96f);
         [SerializeField] private Color _foam = new(0.42f, 0.36f, 0.24f, 0.95f);
         [SerializeField] private Color _dropColor = new(0.36f, 0.31f, 0.21f, 0.92f);
 
@@ -64,21 +69,21 @@ namespace Game.Voxels
 
         private int _nx, _nz;
         private float3 _origin; // the corner cell's centre, at the level
-        private NativeArray<float> _h, _v, _foamAmount, _floor, _depth;
-        private NativeArray<byte> _inside;
+        private NativeArray<float> _floor, _water, _foamAmount, _scum, _foamNext, _scumNext, _tops;
+        private NativeArray<float4> _flux;  // outflow to L, R, D, U (m/s of height)
+        private NativeArray<float2> _stir;  // what bodies moving in it push the floating scum with (m/s)
         private NativeArray<float4> _texels;
-        private NativeArray<float> _tops;
         private NativeArray<SurfaceVertex> _vertices;
         private NativeArray<uint> _indices;
         private Mesh _surface;
-        private NativeReference<int> _columnCount;
+        private NativeReference<int> _quadCount;
         private NativeList<Drop> _drops;
         private NativeArray<float4x4> _dropMatrices;
         private NativeReference<int> _dropCount;
         private bool _built;
         private float _carry;
-        private float _time;
         private float _drizzleDebt;
+        private int _rescanRow;
 
         private Texture2D _texture;
         private Mesh _mesh;
@@ -88,7 +93,6 @@ namespace Game.Voxels
         private readonly Dictionary<Rigidbody, BodyState> _bodies = new();
         private readonly List<Rigidbody> _gone = new();
         private static readonly Collider[] s_overlap = new Collider[512];
-        private static readonly RaycastHit[] s_hits = new RaycastHit[16];
         private static readonly List<VoxelWater> s_all = new();
 
         private sealed class BodyState
@@ -103,7 +107,7 @@ namespace Game.Voxels
         /// <summary>Every water that is built.</summary>
         public static IReadOnlyList<VoxelWater> All => s_all;
 
-        /// <summary>The still water's level (m, world).</summary>
+        /// <summary>The still water's level at the start (m, world).</summary>
         public float Level => transform.position.y;
 
         public bool IsBuilt => _built;
@@ -139,8 +143,8 @@ namespace Game.Voxels
         }
 
         /// <summary>
-        /// Looks at the ground under every column (rays) and starts the water: the columns over ground lower than the
-        /// level are water, the rest stay dry. Call again after the ground changed under it.
+        /// Looks at the ground under every column (rays) and fills the ground lower than the level with water. Call again
+        /// to start over.
         /// </summary>
         public void Build()
         {
@@ -151,63 +155,41 @@ namespace Game.Voxels
             Vector3 p = transform.position;
             _origin = new float3(p.x - (_nx - 1) * 0.5f * _cell, p.y, p.z - (_nz - 1) * 0.5f * _cell);
 
-            _h = new NativeArray<float>(n, Allocator.Persistent);
-            _v = new NativeArray<float>(n, Allocator.Persistent);
-            _foamAmount = new NativeArray<float>(n, Allocator.Persistent);
             _floor = new NativeArray<float>(n, Allocator.Persistent);
-            _depth = new NativeArray<float>(n, Allocator.Persistent);
-            _inside = new NativeArray<byte>(n, Allocator.Persistent);
-            _texels = new NativeArray<float4>(n, Allocator.Persistent);
+            _water = new NativeArray<float>(n, Allocator.Persistent);
+            _foamAmount = new NativeArray<float>(n, Allocator.Persistent);
+            _scum = new NativeArray<float>(n, Allocator.Persistent);
+            _foamNext = new NativeArray<float>(n, Allocator.Persistent);
+            _scumNext = new NativeArray<float>(n, Allocator.Persistent);
             _tops = new NativeArray<float>(n, Allocator.Persistent);
-            _vertices = new NativeArray<SurfaceVertex>(n * 20, Allocator.Persistent);
-            _indices = new NativeArray<uint>(n * 30, Allocator.Persistent);
-            _columnCount = new NativeReference<int>(Allocator.Persistent);
+            _flux = new NativeArray<float4>(n, Allocator.Persistent);
+            _stir = new NativeArray<float2>(n, Allocator.Persistent);
+            _texels = new NativeArray<float4>(n, Allocator.Persistent);
+            _vertices = new NativeArray<SurfaceVertex>(n * QUADS_PER_CELL * 4, Allocator.Persistent);
+            _indices = new NativeArray<uint>(n * QUADS_PER_CELL * 6, Allocator.Persistent);
+            _quadCount = new NativeReference<int>(Allocator.Persistent);
             _drops = new NativeList<Drop>(MAX_DROPS, Allocator.Persistent);
             _dropMatrices = new NativeArray<float4x4>(MAX_DROPS, Allocator.Persistent);
             _dropCount = new NativeReference<int>(Allocator.Persistent);
 
-            var commands = new NativeArray<RaycastCommand>(n, Allocator.TempJob);
-            var hits = new NativeArray<RaycastHit>(n, Allocator.TempJob);
-            var query = new QueryParameters(_groundMask, false, QueryTriggerInteraction.Ignore, false);
-            for (int z = 0; z < _nz; z++)
-            for (int x = 0; x < _nx; x++)
-            {
-                float3 c = CellCentre(x, z);
-                commands[x + _nx * z] = new RaycastCommand(new Vector3(c.x, Level + 4f, c.z), Vector3.down, query, 12f);
-            }
-            RaycastCommand.ScheduleBatch(commands, hits, 64, 1).Complete();
-            int wet = 0;
             for (int i = 0; i < n; i++)
-            {
-                RaycastHit hit = hits[i];
-                bool found = hit.colliderEntityId != EntityId.None;
-                float y = found ? hit.point.y : Level - 1f;
-                _floor[i] = y;
-                bool water = y < Level - _minDepth;
-                _inside[i] = (byte)(water ? 1 : 0);
-                if (water)
-                    wet++;
-            }
-            commands.Dispose();
-            hits.Dispose();
-
-            // The depth the colour goes by, smoothed over half a metre: the bottom's voxel terraces do not band the water.
-            const int BLUR = 5;
+                _floor[i] = Level - 1f;
+            ScanRows(0, _nz, true);
+            int wet = 0;
+            float noise = Random.value * 100f;
             for (int z = 0; z < _nz; z++)
             for (int x = 0; x < _nx; x++)
             {
-                float sum = 0f;
-                int count = 0;
-                for (int dz = -BLUR; dz <= BLUR; dz++)
-                for (int dx = -BLUR; dx <= BLUR; dx++)
-                {
-                    int xx = x + dx, zz = z + dz;
-                    if (xx < 0 || zz < 0 || xx >= _nx || zz >= _nz)
-                        continue;
-                    sum += math.max(0f, Level - _floor[xx + _nx * zz]);
-                    count++;
-                }
-                _depth[x + _nx * z] = sum / count;
+                int i = x + _nx * z;
+                float depth = Level - _floor[i];
+                _water[i] = depth >= _minDepth ? depth : 0f;
+                if (_water[i] > 0f)
+                    wet++;
+                // Scum: soft patches over a few metres, about _scumShare of the water.
+                float3 c = CellCentre(x, z);
+                float k = Mathf.PerlinNoise(c.x * 0.32f + noise, c.z * 0.32f + noise) * 0.75f +
+                          Mathf.PerlinNoise(c.x * 1.1f + noise * 2f, c.z * 1.1f + noise * 2f) * 0.25f;
+                _scum[i] = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.68f - _scumShare * 0.5f, 0.76f - _scumShare * 0.5f, k));
             }
 
             CreateLook();
@@ -215,6 +197,44 @@ namespace Game.Voxels
             if (!s_all.Contains(this))
                 s_all.Add(this);
             Debug.Log($"[VoxelWater] {name}: {_nx}x{_nz} cells, {wet} of them water, level {Level:F2}");
+        }
+
+        /// <summary>
+        /// Looks at the ground under rows [from, to) again. Ground that went lower (blown away) lets the water in; ground
+        /// that rose (rubble fell in) pushes it out. A ray that meets a moving body (the tank) keeps the old ground.
+        /// </summary>
+        private void ScanRows(int from, int to, bool first)
+        {
+            from = Mathf.Clamp(from, 0, _nz);
+            to = Mathf.Clamp(to, from, _nz);
+            int count = (to - from) * _nx;
+            if (count == 0)
+                return;
+            var commands = new NativeArray<RaycastCommand>(count, Allocator.TempJob);
+            var hits = new NativeArray<RaycastHit>(count, Allocator.TempJob);
+            var query = new QueryParameters(_groundMask, false, QueryTriggerInteraction.Ignore, false);
+            for (int z = from; z < to; z++)
+            for (int x = 0; x < _nx; x++)
+            {
+                float3 c = CellCentre(x, z);
+                commands[x + _nx * (z - from)] = new RaycastCommand(new Vector3(c.x, Level + 4f, c.z), Vector3.down, query, 12f);
+            }
+            RaycastCommand.ScheduleBatch(commands, hits, 64, 1).Complete();
+            for (int k = 0; k < count; k++)
+            {
+                RaycastHit hit = hits[k];
+                int i = k + _nx * from;
+                if (hit.colliderEntityId == EntityId.None)
+                    continue;
+                if (!first && hit.collider != null && hit.collider.attachedRigidbody != null)
+                    continue;
+                float y = hit.point.y;
+                if (!first && y > _floor[i])
+                    _water[i] = math.max(0f, _water[i] - (y - _floor[i])); // rubble in the water pushes it out
+                _floor[i] = y;
+            }
+            commands.Dispose();
+            hits.Dispose();
         }
 
         private float3 CellCentre(int x, int z) => _origin + new float3(x * _cell, 0f, z * _cell);
@@ -226,12 +246,17 @@ namespace Game.Voxels
             return x >= 0 && z >= 0 && x < _nx && z < _nz;
         }
 
-        /// <summary>Is <paramref name="p"/> (its x and z) over water?</summary>
-        public bool IsWater(Vector3 p) => _built && CellOf(p, out int x, out int z) && _inside[x + _nx * z] != 0;
+        /// <summary>Is there water over <paramref name="p"/> (its x and z)?</summary>
+        public bool IsWater(Vector3 p) => _built && CellOf(p, out int x, out int z) && _water[x + _nx * z] > WET;
 
-        /// <summary>The water's top over <paramref name="p"/> (m, world), the waves in; the level where there is none.</summary>
-        public float SurfaceY(Vector3 p) =>
-            _built && CellOf(p, out int x, out int z) && _inside[x + _nx * z] != 0 ? Level + _h[x + _nx * z] : Level;
+        /// <summary>The water's top over <paramref name="p"/> (m, world); the start level where there is none.</summary>
+        public float SurfaceY(Vector3 p)
+        {
+            if (!_built || !CellOf(p, out int x, out int z))
+                return Level;
+            int i = x + _nx * z;
+            return _water[i] > WET ? _floor[i] + _water[i] : Level;
+        }
 
         // ---------- Disturbing it ----------
 
@@ -247,12 +272,12 @@ namespace Game.Voxels
                 VoxelWater w = s_all[i];
                 float a = from.y - w.Level;
                 float b = to.y - w.Level;
-                if (a < 0f || b >= 0f)
+                if (a < -0.3f || b >= 0f || a <= b)
                     continue;
-                Vector3 p = Vector3.Lerp(from, to, a / (a - b));
+                Vector3 p = Vector3.Lerp(from, to, math.saturate(a / (a - b)));
                 if (!w.IsWater(p))
                     continue;
-                p.y = w.Level;
+                p.y = w.SurfaceY(p);
                 w.Splash(p, power, to - from);
                 return true;
             }
@@ -270,7 +295,7 @@ namespace Game.Voxels
             if (!_built || power <= 0f)
                 return;
             float root = Mathf.Sqrt(power);
-            Push(at, 0.2f + 0.55f * root, -0.35f * root, 0.9f);
+            Push(at, 0.2f + 0.5f * root, -0.3f * root, 0.9f);
 
             Vector3 lean = new Vector3(way.x, 0f, way.z);
             lean = lean.sqrMagnitude > 1e-4f ? lean.normalized : Vector3.zero;
@@ -298,10 +323,51 @@ namespace Game.Voxels
                 Vector3 v = out_ * (Random.Range(1.2f, 3.2f) * root) + Vector3.up * (Random.Range(1.5f, 3.8f) * root) + lean * root;
                 AddDrop(at + out_ * (0.15f + 0.35f * root), v, size * Random.Range(0.6f, 1.1f), 3f);
             }
+
+            // The blast stirs what floats round it outwards.
+            Stir(at, 0.6f + 1.2f * root, Vector2.zero, 2.5f * root);
         }
 
-        /// <summary>Pushes the water at <paramref name="at"/> down (negative) or up within <paramref name="radius"/> and leaves foam.</summary>
+        /// <summary>
+        /// Moves water at <paramref name="at"/>: <paramref name="amount"/> (m) is taken out within <paramref name="radius"/>
+        /// (negative: a dent) and heaped in a ring round it, or the other way; leaves foam. The volume stays the same.
+        /// </summary>
         public void Push(Vector3 at, float radius, float amount, float foam = 0f)
+        {
+            if (!_built)
+                return;
+            int r = Mathf.CeilToInt(radius * 2f / _cell);
+            CellOf(at, out int cx, out int cz);
+            float moved = 0f;
+            float ringWeight = 0f;
+            for (int pass = 0; pass < 2; pass++)
+            for (int z = cz - r; z <= cz + r; z++)
+            for (int x = cx - r; x <= cx + r; x++)
+            {
+                if (x < 0 || z < 0 || x >= _nx || z >= _nz)
+                    continue;
+                int i = x + _nx * z;
+                if (_water[i] <= WET)
+                    continue;
+                float d = math.length(new float2(x - cx, z - cz)) * _cell / radius;
+                if (pass == 0 && d <= 1f)
+                {
+                    float w = 0.5f + 0.5f * Mathf.Cos(d * Mathf.PI);
+                    float change = math.max(amount * w, -_water[i]);
+                    _water[i] += change;
+                    moved += change;
+                    _foamAmount[i] = math.min(1.5f, _foamAmount[i] + foam * w);
+                }
+                else if (pass == 0 && d <= 2f)
+                    ringWeight += 1f;
+                else if (pass == 1 && d > 1f && d <= 2f && ringWeight > 0f)
+                    _water[i] = math.max(0f, _water[i] - moved / ringWeight);
+            }
+        }
+
+        /// <summary>Pushes what floats on the water (scum, foam) within <paramref name="radius"/>: along
+        /// <paramref name="velocity"/> and out from the middle at <paramref name="outward"/> m/s.</summary>
+        public void Stir(Vector3 at, float radius, Vector2 velocity, float outward = 0f)
         {
             if (!_built)
                 return;
@@ -310,17 +376,16 @@ namespace Game.Voxels
             for (int z = cz - r; z <= cz + r; z++)
             for (int x = cx - r; x <= cx + r; x++)
             {
-                if (x < 1 || z < 1 || x >= _nx - 1 || z >= _nz - 1)
+                if (x < 0 || z < 0 || x >= _nx || z >= _nz)
                     continue;
-                int i = x + _nx * z;
-                if (_inside[i] == 0)
-                    continue;
-                float d = math.length(new float2(x - cx, z - cz)) * _cell / radius;
+                float2 off = new float2(x - cx, z - cz) * _cell;
+                float d = math.length(off) / radius;
                 if (d > 1f)
                     continue;
-                float w = 0.5f + 0.5f * Mathf.Cos(d * Mathf.PI);
-                _v[i] += amount * w;
-                _foamAmount[i] = math.min(1.5f, _foamAmount[i] + foam * w);
+                float w = 1f - d;
+                int i = x + _nx * z;
+                float2 add = (float2)velocity * w + (d > 1e-3f ? math.normalize(off) * outward * w : float2.zero);
+                _stir[i] = math.clamp(_stir[i] + add, -3f, 3f);
             }
         }
 
@@ -351,38 +416,54 @@ namespace Game.Voxels
             if (!_built)
                 return;
             float dt = Mathf.Min(deltaTime, 0.05f);
-            _time += dt;
 
             if (dt > 0f)
             {
+                // A few rows of ground looked at again: craters in the bed or the bank let the water in.
+                ScanRows(_rescanRow, _rescanRow + _rescanRows, false);
+                _rescanRow += _rescanRows;
+                if (_rescanRow >= _nz)
+                    _rescanRow = 0;
+
                 Bodies(dt);
                 Rain(dt);
                 _carry += dt;
-                while (_carry >= STEP)
+                int steps = 0;
+                while (_carry >= STEP && steps < 8)
                 {
                     _carry -= STEP;
-                    new WaveJob
+                    steps++;
+                    new FlowJob
                     {
-                        H = _h, V = _v, Foam = _foamAmount, Inside = _inside, Nx = _nx, Nz = _nz,
-                        Speed = _waveSpeed, Damping = _damping, Dt = STEP
+                        Floor = _floor, Water = _water, Flux = _flux, Nx = _nx, Nz = _nz,
+                        Cell = _cell, Gravity = -Physics.gravity.y, Viscosity = _viscosity, Dt = STEP
                     }.Run();
                 }
+                if (steps == 8)
+                    _carry = 0f;
+
+                new DriftJob
+                {
+                    Water = _water, Flux = _flux, Stir = _stir, Scum = _scum, Foam = _foamAmount,
+                    ScumNext = _scumNext, FoamNext = _foamNext, Nx = _nx, Nz = _nz, Cell = _cell, Dt = dt
+                }.Run();
+                (_scum, _scumNext) = (_scumNext, _scum);
+                (_foamAmount, _foamNext) = (_foamNext, _foamAmount);
             }
 
             new DropJob
             {
                 Drops = _drops, Matrices = _dropMatrices, Count = _dropCount,
-                H = _h, V = _v, Foam = _foamAmount, Inside = _inside, Floor = _floor,
+                Water = _water, Foam = _foamAmount, Floor = _floor,
                 Origin = _origin, Cell = _cell, Nx = _nx, Nz = _nz,
                 Gravity = Physics.gravity.y, Dt = dt
             }.Run();
 
             new SurfaceJob
             {
-                H = _h, Foam = _foamAmount, Inside = _inside, Floor = _floor, Depth = _depth,
-                Tops = _tops, Texels = _texels, Vertices = _vertices, Indices = _indices, Count = _columnCount,
-                Origin = _origin, Cell = _cell, Nx = _nx, Nz = _nz,
-                HeightStep = _heightStep, Swell = _swell, Time = _time
+                Water = _water, Foam = _foamAmount, Scum = _scum, Floor = _floor,
+                Tops = _tops, Texels = _texels, Vertices = _vertices, Indices = _indices, Count = _quadCount,
+                Origin = _origin, Cell = _cell, Nx = _nx, Nz = _nz, HeightStep = _heightStep
             }.Run();
 
             _texture.SetPixelData(_texels, 0);
@@ -399,10 +480,20 @@ namespace Game.Voxels
             while (_drizzleDebt >= 1f)
             {
                 _drizzleDebt -= 1f;
-                int i = Random.Range(0, _nx * _nz);
-                if (_inside[i] != 0)
-                    _v[i] -= 0.006f;
+                int x = Random.Range(1, _nx - 1), z = Random.Range(1, _nz - 1);
+                Dent(x + _nx * z, 0.003f);
             }
+        }
+
+        /// <summary>A tiny dent: water out of one cell into its four neighbours (a ring starts).</summary>
+        private void Dent(int i, float amount)
+        {
+            if (_water[i] <= WET)
+                return;
+            amount = math.min(amount, _water[i]);
+            _water[i] -= amount;
+            _water[i - 1] += amount * 0.25f; _water[i + 1] += amount * 0.25f;
+            _water[i - _nx] += amount * 0.25f; _water[i + _nx] += amount * 0.25f;
         }
 
         // ---------- Bodies in it (the tank) ----------
@@ -413,7 +504,7 @@ namespace Game.Voxels
                 s.Seen = false;
 
             Vector3 centre = transform.position;
-            int count = Physics.OverlapBoxNonAlloc(centre, new Vector3(_size.x * 0.5f, 1.2f, _size.y * 0.5f), s_overlap,
+            int count = Physics.OverlapBoxNonAlloc(centre, new Vector3(_size.x * 0.5f, 1.5f, _size.y * 0.5f), s_overlap,
                 Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
             for (int k = 0; k < count; k++)
             {
@@ -439,7 +530,7 @@ namespace Game.Voxels
                 _bodies.Remove(body);
         }
 
-        /// <summary>A body standing or moving in the water: it pushes the water aside, is held back and throws spray.</summary>
+        /// <summary>A body standing or moving in the water: it pushes the water aside, stirs the scum, is held back and throws spray.</summary>
         private void Wade(Rigidbody body, BodyState state, float dt)
         {
             Transform t = body.transform;
@@ -456,7 +547,7 @@ namespace Game.Voxels
                 min = Vector3.Min(min, corner);
                 max = Vector3.Max(max, corner);
             }
-            if (min.y > Level + 0.3f)
+            if (min.y > Level + 0.4f)
             {
                 state.Submerged = 0f;
                 return;
@@ -471,33 +562,33 @@ namespace Game.Voxels
             float speed = new Vector2(velocity.x, velocity.z).magnitude;
             int wetCells = 0;
             float deepest = 0f;
-            Vector3 up = t.up;
             for (int z = z0; z <= z1; z++)
             for (int x = x0; x <= x1; x++)
             {
                 int i = x + _nx * z;
-                if (_inside[i] == 0)
+                if (_water[i] <= WET)
                     continue;
                 float3 c = CellCentre(x, z);
-                Vector3 p = toLocal.MultiplyPoint3x4(new Vector3(c.x, Level, c.z));
+                float top = _floor[i] + _water[i];
+                Vector3 p = toLocal.MultiplyPoint3x4(new Vector3(c.x, top, c.z));
                 if (p.x < local.min.x || p.x > local.max.x || p.z < local.min.z || p.z > local.max.z)
                     continue;
                 // The hull's bottom over this cell (the hull may be tilted).
-                Vector3 bottomWorld = toWorld.MultiplyPoint3x4(new Vector3(p.x, local.min.y, p.z));
-                float bottom = bottomWorld.y - Level;
-                if (bottom >= 0.05f)
+                float bottom = toWorld.MultiplyPoint3x4(new Vector3(p.x, local.min.y, p.z)).y;
+                if (bottom >= top)
                     continue;
                 wetCells++;
-                deepest = Mathf.Max(deepest, -bottom);
-                if (_h[i] <= bottom)
-                    continue;
-                // The water under the hull goes out to the sides and swells there: the bow wave and the wake.
-                float excess = _h[i] - bottom;
-                _h[i] = bottom;
-                _v[i] = 0f;
-                float share = excess * 0.25f;
-                _v[i - 1] += share; _v[i + 1] += share; _v[i - _nx] += share; _v[i + _nx] += share;
-                _foamAmount[i] = math.min(1.2f, _foamAmount[i] + speed * 0.04f);
+                deepest = Mathf.Max(deepest, top - bottom);
+                // The water where the hull is goes out to the sides and swells there: the bow wave and the wake.
+                float room = math.max(0f, bottom - _floor[i]);
+                if (_water[i] > room)
+                {
+                    float excess = _water[i] - room;
+                    _water[i] = room;
+                    float share = excess * 0.25f;
+                    _water[i - 1] += share; _water[i + 1] += share; _water[i - _nx] += share; _water[i + _nx] += share;
+                }
+                _foamAmount[i] = math.min(1.2f, _foamAmount[i] + speed * 0.02f);
             }
 
             float wasIn = state.Submerged;
@@ -505,11 +596,19 @@ namespace Game.Voxels
             if (wetCells == 0)
                 return;
 
+            // What floats is dragged along with the hull and churned round it (the user: the scum mixes as we drive).
+            if (speed > 0.2f)
+            {
+                Vector3 mid = toWorld.MultiplyPoint3x4(local.center);
+                float reach = Mathf.Max(local.extents.x, local.extents.z) + 0.8f;
+                Stir(mid, reach, new Vector2(velocity.x, velocity.z) * (6f * dt), 0f);
+            }
+
             // Into the water fast (dropped, thrown in): a splash the size of its fall.
             if (wasIn <= 0.01f && velocity.y < -1.5f)
             {
                 Vector3 at = toWorld.MultiplyPoint3x4(local.center);
-                at.y = Level;
+                at.y = SurfaceY(at);
                 float size = Mathf.Clamp01(local.size.x * local.size.z / 8f);
                 Splash(at, Mathf.Clamp(-velocity.y * 0.08f * (0.3f + size), 0.05f, 1.2f), velocity);
             }
@@ -545,7 +644,7 @@ namespace Game.Voxels
                 state.SprayDebt -= 1f;
                 float across = Random.Range(-1f, 1f);
                 Vector3 at = toWorld.MultiplyPoint3x4(new Vector3(local.center.x + across * local.extents.x, local.min.y, front));
-                at.y = Level + 0.03f;
+                at.y = SurfaceY(at) + 0.03f;
                 Vector3 v = heading * (speed * Random.Range(0.5f, 1.05f)) + side * (across * Random.Range(1f, 2.6f)) +
                             Vector3.up * Random.Range(1.2f, 2.2f + speed * 0.35f);
                 AddDrop(at, v, Random.Range(0.06f, 0.11f), 2.5f);
@@ -559,11 +658,16 @@ namespace Game.Voxels
                 float s = Random.value < 0.5f ? -1f : 1f;
                 float along = Random.Range(local.min.z, local.max.z);
                 Vector3 at = toWorld.MultiplyPoint3x4(new Vector3(local.center.x + s * local.extents.x, local.min.y, along));
-                at.y = Level + 0.03f;
+                at.y = SurfaceY(at) + 0.03f;
                 Vector3 v = -heading * (speed * Random.Range(0.1f, 0.45f)) + side * (s * Random.Range(0.4f, 1.6f)) +
                             Vector3.up * Random.Range(0.8f, 2.4f);
                 AddDrop(at, v, Random.Range(0.05f, 0.09f), 2f);
-                Push(at, 0.25f, 0.02f, 0.25f);
+                if (CellOf(at, out int x, out int z) && x > 0 && z > 0 && x < _nx - 1 && z < _nz - 1)
+                {
+                    _foamAmount[x + _nx * z] = math.min(1.2f, _foamAmount[x + _nx * z] + 0.3f);
+                    // The tracks throw the scum about: a swirl off each side.
+                    Stir(at, 0.5f, new Vector2(side.x, side.z) * (s * Random.Range(0.5f, 1.5f)) - new Vector2(heading.x, heading.z) * 0.5f);
+                }
             }
         }
 
@@ -677,7 +781,7 @@ namespace Game.Voxels
                 receiveShadows = true,
                 layer = gameObject.layer
             };
-            int quads = _columnCount.Value;
+            int quads = _quadCount.Value;
             if (quads > 0)
             {
                 const MeshUpdateFlags QUIET = MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds |
@@ -705,8 +809,9 @@ namespace Game.Voxels
             if (!_built)
                 return;
             _built = false;
-            _h.Dispose(); _v.Dispose(); _foamAmount.Dispose(); _floor.Dispose(); _depth.Dispose(); _inside.Dispose(); _texels.Dispose();
-            _tops.Dispose(); _vertices.Dispose(); _indices.Dispose(); _columnCount.Dispose(); _drops.Dispose(); _dropMatrices.Dispose(); _dropCount.Dispose();
+            _floor.Dispose(); _water.Dispose(); _foamAmount.Dispose(); _scum.Dispose(); _foamNext.Dispose(); _scumNext.Dispose();
+            _tops.Dispose(); _flux.Dispose(); _stir.Dispose(); _texels.Dispose(); _vertices.Dispose(); _indices.Dispose();
+            _quadCount.Dispose(); _drops.Dispose(); _dropMatrices.Dispose(); _dropCount.Dispose();
         }
 
         private void OnDestroy()
@@ -727,54 +832,135 @@ namespace Game.Voxels
 
         // ---------- Jobs ----------
 
-        /// <summary>The height field: each column is pulled towards its neighbours' mean; the shore reflects.</summary>
+        /// <summary>
+        /// The water flows ("virtual pipes"): each cell pushes water to every neighbour whose surface is lower, the push
+        /// keeps its speed from step to step (waves) and is scaled so no cell gives more than it has. The edge of the
+        /// rectangle is a wall.
+        /// </summary>
         [BurstCompile]
-        private struct WaveJob : IJob
+        private struct FlowJob : IJob
         {
-            public NativeArray<float> H, V, Foam;
-            [ReadOnly] public NativeArray<byte> Inside;
+            [ReadOnly] public NativeArray<float> Floor;
+            public NativeArray<float> Water;
+            public NativeArray<float4> Flux;
             public int Nx, Nz;
-            public float Speed, Damping, Dt;
+            public float Cell, Gravity, Viscosity, Dt;
 
             public void Execute()
             {
-                for (int z = 1; z < Nz - 1; z++)
-                for (int x = 1; x < Nx - 1; x++)
+                float k = Dt * Gravity / (Cell * Cell);
+                for (int z = 0; z < Nz; z++)
+                for (int x = 0; x < Nx; x++)
                 {
                     int i = x + Nx * z;
-                    if (Inside[i] == 0)
+                    float d = Water[i];
+                    if (d <= 0f)
+                    {
+                        Flux[i] = float4.zero;
                         continue;
-                    float h = H[i];
-                    float l = Inside[i - 1] != 0 ? H[i - 1] : h;
-                    float r = Inside[i + 1] != 0 ? H[i + 1] : h;
-                    float d = Inside[i - Nx] != 0 ? H[i - Nx] : h;
-                    float u = Inside[i + Nx] != 0 ? H[i + Nx] : h;
-                    V[i] = (V[i] + ((l + r + d + u) * 0.25f - h) * Speed) * Damping;
+                    }
+                    float h = Floor[i] + d;
+                    float4 f = Flux[i] * Viscosity;
+                    f.x = x > 0 ? Pipe(f.x, h, d, i - 1, k) : 0f;
+                    f.y = x < Nx - 1 ? Pipe(f.y, h, d, i + 1, k) : 0f;
+                    f.z = z > 0 ? Pipe(f.z, h, d, i - Nx, k) : 0f;
+                    f.w = z < Nz - 1 ? Pipe(f.w, h, d, i + Nx, k) : 0f;
+                    float out_ = (f.x + f.y + f.z + f.w) * Dt;
+                    if (out_ > d)
+                        f *= d / out_;
+                    Flux[i] = f;
                 }
 
-                for (int i = 0; i < H.Length; i++)
+                for (int z = 0; z < Nz; z++)
+                for (int x = 0; x < Nx; x++)
                 {
-                    if (Inside[i] == 0)
-                        continue;
-                    // The level holds: a dent fills back slowly (water does not vanish into the ground).
-                    float h = math.clamp(H[i] + V[i], -0.6f, 0.6f);
-                    H[i] = h * 0.9985f;
-                    // Crests churn a little foam; foam fades in a couple of seconds.
-                    float churn = math.max(0f, math.abs(V[i]) - 0.025f) * 1.2f;
-                    Foam[i] = math.min(1.5f, Foam[i] * (1f - 0.9f * Dt) + churn);
+                    int i = x + Nx * z;
+                    float4 f = Flux[i];
+                    float inflow = (x > 0 ? Flux[i - 1].y : 0f) + (x < Nx - 1 ? Flux[i + 1].x : 0f) +
+                                   (z > 0 ? Flux[i - Nx].w : 0f) + (z < Nz - 1 ? Flux[i + Nx].z : 0f);
+                    Water[i] = math.max(0f, Water[i] + (inflow - (f.x + f.y + f.z + f.w)) * Dt);
                 }
+            }
+
+            // The push through one pipe grows with the drop in surface; waves run as fast as the water is deep.
+            private float Pipe(float f, float h, float d, int j, float k)
+            {
+                float dj = Water[j];
+                float drop = h - (Floor[j] + dj);
+                float depth = math.clamp(math.max(d, dj), 0.02f, 0.6f);
+                return math.max(0f, f + k * depth * drop);
             }
         }
 
-        /// <summary>The drops fly and fall; one that lands in the water rings it and leaves a little foam; then their matrices.</summary>
+        /// <summary>
+        /// What floats (scum, foam) drifts with the water's flow and the bodies' stir: each cell takes what was upstream of
+        /// it (traced back along the flow). Foam fades, the stir dies down.
+        /// </summary>
+        [BurstCompile]
+        private struct DriftJob : IJob
+        {
+            [ReadOnly] public NativeArray<float> Water, Scum, Foam;
+            [ReadOnly] public NativeArray<float4> Flux;
+            public NativeArray<float2> Stir;
+            [WriteOnly] public NativeArray<float> ScumNext, FoamNext;
+            public int Nx, Nz;
+            public float Cell, Dt;
+
+            public void Execute()
+            {
+                float fade = math.exp(-0.6f * Dt);
+                float calm = math.exp(-1.5f * Dt);
+                for (int z = 0; z < Nz; z++)
+                for (int x = 0; x < Nx; x++)
+                {
+                    int i = x + Nx * z;
+                    float d = Water[i];
+                    if (d <= WET)
+                    {
+                        ScumNext[i] = Scum[i];
+                        FoamNext[i] = 0f;
+                        Stir[i] = float2.zero;
+                        continue;
+                    }
+                    // The flow through the cell's faces as a speed (m/s): water across a face over the depth.
+                    float4 f = Flux[i];
+                    float inL = x > 0 ? Flux[i - 1].y : 0f;
+                    float inR = x < Nx - 1 ? Flux[i + 1].x : 0f;
+                    float inD = z > 0 ? Flux[i - Nx].w : 0f;
+                    float inU = z < Nz - 1 ? Flux[i + Nx].z : 0f;
+                    float2 flow = new float2(inL - f.x + f.y - inR, inD - f.z + f.w - inU) * 0.5f * Cell / math.max(d, 0.05f);
+                    float2 v = math.clamp(flow * 3f + Stir[i], -3f, 3f);
+                    float2 from = new float2(x, z) - v * Dt / Cell;
+                    ScumNext[i] = Sample(Scum, from, i);
+                    FoamNext[i] = Sample(Foam, from, i) * fade;
+                    Stir[i] *= calm;
+                }
+            }
+
+            // Bilinear, from water cells only (a dry neighbour gives this cell's own value).
+            private float Sample(NativeArray<float> field, float2 p, int self)
+            {
+                p = math.clamp(p, 0f, new float2(Nx - 1, Nz - 1));
+                int2 a = (int2)math.floor(p);
+                int2 b = math.min(a + 1, new int2(Nx - 1, Nz - 1));
+                float2 t = p - a;
+                float own = field[self];
+                float v00 = Value(field, a.x + Nx * a.y, own), v10 = Value(field, b.x + Nx * a.y, own);
+                float v01 = Value(field, a.x + Nx * b.y, own), v11 = Value(field, b.x + Nx * b.y, own);
+                return math.lerp(math.lerp(v00, v10, t.x), math.lerp(v01, v11, t.x), t.y);
+            }
+
+            private float Value(NativeArray<float> field, int i, float own) => Water[i] > WET ? field[i] : own;
+        }
+
+        /// <summary>The drops fly and fall; one that lands in the water dents it and leaves a little foam; then their matrices.</summary>
         [BurstCompile]
         private struct DropJob : IJob
         {
             public NativeList<Drop> Drops;
             [WriteOnly] public NativeArray<float4x4> Matrices;
             public NativeReference<int> Count;
-            public NativeArray<float> H, V, Foam;
-            [ReadOnly] public NativeArray<byte> Inside;
+            public NativeArray<float> Water, Foam;
             [ReadOnly] public NativeArray<float> Floor;
             public float3 Origin;
             public float Cell;
@@ -805,21 +991,22 @@ namespace Game.Voxels
                         if (onGrid)
                         {
                             int i = x + Nx * z;
-                            if (Inside[i] != 0)
+                            float top = Floor[i] + Water[i];
+                            if (d.Position.y <= top)
                             {
-                                if (d.Position.y <= Origin.y + H[i])
+                                if (Water[i] > WET)
                                 {
                                     // Back in: a ring the size of the drop.
-                                    float push = -d.Size * d.Size * 6f * math.min(1f, -d.Velocity.y * 0.25f);
-                                    V[i] += push;
+                                    float dent = math.min(Water[i], d.Size * d.Size * 3f * math.min(1f, -d.Velocity.y * 0.25f));
+                                    Water[i] -= dent;
+                                    Water[i - 1] += dent * 0.25f; Water[i + 1] += dent * 0.25f;
+                                    Water[i - Nx] += dent * 0.25f; Water[i + Nx] += dent * 0.25f;
                                     Foam[i] = math.min(1.5f, Foam[i] + d.Size * 2f);
-                                    continue;
                                 }
-                            }
-                            else if (d.Position.y <= Floor[i])
                                 continue; // on the shore: soaks in
+                            }
                         }
-                        else if (d.Position.y <= Origin.y)
+                        else if (d.Position.y <= Origin.y - 0.5f)
                             continue;
                     }
 
@@ -842,15 +1029,14 @@ namespace Game.Voxels
         }
 
         /// <summary>
-        /// The water's surface as one mesh: every cell's top (in steps of HeightStep, the swell in) and only the sides a
-        /// lower neighbour or the shore lays open, so nothing of the water shows through itself. Also the texture the
-        /// shader reads per cell: x the drawn top over the level, y foam, z depth (smoothed), w water (1) or dry (0).
+        /// The water's surface as one mesh: every wet cell's top (in steps of HeightStep) and only the sides a lower
+        /// neighbour or dry ground lays open, so nothing of the water shows through itself. Also the texture the shader
+        /// reads per cell: x the drawn top over the start level, y foam, z depth, w 1 + scum for water (0 dry).
         /// </summary>
         [BurstCompile]
         private struct SurfaceJob : IJob
         {
-            [ReadOnly] public NativeArray<float> H, Foam, Floor, Depth;
-            [ReadOnly] public NativeArray<byte> Inside;
+            [ReadOnly] public NativeArray<float> Water, Foam, Scum, Floor;
             public NativeArray<float> Tops;
             [WriteOnly] public NativeArray<float4> Texels;
             [WriteOnly] public NativeArray<SurfaceVertex> Vertices;
@@ -859,27 +1045,21 @@ namespace Game.Voxels
             public float3 Origin;
             public float Cell;
             public int Nx, Nz;
-            public float HeightStep, Swell, Time;
+            public float HeightStep;
 
             public void Execute()
             {
-                for (int z = 0; z < Nz; z++)
-                for (int x = 0; x < Nx; x++)
+                for (int i = 0; i < Water.Length; i++)
                 {
-                    int i = x + Nx * z;
-                    if (Inside[i] == 0)
+                    if (Water[i] <= WET)
                     {
                         Texels[i] = float4.zero;
                         continue;
                     }
-                    float3 c = Origin + new float3(x * Cell, 0f, z * Cell);
-                    // The swell: two slow, long waves across each other.
-                    float swell = Swell * (math.sin(c.x * 0.9f + c.z * 0.35f - Time * 1.1f) * 0.6f +
-                                           math.sin(c.z * 1.2f - c.x * 0.5f - Time * 1.4f) * 0.4f);
-                    float top = math.round((H[i] + swell) / HeightStep) * HeightStep;
-                    top = math.max(top, Bottom(i) + HeightStep);
+                    float ground = Floor[i] - Origin.y;
+                    float top = math.max(math.round((ground + Water[i]) / HeightStep) * HeightStep, ground + 0.01f);
                     Tops[i] = top;
-                    Texels[i] = new float4(top, math.saturate(Foam[i]), Depth[i], 1f);
+                    Texels[i] = new float4(top, math.saturate(Foam[i]), Water[i], 1f + math.saturate(Scum[i]));
                 }
 
                 int q = 0;
@@ -888,7 +1068,7 @@ namespace Game.Voxels
                 for (int x = 0; x < Nx; x++)
                 {
                     int i = x + Nx * z;
-                    if (Inside[i] == 0)
+                    if (Water[i] <= WET)
                         continue;
                     float3 c = Origin + new float3(x * Cell, 0f, z * Cell);
                     float2 cell = c.xz;
@@ -896,7 +1076,7 @@ namespace Game.Voxels
                     float x0 = c.x - h, x1 = c.x + h, z0 = c.z - h, z1 = c.z + h;
                     Quad(ref q, new float3(x0, y, z1), new float3(x1, y, z1), new float3(x1, y, z0), new float3(x0, y, z0), new float3(0, 1, 0), cell);
 
-                    // Sides: down to a lower neighbour's top, or to the ground at the shore.
+                    // Sides: down to a lower neighbour's top, or to the ground of a dry one.
                     float b;
                     if (Side(i, x + 1, z, out b))
                         Quad(ref q, new float3(x1, y, z0), new float3(x1, y, z1), new float3(x1, b, z1), new float3(x1, b, z0), new float3(1, 0, 0), cell);
@@ -910,13 +1090,17 @@ namespace Game.Voxels
                 Count.Value = q;
             }
 
-            private float Bottom(int i) => math.max(Floor[i] - Origin.y, -0.8f) - 0.02f;
-
             private bool Side(int i, int nx, int nz, out float bottom)
             {
                 float top = Tops[i];
-                bool water = nx >= 0 && nz >= 0 && nx < Nx && nz < Nz && Inside[nx + Nx * nz] != 0;
-                float below = water ? Tops[nx + Nx * nz] : Bottom(i);
+                float below;
+                if (nx < 0 || nz < 0 || nx >= Nx || nz >= Nz)
+                    below = Floor[i] - Origin.y;
+                else
+                {
+                    int j = nx + Nx * nz;
+                    below = Water[j] > WET ? Tops[j] : math.max(Floor[j], Floor[i]) - Origin.y;
+                }
                 bottom = Origin.y + below;
                 return below < top - 1e-4f;
             }
