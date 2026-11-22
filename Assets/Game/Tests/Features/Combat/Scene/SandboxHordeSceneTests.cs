@@ -34,10 +34,19 @@ namespace Game.Tests
         {
             _leapWas = HordeRiderOptions.LeapOntoTank;
             HordeRiderOptions.LeapOntoTank = true;
+            // Timed groups are off unless the panel turns them on (since d99725b75): this test is about them.
+            _autoGroupsWas = SandboxHorde.AutoGroups;
+            SandboxHorde.AutoGroups = true;
         }
 
         [TearDown]
-        public void LeapBack() => HordeRiderOptions.LeapOntoTank = _leapWas;
+        public void LeapBack()
+        {
+            HordeRiderOptions.LeapOntoTank = _leapWas;
+            SandboxHorde.AutoGroups = _autoGroupsWas;
+        }
+
+        private bool _autoGroupsWas;
 
         [UnityTest, Timeout(240000)]
         public IEnumerator SandboxHasLiveZombies_ThatComeLeapOn_AndRespawn()

@@ -14,14 +14,14 @@ namespace Game
         private const float REACH = 18f;     // m: the shells fall away past this (the sandbox's shell range)
         private const float MG_REACH = 30f;
 
-        private static IEntity _entity;
-        private static IEvent _cannonFire;
-        private static IEvent _mgFire;
-        private static Transform _muzzle;
-        private static Transform _mgMuzzle;
-        private static Transform _root;
-        private static Vector3 _point;
-        private static int _frame = -1;
+        private static IEntity s_entity;
+        private static IEvent s_cannonFire;
+        private static IEvent s_mgFire;
+        private static Transform s_muzzle;
+        private static Transform s_mgMuzzle;
+        private static Transform s_root;
+        private static Vector3 s_point;
+        private static int s_frame = -1;
         private static readonly RaycastHit[] Hits = new RaycastHit[16];
 
         /// <summary>When the player last fired (Time.time); long ago - never.</summary>
@@ -34,49 +34,49 @@ namespace Game
         public static bool TryRecent(float seconds, out Vector3 point)
         {
             Refresh();
-            point = _point;
+            point = s_point;
             return Time.time - LastTime <= seconds;
         }
 
         private static void Refresh()
         {
-            if (_frame == Time.frameCount)
+            if (s_frame == Time.frameCount)
                 return;
-            _frame = Time.frameCount;
+            s_frame = Time.frameCount;
 
             IEntity entity = null;
             if (GameContext.TryGetInstance(out GameContext game) && game.TryGetPlayerContext(out PlayerContext player)
                 && player.TryGetCharacter(out IReactiveVariable<IEntity> character))
                 entity = character.Value;
-            if (entity == _entity)
+            if (entity == s_entity)
                 return;
 
-            _cannonFire?.Unsubscribe(OnCannon);
-            _mgFire?.Unsubscribe(OnMg);
-            _cannonFire = _mgFire = null;
-            _muzzle = _mgMuzzle = null;
-            _entity = entity;
+            s_cannonFire?.Unsubscribe(OnCannon);
+            s_mgFire?.Unsubscribe(OnMg);
+            s_cannonFire = s_mgFire = null;
+            s_muzzle = s_mgMuzzle = null;
+            s_entity = entity;
             LastTime = -100f;
             if (entity == null)
                 return;
-            entity.TryGetTransform(out _root);
+            entity.TryGetTransform(out s_root);
             if (entity.TryGetWeapon(out IReactiveVariable<IEntity> cannon) && cannon.Value != null)
             {
-                cannon.Value.TryGetFirePoint(out _muzzle);
-                if (cannon.Value.TryGetFireEvent(out _cannonFire))
-                    _cannonFire.Subscribe(OnCannon);
+                cannon.Value.TryGetFirePoint(out s_muzzle);
+                if (cannon.Value.TryGetFireEvent(out s_cannonFire))
+                    s_cannonFire.Subscribe(OnCannon);
             }
             if (entity.TryGetSecondaryWeapon(out IReactiveVariable<IEntity> mg) && mg.Value != null)
             {
-                mg.Value.TryGetFirePoint(out _mgMuzzle);
-                if (mg.Value.TryGetFireEvent(out _mgFire))
-                    _mgFire.Subscribe(OnMg);
+                mg.Value.TryGetFirePoint(out s_mgMuzzle);
+                if (mg.Value.TryGetFireEvent(out s_mgFire))
+                    s_mgFire.Subscribe(OnMg);
             }
         }
 
-        private static void OnCannon() => Shot(_muzzle, REACH, false);
+        private static void OnCannon() => Shot(s_muzzle, REACH, false);
 
-        private static void OnMg() => Shot(_mgMuzzle, MG_REACH, true);
+        private static void OnMg() => Shot(s_mgMuzzle, MG_REACH, true);
 
         private static void Shot(Transform muzzle, float reach, bool mg)
         {
@@ -89,7 +89,7 @@ namespace Game
             float best = reach;
             for (int i = 0; i < n; i++)
             {
-                if (_root != null && Hits[i].transform.IsChildOf(_root))
+                if (s_root != null && Hits[i].transform.IsChildOf(s_root))
                     continue;
                 if (Hits[i].distance < best)
                 {
@@ -97,7 +97,7 @@ namespace Game
                     point = Hits[i].point;
                 }
             }
-            _point = point;
+            s_point = point;
             LastTime = Time.time;
             LastWasMg = mg;
         }

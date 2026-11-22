@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Ticking;
 using UnityEngine;
 
 namespace Game.AIKit.Adapters
@@ -11,7 +12,7 @@ namespace Game.AIKit.Adapters
     /// it. Each segment has a pair of legs that ripple in a wave from the head to the tail. No fighting yet.
     /// I in the sandbox (EnemyTankSpawner).
     /// </summary>
-    public sealed class CentipedeBoss : MonoBehaviour
+    public sealed class CentipedeBoss : MonoBehaviour, IUpdateListener, ILateUpdateListener
     {
         private const int SEGMENTS = 14;           // the user: shorter...
         private const float SIZE = 1.7f;           // ...and bigger: the whole beast at this scale (its cubes, legs, gaps, height)
@@ -43,6 +44,8 @@ namespace Game.AIKit.Adapters
         public static Vector2 MapMin { get; set; } = new(-36f, -36f);
         public static Vector2 MapMax { get; set; } = new(36f, 36f);
         public static int Alive => s_alive.Count;
+
+        private bool _looped;   // ticks from the game loop (GameTicks), else from its own Update/LateUpdate
 
         private struct Sample
         {
@@ -116,6 +119,15 @@ namespace Game.AIKit.Adapters
                 _track.Add(new Sample { Position = transform.position - _forward * (i * GAP * SIZE), Up = Vector3.up, Forward = _forward });
             PickGoal();
             SearchlightTargets.Add(_head);
+        }
+
+        private void OnEnable() => _looped = GameTicks.TryAdd(this);
+
+        private void OnDisable()
+        {
+            if (_looped)
+                GameTicks.Remove(this);
+            _looped = false;
         }
 
         private void OnDestroy()
@@ -304,9 +316,15 @@ namespace Game.AIKit.Adapters
 
         // ---- The head: the spider's way of walking any surface ----
 
-        private void Update()
+        private void Update() // perf-ok: ticks itself only without the game loop
         {
-            float dt = Time.deltaTime;
+            if (!_looped)
+                OnUpdate(Time.deltaTime);
+        }
+
+        public void OnUpdate(float deltaTime)
+        {
+            float dt = deltaTime;
             if (dt <= 0f)
                 return;
             Steer(dt);
@@ -421,12 +439,18 @@ namespace Game.AIKit.Adapters
         private const float WAVE_RATE = 1.8f;       // radians a second (the user: not so frequent)
         private const float WAVE_LAG = 0.3f;        // radians from one segment to the next: a long wave, about two thirds of one down the body
 
-        private void LateUpdate()
+        private void LateUpdate() // perf-ok: ticks itself only without the game loop
+        {
+            if (!_looped)
+                OnLateUpdate(Time.deltaTime);
+        }
+
+        public void OnLateUpdate(float deltaTime)
         {
             if (_segments == null || _track.Count < 2)
                 return;
             float t = Time.time;
-            float dt = Time.deltaTime;
+            float dt = deltaTime;
             int k = 0;
             float walked = 0f;
             for (int s = 0; s < SEGMENTS; s++)

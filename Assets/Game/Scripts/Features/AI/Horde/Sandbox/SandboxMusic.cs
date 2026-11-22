@@ -53,7 +53,7 @@ namespace Game.AIKit.Adapters
             }
         }
 
-        private void Update()
+        private void Update() // perf-ok: ticks during pause (music fade on unscaled time)
         {
             bool want = SandboxAtmosphere.On;
             if (want && !_playing)

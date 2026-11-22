@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Atomic.Entities;
+using Ticking;
 using UnityEngine;
 
 namespace Game
@@ -9,7 +10,7 @@ namespace Game
     /// and for an ally a searchlight on the turret's roof that lights where its gun looks. On with the mood (O), no shadows
     /// (the player's lights keep those).
     /// </summary>
-    public sealed class TankLamps : MonoBehaviour
+    public sealed class TankLamps : MonoBehaviour, ILateUpdateListener
     {
         private const float HEAD_INTENSITY = 12f;
         private const float HEAD_RANGE = 28f;
@@ -22,6 +23,7 @@ namespace Game
         private static readonly Color HEAD = new(1f, 0.93f, 0.8f);
         private static readonly Color BRAKE = new(1f, 0.08f, 0.05f);
         private static readonly Color SEARCH = new(1f, 0.96f, 0.88f);
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
         private bool _searchlight;
         private Transform _root;
@@ -40,6 +42,7 @@ namespace Game
         private float _lastSpeed;
         private float _roof = -1f;
         private int _frames;
+        private bool _looped;
 
         public void Init(bool searchlight) => _searchlight = searchlight;
 
@@ -110,9 +113,29 @@ namespace Game
                 beam.spotAngle = 30f;
                 beam.innerSpotAngle = 22f;
             }
+
+            // The beams the house cockroaches run from (SandboxHouseRoaches)
+            for (int i = 0; i < _heads.Count; i++)
+                SearchlightBeams.Add(_heads[i]);
+            SearchlightBeams.Add(_searchBeam);
         }
 
-        private void LateUpdate()
+        private void OnEnable() => _looped = GameTicks.TryAdd(this);
+
+        private void OnDisable()
+        {
+            if (_looped)
+                GameTicks.Remove(this);
+            _looped = false;
+        }
+
+        private void LateUpdate() // perf-ok: ticks itself only without the game loop
+        {
+            if (!_looped)
+                OnLateUpdate(Time.deltaTime);
+        }
+
+        public void OnLateUpdate(float deltaTime)
         {
             if (_root == null)
                 return;
@@ -126,17 +149,17 @@ namespace Game
 
             // Brake lights: slowing down or backing.
             float speed = _body != null ? Vector3.Dot(_body.linearVelocity, transform.forward) : 0f;
-            bool braking = speed < -0.3f || (speed > 0.3f && speed < _lastSpeed - 2f * Time.deltaTime);
+            bool braking = speed < -0.3f || (speed > 0.3f && speed < _lastSpeed - 2f * deltaTime);
             _lastSpeed = speed;
-            _braking = Mathf.MoveTowards(_braking, braking ? 1f : 0f, Time.deltaTime * 8f);
+            _braking = Mathf.MoveTowards(_braking, braking ? 1f : 0f, deltaTime * 8f);
             // Its wiring shorts now and then too (the user): every lamp stutters.
             float power = _fault.Level();
             foreach (Light l in _brakes)
                 l.intensity = Mathf.Lerp(BRAKE_DIM, BRAKE_BRIGHT, _braking) * power;
-            _brakeGlass.SetColor("_EmissionColor", BRAKE * (Mathf.Lerp(1.5f, 7f, _braking) * power));
+            _brakeGlass.SetColor(EmissionColorId, BRAKE * (Mathf.Lerp(1.5f, 7f, _braking) * power));
             foreach (Light h in _heads)
                 h.intensity = HEAD_INTENSITY * power;
-            _headGlass.SetColor("_EmissionColor", HEAD * (6f * power));
+            _headGlass.SetColor(EmissionColorId, HEAD * (6f * power));
             if (_searchBeam != null)
                 _searchBeam.intensity = SEARCH_INTENSITY * power;
 
@@ -172,12 +195,15 @@ namespace Game
             float t = Time.time;
             spot += new Vector3(Mathf.PerlinNoise(t * 2f, 1.3f) - 0.5f, 0f, Mathf.PerlinNoise(t * 2f, 8.1f) - 0.5f) * 3f;
             Quaternion want = Quaternion.FromToRotation(Vector3.up, _search.parent.up) * Quaternion.LookRotation(spot - _search.position, Vector3.up);
-            _search.rotation = Quaternion.Slerp(_search.rotation, want, 1f - Mathf.Exp(-SEARCH_TURN * Time.deltaTime));
+            _search.rotation = Quaternion.Slerp(_search.rotation, want, 1f - Mathf.Exp(-SEARCH_TURN * deltaTime));
         }
 
         private void OnDestroy()
         {
             SearchlightCues.RemoveEar(transform);
+            for (int i = 0; i < _heads.Count; i++)
+                SearchlightBeams.Remove(_heads[i]);
+            SearchlightBeams.Remove(_searchBeam);
             Materials();
         }
 

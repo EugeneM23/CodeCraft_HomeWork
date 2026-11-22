@@ -3,6 +3,7 @@ using System.Reflection;
 using Atomic.Elements;
 using Atomic.Entities;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -24,8 +25,18 @@ namespace Game.Tests
         private Vector3 _forward;
         private IReactiveVariable<Vector2> _drive;
 
+        private const string ZOMBIE = "Assets/Game/Prefabs/Characters/Zombie.prefab";
+
+        private GameObject _zombie;
+
         [TearDown]
-        public void TearDown() => Application.onBeforeRender -= Drive;
+        public void TearDown()
+        {
+            Application.onBeforeRender -= Drive;
+            if (_zombie != null)
+                Object.Destroy(_zombie);
+            _zombie = null;
+        }
 
         /// <summary>Full throttle, and the tank kept at <see cref="SPEED"/> along its way (no ramp-up to wait for).</summary>
         private void Drive()
@@ -62,8 +73,19 @@ namespace Game.Tests
             _forward = Vector3.ProjectOnPlane(tank.transform.forward, Vector3.up).normalized;
             Assert.That(((IEntity)tank.GetComponent<MonoEntity>()).TryGetDriveInput(out _drive));
 
-            KnockdownInstaller installer = Object.FindFirstObjectByType<KnockdownInstaller>();
-            Assert.That(installer, Is.Not.Null, "a sandbox zombie that can be knocked down");
+            Vector3 at = tank.transform.position + _forward * 8f;
+            if (Physics.Raycast(at + Vector3.up * 20f, Vector3.down, out RaycastHit ground, 40f, 1 << PhysicsLayers.Ground))
+                at.y = ground.point.y;
+
+            // The sandbox has no standing zombies any more (f562da988): put one down as the debug panel does.
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ZOMBIE);
+            Assert.That(prefab, Is.Not.Null, ZOMBIE);
+            _zombie = Object.Instantiate(prefab, at, Quaternion.LookRotation(-_forward));
+            if (GameContext.Instance.TryGetEntityWorld(out IEntityWorld<IEntity> world))
+                world.Add(_zombie.GetComponent<MonoEntity>());
+            yield return null;
+            KnockdownInstaller installer = _zombie.GetComponent<KnockdownInstaller>();
+            Assert.That(installer, Is.Not.Null, "a zombie that can be knocked down");
             IEntity zombie = installer.GetComponent<MonoEntity>();
             Assert.That(zombie.TryGetBehaviour(out KnockdownBehaviour knockdown));
             zombie.GetMoveSpeed().Value = 0f; // it stands: only the tank moves
@@ -71,9 +93,6 @@ namespace Game.Tests
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             Transform head = animator.GetBoneTransform(HumanBodyBones.Head);
 
-            Vector3 at = tank.transform.position + _forward * 8f;
-            if (Physics.Raycast(at + Vector3.up * 20f, Vector3.down, out RaycastHit ground, 40f, 1 << PhysicsLayers.Ground))
-                at.y = ground.point.y;
             installer.transform.position = at;
             Physics.SyncTransforms();
             float standing = head.position.y - at.y;

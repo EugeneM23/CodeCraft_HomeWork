@@ -27,6 +27,27 @@ namespace Game.Voxels
 
         internal static readonly int ReceiveId = Shader.PropertyToID("_VoxelFlashReceive");
 
+        private static readonly System.Collections.Generic.Dictionary<Material, Material> s_withoutFlash = new();
+
+        /// <summary>
+        /// <paramref name="material"/> with the shader's flash off, one copy per material for every
+        /// renderer lit by the real Light. A material, not a property block: a block takes the renderer
+        /// out of the SRP batcher, and the tank's 140 skin chunks drawn one by one (colour, shadow,
+        /// depth) cost the render thread more than all the rest of the scene.
+        /// </summary>
+        internal static Material WithoutFlash(Material material)
+        {
+            if (material == null)
+                return null;
+            if (s_withoutFlash.TryGetValue(material, out Material copy) && copy != null)
+                return copy;
+
+            copy = new Material(material) { name = material.name + " (no flash)", hideFlags = HideFlags.DontSave };
+            copy.SetFloat(ReceiveId, 0f);
+            s_withoutFlash[material] = copy;
+            return copy;
+        }
+
         /// <summary>Lights the voxels round <paramref name="position"/> like a shadowless point light.</summary>
         public static void Set(Vector3 position, float range, Color color, float intensity)
         {

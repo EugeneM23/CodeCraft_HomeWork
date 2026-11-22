@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Game.Horde;
 using Game.Voxels;
+using Ticking;
 using UnityEngine;
 
 namespace Game.AIKit.Adapters
@@ -12,11 +13,12 @@ namespace Game.AIKit.Adapters
     /// searchlight or headlight beam on one makes it bolt across the wall until it is out of the light. Only a look: the
     /// real ones pour out when the house is broken open. Drawn with the roach's mesh (its run pose), a lit copy of its palette.
     /// </summary>
-    public sealed class SandboxHouseRoaches : MonoBehaviour
+    public sealed class SandboxHouseRoaches : MonoBehaviour, IUpdateListener
     {
         private const int PER_HOUSE_MIN = 2;
         private const int PER_HOUSE_MAX = 4;
         private const float SCALE = 0.5f;          // a bit smaller than the swarm's
+        private static readonly RaycastHit[] WallHits = new RaycastHit[128]; // Measure's rays at a house's walls
         private const float SPEED_MIN = 0.8f;      // m/s, calm (the user: they ran too fast)
         private const float SPEED_MAX = 1.5f;
         private const float PANIC = 3.2f;          // speed when frightened: a bolt
@@ -132,14 +134,33 @@ namespace Game.AIKit.Adapters
 
         private readonly List<Runner> _runners = new();
         private int _ids;
-        private readonly List<Light> _beams = new();
-        private float _beamsAt;
         private Mesh _mesh;
         private Material _material;
         private bool _built;
+        private bool _looped;
         private float _tryAt;
 
-        private void Update()
+        private void Update() // perf-ok: ticks itself only without the game loop
+        {
+            if (!_looped)
+                OnUpdate(Time.deltaTime);
+        }
+
+        // Graphics.DrawMesh lasts one frame: they are drawn every frame, under the pause too, from the last tick's
+        // matrices - after every Update, so they are this frame's.
+        private void LateUpdate() // perf-ok: draws only (DrawMesh each frame, also under the pause); the crawl ticks from the game loop
+        {
+            if (!_built || _mesh == null || _material == null)
+                return;
+            for (int i = 0; i < _runners.Count; i++)
+                if (!_runners[i].Hidden)
+                    Graphics.DrawMesh(_mesh, _runners[i].Matrix, _material, 0);
+            for (int i = 0; i < _pouring.Count; i++)
+                if (_pouring[i].Shown)
+                    Graphics.DrawMesh(_mesh, _pouring[i].Matrix, _material, 0);
+        }
+
+        public void OnUpdate(float deltaTime)
         {
             if (!_built)
             {
@@ -154,15 +175,7 @@ namespace Game.AIKit.Adapters
                 return;
             HouseZombies houses = SandboxHorde.Active?.Houses;
             float t = Time.time;
-            float dt = Time.deltaTime;
-            if (t >= _beamsAt)
-            {
-                _beamsAt = t + 0.5f;
-                _beams.Clear();
-                foreach (Light l in FindObjectsByType<Light>(FindObjectsSortMode.None)) // perf-ok: twice a second, a few dozen lights
-                    if (l.type == LightType.Spot)
-                        _beams.Add(l);
-            }
+            float dt = deltaTime;
             HouseCrawlers.Visible.Clear();
             for (int i = _runners.Count - 1; i >= 0; i--)
             {
@@ -176,8 +189,6 @@ namespace Game.AIKit.Adapters
                 Step(r, t, dt);
                 if (!r.Hidden)
                     HouseCrawlers.Visible.Add(new HouseCrawlers.Crawler { Id = r.Id, Position = r.Matrix.GetColumn(3), House = r.House.Middle });
-                if (!r.Hidden)
-                    Graphics.DrawMesh(_mesh, r.Matrix, _material, 0);
             }
             Pour(t, dt);
         }
@@ -202,6 +213,7 @@ namespace Game.AIKit.Adapters
             public float StartAt;
             public float Size;
             public Matrix4x4 Matrix;
+            public bool Shown;         // has a matrix: started and drawn
         }
 
         private readonly List<House> _houses = new();
@@ -213,9 +225,16 @@ namespace Game.AIKit.Adapters
         {
             _onCarved = OnCarved;
             VoxelSignals.Carved += _onCarved;
+            _looped = GameTicks.TryAdd(this);
         }
 
-        private void OnDisable() => VoxelSignals.Carved -= _onCarved;
+        private void OnDisable()
+        {
+            VoxelSignals.Carved -= _onCarved;
+            if (_looped)
+                GameTicks.Remove(this);
+            _looped = false;
+        }
 
         private void OnCarved(Vector3 point, float radius, int voxels)
         {
@@ -321,15 +340,18 @@ namespace Game.AIKit.Adapters
                     }
                 }
                 p.Matrix = Matrix4x4.TRS(pos, rot, Vector3.one * (SCALE * p.Size));
-                Graphics.DrawMesh(_mesh, p.Matrix, _material, 0);
+                p.Shown = true; // LateUpdate draws it from here on
             }
         }
 
-        private bool Lit(Vector3 at)
+        private static bool Lit(Vector3 at)
         {
-            foreach (Light l in _beams)
+            // The registered beams (SearchlightBeams) by index: no scene search, no boxed enumerator
+            IReadOnlyList<Light> beams = SearchlightBeams.All;
+            for (int i = 0; i < beams.Count; i++)
             {
-                if (l == null || !l.isActiveAndEnabled || l.intensity < LIGHT_MIN)
+                Light l = beams[i];
+                if (l == null || l.type != LightType.Spot || !l.isActiveAndEnabled || l.intensity < LIGHT_MIN)
                     continue;
                 Vector3 d = at - l.transform.position;
                 float dist = d.magnitude;
@@ -596,9 +618,10 @@ namespace Game.AIKit.Adapters
                     {
                         Vector3 from = new Vector3(b.center.x, ground + h, b.center.z) + along * (f * half) + normal * (reach + 3f);
                         float outer = float.MinValue;
-                        foreach (RaycastHit hit in Physics.RaycastAll(from, -normal, reach + 3f, ~0, QueryTriggerInteraction.Ignore))
-                            if (hit.collider.GetComponentInParent<VoxelBody>() == body)
-                                outer = Mathf.Max(outer, Vector3.Dot(hit.point, normal));
+                        int count = Physics.RaycastNonAlloc(from, -normal, WallHits, reach + 3f, ~0, QueryTriggerInteraction.Ignore);
+                        for (int k = 0; k < count; k++)
+                            if (WallHits[k].collider.GetComponentInParent<VoxelBody>() == body)
+                                outer = Mathf.Max(outer, Vector3.Dot(WallHits[k].point, normal));
                         if (outer > float.MinValue)
                             hits.Add(outer);
                     }

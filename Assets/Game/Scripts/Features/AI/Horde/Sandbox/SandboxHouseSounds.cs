@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Game.Voxels;
+using Ticking;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -10,7 +11,7 @@ namespace Game.AIKit.Adapters
     /// Resources/Sounds/House — quiet, from a spot within its walls, through the Ambient mixer group. Not often: a while
     /// between any two, longer between two from the same house.
     /// </summary>
-    public sealed class SandboxHouseSounds : MonoBehaviour
+    public sealed class SandboxHouseSounds : MonoBehaviour, IUpdateListener
     {
         private const string FOLDER = "Sounds/House";
         private const float NEAR = 15f;             // m from the house the tank sets it off
@@ -56,6 +57,7 @@ namespace Game.AIKit.Adapters
         private readonly Dictionary<VoxelBody, float> _quietUntil = new();
         private readonly PlayerTank _player = new();
         private readonly List<Transform> _ours = new();
+        private bool _looped;
 
         private void Start()
         {
@@ -79,14 +81,32 @@ namespace Game.AIKit.Adapters
             _nextAt = Time.time + Random.Range(GAP_MIN, GAP_MAX);
         }
 
-        private void Update()
+        private void OnEnable() => _looped = GameTicks.TryAdd(this);
+
+        private void OnDisable()
         {
+            if (_looped)
+                GameTicks.Remove(this);
+            _looped = false;
+        }
+
+        private void Update() // perf-ok: ticks itself only without the game loop
+        {
+            if (!_looped)
+                OnUpdate(Time.deltaTime);
+        }
+
+        // On the game loop with the app: a whisper is a game event, nothing to do while paused
+        public void OnUpdate(float deltaTime)
+        {
+            if (_source == null)
+                return; // Start has not run yet
             // Monsters on the player (the user): the houses hush - what plays fades out, nothing new starts.
             bool fight = SandboxAlarm.Attacked;
-            if (_source != null && _source.isPlaying)
+            if (_source.isPlaying)
             {
                 bool hush = fight || Time.time >= _cutAt;
-                _source.volume = Mathf.MoveTowards(_source.volume, hush ? 0f : 1f, Time.deltaTime / (fight ? 0.4f : 1.2f));
+                _source.volume = Mathf.MoveTowards(_source.volume, hush ? 0f : 1f, deltaTime / (fight ? 0.4f : 1.2f));
                 if (_source.volume <= 0f)
                     _source.Stop();
             }
@@ -113,9 +133,10 @@ namespace Game.AIKit.Adapters
             _ours.Clear();
             if (_player.Transform != null)
                 _ours.Add(_player.Transform);
-            foreach (AllyTankBrain ally in FindObjectsByType<AllyTankBrain>(FindObjectsSortMode.None)) // perf-ok: once per gap, seconds apart
-                if (ally.enabled)
-                    _ours.Add(ally.transform);
+            IReadOnlyList<AllyTankBrain> allies = AllyTankBrain.All;
+            for (int i = 0; i < allies.Count; i++)
+                if (allies[i] != null && allies[i].enabled)
+                    _ours.Add(allies[i].transform);
             if (_ours.Count == 0)
                 return;
 

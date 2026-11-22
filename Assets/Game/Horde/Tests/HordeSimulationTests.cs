@@ -531,5 +531,99 @@ namespace Game.Horde.Tests
                 }
             }, NoAllocation.Constraint);
         }
+
+        /// <summary>Forty monsters on nearly one spot of a flat grid (the jam the crowd smoothing is for).</summary>
+        private static int[] SpawnJam(HordeSimulation sim, float3 at, int count = 40)
+        {
+            var random = new Random(7);
+            var slots = new int[count];
+            for (int i = 0; i < count; i++)
+                slots[i] = sim.Spawn(at + new float3(random.NextFloat(-0.05f, 0.05f), 0f, random.NextFloat(-0.05f, 0.05f)), 0f);
+            return slots;
+        }
+
+        [TestCase(1f / 60f)]
+        [TestCase(0.05f)]
+        public void Contact_AJammedCrowd_SpreadsWithinASecond_NeverJumpingMoreThanTheTimeCap(float dt)
+        {
+            using HordeNavGrid grid = HordeTestGrids.Flat(40, 40);
+            using var field = new HordeFlowField(grid);
+            HordeSettings settings = HordeSettings.Default;
+            // Bodies only: no soft push (its velocity is not capped) and every touching neighbour read, so each step's
+            // move is the contact correction alone.
+            settings.SeparationStrength = 0f;
+            settings.MaxNeighbours = 64;
+            using var sim = new HordeSimulation(64, grid, field, settings);
+            int[] jam = SpawnJam(sim, new float3(20f, 0f, 20f));
+            float radius = settings.Radius;
+            float cap = radius * math.min(0.5f, 15f * dt);
+            var was = new float3[jam.Length];
+
+            int steps = (int)math.round(1f / dt);
+            for (int s = 0; s < steps; s++)
+            {
+                for (int k = 0; k < jam.Length; k++)
+                    was[k] = sim.GetPosition(jam[k]);
+                sim.Schedule(dt, default);
+                sim.Complete();
+                for (int k = 0; k < jam.Length; k++)
+                    Assert.LessOrEqual(math.distance(was[k].xz, sim.GetPosition(jam[k]).xz), cap + 1e-4f,
+                        "a body is put back at most radius × min(0.5, 15·dt) a step (step " + s + ", monster " + k + ")");
+            }
+
+            float nearest = float.MaxValue, spread = 0f;
+            for (int a = 0; a < jam.Length; a++)
+            {
+                float2 pa = sim.GetPosition(jam[a]).xz;
+                spread = math.max(spread, math.distance(pa, new float2(20f, 20f)));
+                for (int b = a + 1; b < jam.Length; b++)
+                    nearest = math.min(nearest, math.distance(pa, sim.GetPosition(jam[b]).xz));
+            }
+
+            Assert.Greater(nearest, 0.7f, "within a second no two bodies (touching at 1.2 m) overlap by much");
+            Assert.Greater(spread, 2.5f, "the jam opened up into a crowd");
+        }
+
+        [Test]
+        public void Heading_StandingInAShovingCrowd_FacesWhereItMeansToGo_AndDoesNotTwitch()
+        {
+            using HordeNavGrid grid = HordeTestGrids.Flat(40, 70);
+            using var field = new HordeFlowField(grid);
+            HordeSettings settings = HordeSettings.Default;
+            settings.Speed = 0f;        // they stand: only the crowd moves them
+            settings.MaxNeighbours = 64;
+            using var sim = new HordeSimulation(64, grid, field, settings);
+            int[] jam = SpawnJam(sim, new float3(20f, 0f, 20f)); // heading 0: toward the tank
+            HordeTank tank = Tank(new float3(20f, 0.8f, 60f), new float3(1.5f, 0.8f, 3f), float3.zero);
+            var was = new float[jam.Length];
+            var turned = new float[jam.Length];
+            float maxStep = 0f;
+
+            for (int s = 0; s < 60; s++) // 3 s: the jam bursts open in the first, then they stand shoved about
+            {
+                for (int k = 0; k < jam.Length; k++)
+                    was[k] = sim.GetHeading(jam[k]);
+                Step(sim, tank);
+                for (int k = 0; k < jam.Length; k++)
+                {
+                    float turn = math.abs(Wrap(sim.GetHeading(jam[k]) - was[k]));
+                    maxStep = math.max(maxStep, turn);
+                    if (s >= 40)
+                        turned[k] += turn;
+                }
+            }
+
+            Assert.LessOrEqual(maxStep, math.radians(30f), "no flip of the heading between two steps");
+            for (int k = 0; k < jam.Length; k++)
+            {
+                float3 p = sim.GetPosition(jam[k]);
+                float toTank = math.atan2(20f - p.x, 60f - p.z);
+                Assert.LessOrEqual(math.abs(Wrap(sim.GetHeading(jam[k]) - toTank)), math.radians(20f),
+                    "a slow one faces where it means to go (the tank), not where the shoves push it (monster " + k + ")");
+                Assert.LessOrEqual(turned[k], math.radians(30f), "standing, it does not keep turning (monster " + k + ")");
+            }
+        }
+
+        private static float Wrap(float angle) => angle - math.floor((angle + math.PI) / (2f * math.PI)) * (2f * math.PI);
     }
 }

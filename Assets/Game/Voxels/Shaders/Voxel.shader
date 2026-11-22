@@ -25,8 +25,12 @@ Shader "Game/Voxel"
 
     CBUFFER_START(UnityPerMaterial)
         half4 _Color;
+        // The same layout in every variant, or the SRP batcher drops the shader and every chunk is drawn
+        // on its own (twice: colour and shadow). Instanced variants read the colour from VoxelProps below.
         #if !defined(UNITY_INSTANCING_ENABLED)
         float4 _InstColor;
+        #else
+        float4 _InstColorUnused;
         #endif
         half _Glossiness;
         half _Metallic;

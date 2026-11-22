@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Game.Voxels;
+using Ticking;
 using UnityEngine;
 
 namespace Game
@@ -10,7 +11,7 @@ namespace Game
     /// A tank driving past the house, a hit on it, or a boss walking by puts the whole flock up: it flies off together,
     /// wheeling as it goes, to another roof.
     /// </summary>
-    public sealed class SandboxCrows : MonoBehaviour
+    public sealed class SandboxCrows : MonoBehaviour, IUpdateListener
     {
         private const float SCALE = 1.4f;           // a little big, to read from the tank's camera
         private const float SPEED = 7f;             // m/s cruising
@@ -89,6 +90,7 @@ namespace Game
         private float _housesAt;
         private float _tanksAt;
         private bool _built;
+        private bool _looped;
         private float _buildAt;
         private Material _black;
         private Material _beak;
@@ -108,9 +110,16 @@ namespace Game
             _buildAt = Time.time + 2f; // the houses' colliders are not up on the first frames
             _onCarved = OnCarved;
             VoxelSignals.Carved += _onCarved;
+            _looped = GameTicks.TryAdd(this);
         }
 
-        private void OnDisable() => VoxelSignals.Carved -= _onCarved;
+        private void OnDisable()
+        {
+            VoxelSignals.Carved -= _onCarved;
+            if (_looped)
+                GameTicks.Remove(this);
+            _looped = false;
+        }
 
         private void OnDestroy()
         {
@@ -120,7 +129,13 @@ namespace Game
                 Destroy(_beak);
         }
 
-        private void Update()
+        private void Update() // perf-ok: ticks itself only without the game loop
+        {
+            if (!_looped)
+                OnUpdate(Time.deltaTime);
+        }
+
+        public void OnUpdate(float deltaTime)
         {
             float t = Time.time;
             if (!_built)
@@ -143,11 +158,13 @@ namespace Game
             {
                 _tanksAt = t + 0.5f;
                 _tanks.Clear();
-                foreach (TankInstaller tank in FindObjectsByType<TankInstaller>(FindObjectsSortMode.None))
-                    _tanks.Add(tank.transform);
+                IReadOnlyList<TankInstaller> live = TankInstaller.Live;
+                for (int i = 0; i < live.Count; i++)
+                    if (live[i] != null)
+                        _tanks.Add(live[i].transform);
             }
 
-            float dt = Time.deltaTime;
+            float dt = deltaTime;
             foreach (Flock flock in _flocks)
                 Step(flock, t, dt);
         }
@@ -544,8 +561,11 @@ namespace Game
                 if (d.sqrMagnitude < TANK_NEAR * TANK_NEAR)
                     return true;
             }
-            foreach (Transform boss in SearchlightTargets.Bosses)
+            // By index: foreach over an IReadOnlyList boxes its enumerator
+            IReadOnlyList<Transform> bosses = SearchlightTargets.Bosses;
+            for (int i = 0; i < bosses.Count; i++)
             {
+                Transform boss = bosses[i];
                 if (boss == null || !boss.gameObject.activeInHierarchy)
                     continue;
                 Vector3 d = b.ClosestPoint(boss.position) - boss.position;

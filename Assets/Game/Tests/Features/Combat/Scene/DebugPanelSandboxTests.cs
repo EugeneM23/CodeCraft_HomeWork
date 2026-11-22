@@ -23,14 +23,18 @@ namespace Game.Tests
 
         private RunService _run;
         private DebugPanel _panel;
+        private bool _ownPanel;
         private readonly List<DebugEntry> _entries = new();
 
         [TearDown]
         public void TearDown()
         {
             Time.timeScale = 1f;
-            if (_panel != null)
+            if (_panel != null && _ownPanel)
                 Object.Destroy(_panel.gameObject);
+            else if (_panel != null)
+                _panel.Close();
+            _panel = null;
             _run?.Dispose();
             _run = null;
         }
@@ -85,7 +89,12 @@ namespace Game.Tests
             DebugCommands.RegisterOnce();
             var prefab = Resources.Load<DebugPanel>(DebugPanel.RESOURCE_PATH);
             Assert.That(prefab, Is.Not.Null, "Resources/" + DebugPanel.RESOURCE_PATH);
-            _panel = Object.Instantiate(prefab);
+            // Outside batchmode DebugPanel.Create has already made its own (DontDestroyOnLoad): a second one destroys
+            // itself in Awake, so use the one that is there.
+            _panel = Object.FindFirstObjectByType<DebugPanel>(FindObjectsInactive.Include);
+            _ownPanel = _panel == null;
+            if (_ownPanel)
+                _panel = Object.Instantiate(prefab);
             yield return null;
             _panel.Open();
             yield return null;

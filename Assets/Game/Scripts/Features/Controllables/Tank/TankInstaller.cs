@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Atomic.Elements;
 using Atomic.Entities;
 using UnityEngine;
@@ -17,6 +18,11 @@ namespace Game
     /// </summary>
     public sealed class TankInstaller : MonoEntityInstaller
     {
+        private static readonly List<TankInstaller> s_live = new();
+
+        /// <summary>The tanks enabled in the scene now (a registry instead of a scene search). Iterate by index.</summary>
+        public static IReadOnlyList<TankInstaller> Live => s_live;
+
         [Header("Drive")]
         [SerializeField] private float _moveSpeed = 6f;
         [Tooltip("Degrees per second the hull turns at full stick.")]
@@ -305,5 +311,16 @@ namespace Game
             entity.AddBehaviour(new TankDestroyBehaviour(gameContext, _explosionVfx, _destroyShake));
             entity.AddBehaviour(new DriverAudioListenerBehaviour());
         }
+
+        private void OnEnable()
+        {
+            if (!s_live.Contains(this))
+                s_live.Add(this);
+        }
+
+        private void OnDisable() => s_live.Remove(this);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetOnPlay() => s_live.Clear();
     }
 }

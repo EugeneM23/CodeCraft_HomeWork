@@ -388,6 +388,52 @@ namespace Game.Horde.Tests
             }, NoAllocation.Constraint);
         }
 
+        [Test]
+        public void Jerk_OneDashesAndFreezesInTurn_ZeroKeepsAnEvenPace()
+        {
+            // Open ground, the tank far ahead: nothing but the kind's own pace sets the steps.
+            using HordeNavGrid grid = HordeTestGrids.Flat(40, 100);
+            using var field = new HordeFlowField(grid);
+            HordeSettings settings = HordeSettings.Default;
+            settings.SpeedJitter = 0f;
+            settings.CrawlShare = 0f;
+            settings.Acceleration = 20f; // the velocity follows the pace within a few steps, so a freeze shows as one
+            using var sim = new HordeSimulation(8, grid, field, settings);
+            HordeKind jerky = HordeKind.Crawler;
+            jerky.Speed = 3f;
+            jerky.Jerk = 1f;
+            HordeKind even = jerky;
+            even.Jerk = 0f;
+            sim.SetKind(CRAWLER, jerky);
+            sim.SetKind(SPITTER, even);
+            int roach = sim.Spawn(new float3(10f, 0f, 5f), 0f, CRAWLER);  // slot 0: the slowest beat (1.1 Hz)
+            int walker = sim.Spawn(new float3(30f, 0f, 5f), 0f, SPITTER);
+            HordeTank tank = Tank(new float3(20f, 0.8f, 95f));
+
+            float pace = 3f * DT;
+            float roachMin = float.MaxValue, roachMax = 0f, walkerMin = float.MaxValue, walkerMax = 0f;
+            for (int step = 0; step < 80; step++) // 4 s
+            {
+                float3 roachWas = sim.GetPosition(roach);
+                float3 walkerWas = sim.GetPosition(walker);
+                Step(sim, tank, DT);
+                if (step < 10)
+                    continue; // getting up to speed
+                float r = math.distance(roachWas.xz, sim.GetPosition(roach).xz);
+                float w = math.distance(walkerWas.xz, sim.GetPosition(walker).xz);
+                roachMin = math.min(roachMin, r);
+                roachMax = math.max(roachMax, r);
+                walkerMin = math.min(walkerMin, w);
+                walkerMax = math.max(walkerMax, w);
+            }
+
+            Assert.AreEqual(HordeState.Walk, sim.GetState(roach), "still on its way, far from the tank");
+            Assert.Greater(roachMax, 1.2f * pace, "Jerk 1: dashes faster than the even pace");
+            Assert.Less(roachMin, 0.2f * pace, "Jerk 1: and nearly stops in between");
+            Assert.That(walkerMin, Is.EqualTo(pace).Within(0.05f * pace), "Jerk 0: an even pace");
+            Assert.That(walkerMax, Is.EqualTo(pace).Within(0.05f * pace), "Jerk 0: an even pace");
+        }
+
         private static bool Has(NativeArray<HordeShotEvent> events, HordeShotEventType type)
         {
             for (int i = 0; i < events.Length; i++)

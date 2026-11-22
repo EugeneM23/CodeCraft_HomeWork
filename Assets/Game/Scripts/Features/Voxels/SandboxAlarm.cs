@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Atomic.Elements;
 using Atomic.Entities;
 using UnityEngine;
@@ -12,26 +13,26 @@ namespace Game
     {
         private const float HOLD = 6f;      // s after the last hit it still counts as a fight
 
-        private static IEntity _entity;
-        private static Health _health;
-        private static int _last;
-        private static float _until;
-        private static int _frame = -1;
+        private static IEntity s_entity;
+        private static Health s_health;
+        private static int s_last;
+        private static float s_until;
+        private static int s_frame = -1;
 
         public static bool Attacked
         {
             get
             {
                 Refresh();
-                return Time.time < _until;
+                return Time.time < s_until;
             }
         }
 
         private static void Refresh()
         {
-            if (_frame == Time.frameCount)
+            if (s_frame == Time.frameCount)
                 return;
-            _frame = Time.frameCount;
+            s_frame = Time.frameCount;
 
             IEntity entity = null;
             GameContext.TryGetInstance(out GameContext game);
@@ -39,44 +40,51 @@ namespace Game
                 && player.TryGetCharacter(out IReactiveVariable<IEntity> character))
                 entity = character.Value;
 
-            if (entity != _entity)
+            if (entity != s_entity)
             {
-                _entity = entity;
-                _health = null;
-                _until = 0f;
+                s_entity = entity;
+                s_health = null;
+                s_until = 0f;
                 if (entity != null && entity.TryGetHealth(out Health health))
                 {
-                    _health = health;
-                    _last = health.GetCurrent();
+                    s_health = health;
+                    s_last = health.GetCurrent();
                 }
                 return;
             }
-            if (_health != null)
+            if (s_health != null)
             {
-                int now = _health.GetCurrent();
-                if (now < _last)
-                    _until = Time.time + HOLD;
-                _last = now;
+                int now = s_health.GetCurrent();
+                if (now < s_last)
+                    s_until = Time.time + HOLD;
+                s_last = now;
             }
 
             // Monsters on us, before they even bite (the user): a zombie close to one of our tanks.
-            if (Time.time >= _nearAt && entity != null && entity.TryGetTransform(out Transform tank) && tank != null)
+            if (Time.time >= s_nearAt && entity != null && entity.TryGetTransform(out Transform tank) && tank != null)
             {
-                _nearAt = Time.time + 0.25f;
+                s_nearAt = Time.time + 0.25f;
                 if (MonstersNear(game, tank.position))
-                    _until = Time.time + HOLD;
+                    s_until = Time.time + HOLD;
                 else
-                    foreach (Transform ear in SearchlightCues.Ears)
+                {
+                    // By index: foreach over an IReadOnlyList boxes its enumerator
+                    IReadOnlyList<Transform> ears = SearchlightCues.Ears;
+                    for (int i = 0; i < ears.Count; i++)
+                    {
+                        Transform ear = ears[i];
                         if (ear != null && MonstersNear(game, ear.position))
                         {
-                            _until = Time.time + HOLD;
+                            s_until = Time.time + HOLD;
                             break;
                         }
+                    }
+                }
             }
         }
 
         private const float ZOMBIE_NEAR = 10f;  // m
-        private static float _nearAt;
+        private static float s_nearAt;
 
         private static bool MonstersNear(GameContext game, Vector3 at)
         {

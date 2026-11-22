@@ -27,7 +27,7 @@ namespace Game
             go.SetActive(true);
         }
 
-        private void Update()
+        private void Update() // perf-ok: only the N key, read every frame and under the pause; the rain ticks itself (VoxelRain)
         {
             Keyboard keyboard = Keyboard.current;
             if (_rain != null && keyboard != null && keyboard.nKey.wasPressedThisFrame)

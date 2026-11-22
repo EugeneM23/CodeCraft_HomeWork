@@ -25,6 +25,17 @@ namespace Game.Tests
         private const int SHOT_WIDTH = 1600;
         private const int SHOT_HEIGHT = 900;
 
+        private FocusOnNearestEnemy _focus;
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (_focus != null)
+                Object.Destroy(_focus.gameObject);
+            _focus = null;
+            CombatFocus.Clear();
+        }
+
         [UnityTest]
         [Timeout(180000)]
         public IEnumerator BigMachineGun_TurnsAndFires_CasingsLieOnTheGround()
@@ -54,6 +65,7 @@ namespace Game.Tests
             Assert.That(casings, Is.Not.Null, "the level has a CasingField (WeaponSettings.casingsOn)");
 
             CreateHorde(20);
+            _focus = FocusOnNearestEnemy.Create(tank);
 
             // Wait for the first shot (the crawlers come into range), then let it fire for about 4 s.
             float waited = 0f;

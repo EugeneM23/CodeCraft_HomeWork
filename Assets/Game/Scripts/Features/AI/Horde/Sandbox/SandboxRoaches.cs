@@ -1,6 +1,7 @@
 using Atomic.Entities;
 using Game.Horde;
 using Unity.Mathematics;
+using Ticking;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -11,7 +12,7 @@ namespace Game.AIKit.Adapters
     /// (SandboxHordeConfig.roachArt, Tools/Horde/Bake Roach VAT) - low, quick, many, a weaker bite, the same simulation,
     /// targets, crush and deaths as the zombies. Y lets a swarm out round the zombies' spawn point.
     /// </summary>
-    public sealed class SandboxRoaches : MonoBehaviour
+    public sealed class SandboxRoaches : MonoBehaviour, IUpdateListener
     {
         private const int SWARM = 80;
         private const float RADIUS = 8f;
@@ -20,6 +21,7 @@ namespace Game.AIKit.Adapters
         private SandboxHordeConfig _config;
         private HordeBehaviour _horde;
         private Unity.Mathematics.Random _random = new(977);
+        private bool _looped;
 
         /// <summary>The sandbox's roach horde (the debug panel's button).</summary>
         public static SandboxRoaches Active { get; private set; }
@@ -71,13 +73,25 @@ namespace Game.AIKit.Adapters
                 Active = null;
         }
 
-        private void Update()
+        private void OnEnable() => _looped = GameTicks.TryAdd(this);
+
+        private void OnDisable()
+        {
+            if (_looped)
+                GameTicks.Remove(this);
+            _looped = false;
+        }
+
+        private void Update() // perf-ok: the Y key reads input every frame; the sounds tick from the game loop with the app
         {
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null && keyboard.yKey.wasPressedThisFrame)
                 Release();
-            Sounds();
+            if (!_looped)
+                OnUpdate(Time.deltaTime);
         }
+
+        public void OnUpdate(float deltaTime) => Sounds(deltaTime);
 
         // ---- Their sounds (the user: more repulsive), made from noise here, the project has none: a dry rustle of
         // shells and legs that swells with how many are about the tank, a hiss now and then (the hissing cockroach), and
@@ -98,7 +112,7 @@ namespace Game.AIKit.Adapters
         private float _hissAt;
         private float _crunchAt;
 
-        private void Sounds()
+        private void Sounds(float deltaTime)
         {
             if (_horde == null)
                 return;
@@ -123,7 +137,7 @@ namespace Game.AIKit.Adapters
                 _voice.transform.position = tank.position;
             }
             float want = RUSTLE_VOLUME * Mathf.Clamp01(_near / (float)RUSTLE_FULL);
-            _rustle.volume = Mathf.MoveTowards(_rustle.volume, want, Time.deltaTime * 0.8f);
+            _rustle.volume = Mathf.MoveTowards(_rustle.volume, want, deltaTime * 0.8f);
 
             // A hiss now and then from the crowd at the tank.
             if (_near > 3 && t >= _hissAt)

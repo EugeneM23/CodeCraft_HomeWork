@@ -45,6 +45,7 @@ namespace Game.Tests
         private IReactiveVariable<Vector2> _driveInput;
         private Vector2 _drive;
         private GameObject _hordeObject;
+        private FocusOnNearestEnemy _focus;
         private int _picks;
 
         private int _xpPicked;
@@ -117,6 +118,10 @@ namespace Game.Tests
             CombatSignals.XpPicked -= OnXpPicked;
             GameSignals.AirBombDropped -= OnBombDropped;
             ExplosionEvents.Exploded -= OnExploded;
+            if (_focus != null)
+                Object.Destroy(_focus.gameObject);
+            _focus = null;
+            CombatFocus.Clear();
             _drive = Vector2.zero;
             _tank = null;
             _run = null;
@@ -240,6 +245,7 @@ namespace Game.Tests
             int startLevel = _run.Level;
             int startExperience = _run.Experience;
             CreateHorde(30);
+            _focus = FocusOnNearestEnemy.Create(_tankTransform);
 
             int stillKills = 0;
             int lastKills = 0;

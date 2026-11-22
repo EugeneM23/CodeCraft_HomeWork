@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Reflection;
 using Game.Horde;
 using NUnit.Framework;
 using Unity.Collections;
@@ -204,6 +205,106 @@ namespace Game.AIKit.Adapters.Tests
             Frame(90);
             Assert.AreEqual(HordeRiders.MAX_RIDERS, _riders.Count);
         }
+
+        /// <summary>The SetUp's quick-leaping options with <paramref name="maxRiders"/> places; the riders made anew and bound.</summary>
+        private HordeRiderOptions Rebuild(int maxRiders = 6, bool alwaysLeap = false, HordeOptions horde = null)
+        {
+            var options = new HordeRiderOptions { alwaysLeap = alwaysLeap };
+            HordeRidingSettings s = HordeRidingSettings.Default;
+            s.LeapChance = 1000f;
+            s.LeapGap = 0f;
+            s.MaxRiders = maxRiders;
+            options.settings = s;
+            _riders.Dispose();
+            _riders = new HordeRiders(options, null, horde ?? new HordeOptions(), 1f);
+            _riders.Bind(null, _tank.transform, _body, HullCenter, HullHalf);
+            return options;
+        }
+
+        [Test]
+        public void MaxRidersAboveSix_GivesMorePlacesOverTheDeck_AndThatManyRide()
+        {
+            Rebuild(48);
+            const int crowd = 16;
+            for (int i = 0; i < crowd; i++)
+                _sim.Spawn(new float3(i % 2 == 0 ? 2.4f : -2.4f, 0f, -3.5f + (i / 2) * 1f), 0f);
+            Frame(150); // 5 s: one leap a scan, then the flight and the cling
+
+            Assert.Greater(_riders.Count, HordeRiders.MAX_RIDERS, "more than the zombies' six");
+            Assert.AreEqual(crowd, _riders.Count, "every crawler in range found a place");
+            var points = new HashSet<HordeAttachPoint>();
+            for (int n = 0; n < _riders.Count; n++)
+            {
+                HordeRiderInfo rider = _riders.GetRider(n);
+                Assert.IsTrue(points.Add(rider.Point), "one rider a place: " + rider.Point);
+                Assert.Less((int)rider.Point, 48, "the places are the asked-for 48");
+                Assert.AreEqual(HordeRiderState.Tearing, rider.State, "rider " + n);
+                Assert.AreEqual(1.6f, rider.Feet.y, 0.05f, "feet on the hull's top (rider " + n + ")");
+                Assert.LessOrEqual(math.abs(rider.Feet.x), HullHalf.x + 0.01f, "on the deck, not beside it (rider " + n + ")");
+                Assert.LessOrEqual(math.abs(rider.Feet.z), HullHalf.z + 0.01f, "on the deck, not beside it (rider " + n + ")");
+            }
+        }
+
+        [Test]
+        public void MaxRidersBelowSix_StillCapsTheRiders()
+        {
+            Rebuild(2);
+            for (int i = 0; i < 12; i++)
+                _sim.Spawn(new float3(i % 2 == 0 ? 2.4f : -2.4f, 0f, -2.5f + (i / 2) * 1f), 0f);
+            Frame(90);
+            Assert.AreEqual(2, _riders.Count, "the settings' cap still holds below the six places");
+        }
+
+        [Test]
+        public void AlwaysLeap_IsActive_WhileTheGamesSwitchIsOff()
+        {
+            HordeRiderOptions.LeapOntoTank = false; // TearDown puts it back
+            var always = new HordeRiderOptions { alwaysLeap = true };
+            var plain = new HordeRiderOptions { alwaysLeap = false };
+            var off = new HordeRiderOptions { alwaysLeap = true, enabled = false };
+
+            Assert.IsTrue(always.Active, "alwaysLeap: on despite LeapOntoTank");
+            Assert.IsTrue(always.Leaps(HordeKinds.CRAWLER));
+            Assert.IsFalse(plain.Active, "no alwaysLeap: the game's switch rules");
+            Assert.IsFalse(plain.Leaps(HordeKinds.CRAWLER));
+            Assert.IsFalse(off.Active, "the level's own switch still turns it off");
+
+            HordeRiderOptions.LeapOntoTank = true;
+            Assert.IsTrue(plain.Active, "the game's switch on: every enabled horde leaps");
+        }
+
+        [TestCase(true, 1)]
+        [TestCase(false, 0)]
+        public void AlwaysLeap_ACrawlerLeapsOn_OnlyWithIt_WhileTheGamesSwitchIsOff(bool alwaysLeap, int riders)
+        {
+            HordeRiderOptions.LeapOntoTank = false;
+            Rebuild(alwaysLeap: alwaysLeap);
+            SpawnBeside();
+            Frame(45);
+            Assert.AreEqual(riders, _riders.Count);
+        }
+
+        [Test]
+        public void BloodPalette_ColoursTheRidersGoo_RedWithout()
+        {
+            var palette = new[] { new Color(0.85f, 0.8f, 0.45f), new Color(0.6f, 0.55f, 0.3f) };
+            Rebuild(horde: new HordeOptions { bloodPalette = palette });
+            Color32[] goo = Goo(_riders);
+            Color32[] drops = new BloodLook { palette = palette }.ToVoxels();
+            Assert.AreEqual(drops[0], goo[0], "the palette's first drop");
+            Assert.AreEqual(drops[drops.Length - 1], goo[1], "the palette's last drop");
+            Assert.AreEqual((Color32)palette[0], goo[2], "and its first colour, not the red");
+
+            Rebuild(horde: new HordeOptions());
+            goo = Goo(_riders);
+            Color32[] red = new BloodLook().ToVoxels();
+            Assert.AreEqual(red[0], goo[0], "no palette: red blood");
+            Assert.AreEqual((Color32)new Color(0.55f, 0.12f, 0.12f), goo[2]);
+        }
+
+        /// <summary>The riders' goo colours (private: there is no other way to see them without a scene).</summary>
+        private static Color32[] Goo(HordeRiders riders) =>
+            (Color32[])typeof(HordeRiders).GetField("_goo", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(riders);
 
         [Test]
         public void NoLeapsOntoAFastTank()

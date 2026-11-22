@@ -56,7 +56,8 @@ namespace Game.Tests
 
             Assert.That(round, Is.InRange(7, 12), "a few flame cubes and 2-4 sparks a round");
             Assert.That(shot, Is.GreaterThan(round * 6));
-            Assert.That(VoxelMuzzleFire.ActiveLights, Is.EqualTo(1));
+            // A short flash for the round and the cannon's big one.
+            Assert.That(VoxelMuzzleFire.ActiveLights, Is.EqualTo(2));
             // The round's flicker comes from the hot points' light ring.
             Assert.That(BulletHotSpots.ActiveLights, Is.EqualTo(1));
         }

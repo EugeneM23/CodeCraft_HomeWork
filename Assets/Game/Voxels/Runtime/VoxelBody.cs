@@ -2297,7 +2297,8 @@ namespace Game.Voxels
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
 
             MeshRenderer renderer = go.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = _material;
+            // The tank's skin is lit by a blast's real Light (with its belts): not by the shader too.
+            renderer.sharedMaterial = VoxelFlash.LitByLight(go.layer) ? VoxelFlash.WithoutFlash(_material) : _material;
             renderer.shadowCastingMode = ShadowCastingMode.On;
             renderer.receiveShadows = true;
             // No light or reflection probes in the voxel scenes: the ambient probe and the skybox
@@ -2307,14 +2308,6 @@ namespace Game.Voxels
             // Standing ground and buildings never move: the camera's motion is all they have.
             if (IsStatic)
                 renderer.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;
-            // The tank's skin is lit by a blast's real Light (with its belts): not by the shader too.
-            if (VoxelFlash.LitByLight(go.layer))
-            {
-                var block = new MaterialPropertyBlock();
-                block.SetFloat(VoxelFlash.ReceiveId, 0f);
-                renderer.SetPropertyBlock(block);
-            }
-
             return new Chunk { GameObject = go, Mesh = mesh, Renderer = renderer };
         }
 

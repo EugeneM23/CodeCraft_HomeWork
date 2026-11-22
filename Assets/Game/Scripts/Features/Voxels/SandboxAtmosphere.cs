@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Atomic.Elements;
 using Atomic.Entities;
 using Game.Voxels;
+using Ticking;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -16,7 +17,7 @@ namespace Game
     /// stand about the map, a few flickering, and the player's tank carries a headlight. O switches it all on and off;
     /// off puts everything back as it was.
     /// </summary>
-    public sealed class SandboxAtmosphere : MonoBehaviour
+    public sealed class SandboxAtmosphere : MonoBehaviour, IUpdateListener
     {
         private static readonly Color FOG = new(0.52f, 0.53f, 0.51f);
         private const float FOG_CLEAR = 6.4f;   // m past the tank the fog starts: the camera's circle stays clear (the user)
@@ -25,6 +26,7 @@ namespace Game
         private const float FOG_NOISE_SCALE = 0.09f; // 1/m: tongues about 10 m across
         private static readonly int FogNoiseId = Shader.PropertyToID("_FogNoise");
         private static readonly int FogNoiseScaleId = Shader.PropertyToID("_FogNoiseScale");
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
         private const float SUN = 0.32f;                       // share of the sun's intensity (the user: 20 % darker again)
         private static readonly Color SUN_TINT = new(0.85f, 0.9f, 1f);
         private static readonly Color AMBIENT = new(0.176f, 0.184f, 0.184f); // the user: 20 % darker (the sun too), not the exposure: flashes keep their brightness
@@ -42,6 +44,7 @@ namespace Game
         private Vector2 _mapMin = new(-36f, -36f);
         private Vector2 _mapMax = new(36f, 36f);
         private bool _applied;
+        private bool _looped;
 
         // What it found, to put back.
         private bool _fog;
@@ -69,7 +72,10 @@ namespace Game
             _mapMax = mapMax - Vector2.one * 3f;
         }
 
-        private void Update()
+        private void OnEnable() => _looped = GameTicks.TryAdd(this);
+
+        // The O key and switching the mood on and off work under the pause too; the mood's own work ticks from the game loop.
+        private void Update() // perf-ok: the O key reads input every frame (also under the pause); the mood ticks from the game loop
         {
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null && keyboard.oKey.wasPressedThisFrame)
@@ -80,24 +86,32 @@ namespace Game
             else if (!On && _applied)
                 Restore();
 
-            if (_applied)
+            if (!_looped)
+                OnUpdate(Time.deltaTime);
+        }
+
+        public void OnUpdate(float deltaTime)
+        {
+            if (!_applied)
+                return;
+            if (_lamps == null && Time.time >= _lampsAt)
             {
-                if (_lamps == null && Time.time >= _lampsAt)
-                {
-                    MakeLamps();
-                    if (_lamps != null && _windows == null)
-                        MakeWindows();
-                }
-                RedWindows();
-                KeepFog();
-                Flicker();
-                KeepHeadlight();
-                KeepSearchlight();
+                MakeLamps();
+                if (_lamps != null && _windows == null)
+                    MakeWindows();
             }
+            RedWindows();
+            KeepFog();
+            Flicker();
+            KeepHeadlight();
+            KeepSearchlight();
         }
 
         private void OnDisable()
         {
+            if (_looped)
+                GameTicks.Remove(this);
+            _looped = false;
             if (_applied)
                 Restore();
         }
@@ -131,7 +145,7 @@ namespace Game
                 _sun.color = SUN_TINT;
             }
 
-            _camera = Camera.main;
+            _camera = Camera.main; // perf-ok: once on toggle
             if (_camera != null)
             {
                 _clear = _camera.clearFlags;
@@ -186,6 +200,7 @@ namespace Game
                 Destroy(_headlight);
             ClearGlass();
             _lampsOf = null;
+            SearchlightBeams.Remove(_searchBeam);
             if (_searchlight != null)
                 Destroy(_searchlight.gameObject);
             _flicker.Clear();
@@ -203,7 +218,7 @@ namespace Game
 
         private static Light FindSun()
         {
-            foreach (Light l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (Light l in FindObjectsByType<Light>(FindObjectsSortMode.None)) // perf-ok: once on toggle
                 if (l.type == LightType.Directional)
                     return l;
             return null;
@@ -246,7 +261,7 @@ namespace Game
             Material iron = new(lit) { color = new Color(0.12f, 0.12f, 0.12f) };
             Material glow = new(lit) { color = SODIUM };
             glow.EnableKeyword("_EMISSION");
-            glow.SetColor("_EmissionColor", SODIUM * 3f);
+            glow.SetColor(EmissionColorId, SODIUM * 3f);
 
             for (float x = _mapMin.x; x <= _mapMax.x; x += LAMP_STEP)
             for (float z = _mapMin.y; z <= _mapMax.y; z += LAMP_STEP)
@@ -271,10 +286,11 @@ namespace Game
             lamp.SetParent(_lamps, false);
             lamp.SetPositionAndRotation(foot, Quaternion.Euler(0f, yaw, 0f));
             Box(lamp, new Vector3(0f, LAMP_HEIGHT * 0.5f, 0f), new Vector3(0.14f, LAMP_HEIGHT, 0.14f), iron);
-            Box(lamp, new Vector3(0f, LAMP_HEIGHT - 0.05f, 0.45f), new Vector3(0.08f, 0.08f, 0.9f), iron);
+            // The arm and the head are small: no shadow (Performance.md, Render); the pole keeps its own.
+            Box(lamp, new Vector3(0f, LAMP_HEIGHT - 0.05f, 0.45f), new Vector3(0.08f, 0.08f, 0.9f), iron, false);
             // Each head its own glass: it goes dark with its light (a fit, a death, a tank knocking it down).
             Material head = new(glow);
-            Box(lamp, new Vector3(0f, LAMP_HEIGHT - 0.15f, 0.85f), new Vector3(0.3f, 0.12f, 0.3f), head);
+            Box(lamp, new Vector3(0f, LAMP_HEIGHT - 0.15f, 0.85f), new Vector3(0.3f, 0.12f, 0.3f), head, false);
 
             Light light = new GameObject("Light").AddComponent<Light>();
             light.transform.SetParent(lamp, false);
@@ -293,14 +309,17 @@ namespace Game
                 _flicker.Add(SickLamp.Random(light, head, post, lamp.TransformPoint(new Vector3(0f, LAMP_HEIGHT - 0.25f, 0.85f))));
         }
 
-        private static void Box(Transform parent, Vector3 local, Vector3 size, Material material)
+        private static void Box(Transform parent, Vector3 local, Vector3 size, Material material, bool castShadow = true)
         {
             Transform box = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
             Destroy(box.GetComponent<Collider>());
             box.SetParent(parent, false);
             box.localPosition = local;
             box.localScale = size;
-            box.GetComponent<Renderer>().sharedMaterial = material;
+            Renderer r = box.GetComponent<Renderer>();
+            r.sharedMaterial = material;
+            if (!castShadow)
+                r.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         // ---- A horror-film lamp (the user): steady, then now and then a fit - it stutters, dies, flares, sparks fly.
@@ -388,7 +407,7 @@ namespace Game
                 }
 
                 lamp.Light.intensity = LAMP_INTENSITY * lamp.Level;
-                lamp.Glass.SetColor("_EmissionColor", SODIUM * (3f * lamp.Level));
+                lamp.Glass.SetColor(EmissionColorId, SODIUM * (3f * lamp.Level));
             }
         }
 
@@ -532,7 +551,7 @@ namespace Game
                 if (beam != null)
                     beam.intensity = HEAD_INTENSITY * _power;
             if (_lampGlass.Count > 0 && _lampGlass[0] != null)
-                _lampGlass[0].SetColor("_EmissionColor", HEAD * (6f * _power));
+                _lampGlass[0].SetColor(EmissionColorId, HEAD * (6f * _power));
             Brake();
         }
 
@@ -570,7 +589,7 @@ namespace Game
             Shader lit = Shader.Find("Universal Render Pipeline/Lit");
             Material headGlass = new(lit) { color = HEAD };
             headGlass.EnableKeyword("_EMISSION");
-            headGlass.SetColor("_EmissionColor", HEAD * 6f);
+            headGlass.SetColor(EmissionColorId, HEAD * 6f);
             _lampGlass.Add(headGlass);
 
             foreach (float side in new[] { -1f, 1f })
@@ -586,12 +605,13 @@ namespace Game
                 beam.range = HEAD_RANGE;
                 beam.spotAngle = 70f;
                 beam.innerSpotAngle = 35f;
-                beam.shadows = side > 0f ? LightShadows.Soft : LightShadows.None; // one shadow is enough
+                beam.shadows = LightShadows.None; // new lights in battle cast no shadows (Performance.md, Render)
                 _headBeams.Add(beam);
+                SearchlightBeams.Add(beam); // the house cockroaches run from it (SandboxHouseRoaches)
 
                 Material glass = new(lit) { color = BRAKE };
                 glass.EnableKeyword("_EMISSION");
-                glass.SetColor("_EmissionColor", BRAKE * 1.5f);
+                glass.SetColor(EmissionColorId, BRAKE * 1.5f);
                 _lampGlass.Add(glass);
                 Transform tail = Lamp(new Vector3(c.x + x * side, y, c.z - h.z - 0.12f), new Vector3(0.24f, 0.14f, 0.1f), glass);
                 Light red = new GameObject("Glow").AddComponent<Light>();
@@ -635,7 +655,7 @@ namespace Game
                 if (l != null)
                     l.intensity = Mathf.Lerp(BRAKE_DIM, BRAKE_BRIGHT, _braking) * _power;
             for (int i = 1; i < _lampGlass.Count; i++)
-                _lampGlass[i].SetColor("_EmissionColor", BRAKE * (Mathf.Lerp(1.5f, 7f, _braking) * _power));
+                _lampGlass[i].SetColor(EmissionColorId, BRAKE * (Mathf.Lerp(1.5f, 7f, _braking) * _power));
         }
 
         private void ClearGlass()
@@ -645,6 +665,8 @@ namespace Game
                     Destroy(m);
             _lampGlass.Clear();
             _brakeLights.Clear();
+            for (int i = 0; i < _headBeams.Count; i++)
+                SearchlightBeams.Remove(_headBeams[i]);
             _headBeams.Clear();
         }
 
@@ -668,7 +690,7 @@ namespace Game
             Material iron = new(lit) { color = new Color(0.1f, 0.1f, 0.11f) };
             Material lens = new(lit) { color = new Color(1f, 0.97f, 0.9f) };
             lens.EnableKeyword("_EMISSION");
-            lens.SetColor("_EmissionColor", new Color(1f, 0.97f, 0.9f) * 4f);
+            lens.SetColor(EmissionColorId, new Color(1f, 0.97f, 0.9f) * 4f);
             Box(_searchlight, new Vector3(0f, 0f, 0f), new Vector3(0.32f, 0.3f, 0.42f), iron);
             Box(_searchlight, new Vector3(0f, 0f, 0.215f), new Vector3(0.26f, 0.24f, 0.02f), lens);
 
@@ -681,7 +703,8 @@ namespace Game
             _searchBeam.range = BOSS_RANGE + 12f;
             _searchBeam.spotAngle = 32f;
             _searchBeam.innerSpotAngle = 24f; // a sharper edge to the spot
-            _searchBeam.shadows = LightShadows.Soft;
+            _searchBeam.shadows = LightShadows.None; // new lights in battle cast no shadows (Performance.md, Render)
+            SearchlightBeams.Add(_searchBeam); // the house cockroaches run from it (SandboxHouseRoaches)
         }
 
         private void KeepSearchlight()
@@ -999,10 +1022,12 @@ namespace Game
         private static bool Ground(Vector3 at, out Vector3 point)
         {
             point = at;
-            RaycastHit[] hits = Physics.RaycastAll(new Vector3(at.x, 60f, at.z), Vector3.down, 120f, ~0, QueryTriggerInteraction.Ignore);
+            // Shared buffers: the lamps are set out in one frame, dozens of calls (no array per call).
+            int count = Physics.RaycastNonAlloc(new Vector3(at.x, 60f, at.z), Vector3.down, GroundHits, 120f, ~0, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
-            foreach (RaycastHit hit in hits)
+            for (int i = 0; i < count; i++)
             {
+                RaycastHit hit = GroundHits[i];
                 VoxelBody body = hit.collider.GetComponentInParent<VoxelBody>();
                 if (body != null && body.IsTerrain && hit.distance < best)
                 {
@@ -1013,8 +1038,9 @@ namespace Game
             if (best == float.MaxValue)
                 return false;
             // Something solid standing over the ground there (a house): no lamp. The bedrock under the ground does not count.
-            foreach (RaycastHit hit in hits)
+            for (int i = 0; i < count; i++)
             {
+                RaycastHit hit = GroundHits[i];
                 if (hit.distance >= best || (hit.rigidbody != null && !hit.rigidbody.isKinematic))
                     continue;
                 VoxelBody body = hit.collider.GetComponentInParent<VoxelBody>();
@@ -1022,8 +1048,10 @@ namespace Game
                     return false;
             }
             // Not hard against a house (the user): nothing but the ground within a couple of metres round it.
-            foreach (Collider near in Physics.OverlapSphere(point + Vector3.up * 1.5f, LAMP_CLEAR, ~0, QueryTriggerInteraction.Ignore))
+            int nearCount = Physics.OverlapSphereNonAlloc(point + Vector3.up * 1.5f, LAMP_CLEAR, NearColliders, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < nearCount; i++)
             {
+                Collider near = NearColliders[i];
                 if (near.attachedRigidbody != null && !near.attachedRigidbody.isKinematic)
                     continue;
                 VoxelBody body = near.GetComponentInParent<VoxelBody>();
@@ -1034,5 +1062,7 @@ namespace Game
         }
 
         private const float LAMP_CLEAR = 2.5f; // m a lamp stands off the houses
+        private static readonly RaycastHit[] GroundHits = new RaycastHit[128];
+        private static readonly Collider[] NearColliders = new Collider[128];
     }
 }

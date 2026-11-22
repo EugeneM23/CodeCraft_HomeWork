@@ -13,9 +13,9 @@ namespace Game
         private const float HEAR = 30f;     // m a tank hears a cue from
 
         private static readonly List<Transform> s_ears = new();
-        private static Vector3 _point;
-        private static Transform _follow;
-        private static float _until = -1f;
+        private static Vector3 s_point;
+        private static Transform s_follow;
+        private static float s_until = -1f;
 
         /// <summary>A tank with a searchlight that hears cues too (the player's always does).</summary>
         public static void AddEar(Transform tank)
@@ -37,16 +37,16 @@ namespace Game
         {
             if (!Heard(at))
                 return false;
-            _point = at;
-            _follow = follow;
-            _until = Time.time + seconds;
+            s_point = at;
+            s_follow = follow;
+            s_until = Time.time + seconds;
             return true;
         }
 
         public static bool TryCurrent(out Vector3 point)
         {
-            point = _follow != null ? _follow.position : _point;
-            return Time.time < _until;
+            point = s_follow != null ? s_follow.position : s_point;
+            return Time.time < s_until;
         }
 
         private static bool Heard(Vector3 at)

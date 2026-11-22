@@ -36,7 +36,19 @@ namespace Game.AIKit.Adapters
 
         protected override Vector2 FirePause => new(0.6f, 1.4f);
 
-        protected override void Count(int delta) => Alive += delta;
+        private static readonly System.Collections.Generic.List<AllyTankBrain> s_all = new();
+
+        /// <summary>The live friendly tanks (a registry instead of a scene search). Iterate by index.</summary>
+        public static System.Collections.Generic.IReadOnlyList<AllyTankBrain> All => s_all;
+
+        protected override void Count(int delta)
+        {
+            Alive += delta;
+            if (delta > 0)
+                s_all.Add(this);
+            else
+                s_all.Remove(this);
+        }
 
         protected override void Start()
         {
@@ -247,8 +259,11 @@ namespace Game.AIKit.Adapters
                 best = Vector3.Distance(GunPosition, zombie);
                 found = true;
             }
-            foreach (EnemyTankBrain tank in EnemyTankBrain.All)
+            // By index: foreach over an IReadOnlyList boxes its enumerator (this runs from the tick)
+            System.Collections.Generic.IReadOnlyList<EnemyTankBrain> tanks = EnemyTankBrain.All;
+            for (int i = 0; i < tanks.Count; i++)
             {
+                EnemyTankBrain tank = tanks[i];
                 if (tank == null || !tank.enabled)
                     continue;
                 float d = Vector3.Distance(GunPosition, tank.transform.position);

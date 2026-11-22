@@ -108,37 +108,40 @@ namespace Game.AIKit.Adapters
         private const float SCREAM_VOLUME = 1.3f;
         private AudioClip[] _screams;
         private AudioSource[] _voices;
+        private GameObject _screamRoot;
         private int _voice;
+
+        // Once, with the horde (the constructor): not on the first scream inside the horde's tick.
+        private void LoadScreams()
+        {
+            _screams = Resources.LoadAll<AudioClip>(SCREAMS);
+            _screamRoot = new GameObject("[HouseZombieScreams]");
+            UnityEngine.Audio.AudioMixerGroup group = null;
+            foreach (UnityEngine.Audio.AudioMixerGroup g in Resources.FindObjectsOfTypeAll<UnityEngine.Audio.AudioMixerGroup>())
+                if (g != null && g.name == "Effects")
+                    group = g;
+            _voices = new AudioSource[3];
+            for (int i = 0; i < _voices.Length; i++)
+            {
+                var child = new GameObject("Voice");
+                child.transform.SetParent(_screamRoot.transform, false);
+                AudioSource s = child.AddComponent<AudioSource>();
+                s.playOnAwake = false;
+                s.spatialBlend = 0.6f;
+                s.rolloffMode = AudioRolloffMode.Linear;
+                s.minDistance = 8f;
+                s.maxDistance = 50f;
+                s.dopplerLevel = 0f;
+                s.outputAudioMixerGroup = group;
+                _voices[i] = s;
+            }
+        }
 
         private void Scream(Hole hole, float now)
         {
             hole.ScreamAt = now + Random.Range(SCREAM_GAP_MIN, SCREAM_GAP_MAX);
             hole.Screams++;
-            if (_screams == null)
-            {
-                _screams = Resources.LoadAll<AudioClip>(SCREAMS);
-                var go = new GameObject("[HouseZombieScreams]");
-                UnityEngine.Audio.AudioMixerGroup group = null;
-                foreach (UnityEngine.Audio.AudioMixerGroup g in Resources.FindObjectsOfTypeAll<UnityEngine.Audio.AudioMixerGroup>())
-                    if (g != null && g.name == "Effects")
-                        group = g;
-                _voices = new AudioSource[3];
-                for (int i = 0; i < _voices.Length; i++)
-                {
-                    var child = new GameObject("Voice");
-                    child.transform.SetParent(go.transform, false);
-                    AudioSource s = child.AddComponent<AudioSource>();
-                    s.playOnAwake = false;
-                    s.spatialBlend = 0.6f;
-                    s.rolloffMode = AudioRolloffMode.Linear;
-                    s.minDistance = 8f;
-                    s.maxDistance = 50f;
-                    s.dopplerLevel = 0f;
-                    s.outputAudioMixerGroup = group;
-                    _voices[i] = s;
-                }
-            }
-            if (_screams.Length == 0)
+            if (_screams == null || _screams.Length == 0 || _voices == null)
                 return;
             AudioSource voice = _voices[_voice++ % _voices.Length];
             if (voice == null)
@@ -200,12 +203,21 @@ namespace Game.AIKit.Adapters
             _onDetached = OnDetached;
             VoxelSignals.Carved += _onCarved;
             VoxelSignals.Detached += _onDetached;
+            LoadScreams();
         }
 
         public void Dispose()
         {
             VoxelSignals.Carved -= _onCarved;
             VoxelSignals.Detached -= _onDetached;
+            if (_screamRoot != null)
+            {
+                if (Application.isPlaying)
+                    Object.Destroy(_screamRoot);
+                else
+                    Object.DestroyImmediate(_screamRoot);
+            }
+            _screamRoot = null;
         }
 
         /// <summary>

@@ -23,13 +23,15 @@ namespace Game.Tests
         [Test]
         public void HeHit_ThrowsSeveralTimesABulletsSparks_AndABrighterWiderLight()
         {
+            // Counted from what the pool held before: sparks another test left alive must not count as ours.
+            int before = VoxelSparks.Alive;
             VoxelSparks.Emit(Vector3.zero, Vector3.up, Vector3.down);
-            int bullet = VoxelSparks.Alive;
+            int bullet = VoxelSparks.Alive - before;
             BulletHotSpots.Emit(Vector3.zero, Vector3.up);
             Light bulletLight = Lit();
 
             ShellHitSparksUseCase.Emit(new Vector3(5f, 0f, 0f), Vector3.up);
-            int shell = VoxelSparks.Alive - bullet;
+            int shell = VoxelSparks.Alive - bullet - before;
             Light shellLight = Lit(bulletLight);
 
             Assert.That(shell, Is.GreaterThanOrEqualTo(bullet * 4));

@@ -18,6 +18,7 @@ Shader "Game/HordeVAT"
         [NoScaleOffset] _HordeVat ("VAT: positions, then normals", 2D) = "black" {}
         _HordeVatFrames ("VAT frames", Float) = 1
         _HordeScale ("Scale", Float) = 1
+        _HordeSizeRange ("Size range (+- share, per monster; 0: all alike)", Range(0, 0.5)) = 0
         _HueRange ("Hue range (+- share of the wheel, per zombie)", Range(0, 0.5)) = 0
         _SatRange ("Saturation range (+- share, per zombie)", Range(0, 1)) = 0.1
         _SelfLit ("Self-lit (share of the albedo glowing, stands out in the dark)", Range(0, 1)) = 0
