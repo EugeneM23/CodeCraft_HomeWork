@@ -111,6 +111,8 @@ Shader "Game/Voxel"
             float4 _RoofSheen;
             float4 _RoofGlint;
             float4 _GroundPuddles;
+            // Global (VoxelRain): 0 dry .. 1 soaked while it rains.
+            float _RainWet;
 
             // The moon in the wet: a tight, bright reflection of the main light on top of the BRDF's own (the moon is
             // dim, its lobe alone hardly showed). _RoofGlint: x sharpness, y strength, z the puddles' share of it.
@@ -172,6 +174,17 @@ Shader "Game/Voxel"
                     float sheen = wet * lerp(0.75, 1.0, up) * lerp(1.0, saturate(patches * 1.6 - 0.1), _WetPatches);
                     albedo *= 1.0 - _WetDarken * wet;
                     s.smoothness = lerp(_Glossiness, _WetSmoothness, saturate(sheen));
+                }
+
+                // Rain (the user: the tank wet in the rain): every voxel surface darkens a little and turns glossy -
+                // tops the most, sides less, in soft patches where the water runs and gathers.
+                if (_RainWet > 0.0)
+                {
+                    float up = saturate(normalWS.y);
+                    float runs = Noise(input.positionWS * float3(2.3, 0.7, 2.3)) * 0.6 + 0.4;
+                    float w = _RainWet * lerp(0.55, 1.0, up) * runs;
+                    albedo *= 1.0 - 0.3 * w;
+                    s.smoothness = max(s.smoothness, lerp(_Glossiness, 0.8, w));
                 }
 
                 // Wet roofs under the moon (the sandbox's mood, the user: glints on the roofs): faces looking up, high

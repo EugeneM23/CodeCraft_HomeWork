@@ -38,6 +38,11 @@ namespace Game.Voxels
         [Range(0f, 1f)]
         [SerializeField] private float _gloom = 0.7f;
 
+        // Wetness of every voxel surface in the rain (Game/Voxel's _RainWet), 0..1.
+        private const float WET_IN = 4f; // s to soak through
+        private static readonly int RainWetId = Shader.PropertyToID("_RainWet");
+        private float _wet;
+
         private struct Drop
         {
             public float3 Position;
@@ -131,6 +136,8 @@ namespace Game.Voxels
         {
             VoxelTicks.Remove(this);
             Gloom(false);
+            _wet = 0f;
+            Shader.SetGlobalFloat(RainWetId, 0f);
             if (!_created)
                 return;
             _dropsData.Dispose();
@@ -213,6 +220,13 @@ namespace Game.Voxels
                 return;
 
             float dt = math.min(deltaTime, 1f / 20f);
+            // Everything drawn with Game/Voxel gets wet while it rains (the user: the tank wet in the rain): it soaks in
+            // over WET_IN seconds; dry at once when the rain stops (prototype).
+            if (_wet < 1f)
+            {
+                _wet = math.min(1f, _wet + dt / WET_IN);
+                Shader.SetGlobalFloat(RainWetId, _wet);
+            }
             _centre = math.lerp(_centre, Focus(), math.saturate(dt * 4f));
             float3 wind = _wind;
 
