@@ -41,6 +41,10 @@ namespace Game.Voxels
         private const float SOAK_CHANCE = 0.8f;
 
         private static readonly Unity.Profiling.ProfilerMarker s_soakMarker = new("Voxel.SoakBlood");
+        private static readonly Unity.Profiling.ProfilerMarker s_splitsMarker = new("VoxelWorld.Splits");
+        private static readonly Unity.Profiling.ProfilerMarker s_structuresMarker = new("VoxelWorld.Structures");
+        private static readonly Unity.Profiling.ProfilerMarker s_rebuildMarker = new("VoxelWorld.Rebuild");
+        private static readonly Unity.Profiling.ProfilerMarker s_debrisMarker = new("VoxelWorld.Debris");
         private readonly List<VoxelDebris.GroundStain> _stains = new(STAINS_PER_FRAME);
 
         /// <summary>
@@ -483,11 +487,14 @@ namespace Game.Voxels
 
         public void VoxelLateUpdate(float deltaTime)
         {
-            RunSplits();
-            SolveStructures();
+            using (s_splitsMarker.Auto())
+                RunSplits();
+            using (s_structuresMarker.Auto())
+                SolveStructures();
             SoakBlood();
             VoxelRubble.Prime(); // before the rebuild: a body filled now is built this frame
-            RebuildDirty();
+            using (s_rebuildMarker.Auto())
+                RebuildDirty();
             if (Debris != null)
             {
                 // Eviction counts distance from the viewer and lying cubes are culled by its frustum;
@@ -501,7 +508,8 @@ namespace Game.Voxels
                     Debris.ViewPoint = _viewCamera.transform.position;
                 Debris.ViewCamera = _viewCamera;
             }
-            Debris?.Tick(deltaTime);
+            using (s_debrisMarker.Auto())
+                Debris?.Tick(deltaTime);
         }
 
         /// <summary>
