@@ -167,6 +167,7 @@ MonoBehaviour:
   _size: {x: 64, y: 134, z: 54}
   _voxelSize: 0.1
   _seed: 16
+  _blueprint: 0
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -357,6 +358,100 @@ MonoBehaviour:
   _size: {x: 800, y: 92, z: 800}
   _voxelSize: 0.1
   _seed: 7
+  _blueprint: 0
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &295784709
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 295784710}
+  - component: {fileID: 295784711}
+  m_Layer: 0
+  m_Name: House01_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &295784710
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 295784709}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -33.5, y: 0, z: 10.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &295784711
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 295784709}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 98, y: 77, z: 74}
+  _voxelSize: 0.1
+  _seed: 121
+  _blueprint: 17
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -433,6 +528,192 @@ Transform:
   - {fileID: 43300052}
   m_Father: {fileID: 1225762019}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &319411054
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 319411055}
+  - component: {fileID: 319411056}
+  m_Layer: 0
+  m_Name: Bar_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &319411055
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 319411054}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: -7.5, y: 0, z: 37.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &319411056
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 319411054}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 48, y: 77, z: 52}
+  _voxelSize: 0.1
+  _seed: 23
+  _blueprint: 3
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &368933311
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 368933312}
+  - component: {fileID: 368933313}
+  m_Layer: 0
+  m_Name: Clothing_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &368933312
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 368933311}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -1, z: 0, w: -0.00000004371139}
+  m_LocalPosition: {x: 30, y: 0, z: -15}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &368933313
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 368933311}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 76, y: 77, z: 76}
+  _voxelSize: 0.1
+  _seed: 72
+  _blueprint: 10
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
 --- !u!1 &373378519
 GameObject:
   m_ObjectHideFlags: 0
@@ -720,6 +1001,7 @@ MonoBehaviour:
   _size: {x: 86, y: 54, z: 70}
   _voxelSize: 0.1
   _seed: 4
+  _blueprint: 0
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -905,6 +1187,7 @@ MonoBehaviour:
   _size: {x: 64, y: 78, z: 54}
   _voxelSize: 0.1
   _seed: 22
+  _blueprint: 0
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -994,6 +1277,99 @@ Transform:
   - {fileID: 419349334}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &509614378
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 509614379}
+  - component: {fileID: 509614380}
+  m_Layer: 0
+  m_Name: FruitsShop_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &509614379
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 509614378}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -1, z: 0, w: -0.00000004371139}
+  m_LocalPosition: {x: 21, y: 0, z: -16}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &509614380
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 509614378}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 76, y: 77, z: 76}
+  _voxelSize: 0.1
+  _seed: 79
+  _blueprint: 11
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
 --- !u!1 &560047627
 GameObject:
   m_ObjectHideFlags: 0
@@ -1042,6 +1418,100 @@ MonoBehaviour:
   _size: {x: 64, y: 78, z: 54}
   _voxelSize: 0.1
   _seed: 9
+  _blueprint: 0
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &694752491
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 694752492}
+  - component: {fileID: 694752493}
+  m_Layer: 0
+  m_Name: SuperMarket_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &694752492
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 694752491}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -1, z: 0, w: -0.00000004371139}
+  m_LocalPosition: {x: 33, y: 0, z: -6.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &694752493
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 694752491}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 130, y: 44, z: 74}
+  _voxelSize: 0.1
+  _seed: 163
+  _blueprint: 24
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -1134,6 +1604,7 @@ MonoBehaviour:
   _size: {x: 64, y: 78, z: 54}
   _voxelSize: 0.1
   _seed: 33
+  _blueprint: 0
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -1290,6 +1761,99 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 787694794}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &799278685
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 799278686}
+  - component: {fileID: 799278687}
+  m_Layer: 0
+  m_Name: ShoesShop_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &799278686
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 799278685}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: -16, y: 0, z: 24}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &799278687
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 799278685}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 76, y: 77, z: 76}
+  _voxelSize: 0.1
+  _seed: 44
+  _blueprint: 6
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
 --- !u!1 &810626783
 GameObject:
   m_ObjectHideFlags: 0
@@ -1446,10 +2010,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
-  _shape: 6
-  _size: {x: 104, y: 70, z: 67}
+  _shape: 8
+  _size: {x: 88, y: 74, z: 60}
   _voxelSize: 0.1
   _seed: 3
+  _blueprint: 23
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -1542,6 +2107,7 @@ MonoBehaviour:
   _size: {x: 64, y: 106, z: 54}
   _voxelSize: 0.1
   _seed: 27
+  _blueprint: 0
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -1586,6 +2152,61 @@ MonoBehaviour:
   _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
   _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
   _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &899898240
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 899898241}
+  m_Layer: 0
+  m_Name: <SimplePolyTown>
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &899898241
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 899898240}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 694752492}
+  - {fileID: 1583668247}
+  - {fileID: 1163297985}
+  - {fileID: 1430737652}
+  - {fileID: 1681029385}
+  - {fileID: 295784710}
+  - {fileID: 1869610455}
+  - {fileID: 1901597599}
+  - {fileID: 2126603510}
+  - {fileID: 368933312}
+  - {fileID: 509614379}
+  - {fileID: 799278686}
+  - {fileID: 2119344318}
+  - {fileID: 2000651581}
+  - {fileID: 1628049389}
+  - {fileID: 1087520437}
+  - {fileID: 1171883946}
+  - {fileID: 2114786757}
+  - {fileID: 1811501059}
+  - {fileID: 917927706}
+  - {fileID: 1476235855}
+  - {fileID: 2016258449}
+  - {fileID: 319411055}
+  - {fileID: 1220881902}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &905653867
 GameObject:
   m_ObjectHideFlags: 0
@@ -1699,6 +2320,99 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 905653867}
   m_Mesh: {fileID: 4300000, guid: 8cb6d953267a0884288df6a274f09c40, type: 3}
+--- !u!1 &917927705
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 917927706}
+  - component: {fileID: 917927707}
+  m_Layer: 0
+  m_Name: Offices_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &917927706
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 917927705}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -1, z: 0, w: -0.00000004371139}
+  m_LocalPosition: {x: 0, y: 0, z: -26.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &917927707
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 917927705}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 64, y: 105, z: 60}
+  _voxelSize: 0.1
+  _seed: 9
+  _blueprint: 1
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
 --- !u!1 &948247319
 GameObject:
   m_ObjectHideFlags: 0
@@ -1860,6 +2574,100 @@ MonoBehaviour:
   _size: {x: 64, y: 78, z: 54}
   _voxelSize: 0.1
   _seed: 5
+  _blueprint: 0
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &1087520436
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1087520437}
+  - component: {fileID: 1087520438}
+  m_Layer: 0
+  m_Name: GiftShop_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1087520437
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1087520436}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -36, y: 0, z: 19}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1087520438
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1087520436}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 70, y: 51, z: 70}
+  _voxelSize: 0.1
+  _seed: 100
+  _blueprint: 14
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -1952,6 +2760,193 @@ MonoBehaviour:
   _size: {x: 64, y: 106, z: 54}
   _voxelSize: 0.1
   _seed: 12
+  _blueprint: 0
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &1163297984
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1163297985}
+  - component: {fileID: 1163297986}
+  m_Layer: 0
+  m_Name: House04_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1163297985
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1163297984}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: -5, y: 0, z: 17}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1163297986
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1163297984}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 122, y: 77, z: 72}
+  _voxelSize: 0.1
+  _seed: 135
+  _blueprint: 19
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &1171883945
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1171883946}
+  - component: {fileID: 1171883947}
+  m_Layer: 0
+  m_Name: FastFood_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1171883946
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1171883945}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: 21.5, y: 0, z: 29.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1171883947
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1171883945}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 70, y: 77, z: 66}
+  _voxelSize: 0.1
+  _seed: 58
+  _blueprint: 8
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -2056,6 +3051,30 @@ MonoBehaviour:
   - {x: 0, y: -19, z: 6, w: 0}
   - {x: -23.5, y: -23, z: 6.5, w: 0}
   - {x: 12, y: -19, z: 5.5, w: 0}
+  - {x: 33, y: -6.5, z: 7.779305, w: 0}
+  - {x: 2.5, y: -9, z: 7.2202606, w: 0}
+  - {x: -5, y: 17, z: 7.3830786, w: 0}
+  - {x: 17.5, y: 16, z: 7.1963763, w: 0}
+  - {x: -15, y: -7, z: 6.528965, w: 0}
+  - {x: -33.5, y: 10.5, z: 6.440033, w: 0}
+  - {x: -14.5, y: 14.5, z: 6.3000007, w: 0}
+  - {x: 9.5, y: 22, z: 6.5649824, w: 0}
+  - {x: 34, y: 8, z: 6.0688825, w: 0}
+  - {x: 30, y: -15, z: 5.6740117, w: 0}
+  - {x: 21, y: -16, z: 5.6740117, w: 0}
+  - {x: -16, y: 24, z: 5.6740117, w: 0}
+  - {x: 34.5, y: 17.5, z: 5.6740117, w: 0}
+  - {x: 6, y: 35, z: 5.89017, w: 0}
+  - {x: -28, y: 19, z: 5.2497478, w: 0}
+  - {x: -36, y: 19, z: 5.2497478, w: 0}
+  - {x: 21.5, y: 29.5, z: 5.1104054, w: 0}
+  - {x: 21, y: -24, z: 5.1104054, w: 0}
+  - {x: 29.5, y: 25.5, z: 5.1104054, w: 0}
+  - {x: 0, y: -26.5, z: 4.6863427, w: 0}
+  - {x: -21.5, y: -15, z: 4.618565, w: 0}
+  - {x: 16.5, y: 6, z: 3.8383613, w: 0}
+  - {x: -7.5, y: 37.5, z: 3.8383613, w: 0}
+  - {x: -17, y: 7.5, z: 3.8383613, w: 0}
 --- !u!4 &1189808963
 Transform:
   m_ObjectHideFlags: 0
@@ -2121,6 +3140,100 @@ MonoBehaviour:
   _size: {x: 64, y: 106, z: 54}
   _voxelSize: 0.1
   _seed: 25
+  _blueprint: 0
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &1220881901
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1220881902}
+  - component: {fileID: 1220881903}
+  m_Layer: 0
+  m_Name: Apartments_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1220881902
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1220881901}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -17, y: 0, z: 7.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1220881903
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1220881901}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 52, y: 133, z: 48}
+  _voxelSize: 0.1
+  _seed: 2
+  _blueprint: 0
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -2454,6 +3567,99 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Game::Game.VoxelSandboxPloughSwitch
   _tank: {fileID: 1500469011}
+--- !u!1 &1430737651
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1430737652}
+  - component: {fileID: 1430737653}
+  m_Layer: 0
+  m_Name: CoffeeShop_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1430737652
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1430737651}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: 17.5, y: 0, z: 16}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1430737653
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1430737651}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 120, y: 53, z: 68}
+  _voxelSize: 0.1
+  _seed: 86
+  _blueprint: 12
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
 --- !u!1 &1437406036
 GameObject:
   m_ObjectHideFlags: 0
@@ -2502,6 +3708,7 @@ MonoBehaviour:
   _size: {x: 28, y: 90, z: 28}
   _voxelSize: 0.1
   _seed: 37605
+  _blueprint: 0
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -2579,6 +3786,99 @@ Transform:
   - {fileID: 948247320}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1476235854
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1476235855}
+  - component: {fileID: 1476235856}
+  m_Layer: 0
+  m_Name: Residential_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1476235855
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1476235854}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -1, z: 0, w: -0.00000004371139}
+  m_LocalPosition: {x: -21.5, y: 0, z: -15}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1476235856
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1476235854}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 64, y: 105, z: 58}
+  _voxelSize: 0.1
+  _seed: 149
+  _blueprint: 21
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
 --- !u!1001 &1500469006
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2816,6 +4116,193 @@ MonoBehaviour:
   _size: {x: 64, y: 78, z: 54}
   _voxelSize: 0.1
   _seed: 18
+  _blueprint: 0
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &1583668246
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1583668247}
+  - component: {fileID: 1583668248}
+  m_Layer: 0
+  m_Name: GasStation_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1583668247
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1583668246}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -1, z: 0, w: -0.00000004371139}
+  m_LocalPosition: {x: 2.5, y: 0, z: -9}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1583668248
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1583668246}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 84, y: 44, z: 110}
+  _voxelSize: 0.1
+  _seed: 114
+  _blueprint: 16
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &1628049388
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1628049389}
+  - component: {fileID: 1628049390}
+  m_Layer: 0
+  m_Name: DrugStore_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1628049389
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1628049388}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -28, y: 0, z: 19}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1628049390
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1628049388}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 70, y: 51, z: 70}
+  _voxelSize: 0.1
+  _seed: 93
+  _blueprint: 13
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -2972,6 +4459,99 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1628767844}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1681029384
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1681029385}
+  - component: {fileID: 1681029386}
+  m_Layer: 0
+  m_Name: Pizza_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1681029385
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1681029384}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -1, z: 0, w: -0.00000004371139}
+  m_LocalPosition: {x: -15, y: 0, z: -7}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1681029386
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1681029384}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 92, y: 53, z: 84}
+  _voxelSize: 0.1
+  _seed: 142
+  _blueprint: 20
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
 --- !u!1 &1703720738
 GameObject:
   m_ObjectHideFlags: 0
@@ -3173,6 +4753,193 @@ MonoBehaviour:
   _size: {x: 24, y: 70, z: 24}
   _voxelSize: 0.1
   _seed: 37606
+  _blueprint: 0
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &1811501058
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1811501059}
+  - component: {fileID: 1811501060}
+  m_Layer: 0
+  m_Name: MusicStore_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1811501059
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1811501058}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 29.5, y: 0, z: 25.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1811501060
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1811501058}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 70, y: 77, z: 66}
+  _voxelSize: 0.1
+  _seed: 65
+  _blueprint: 9
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &1869610454
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1869610455}
+  - component: {fileID: 1869610456}
+  m_Layer: 0
+  m_Name: House03_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1869610455
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1869610454}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -14.5, y: 0, z: 14.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1869610456
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1869610454}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 96, y: 77, z: 72}
+  _voxelSize: 0.1
+  _seed: 128
+  _blueprint: 18
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -3265,6 +5032,100 @@ MonoBehaviour:
   _size: {x: 64, y: 78, z: 54}
   _voxelSize: 0.1
   _seed: 31
+  _blueprint: 0
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &1901597598
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1901597599}
+  - component: {fileID: 1901597600}
+  m_Layer: 0
+  m_Name: Stadium_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1901597599
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1901597598}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: 9.5, y: 0, z: 22}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1901597600
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1901597598}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 110, y: 72, z: 60}
+  _voxelSize: 0.1
+  _seed: 156
+  _blueprint: 22
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -3421,6 +5282,192 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1944341451}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &2000651580
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2000651581}
+  - component: {fileID: 2000651582}
+  m_Layer: 0
+  m_Name: AutoService_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2000651581
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000651580}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: 6, y: 0, z: 35}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2000651582
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000651580}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 100, y: 61, z: 50}
+  _voxelSize: 0.1
+  _seed: 16
+  _blueprint: 2
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &2016258448
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2016258449}
+  - component: {fileID: 2016258450}
+  m_Layer: 0
+  m_Name: Restaurant_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2016258449
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2016258448}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 16.5, y: 0, z: 6}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2016258450
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2016258448}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 48, y: 77, z: 52}
+  _voxelSize: 0.1
+  _seed: 30
+  _blueprint: 4
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
 --- !u!1 &2021585010
 GameObject:
   m_ObjectHideFlags: 0
@@ -3452,6 +5499,285 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2114786756
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2114786757}
+  - component: {fileID: 2114786758}
+  m_Layer: 0
+  m_Name: ChickenShop_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2114786757
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2114786756}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -1, z: 0, w: -0.00000004371139}
+  m_LocalPosition: {x: 21, y: 0, z: -24}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2114786758
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2114786756}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 70, y: 77, z: 66}
+  _voxelSize: 0.1
+  _seed: 51
+  _blueprint: 7
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &2119344317
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2119344318}
+  - component: {fileID: 2119344319}
+  m_Layer: 0
+  m_Name: BooksShop_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2119344318
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2119344317}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 34.5, y: 0, z: 17.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2119344319
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2119344317}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 76, y: 77, z: 76}
+  _voxelSize: 0.1
+  _seed: 37
+  _blueprint: 5
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &2126603509
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2126603510}
+  - component: {fileID: 2126603511}
+  m_Layer: 0
+  m_Name: Factory_Town
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2126603510
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2126603509}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 34, y: 0, z: 8}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899898241}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2126603511
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2126603509}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 8
+  _size: {x: 64, y: 120, z: 96}
+  _voxelSize: 0.1
+  _seed: 107
+  _blueprint: 15
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
 --- !u!114 &3621050224284100679
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3653,3 +5979,4 @@ SceneRoots:
   - {fileID: 1240368399}
   - {fileID: 1703720740}
   - {fileID: 1445966346}
+  - {fileID: 899898241}

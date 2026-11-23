@@ -7,6 +7,7 @@ namespace Game
     /// <summary>
     /// A light rain over the sandbox (the user): the voxel rain (VoxelRain) thinned out - fewer, fainter drops - and
     /// without its own gloom, the mood (SandboxAtmosphere) already sets the light. On from the start; N turns it off and on.
+    /// None by day (SandboxDaylight): it comes back with the night as N last left it.
     /// </summary>
     public sealed class SandboxRain : MonoBehaviour
     {
@@ -16,6 +17,10 @@ namespace Game
         private static readonly Color SPLASH = new(0.75f, 0.8f, 0.88f, 0.35f);
 
         private VoxelRain _rain;
+        private bool _wanted = true;   // N's choice; the day hides the rain without changing it
+
+        /// <summary>It is raining now (N on and not the day).</summary>
+        public bool Raining => _rain != null && _rain.enabled;
 
         private void Start()
         {
@@ -30,8 +35,11 @@ namespace Game
         private void Update() // perf-ok: only the N key, read every frame and under the pause; the rain ticks itself (VoxelRain)
         {
             Keyboard keyboard = Keyboard.current;
-            if (_rain != null && keyboard != null && keyboard.nKey.wasPressedThisFrame)
-                _rain.enabled = !_rain.enabled;
+            if (keyboard != null && keyboard.nKey.wasPressedThisFrame)
+                _wanted = !_wanted;
+            bool on = _wanted && !SandboxDaylight.Day;
+            if (_rain != null && _rain.enabled != on)
+                _rain.enabled = on;
         }
     }
 }
