@@ -50,6 +50,9 @@ namespace Game.AIKit.Adapters
         [Tooltip("Climbers: share of those with no place at the hull that run straight over the houses in the way.")]
         [Range(0f, 1f)] public float overrun;
 
+        [Tooltip("Share of them that snake along, swinging side to side (the cockroaches); 0: all straight.")]
+        [Range(0f, 1f)] public float weave;
+
         public static HordeKindOptions From(in HordeKind kind) => new()
         {
             speed = kind.Speed,
@@ -91,7 +94,8 @@ namespace Game.AIKit.Adapters
             CrushBelowHealth = crushBelowHealth,
             Jerk = jerk,
             ClimbSpeed = climbSpeed,
-            Overrun = overrun
+            Overrun = overrun,
+            Weave = weave
         };
     }
 }

@@ -51,6 +51,7 @@ namespace Game.AIKit.Adapters
             // over the roof, down the other side - instead of round them; the swarm pours over the town.
             options.crawler.climbSpeed = 4.5f;
             options.crawler.overrun = 0.85f;
+            options.crawler.weave = 0.4f; // the user: some snake along in wide swings, breaking up the swarm's outline
             options.crawlShare = 0f;
             // What spills from a crushed or shot one: a pale yellowish goo, not blood (the user: more repulsive).
             // A yellowish slime as dark as the zombies' blood, so it does not stand out (the user; was a pale cream).

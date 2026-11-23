@@ -1062,6 +1062,18 @@ namespace Game.Horde
                     push += d / dist;
                 }
 
+                // A weaver (a share of the kind, the user: some roaches snake along, not straight): its way swings side to
+                // side, each on its own beat; on the ground only, not up a wall.
+                if (kind.Weave > 0f && math.lengthsq(wish) > 0.01f && math.lengthsq(toTank) > WEAVE_NEAR * WEAVE_NEAR && math.frac(i * 0.5698403f + 0.7713f) < kind.Weave
+                    && !(Grid.InBounds(cell) && p.y > Grid.HeightOf(cell) + CLIMB_TOL))
+                {
+                    float hz = WEAVE_HZ_MIN + math.frac(i * 0.3819660f + 0.17f) * (WEAVE_HZ_MAX - WEAVE_HZ_MIN);
+                    float angle = WEAVE_ANGLE_MIN + math.frac(i * 0.7071068f + 0.41f) * (WEAVE_ANGLE_MAX - WEAVE_ANGLE_MIN);
+                    float swing = angle * math.sin(Clock * hz * 2f * math.PI + i * 2.39996323f);
+                    math.sincos(swing, out float ws, out float wc);
+                    wish = new float2(wish.x * wc + wish.y * ws, -wish.x * ws + wish.y * wc);
+                }
+
                 float2 intent = wish; // where it means to go, before the crowd shoves it about
                 wish += push * Settings.SeparationStrength;
 
@@ -1099,8 +1111,18 @@ namespace Game.Horde
                 {
                     // A climber: up any wall, over the roof, down the other side (no step rule, no slide along walls).
                     float pace = math.saturate(math.length(v) / math.max(kind.Speed * 0.5f, 0.1f));
-                    float climbY = Climb(p, cell, v, ref next, kind.ClimbSpeed * pace * DeltaTime, out float pitchTo);
+                    float climbY = Climb(p, cell, v, ref next, kind.ClimbSpeed * pace * DeltaTime, out float pitchTo, out float2 wallFace);
                     Pitch[i] += (pitchTo - Pitch[i]) * math.min(1f, PITCH_EASE * DeltaTime);
+                    if (math.lengthsq(wallFace) > 0f)
+                    {
+                        // On a wall: straight up it or straight down it, head first (the crowd's shoves along the wall
+                        // turned it sideways, the user), turned to quickly.
+                        float up = math.atan2(wallFace.x, wallFace.y);
+                        float turn = up - heading;
+                        turn -= math.floor((turn + math.PI) / (2f * math.PI)) * (2f * math.PI);
+                        heading += turn * math.min(1f, PITCH_EASE * DeltaTime);
+                        heading -= math.floor((heading + math.PI) / (2f * math.PI)) * (2f * math.PI);
+                    }
                     NextPosition[i] = new float3(next.x, climbY, next.y);
                     Velocity[i] = v;
                     Heading[i] = heading;
@@ -1180,6 +1202,13 @@ namespace Game.Horde
         /// <summary>The body turns to the wall at this rate, 1/s.</summary>
         private const float PITCH_EASE = 16f;
         private const float HALF_PI = math.PI * 0.5f;
+        /// <summary>A weaver's swing to either side of its way, rad, and its beat, Hz (each its own within the range).</summary>
+        private const float WEAVE_ANGLE_MIN = 0.8f;  // wide (the user: a broad snake that breaks the swarm's outline): at ~4.5 m/s and these beats
+        private const float WEAVE_ANGLE_MAX = 1.1f;  // it swings some 2-4 m to either side
+        private const float WEAVE_HZ_MIN = 0.22f;   // a swing every 2.5-4.5 s
+        private const float WEAVE_HZ_MAX = 0.4f;
+        /// <summary>Closer than this to the tank a weaver runs straight in (to its place at the hull), m.</summary>
+        private const float WEAVE_NEAR = 8f;
 
         /// <summary>
         /// A climber with no place at the hull goes straight at the tank (over what stands in the way) instead of along the
@@ -1222,9 +1251,10 @@ namespace Game.Horde
         /// wall ahead at its cell's edge, over the top onto the roof, over an edge and down the wall belly to it, else on the
         /// surface. Never into a cell with no ground or off the grid. <paramref name="pitch"/>: + nose up a wall, - down one.
         /// </summary>
-        private float Climb(float3 p, int2 cell, float2 v, ref float2 next, float step, out float pitch)
+        private float Climb(float3 p, int2 cell, float2 v, ref float2 next, float step, out float pitch, out float2 face)
         {
             pitch = 0f;
+            face = float2.zero;
             float here = Grid.InBounds(cell) ? Grid.HeightOf(cell) : HordeNavGrid.NO_GROUND;
             if (math.isnan(here))
             {
@@ -1256,6 +1286,7 @@ namespace Game.Horde
                 // A wall up ahead: at this cell's edge, up it.
                 next = ClampInto(next, cell);
                 pitch = HALF_PI;
+                face = AxisToward(cell, probeCell, true); // head up it, square to the wall
                 return math.min(p.y + step, ahead);
             }
 
@@ -1273,6 +1304,7 @@ namespace Game.Horde
                 // On a wall above the ground under it: down it, held to the wall.
                 next = p.xz;
                 pitch = -HALF_PI;
+                face = AwayFromWall(cell, here, dir); // head down, its back to the wall
                 return math.max(p.y - step, here);
             }
 
@@ -1281,11 +1313,50 @@ namespace Game.Horde
                 // Over an edge: just past it, and down the wall.
                 next = ClampInto(math.all(nextCell == probeCell) ? next : p.xz + dir * CLIMB_PROBE, probeCell);
                 pitch = -HALF_PI;
+                face = -AxisToward(probeCell, cell, true);
                 return math.max(p.y - step, ahead);
             }
 
             float y = Grid.HeightAt(next);
             return math.isnan(y) ? p.y : y;
+        }
+
+        /// <summary>
+        /// The axis way (a unit step along x or z) from <paramref name="from"/> toward the neighbour <paramref name="to"/>;
+        /// for a diagonal one, the axis whose cell is the higher (<paramref name="higher"/>) or the lower: square to the wall.
+        /// </summary>
+        private float2 AxisToward(int2 from, int2 to, bool higher)
+        {
+            int2 d = math.clamp(to - from, -1, 1);
+            if (d.x == 0 || d.y == 0)
+                return d;
+            float hx = Grid.InBounds(from + new int2(d.x, 0)) ? Grid.HeightOf(from + new int2(d.x, 0)) : float.NaN;
+            float hz = Grid.InBounds(from + new int2(0, d.y)) ? Grid.HeightOf(from + new int2(0, d.y)) : float.NaN;
+            if (math.isnan(hx)) return new float2(0f, d.y);
+            if (math.isnan(hz)) return new float2(d.x, 0f);
+            return (hx > hz) == higher ? new float2(d.x, 0f) : new float2(0f, d.y);
+        }
+
+        /// <summary>Away from the highest of the four neighbours above <paramref name="here"/> (the wall it is on); else along <paramref name="dir"/>.</summary>
+        private float2 AwayFromWall(int2 cell, float here, float2 dir)
+        {
+            float best = here + CLIMB_TOL;
+            float2 face = dir;
+            for (int k = 0; k < 4; k++)
+            {
+                int2 d = k == 0 ? new int2(1, 0) : k == 1 ? new int2(-1, 0) : k == 2 ? new int2(0, 1) : new int2(0, -1);
+                int2 c = cell + d;
+                if (!Grid.InBounds(c))
+                    continue;
+                float h = Grid.HeightOf(c);
+                if (h > best)
+                {
+                    best = h;
+                    face = -(float2)d;
+                }
+            }
+
+            return face;
         }
 
         /// <summary><paramref name="point"/> moved inside <paramref name="cell"/> by <see cref="CLIMB_EDGE"/> from its edges.</summary>
