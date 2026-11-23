@@ -101,6 +101,10 @@ namespace Game
             _leftLoop = new TreadLoop(_leftWheels.Length);
             _rightLoop = new TreadLoop(_rightWheels.Length);
 
+            // The tread links are drawn instanced (TankTreadDrawer); null keeps them renderers.
+            _leftTreads = TankTreadDrawer.Take(_left?.Treads);
+            _rightTreads = TankTreadDrawer.Take(_right?.Treads);
+
             Transform anyLink = _left?.Links is { Length: > 0 } ? _left.Links[0] : null;
             _linkSection = anyLink != null ? new Vector2(anyLink.localScale.x, anyLink.localScale.y) : new Vector2(0.4f, 0.05f);
         }
@@ -158,8 +162,8 @@ namespace Game
             _rightRun += SideSpeed(_rightWheels, 1, speed, slip, yawRate) * deltaTime;
             TurnEnds(_left, _leftRun);
             TurnEnds(_right, _rightRun);
-            LayTreads(_left, _leftWheels, _leftRun, _leftLoop);
-            LayTreads(_right, _rightWheels, _rightRun, _rightLoop);
+            LayTreads(_left, _leftWheels, _leftRun, _leftLoop, _leftTreads);
+            LayTreads(_right, _rightWheels, _rightRun, _rightLoop, _rightTreads);
 
             // Interpolation may still carry the hull a frame after the body falls asleep: settled only
             // once a whole frame went by with it standing where it was.
@@ -179,6 +183,8 @@ namespace Game
         private float _rightRun;
         private TreadLoop _leftLoop;
         private TreadLoop _rightLoop;
+        private TankTreadDrawer.Set _leftTreads;
+        private TankTreadDrawer.Set _rightTreads;
 
         /// <summary>One side's loop path, rebuilt every frame into arrays made once.</summary>
         private sealed class TreadLoop
@@ -226,7 +232,7 @@ namespace Game
         /// The links sit evenly along it, shifted back by how far the track has run: on the ground they stand
         /// still while the tank goes over them.
         /// </summary>
-        private void LayTreads(TankTrackRig rig, TankWheel[] wheels, float run, TreadLoop loop)
+        private void LayTreads(TankTrackRig rig, TankWheel[] wheels, float run, TreadLoop loop, TankTreadDrawer.Set drawn)
         {
             if (rig == null || rig.Treads == null || rig.Treads.Length == 0 || rig.Front == null || rig.Rear == null)
                 return;
@@ -293,7 +299,14 @@ namespace Game
                     continue;
                 tangent.Normalize();
                 Vector3 outward = Vector3.Cross(Vector3.right, tangent);
-                rig.Treads[i].SetLocalPositionAndRotation(Vector3.Lerp(a, b, t), Quaternion.LookRotation(tangent, outward));
+                Vector3 position = Vector3.Lerp(a, b, t);
+                Quaternion rotation = Quaternion.LookRotation(tangent, outward);
+                // Drawn instanced: only the pose. The poses are kept with the A/B switch off as well, so the links
+                // come back where they are.
+                if (drawn != null)
+                    drawn.Local[i] = Matrix4x4.TRS(position, rotation, drawn.Scale[i]);
+                if (drawn == null || !drawn.Drawn)
+                    rig.Treads[i].SetLocalPositionAndRotation(position, rotation);
             }
         }
 

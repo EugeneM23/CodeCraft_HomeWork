@@ -153,6 +153,12 @@ namespace Game.Voxels
         private readonly List<Color> _beltColours = new();
         /// <summary>Side of each belt renderer: 0 left, 1 right (of the tank's own x).</summary>
         private readonly List<int> _beltSide = new();
+        /// <summary>The colour last given to each belt renderer: an unchanged one is not set again (perf-150).</summary>
+        private readonly List<Color> _beltShown = new();
+
+        // The last collider each wheel's ray hit and its body: the ground under a wheel is mostly the same chunk.
+        private Collider[] _groundCollider = System.Array.Empty<Collider>();
+        private VoxelBody[] _groundBody = System.Array.Empty<VoxelBody>();
         /// <summary>Blood on each track (0 left, 1 right): 1 fresh from a squash, worn to 0 over <see cref="_bloodWearDistance"/>.</summary>
         private readonly float[] _trackBlood = new float[2];
         /// <summary>
@@ -461,7 +467,7 @@ namespace Game.Voxels
                     QueryTriggerInteraction.Ignore))
                 return;
 
-            VoxelBody ground = hit.collider.GetComponentInParent<VoxelBody>();
+            VoxelBody ground = GroundOf(i, hit.collider);
             if (ground == null || !ground.IsStatic)
                 return;
 
@@ -562,6 +568,24 @@ namespace Game.Voxels
                 ground.PaintBlood(floor, _biteRadius * 0.8f, soakedShade, soakedLevel + 1, 0.6f);
             if (_trackBlood[0] > 0f || _trackBlood[1] > 0f)
                 PrintBlood(i, ground, floor + Vector3.up * 0.04f, true);
+        }
+
+        /// <summary>The voxel body of the collider under wheel <paramref name="i"/>, looked up again only when it changes.</summary>
+        private VoxelBody GroundOf(int i, Collider collider)
+        {
+            if (_groundCollider.Length != _wheelList.Count)
+            {
+                _groundCollider = new Collider[_wheelList.Count];
+                _groundBody = new VoxelBody[_wheelList.Count];
+            }
+
+            if (!ReferenceEquals(_groundCollider[i], collider) || _groundBody[i] == null)
+            {
+                _groundCollider[i] = collider;
+                _groundBody[i] = collider.GetComponentInParent<VoxelBody>();
+            }
+
+            return _groundBody[i];
         }
 
         /// <summary>What lies under a moving road wheel is crushed: a sphere per wheel, run in the debris step.</summary>
@@ -949,10 +973,17 @@ namespace Game.Voxels
             for (int i = 0; i < _belt.Count; i++)
             {
                 Renderer belt = _belt[i];
-                belt.GetPropertyBlock(_block);
                 Color colour = Color.Lerp(_beltColours[i], mud, _beltMud * 0.85f);
                 colour = Color.Lerp(colour, (_trackSlime[_beltSide[i]] ? SlimeBelt : BloodBelt).gamma, _trackBlood[_beltSide[i]] * 0.9f);
                 colour.a = 1f;
+                // Blood and mud wear off a little every frame: a change under half a step of 8-bit colour is not seen,
+                // and 128 links a track are not set again for it.
+                Color shown = _beltShown[i];
+                if (Mathf.Abs(colour.r - shown.r) < 0.002f && Mathf.Abs(colour.g - shown.g) < 0.002f
+                    && Mathf.Abs(colour.b - shown.b) < 0.002f)
+                    continue;
+                _beltShown[i] = colour;
+                belt.GetPropertyBlock(_block);
                 _block.SetColor(ColorId, colour);
                 belt.SetPropertyBlock(_block);
             }
@@ -965,6 +996,7 @@ namespace Game.Voxels
             _belt.Clear();
             _beltColours.Clear();
             _beltSide.Clear();
+            _beltShown.Clear();
 
             if (_skin != null)
             {
@@ -986,7 +1018,10 @@ namespace Game.Voxels
                     continue;
                 _belt.Add(renderer);
                 _beltColours.Add(material.GetColor(ColorId));
-                _beltSide.Add(transform.InverseTransformPoint(renderer.bounds.center).x >= 0f ? 1 : 0);
+                _beltShown.Add(new Color(-1f, -1f, -1f, 1f));
+                // The link's own position, not its renderer's bounds: the tread links are drawn instanced
+                // (Game.TankTreadDrawer) and their renderers, switched off, have no bounds to go by.
+                _beltSide.Add(transform.InverseTransformPoint(renderer.transform.position).x >= 0f ? 1 : 0);
             }
         }
 
