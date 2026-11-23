@@ -20,6 +20,21 @@ namespace Game.Voxels
             void Add(int x0, int x1, int y0, int y1, int z0, int z1, int outer) =>
                 into.Add(Box(ox + x0 * v, ox + x1 * v, y0 * v, y1 * v, oz + z0 * v, oz + z1 * v, outer));
 
+            if (_shape == Shape.Town)
+            {
+                // A room a storey inside every block of the blueprint.
+                foreach (TownPart t in Catalog[math.clamp(_blueprint, 0, Catalog.Length - 1)].Parts)
+                {
+                    if (t.Kind != TP_BLOCK)
+                        continue;
+                    int storeys = math.max(1, (t.Max.y - t.Min.y - 7) / t.A);
+                    for (int s = 0; s < storeys; s++)
+                        Add(t.Min.x + 2, t.Max.x - 2, t.Min.y + 3 + s * t.A, t.Min.y + 2 + (s + 1) * t.A, t.Min.z + 2, t.Max.z - 2, 1 | 2 | 4 | 8);
+                }
+
+                return;
+            }
+
             if (_shape == Shape.Villa)
             {
                 Add(5, 67, 4, 30, 20, 61, 1 | 8);      // the living room, ground floor
@@ -170,6 +185,8 @@ namespace Game.Voxels
                 // The chimney on the back wall, through the roof.
                 if (In2(x, z, 7, 13, 57, 63) && y < VL_PARAPET + 7)
                     return Bear(WallMaterial == (int)Material.Stucco ? (int)Material.BrickRed : WallMaterial);
+                if ((In2(x, z, 8, 9, 59, 61) || In2(x, z, 11, 12, 59, 61)) && y >= VL_PARAPET + 9 && y < VL_PARAPET + 12)
+                    return (int)Material.Pot;
                 if (In2(x, z, 6, 14, 56, 64) && y >= VL_PARAPET + 7 && y < VL_PARAPET + 9)
                     return Bear((int)Material.Trim);
 
@@ -180,7 +197,7 @@ namespace Game.Voxels
                 {
                     // The slab: its edge trim, felt on top; over the walls it is the ring beam.
                     bool overWall = Inside(VILLA_UPPER, x, z) && Layer(VILLA_UPPER, x, z, out _) < 2;
-                    int slab = rim == 0 ? (int)Material.Trim : y == VL_TOP - 1 ? (int)Material.Roof : (int)Material.Concrete;
+                    int slab = rim == 0 ? (int)Material.Trim : y == VL_TOP - 1 ? (int)Material.Slate : (int)Material.Concrete;
                     return overWall ? Bear(slab) : slab;
                 }
 
@@ -433,6 +450,16 @@ namespace Game.Voxels
             {
                 int x = p.x, y = p.y, z = p.z;
 
+                // Drainpipes down the corners of the front and back; a chimney at the back with a stone cap and two pots.
+                if ((x == 4 || x == 81) && (z == 16 || z == 67) && y >= SH_PLINTH && y < SH_EAVES)
+                    return (int)Material.Iron;
+                if (In2(x, z, 70, 76, 56, 62) && y >= SH_ROOF && y < 48)
+                    return Bear((int)Material.BrickRed);
+                if (In2(x, z, 69, 77, 55, 63) && y >= 48 && y < 50)
+                    return Bear((int)Material.Stone);
+                if ((In2(x, z, 71, 72, 58, 60) || In2(x, z, 74, 75, 58, 60)) && y >= 50 && y < 53)
+                    return (int)Material.Pot;
+
                 int porch = ShopPorch(x, y, z);
                 if (porch != NONE)
                     return porch;
@@ -461,7 +488,7 @@ namespace Game.Voxels
                 }
 
                 if (y == SH_EAVES && Inside(SHOP_WALLS, x, z) && Layer(SHOP_WALLS, x, z, out _) == 2)
-                    return (int)Material.Roof;
+                    return (int)Material.Slate;
 
                 if (y >= SH_EAVES && y < SH_CORNICE && Inside(SHOP_CORNICE, x, z))
                 {
@@ -547,7 +574,7 @@ namespace Game.Voxels
                 {
                     int top = 31 - (d - 1) / 2;
                     bool stripe = (x / 3) % 2 == 0;
-                    int cloth = stripe ? (int)Material.Fabric : (int)Material.Linen;
+                    int cloth = stripe ? (int)Material.Fabric : (int)Material.Stucco;
                     if (y == top)
                         return cloth;
                     if (d == 7 && y < top && y >= top - 3 + ((x % 4) < 2 ? 0 : 1))
@@ -636,9 +663,9 @@ namespace Game.Voxels
                 if (!In(x, x0, x1) || !In(y, y0, y1))
                     return EMPTY;
                 if (x == x0 || x == x1 - 1 || y == y0 || y == y1 - 1)
-                    return (int)Material.Trim;
+                    return (int)Material.Stone;
                 if (z == 18 && Letter(x - 32, y1 - 3 - y))
-                    return (int)Material.Linen;
+                    return (int)Material.Trim;
                 return (int)Material.Panel;
             }
 
