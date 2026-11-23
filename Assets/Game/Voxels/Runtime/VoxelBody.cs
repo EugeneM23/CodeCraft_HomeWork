@@ -155,6 +155,9 @@ namespace Game.Voxels
         /// </summary>
         public bool IsLoose => _rigidbody != null && (!_rigidbody.isKinematic || _activatePending);
 
+        /// <summary>Prototype (VoxelWater): stains to wash (Wash) or loose mud to shake (ShakeOff) on it; none: both are free to skip.</summary>
+        public bool HasStains => _stained > 0 || _looseCount > 0;
+
         /// <summary>
         /// Lets a body made whole (a creature's piece) go as a loose one: kinematic until its
         /// colliders exist at the end of this frame, then off with this velocity and spin.

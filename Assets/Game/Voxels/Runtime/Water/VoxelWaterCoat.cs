@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace Game.Voxels
@@ -13,7 +14,7 @@ namespace Game.Voxels
     public sealed class VoxelWaterCoat : MonoBehaviour
     {
         private const float RINSE_EVERY = 0.2f;   // s between rinses under water
-        private const float RINSE_SHARE = 0.3f;   // of the stains on a part under water, each rinse
+        private const float RINSE_SHARE = 0.5f;   // of the stains on a part under water, each rinse (one part every PART_EVERY in turn)
         private const float OUT_AFTER = 0.4f;     // s without water before the body counts as out
         private const int COAT_SPOTS = 600;       // spots of muck a coat lays
         private const int COAT_PER_FRAME = 24;
@@ -34,6 +35,13 @@ namespace Game.Voxels
         private VoxelTrackRuts _ruts;
         private float _lastWet = -100f;
         private float _rinseTimer;
+        private int _turn;
+        private float _partTimer;
+        private float _dryTimer;
+        private bool[] _rinsed;   // the parts rinsed this dip
+        private const float PART_EVERY = 0.1f;     // s between rinsing one part and the next (a rinse scans the part)
+        private static readonly ProfilerMarker RinseMarker = new("VoxelWaterCoat.Rinse");
+        private static readonly ProfilerMarker UpdateMarker = new("VoxelWaterCoat.Update");
         private float _waterline = float.MinValue; // m over the body's origin: how high the water reached
         private float _level = float.MinValue;
         private bool _inWater;
@@ -57,6 +65,9 @@ namespace Game.Voxels
                 _inWater = true;
                 _coatLeft = 0;
                 _waterline = float.MinValue;
+                // A new dip (not the bank flickering in and out of the water): rinse again.
+                if (_rinsed != null && Time.time - _outAt > 3f)
+                    System.Array.Clear(_rinsed, 0, _rinsed.Length);
                 _level = float.MinValue;
             }
             // Smoothed: the bow wave heaped round the hull does not count, the level it wades at does.
@@ -64,30 +75,60 @@ namespace Game.Voxels
             _level = _level == float.MinValue ? level : Mathf.Lerp(_level, level, 1f - Mathf.Exp(-2f * deltaTime));
             _waterline = Mathf.Max(_waterline, _level - 0.15f);
 
-            _rinseTimer += deltaTime;
-            if (_rinseTimer < RINSE_EVERY)
-                return;
-            _rinseTimer = 0f;
-            if (_ruts != null)
-                _ruts.Rinse(RINSE_SHARE);
-            if (_skin == null)
-                return;
-            IReadOnlyList<VoxelBody> bodies = _skin.Bodies;
-            for (int i = 0; i < bodies.Count; i++)
+            // Rinsed once a dip, one part every PART_EVERY in turn: a wash scans all of a part's voxels (about a
+            // millisecond for the hull), and the tracks churning the bed would make a running rinse scan for ever.
+            using (RinseMarker.Auto())
             {
-                VoxelBody part = bodies[i];
-                if (part == null || part.WorldBounds.min.y > surfaceY - 0.05f)
-                    continue;
-                Vector3 centre = part.WorldBounds.center;
-                part.Wash(RINSE_SHARE, centre, 0.3f, 2);
-                part.ShakeOff(RINSE_SHARE, centre, 0.3f, 4);
+                _rinseTimer += deltaTime;
+                if (_rinseTimer >= RINSE_EVERY)
+                {
+                    _rinseTimer = 0f;
+                    if (_ruts != null)
+                        _ruts.Rinse(RINSE_SHARE);
+                }
+                _partTimer += deltaTime;
+                if (_partTimer < PART_EVERY || _skin == null)
+                    return;
+                _partTimer = 0f;
+                // The next part under water not yet rinsed this dip.
+                IReadOnlyList<VoxelBody> bodies = _skin.Bodies;
+                if (_rinsed == null || _rinsed.Length != bodies.Count)
+                    _rinsed = new bool[bodies.Count];
+                for (int i = 0; i < bodies.Count; i++)
+                {
+                    VoxelBody part = bodies[i];
+                    if (_rinsed[i] || part == null || !part.HasStains || part.WorldBounds.min.y > surfaceY - 0.05f)
+                        continue;
+                    _rinsed[i] = true;
+                    Vector3 centre = part.WorldBounds.center;
+                    part.Wash(1f, centre, 0.3f, 2);
+                    part.ShakeOff(1f, centre, 0.3f, 4);
+                    break;
+                }
             }
         }
 
-        private void Update() // perf-ok: prototype; the coat is laid over a few frames, drips and dries
+
+        /// <summary>The skin's parts in turn, one a call.</summary>
+        private VoxelBody NextPart()
+        {
+            IReadOnlyList<VoxelBody> bodies = _skin != null ? _skin.Bodies : null;
+            if (bodies == null || bodies.Count == 0)
+                return null;
+            _turn = (_turn + 1) % bodies.Count;
+            return bodies[_turn];
+        }
+
+        private void Update() // perf-ok: the coat is laid over a few frames, then drips and dries one part every PART_EVERY
         {
             if (_skin == null)
                 return;
+            using (UpdateMarker.Auto())
+                Tick();
+        }
+
+        private void Tick()
+        {
             if (_inWater && Time.time - _lastWet > OUT_AFTER)
             {
                 // Out: the muck goes on up to the waterline, a few spots a frame.
@@ -105,26 +146,33 @@ namespace Game.Voxels
                 Coat();
 
             float since = Time.time - _outAt;
+            if (since > DRY_DELAY + DRY_TIME)
+                return;
             float dt = Time.deltaTime;
-            IReadOnlyList<VoxelBody> bodies = _skin.Bodies;
+            int parts = _skin.Bodies.Count;
+            // One part every PART_EVERY (a wash or a shake scans the part), its share for all the time it waited.
+            _dryTimer += dt;
+            bool turn = _dryTimer >= PART_EVERY;
+            float waited = _dryTimer * parts;
+            if (turn)
+                _dryTimer = 0f;
             if (since < DRIP_TIME)
             {
                 // Clots drip off, fewer as it drains.
-                float share = dt * 0.4f * (1f - since / DRIP_TIME);
-                for (int i = 0; i < bodies.Count; i++)
-                    if (bodies[i] != null)
-                        bodies[i].ShakeOff(share, bodies[i].WorldBounds.center, 0.05f, 2);
+                VoxelBody part = turn ? NextPart() : null;
+                if (part != null && part.HasStains)
+                    part.ShakeOff(Mathf.Min(1f, waited * 0.4f * (1f - since / DRIP_TIME)), part.WorldBounds.center, 0.05f, 2);
                 Drip(dt * DRIPS_PER_SECOND * (1f - since / DRIP_TIME));
             }
-            else if (since > DRY_DELAY && since < DRY_DELAY + DRY_TIME)
+            else if (since > DRY_DELAY)
             {
                 // Dried, it flakes away bit by bit.
-                float share = dt * 3f / DRY_TIME;
-                for (int i = 0; i < bodies.Count; i++)
-                    if (bodies[i] != null)
-                        bodies[i].Wash(share, bodies[i].WorldBounds.center, 0.2f, 1);
+                VoxelBody part = turn ? NextPart() : null;
+                if (part != null && part.HasStains)
+                    part.Wash(Mathf.Min(1f, waited * 3f / DRY_TIME), part.WorldBounds.center, 0.2f, 1);
             }
         }
+
 
         /// <summary>Muck drips off the hull's lower edges onto the ground (VoxelDebris drops: they stain where they land).</summary>
         private void Drip(float count)
