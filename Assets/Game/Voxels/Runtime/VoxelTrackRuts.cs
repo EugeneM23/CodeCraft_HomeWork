@@ -508,7 +508,7 @@ namespace Game.Voxels
             _wheelsOnGround++;
 
             VoxelTerrainSettings terrain = VoxelTerrainSettings.Active;
-            TerrainSoil soil = terrain != null ? terrain.SoilAt(hit.point) : TerrainSoil.Mud;
+            TerrainSoil soil = terrain != null ? SoilUnder(i, terrain, hit.point) : TerrainSoil.Mud;
             bool mud = soil == TerrainSoil.Mud;
             if (mud)
                 _wheelsInMud++;
@@ -603,6 +603,33 @@ namespace Game.Voxels
                 ground.PaintBlood(floor, _biteRadius * 0.8f, soakedShade, soakedLevel + 1, 0.6f);
             if (_trackBlood[0] > 0f || _trackBlood[1] > 0f)
                 PrintBlood(i, ground, floor + Vector3.up * 0.04f, true);
+        }
+
+        // The soil last found under each wheel and where: the terrain's noise (height, slope, mud fields) in C# was
+        // most of the ruts' time at 64 wheels a frame (perf-150). Soil changes over metres: looked up again once the
+        // wheel has rolled SOIL_STEP from where it was last looked up.
+        private const float SOIL_STEP = 0.2f;
+        private TerrainSoil[] _soil = System.Array.Empty<TerrainSoil>();
+        private Vector3[] _soilAt = System.Array.Empty<Vector3>();
+
+        private TerrainSoil SoilUnder(int i, VoxelTerrainSettings terrain, Vector3 point)
+        {
+            if (_soil.Length != _wheelList.Count)
+            {
+                _soil = new TerrainSoil[_wheelList.Count];
+                _soilAt = new Vector3[_wheelList.Count];
+                for (int k = 0; k < _soilAt.Length; k++)
+                    _soilAt[k] = new Vector3(float.MaxValue, 0f, 0f);
+            }
+
+            Vector3 d = point - _soilAt[i];
+            if (d.x * d.x + d.z * d.z >= SOIL_STEP * SOIL_STEP)
+            {
+                _soil[i] = terrain.SoilAt(point);
+                _soilAt[i] = point;
+            }
+
+            return _soil[i];
         }
 
         /// <summary>The voxel body of the collider under wheel <paramref name="i"/>, looked up again only when it changes.</summary>
