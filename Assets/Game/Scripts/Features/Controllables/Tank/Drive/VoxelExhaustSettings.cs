@@ -11,8 +11,8 @@ namespace Game
     [Serializable]
     public sealed class VoxelExhaustSettings
     {
-        [Tooltip("On: voxel cubes. Off: the old particle smoke.")]
-        public bool Voxel = true;
+        [Tooltip("On: voxel cubes. Off: the particle smoke (the user, 2026-11-23: particles, the cubes cost ~0.3 ms for four tanks).")]
+        public bool Voxel;
 
         [Tooltip("Cubes per particle the old smoke would emit: cubes are bigger, so fewer.")]
         [Range(0.05f, 2f)] public float RateScale = 0.3f;
