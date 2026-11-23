@@ -280,9 +280,7 @@ namespace Game.AIKit.Adapters
             if (grid == null)
                 return 0;
             float3 centre = _config.spawnCenter;
-            float baseHeight = grid.HeightAt(centre);
-            if (float.IsNaN(baseHeight))
-                baseHeight = centre.y;
+            float baseHeight = SandboxHordeBehaviour.GroundHeight(grid, centre, _config.spawnRadius);
             int spawned = 0;
             for (int n = 0; n < SWARM; n++)
                 for (int attempt = 0; attempt < TRIES; attempt++)
