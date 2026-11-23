@@ -99,6 +99,8 @@ namespace Game.AIKit.Adapters
             installer.gameObject.AddComponent<SandboxHordeCounter>();
             // Experiment (the user): a Silent Hill mood — fog at the edges, dim light, lamps; O toggles.
             installer.gameObject.AddComponent<SandboxAtmosphere>().Init(s_config.mapMin, s_config.mapMax);
+            // Daytime instead of the night (the user); L switches.
+            installer.gameObject.AddComponent<SandboxDaylight>();
             // Crows on the roofs that scatter when a house is hit (the user).
             installer.gameObject.AddComponent<SandboxCrows>().Init(s_config.mapMin, s_config.mapMax);
             // A light rain (the user); N toggles.
@@ -155,6 +157,13 @@ namespace Game.AIKit.Adapters
             DebugEntry spider = DebugPanelRegistry.AddButton(WorldDebugCommands.ENEMIES, "Паук (P)",
                 () => EnemyTankSpawner.Active?.SpawnSpider(), 15);
             spider.Visible = () => EnemyTankSpawner.Active != null;
+            // The on-screen buttons went into the panel (the user, 2026-11-23: off the screen, the hotkeys stay).
+            DebugEntry roaches = DebugPanelRegistry.AddButton(WorldDebugCommands.ENEMIES, "Тараканы (Y)",
+                () => SandboxRoaches.Active?.Release(), 15);
+            roaches.Visible = () => SandboxRoaches.Active != null;
+            DebugEntry centipede = DebugPanelRegistry.AddButton(WorldDebugCommands.ENEMIES, "Сколопендра (I)",
+                () => EnemyTankSpawner.Active?.SpawnCentipede(), 15);
+            centipede.Visible = () => EnemyTankSpawner.Active != null;
             DebugEntry noSpiders = DebugPanelRegistry.AddButton(WorldDebugCommands.ENEMIES, "Убрать пауков", SpiderBoss.KillAll, 15);
             noSpiders.Visible = () => SpiderBoss.Alive > 0;
         }

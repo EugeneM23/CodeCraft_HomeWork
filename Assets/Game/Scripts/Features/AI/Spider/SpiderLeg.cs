@@ -6,6 +6,8 @@ namespace Game.AIKit.Adapters
     /// One leg of <see cref="SpiderBoss"/>: hip, femur, tibia and claw out of thin cubes, its lengths its own. The claw's tip is planted at a point
     /// a raycast found (ground, wall, roof) and stays there while the body walks on; the knee and ankle come from a
     /// 2-bone analytic IK (law of cosines), the claw itself points into the surface along its normal.
+    /// <para>The knee bends in the leg's own upright plane (hip, foot and the body's up), so legs whose feet keep their
+    /// order round the body never cross (the user: the legs tangled).</para>
     /// </summary>
     internal sealed class SpiderLeg
     {
@@ -22,22 +24,48 @@ namespace Game.AIKit.Adapters
 
         public readonly Vector3 HipLocal;
         public readonly Vector3 RestLocal;
-        public readonly int Group;
+
+        /// <summary>The rest spot's bearing from the hip on the body's plane (body space, flat, unit).</summary>
+        public readonly Vector3 RestDir;
+
+        /// <summary>Where in the gait cycle (0..1) this foot lifts.</summary>
+        public readonly float Phase;
 
         public Vector3 Foot;
         public Vector3 Normal = Vector3.up;
         public bool Planted;
         public bool Stepping;
 
-        private Vector3 _from, _to, _fromNormal, _toNormal;
-        private float _t;
+        private Vector3 _from, _to, _fromNormal, _toNormal, _outward;
+        private float _t, _duration = 0.3f;
+        private bool _land = true;
+        private Vector3 _aim, _aimNormal;   // where the flying foot is heading now (Retarget)
+        private float _aimSpeed;             // m/s its aim may move
+        private Vector3 _hang;            // a hanging foot's drift, m/s
+        private Vector3 _clawDir;
+        private const float CLAW_TURN = 8f;     // rad/s the claw turns to its surface at most
+        private float _arc = 1f;          // this step's arc, a share of the full one
+        private const float FULL_STEP = 1.8f;   // m a step goes for the full arc
+        private const float FULL_TIME = 0.33f;  // s a step takes for the full arc
+
+        /// <summary>
+        /// This step's offset of the foot's spot from its rest spot, in the body's space (the user: not always the same
+        /// spot): drawn anew before each step, kept while the foot stands.
+        /// </summary>
+        public Vector3 Jitter;
+
+        /// <summary>How far through its step the foot is, 0..1 (0 while it stands).</summary>
+        public float Progress => Stepping ? Mathf.Clamp01(_t) : 0f;
+
+        /// <summary>Seconds of this step still to go (0 while it stands).</summary>
+        public float Remaining => Stepping ? Mathf.Max(0f, 1f - _t) * _duration : 0f;
 
         private readonly Transform _femur, _tibia, _claw, _knee, _ankle;
 
         /// <summary>Where its bones were put last (hip, knee, the tibia's end).</summary>
         public Vector3 HipAt, KneeAt, AnkleAt;
 
-        public SpiderLeg(Transform parent, Vector3 hipLocal, Vector3 restLocal, int group, Material material, Material claw,
+        public SpiderLeg(Transform parent, Vector3 hipLocal, Vector3 restLocal, float phase, Material material, Material claw,
             float femur, float tibia, float tip)
         {
             _femurLength = femur;
@@ -46,7 +74,10 @@ namespace Game.AIKit.Adapters
             Reach = femur + tibia;
             HipLocal = hipLocal;
             RestLocal = restLocal;
-            Group = group;
+            RestDir = new Vector3(restLocal.x - hipLocal.x, 0f, restLocal.z - hipLocal.z).normalized;
+            Phase = phase;
+            _sideSign = hipLocal.x >= 0f ? 1f : -1f;
+            _bendSide = restLocal.z > 3f ? 1 : restLocal.z < -3f ? -1 : 0;
             _femur = Cube(parent, "Femur", material);
             _tibia = Cube(parent, "Tibia", material);
             _claw = Cube(parent, "Claw", claw);
@@ -56,64 +87,110 @@ namespace Game.AIKit.Adapters
             _ankle.localScale = Vector3.one * (KNEE_KNOB * 0.7f);
         }
 
-        /// <summary>Lifts the foot off and carries it along an arc to <paramref name="to"/>, planted there on landing.</summary>
-        public void Step(Vector3 to, Vector3 normal, Vector3 bodyUp)
+        /// <summary>
+        /// Lifts the foot off and carries it in <paramref name="duration"/> s along an arc to <paramref name="to"/>,
+        /// planted there on landing; the arc bows out along <paramref name="outward"/> (away from the hip) as well as up.
+        /// </summary>
+        public void Step(Vector3 to, Vector3 normal, Vector3 bodyUp, Vector3 outward, float duration, bool land = true)
         {
+            _land = land;
+            _hang = Vector3.zero;
+            _outward = outward;
             _from = Foot;
+            // A short step (tidying the feet, a slow walk) a lower, narrower arc: a full one in little time snapped.
+            // And a quick one lower too (the lift's snap grows as the square of its speed).
+            _arc = Mathf.Clamp(Vector3.Distance(Foot, to) / FULL_STEP, 0.4f, 1f) * Mathf.Clamp(duration * duration / (FULL_TIME * FULL_TIME), 0.45f, 1f);
             _fromNormal = Planted ? Normal : bodyUp;
             _to = to;
             _toNormal = normal;
+            _aim = to;
+            _aimNormal = normal;
             _t = 0f;
+            _duration = Mathf.Max(duration, 0.05f);
             Stepping = true;
             Planted = false;
         }
 
+        /// <summary>
+        /// The landing spot moved (the body turned or sped up while the foot is in the air): the foot heads for the new
+        /// one, its aim moving at most <paramref name="speed"/> m/s (no pop).
+        /// </summary>
+        public void Retarget(Vector3 to, Vector3 normal, float speed)
+        {
+            if (!Stepping)
+                return;
+            _aim = to;
+            _aimNormal = normal;
+            _aimSpeed = speed;
+            _land = true; // a swing begun into thin air found something to land on
+        }
+
         /// <summary>Moves a stepping foot on; true on the frame it lands.</summary>
-        public bool Advance(float dt, float stepTime, float stepHeight, Vector3 bodyUp)
+        public bool Advance(float dt, float stepHeight, float sideArc, Vector3 bodyUp)
         {
             if (!Stepping)
                 return false;
-            _t += dt / stepTime;
+            _t += dt / _duration;
+            // Towards the latest aim a little every frame (it is looked for every few frames: no jump when it moves).
+            _to = Vector3.MoveTowards(_to, _aim, _aimSpeed * dt);
+            _toNormal = Vector3.RotateTowards(_toNormal, _aimNormal, _aimSpeed * dt, 0f).normalized;
             if (_t >= 1f)
             {
                 Foot = _to;
                 Normal = _toNormal;
                 Stepping = false;
-                Planted = true;
-                return true;
+                Planted = _land; // a swing into thin air ends hanging
+                return _land;
             }
+            // Eased at both ends, along and up alike: the foot leaves and meets the surface with no kick.
             float s = Mathf.SmoothStep(0f, 1f, _t);
             // Up and over along the mean of the two surfaces and the body: a foot going from the ground onto a wall
             // swings out round the corner, not through it; it comes down onto the surface at the end, claw first.
             Vector3 lift = (_fromNormal + _toNormal + bodyUp).normalized;
-            Foot = Vector3.Lerp(_from, _to, s) + lift * (Mathf.Sin(_t * Mathf.PI) * stepHeight);
+            // And out to the side (the user: not only up - an arc): the foot swings wide of the hip and back in.
+            float bow = Mathf.Sin(s * Mathf.PI) * _arc;
+            Foot = Vector3.Lerp(_from, _to, s) + lift * (bow * stepHeight) + _outward * (bow * sideArc);
             Normal = Vector3.Slerp(_fromNormal, _toNormal, s);
             return false;
         }
 
         /// <summary>Hangs the foot in the air (no surface in reach), not planted.</summary>
-        public void Dangle(Vector3 at, Vector3 bodyUp)
+        public void Dangle(Vector3 at, Vector3 bodyUp, float dt)
         {
-            Foot = Vector3.Lerp(Foot, at, 0.2f);
+            Foot = Vector3.SmoothDamp(Foot, at, ref _hang, 0.2f, 12f, dt); // no snap from a swing into the hang
             Normal = bodyUp;
             Planted = false;
             Stepping = false;
         }
 
-        /// <summary>IK: the cubes from the hip to the planted claw.</summary>
-        public void Pose(Transform body, Vector3 bodyUp)
+        /// <summary>IK: the cubes from the hip (on <paramref name="body"/>, the bobbing body) to the planted claw.</summary>
+        public void Pose(Transform body, Vector3 bodyUp, float dt)
         {
             Vector3 hip = body.TransformPoint(HipLocal);
-            Vector3 outward = Vector3.ProjectOnPlane(hip - body.position, bodyUp).normalized;
+            Vector3 legOut = body.TransformDirection(RestDir);
 
             // The claw goes into the surface steeply: from the tip back out along the normal, leaning a little to the hip.
             Vector3 toHip = Vector3.ProjectOnPlane(hip - Foot, Normal);
-            Vector3 clawDir = (Normal * 0.85f + (toHip.sqrMagnitude > 1e-4f ? toHip.normalized : Vector3.zero) * 0.4f).normalized;
+            Vector3 clawWant = (Normal + (toHip.sqrMagnitude > 1e-4f ? toHip.normalized : Vector3.zero) * 0.15f).normalized; // near square to it: a leaning claw went into the next voxel step
+            // Turning smoothly (a new surface's normal, the hip passing over the foot): the ankle never pops.
+            _clawDir = _clawDir == Vector3.zero ? clawWant : Vector3.RotateTowards(_clawDir, clawWant, CLAW_TURN * dt, 0f);
+            Vector3 clawDir = _clawDir;
             Vector3 ankle = Foot + clawDir * _clawLength;
 
-            // Two bones, hip → ankle, the knee bending up and out (a spider's high knees).
-            Vector3 pole = bodyUp + outward * 0.6f;
-            Vector3 tibiaEnd = SolveTwoBone(hip, ankle, _femurLength, _tibiaLength, pole, out Vector3 knee);
+            // Two bones, hip → ankle, the knee bending up (a spider's high knees) in the leg's own upright plane, never
+            // towards a neighbour: always to the same hand of the hip → ankle line, turned with it about the plane's
+            // axis, so it goes smoothly round as a foot reaches up a wall instead of flipping over to the other side.
+            // Where that bend would put a bone through a house (the user: the legs went through the walls), the knee
+            // swings round the hip → ankle line to the nearest clear side, smoothly.
+            _poseDt = dt;
+            _blockedBefore = _blockedFor;
+            _blockedFor = 0f;
+            _shy = true;
+            float want = ClearBend(hip, ankle, legOut, bodyUp, _bendWant);
+            _shy = false;
+            _bendWant = want;
+            _bend = Mathf.SmoothDampAngle(_bend, want, ref _bendSpeed, BEND_TIME, float.PositiveInfinity, dt);
+            Vector3 tibiaEnd = Solve(hip, ankle, legOut, bodyUp, _bend, out Vector3 knee);
 
             Place(_femur, hip, knee, FEMUR_THICK, bodyUp);
             Place(_tibia, knee, tibiaEnd, TIBIA_THICK, bodyUp);
@@ -122,10 +199,146 @@ namespace Game.AIKit.Adapters
             _knee.position = knee;
             _knee.rotation = body.rotation;
             _ankle.position = tibiaEnd;
+            _ankle.rotation = body.rotation;
             HipAt = hip;
             KneeAt = knee;
             AnkleAt = tibiaEnd;
-            _ankle.rotation = body.rotation;
+        }
+
+        // ---- Keeping the bones out of the houses ----
+
+        private static readonly float[] BENDS = { 0f, 30f, -30f, 60f, -60f };  // a front leg's knee forward, a back one's back (Clear)
+        private static readonly float[] REACH_BENDS = { 0f, 30f, -30f };
+        private const float BEND_TIME = 0.2f;    // s the knee takes to swing round to a clear side
+        private float _bend, _bendWant, _bendSpeed, _poseDt, _blockedFor, _blockedBefore;
+        private bool _shy;                  // posing: the neighbours count as in the way too
+        private readonly float _sideSign;   // +1 a right leg, -1 a left one
+        private readonly int _bendSide;     // +1 a front leg (its knee may swing forward), -1 a back one, 0 a middle one
+
+        /// <summary>Seconds the leg has gone through something with every bend of its knee (0 while one is clear).</summary>
+        public float Blocked { get => _blockedFor; private set => _blockedFor = value; }
+
+        // The knee for a bend (deg about the hip → ankle line off the plain one); returns the tibia's end.
+        private Vector3 Solve(Vector3 hip, Vector3 ankle, Vector3 legOut, Vector3 up, float bend, out Vector3 knee)
+        {
+            Vector3 span = ankle - hip;
+            Vector3 pole = Vector3.Cross(Vector3.Cross(legOut, up), span);
+            if (Mathf.Abs(bend) > 0.01f)
+                pole = Quaternion.AngleAxis(bend, span) * pole;
+            return SolveTwoBone(hip, ankle, _femurLength, _tibiaLength, pole, out knee);
+        }
+
+        // The bend nearest the plain one (the last one first, so it does not hop between two) whose femur and tibia
+        // pass through nothing; the plain one when none is clear.
+        private float ClearBend(Vector3 hip, Vector3 ankle, Vector3 legOut, Vector3 up, float last)
+        {
+            if (Clear(hip, ankle, legOut, up, 0f))
+                return 0f;
+            if (Mathf.Abs(last) > 0.01f && Clear(hip, ankle, legOut, up, last))
+                return last;
+            for (int i = 1; i < BENDS.Length; i++)
+                if (Clear(hip, ankle, legOut, up, BENDS[i]))
+                    return BENDS[i];
+            _blockedFor = _blockedBefore + _poseDt; // no bend clear: the foot has to go (SpiderBoss steps it anew)
+            return 0f;
+        }
+
+        private bool Clear(Vector3 hip, Vector3 ankle, Vector3 legOut, Vector3 up, float bend)
+        {
+            Vector3 end = Solve(hip, ankle, legOut, up, bend, out Vector3 knee);
+            if (Mathf.Abs(bend) > 0.01f)
+            {
+                // Only away from its neighbours (the user: the legs tangled): a front leg's knee forward, a back one's
+                // back; a middle leg's not at all (its foot steps anew instead).
+                if (_bendSide == 0)
+                    return false;
+                Solve(hip, ankle, legOut, up, 0f, out Vector3 plain);
+                Vector3 forward = Vector3.Cross(legOut, up) * (_sideSign * _bendSide);
+                if (Vector3.Dot(knee - plain, forward) <= 0f)
+                    return false;
+            }
+            return Open(hip, knee) && Open(knee, end) && (!_shy || !NearNeighbours(hip, knee, end));
+        }
+
+        /// <summary>The leg's plain bend to an ankle at <paramref name="ankle"/> passes through nothing.</summary>
+        public bool ClearAt(Vector3 hip, Vector3 ankle, Vector3 legOut, Vector3 up) => Clear(hip, ankle, legOut, up, 0f);
+
+        /// <summary>The knee (out) and the tibia's end (returned) of the plain bend to an ankle at <paramref name="ankle"/>.</summary>
+        public Vector3 PlainKnee(Vector3 hip, Vector3 ankle, Vector3 legOut, Vector3 up, out Vector3 knee) => Solve(hip, ankle, legOut, up, 0f, out knee);
+
+        /// <summary>The leg can stand on a spot whose ankle is at <paramref name="ankle"/>: some bend of the knee is clear.</summary>
+        public bool CanReach(Vector3 hip, Vector3 ankle, Vector3 legOut, Vector3 up)
+        {
+            foreach (float bend in REACH_BENDS)
+                if (Clear(hip, ankle, legOut, up, bend))
+                    return true;
+            return false;
+        }
+
+
+        // ---- Keeping off the neighbours (the user: the legs tangled) ----
+
+        /// <summary>The legs on either side of this one on its side of the body (null at the ends).</summary>
+        public SpiderLeg Ahead, Behind;
+
+        private const float KEEP_OFF = 0.3f;   // m a leg keeps off its neighbours' bones
+
+        // The bones hip (its first 0.4 m aside: the hips sit close) → knee → end come within KEEP_OFF of a neighbour's
+        // bones as they were last put.
+        public bool NearNeighbours(Vector3 hip, Vector3 knee, Vector3 end)
+        {
+            Vector3 from = Vector3.MoveTowards(hip, knee, 0.4f);
+            return Near(Ahead, from, knee) || Near(Ahead, knee, end) || Near(Behind, from, knee) || Near(Behind, knee, end);
+        }
+
+        private static bool Near(SpiderLeg other, Vector3 p, Vector3 q)
+        {
+            if (other == null)
+                return false;
+            Vector3 oh = Vector3.MoveTowards(other.HipAt, other.KneeAt, 0.4f);
+            return Close(p, q, oh, other.KneeAt) || Close(p, q, other.KneeAt, other.AnkleAt) || Close(p, q, other.AnkleAt, other.Foot);
+        }
+
+        /// <summary>Two segments come within <see cref="KEEP_OFF"/> (closest points, Ericson 5.1.9).</summary>
+        public static bool Close(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2)
+        {
+            Vector3 d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2;
+            float a = Vector3.Dot(d1, d1), e = Vector3.Dot(d2, d2);
+            if (a <= 1e-8f || e <= 1e-8f)
+                return false;
+            float f = Vector3.Dot(d2, r), c = Vector3.Dot(d1, r), b = Vector3.Dot(d1, d2), denom = a * e - b * b;
+            float s = denom > 1e-8f ? Mathf.Clamp01((b * f - c * e) / denom) : 0f;
+            float t = (b * s + f) / e;
+            if (t < 0f)
+            {
+                t = 0f;
+                s = Mathf.Clamp01(-c / a);
+            }
+            else if (t > 1f)
+            {
+                t = 1f;
+                s = Mathf.Clamp01((b - c) / a);
+            }
+            return ((p1 + d1 * s) - (p2 + d2 * t)).sqrMagnitude < KEEP_OFF * KEEP_OFF;
+        }
+        private static readonly RaycastHit[] s_hits = new RaycastHit[16];
+
+        // Nothing solid (the houses, the ground; loose debris aside) between a and b, a few cm at the ends aside.
+        private static bool Open(Vector3 a, Vector3 b)
+        {
+            Vector3 span = b - a;
+            float length = span.magnitude - 0.1f;
+            if (length <= 0f)
+                return true;
+            Vector3 dir = span.normalized;
+            int count = Physics.RaycastNonAlloc(a + dir * 0.05f, dir, s_hits, length, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Rigidbody body = s_hits[i].rigidbody;
+                if (body == null || body.isKinematic)
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>
@@ -138,7 +351,12 @@ namespace Game.AIKit.Adapters
             Vector3 span = target - root;
             float d = span.magnitude;
             Vector3 dir = d > 1e-5f ? span / d : Vector3.down;
-            float dc = Mathf.Clamp(d, Mathf.Abs(a - b) + 1e-3f, a + b - 1e-4f);
+            // Near full stretch the knee's angle runs away (a tiny change of reach swings it a lot): past 90 % the
+            // reach eases towards full instead of hitting it, so the knee straightens smoothly and never snaps.
+            float full = a + b, soft = full * 0.9f;
+            if (d > soft)
+                d = full - (full - soft) * Mathf.Exp(-(d - soft) / (full - soft));
+            float dc = Mathf.Clamp(d, Mathf.Abs(a - b) + 1e-3f, full - 1e-4f);
             float cos = (a * a + dc * dc - b * b) / (2f * a * dc);
             float sin = Mathf.Sqrt(Mathf.Max(0f, 1f - cos * cos));
             Vector3 bend = Vector3.ProjectOnPlane(pole, dir);

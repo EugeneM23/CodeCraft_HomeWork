@@ -28,6 +28,7 @@ namespace Game
         {
             s_hudHidden = false;
             s_hud = null;
+            s_ssaoNormals = false;
         }
 
         public static void Register()
@@ -38,6 +39,8 @@ namespace Game
             DebugPanelRegistry.AddToggle(CATEGORY, "Скрыть HUD", () => s_hudHidden, SetHudHidden);
             DebugPanelRegistry.AddToggle(CATEGORY, "FPS в углу (при закрытой панели)", () => DebugPanel.ShowFpsCorner,
                 v => DebugPanel.ShowFpsCorner = v);
+            DebugPanelRegistry.AddToggle(CATEGORY, "SSAO как раньше (с проходом нормалей)", () => s_ssaoNormals,
+                SetSsaoNormals);
 
             DebugPanelRegistry.AddInfo(ENEMIES, EnemiesLine, -10);
             DebugPanelRegistry.AddButtons(ENEMIES, null, EnemyButtons, PressEnemies, -5);
@@ -60,6 +63,27 @@ namespace Game
 
             WeaponSettings settings = CombatConfig.Load().Weapons;
             strike.Strike(point, settings.airStrikeDamage, settings.airStrikeRadius, settings.airStrikeMinFactor);
+        }
+
+        // ---------- SSAO ----------
+
+        /// <summary>
+        /// The URP assets' second renderer, PC_Renderer_SSAONormals, is the SSAO as it was before 2026-11-23 (normals
+        /// from a DepthNormals prepass that draws the scene a second time, AO before the opaques). The default renderer,
+        /// PC_Renderer, takes the AO from the depth copied after the opaques: no prepass (perf-150). On, the main camera
+        /// renders with the old one.
+        /// </summary>
+        private const int SSAO_NORMALS_RENDERER = 1;
+
+        private static bool s_ssaoNormals;
+
+        private static void SetSsaoNormals(bool on)
+        {
+            Camera camera = Camera.main;
+            if (camera == null || !camera.TryGetComponent(out UnityEngine.Rendering.Universal.UniversalAdditionalCameraData data))
+                return;
+            data.SetRenderer(on ? SSAO_NORMALS_RENDERER : -1);
+            s_ssaoNormals = on;
         }
 
         // ---------- HUD ----------

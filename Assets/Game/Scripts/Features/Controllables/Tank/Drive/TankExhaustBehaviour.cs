@@ -117,17 +117,23 @@ namespace Game
             _input = entity.GetDriveInput();
             _boost = entity.TryGetDriveBoost(out IReactiveVariable<bool> boost) ? boost : null;
 
+            bool cubes = Cubes;
             foreach (ParticleSystem pipe in _pipes)
             {
                 if (pipe == null)
                     continue;
 
+                if (cubes)
+                    ExhaustCubesUseCase.Setup(pipe, _voxel);
                 var emission = pipe.emission;
                 emission.rateOverTime = 0f;
                 emission.rateOverDistance = 0f;
                 pipe.Play(true);
             }
         }
+
+        // The pipes' particles drawn as the voxel cubes (VoxelExhaustSettings.ParticleCubes).
+        private bool Cubes => _voxel != null && !_voxel.Voxel && _voxel.ParticleCubes;
 
         // The cloud's native copies (VoxelExhaustCloud.Burst).
         public void Dispose(IEntity entity) => _cloud?.Dispose();
@@ -290,6 +296,12 @@ namespace Game
                 return;
             }
 
+            if (Cubes)
+            {
+                ApplyCubes(running);
+                return;
+            }
+
             Color dark = SmokeDark;
             dark.a = _alpha;
             Color light = SmokeLight;
@@ -307,6 +319,36 @@ namespace Game
                 var main = pipe.main;
                 main.startSpeed = new ParticleSystem.MinMaxCurve(_speed * 0.7f, _speed * 1.2f);
                 main.startSize = new ParticleSystem.MinMaxCurve(_size * 0.7f, _size * 1.3f);
+                main.startColor = new ParticleSystem.MinMaxGradient(dark, light);
+            }
+        }
+
+        /// <summary>
+        /// The cube particles: what EmitCubes and VoxelExhaustCloud.Emit gave each C# cube — the rate and the per-metre
+        /// rate times RateScale, the jet speed 0.7–1.2, the size 0.7–1.3 times SizeScale, a shade between the dark and
+        /// the light colour, the alpha times OpacityScale.
+        /// </summary>
+        private void ApplyCubes(bool running)
+        {
+            VoxelExhaustSettings s = _voxel;
+            Color dark = s.DarkColor;
+            dark.a = Mathf.Clamp01(_alpha * s.OpacityScale);
+            Color light = s.LightColor;
+            light.a = dark.a;
+            float size = _size * s.SizeScale;
+
+            foreach (ParticleSystem pipe in _pipes)
+            {
+                if (pipe == null)
+                    continue;
+
+                var emission = pipe.emission;
+                emission.rateOverTime = _rate * s.RateScale;
+                emission.rateOverDistance = running ? RATE_PER_METRE * _boostSmoke * s.RateScale : 0f;
+
+                var main = pipe.main;
+                main.startSpeed = new ParticleSystem.MinMaxCurve(_speed * 0.7f, _speed * 1.2f);
+                main.startSize = new ParticleSystem.MinMaxCurve(size * 0.7f, size * 1.3f);
                 main.startColor = new ParticleSystem.MinMaxGradient(dark, light);
             }
         }
