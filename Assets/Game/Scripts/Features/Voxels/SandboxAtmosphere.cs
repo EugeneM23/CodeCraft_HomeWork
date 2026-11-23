@@ -54,6 +54,9 @@ namespace Game
         /// <summary>On at the start; O toggles.</summary>
         public static bool On { get; set; } = true;
 
+        /// <summary>The night is on the scene now (the day waits for it to go before it sets itself).</summary>
+        public bool Applied => _applied;
+
         private Vector2 _mapMin = new(-36f, -36f);
         private Vector2 _mapMax = new(36f, 36f);
         private bool _applied;
@@ -96,7 +99,8 @@ namespace Game
             if (keyboard != null && keyboard.oKey.wasPressedThisFrame)
                 On = !On;
 
-            if (On && !_applied)
+            // Not over the day (SandboxDaylight): it puts the scene's lighting back first, then the night takes it.
+            if (On && !_applied && !SandboxDaylight.Lit)
                 Apply();
             else if (!On && _applied)
                 Restore();
@@ -259,6 +263,19 @@ namespace Game
                 Destroy(_searchlight.gameObject);
             ClearBeamCone();
             _flicker.Clear();
+            foreach (Material m in _made)
+                if (m != null)
+                    Destroy(m);
+            _made.Clear();
+        }
+
+        // The lamps' and the searchlight's materials: gone with them, or every O (or day) left them behind.
+        private readonly List<Material> _made = new();
+
+        private Material Made(Material material)
+        {
+            _made.Add(material);
+            return material;
         }
 
         // The fog from the camera's distance to the tank on (the user): zoomed out or in, round the tank it is clear and
@@ -313,8 +330,8 @@ namespace Game
             _lamps = new GameObject("[StreetLamps]").transform;
             _lamps.SetParent(transform, false);
             Shader lit = Shader.Find("Universal Render Pipeline/Lit");
-            Material iron = new(lit) { color = new Color(0.12f, 0.12f, 0.12f) };
-            Material glow = new(lit) { color = SODIUM };
+            Material iron = Made(new Material(lit) { color = new Color(0.12f, 0.12f, 0.12f) });
+            Material glow = Made(new Material(lit) { color = SODIUM });
             glow.EnableKeyword("_EMISSION");
             glow.SetColor(EmissionColorId, SODIUM * 3f);
 
@@ -344,7 +361,7 @@ namespace Game
             // The arm and the head are small: no shadow (Performance.md, Render); the pole keeps its own.
             Box(lamp, new Vector3(0f, LAMP_HEIGHT - 0.05f, 0.45f), new Vector3(0.08f, 0.08f, 0.9f), iron, false);
             // Each head its own glass: it goes dark with its light (a fit, a death, a tank knocking it down).
-            Material head = new(glow);
+            Material head = Made(new Material(glow));
             Box(lamp, new Vector3(0f, LAMP_HEIGHT - 0.15f, 0.85f), new Vector3(0.3f, 0.12f, 0.3f), head, false);
 
             Light light = new GameObject("Light").AddComponent<Light>();
@@ -742,8 +759,8 @@ namespace Game
             _searchlight = new GameObject("[Searchlight]").transform;
             _searchlight.SetParent(transform, false);
             Shader lit = Shader.Find("Universal Render Pipeline/Lit");
-            Material iron = new(lit) { color = new Color(0.1f, 0.1f, 0.11f) };
-            Material lens = new(lit) { color = new Color(1f, 0.97f, 0.9f) };
+            Material iron = Made(new Material(lit) { color = new Color(0.1f, 0.1f, 0.11f) });
+            Material lens = Made(new Material(lit) { color = new Color(1f, 0.97f, 0.9f) });
             lens.EnableKeyword("_EMISSION");
             lens.SetColor(EmissionColorId, new Color(1f, 0.97f, 0.9f) * 4f);
             Box(_searchlight, new Vector3(0f, 0f, 0f), new Vector3(0.32f, 0.3f, 0.42f), iron);
