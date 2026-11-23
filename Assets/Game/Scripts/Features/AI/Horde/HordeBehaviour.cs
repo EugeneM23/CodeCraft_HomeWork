@@ -422,7 +422,7 @@ namespace Game.AIKit.Adapters
 
         public bool Spawn(EnemyKind kind, Vector3 at, float healthScale, float damageScale)
         {
-            if (_simulation == null || !HordeKinds.TryGetRow(kind, out int row) || _pendingCount >= MAX_PENDING)
+            if (SpawnSwitch.Off || _simulation == null || !HordeKinds.TryGetRow(kind, out int row) || _pendingCount >= MAX_PENDING)
                 return false;
             if (AliveCount >= _simulation.Capacity)
                 return false;
@@ -442,7 +442,7 @@ namespace Game.AIKit.Adapters
         /// </summary>
         public bool SpawnWalking(Vector3 at)
         {
-            if (_simulation == null || !HordeKinds.TryGetRow(EnemyKind.Crawler, out int row) || _pendingCount >= MAX_PENDING)
+            if (SpawnSwitch.Off || _simulation == null || !HordeKinds.TryGetRow(EnemyKind.Crawler, out int row) || _pendingCount >= MAX_PENDING)
                 return false;
             if (AliveCount >= _simulation.Capacity)
                 return false;
@@ -456,7 +456,7 @@ namespace Game.AIKit.Adapters
         /// </summary>
         public bool SpawnDropping(Vector3 at, Vector3 jump)
         {
-            if (_simulation == null || !HordeKinds.TryGetRow(EnemyKind.Crawler, out int row) || _pendingCount >= MAX_PENDING)
+            if (SpawnSwitch.Off || _simulation == null || !HordeKinds.TryGetRow(EnemyKind.Crawler, out int row) || _pendingCount >= MAX_PENDING)
                 return false;
             if (AliveCount >= _simulation.Capacity)
                 return false;
@@ -510,7 +510,7 @@ namespace Game.AIKit.Adapters
         /// </summary>
         public int SpawnWave(int count)
         {
-            if (_simulation == null || count <= 0)
+            if (SpawnSwitch.Off || _simulation == null || count <= 0)
                 return 0;
             if (_simulation.IsRunning)
             {

@@ -224,7 +224,7 @@ namespace Game.AIKit.Adapters
         {
             if (!_built)
             {
-                if (Time.time < _tryAt)
+                if (SpawnSwitch.Off || Time.time < _tryAt)
                     return;
                 _tryAt = Time.time + 1f;
                 TryBuild();
@@ -502,6 +502,8 @@ namespace Game.AIKit.Adapters
 
         private void Pour(float t, float dt)
         {
+            if (SpawnSwitch.Off)
+                return; // the debug panel's «Все спавны выкл.»: the ones on their way out wait
             HordeBehaviour swarm = SandboxRoaches.Active?.Horde;
             BreakRoofs(t);
             for (int i = _pouring.Count - 1; i >= 0; i--)

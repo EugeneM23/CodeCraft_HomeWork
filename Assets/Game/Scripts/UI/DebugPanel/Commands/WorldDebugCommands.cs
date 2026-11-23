@@ -42,6 +42,8 @@ namespace Game
             DebugPanelRegistry.AddToggle(CATEGORY, "SSAO как раньше (с проходом нормалей)", () => s_ssaoNormals,
                 SetSsaoNormals);
 
+            DebugPanelRegistry.AddToggle(ENEMIES, "Все спавны выкл. (живые остаются)", () => SpawnSwitch.Off,
+                v => SpawnSwitch.Off = v, -20);
             DebugPanelRegistry.AddInfo(ENEMIES, EnemiesLine, -10);
             DebugPanelRegistry.AddButtons(ENEMIES, null, EnemyButtons, PressEnemies, -5);
             DebugPanelRegistry.Ticked += Tick;
@@ -134,7 +136,7 @@ namespace Game
         private static void SpawnZombies()
         {
             GameObject prefab = DebugPanel.ZombiePrefab;
-            if (prefab == null || !DebugLookup.TryGetTank(out IEntity tank))
+            if (SpawnSwitch.Off || prefab == null || !DebugLookup.TryGetTank(out IEntity tank))
                 return;
 
             Transform root = DebugLookup.RootOf(tank);

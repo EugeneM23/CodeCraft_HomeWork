@@ -88,13 +88,15 @@ namespace Game.AIKit.Adapters
         /// <summary>The scolopendra boss (I): on the ground some way off the player, on a random side, facing it.</summary>
         public CentipedeBoss SpawnCentipede()
         {
-            if (!TryFindSpot(SPIDER_DISTANCE, true, out Vector3 at, out Vector3 center))
+            if (SpawnSwitch.Off || !TryFindSpot(SPIDER_DISTANCE, true, out Vector3 at, out Vector3 center))
                 return null;
             return CentipedeBoss.Spawn(at - Vector3.up * 0.6f, center - at);
         }
 
         public SpiderBoss SpawnSpider()
         {
+            if (SpawnSwitch.Off)
+                return null; // the debug panel's «Все спавны выкл.»
             if (!TryFindSpot(SPIDER_DISTANCE, true, out Vector3 at, out Vector3 center))
             {
                 Debug.LogWarning("EnemyTankSpawner: no ground round the player to put the spider on.");
@@ -105,6 +107,8 @@ namespace Game.AIKit.Adapters
 
         private T Place<T>(string name, float distance, bool randomSide) where T : TankAIBrain
         {
+            if (SpawnSwitch.Off)
+                return null; // the debug panel's «Все спавны выкл.»
             if (_prefab == null)
             {
                 Debug.LogWarning("EnemyTankSpawner: no enemyTank in SandboxHordeConfig.");
