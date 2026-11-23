@@ -23,7 +23,6 @@ namespace Game.AIKit.Adapters
         private MonoEntity _prefab;
         private readonly PlayerTank _player = new();
         private GUIStyle _style;
-        private GUIStyle _buttonStyle;
         private int _shown = -1;
         private int _shownAllies = -1;
         private string _text = string.Empty;
@@ -186,21 +185,8 @@ namespace Game.AIKit.Adapters
             float y = MARGIN + 60f + HEIGHT + 6f;
             GUI.Box(new Rect(x, y, WIDTH, HEIGHT), _text, _style);
 
-            _buttonStyle ??= new GUIStyle(GUI.skin.button) { fontSize = 18, fontStyle = FontStyle.Bold };
-            if (GUI.Button(new Rect(x, y + HEIGHT + 6f, WIDTH, HEIGHT), "+ Вражеский танк (J)", _buttonStyle))
-                Spawn();
-            if (GUI.Button(new Rect(x, y + 2f * (HEIGHT + 6f), WIDTH, HEIGHT), "+ Свой танк (K)", _buttonStyle))
-                SpawnAlly();
-            if (GUI.Button(new Rect(x, y + 3f * (HEIGHT + 6f), WIDTH, HEIGHT), "+ Червь (U)", _buttonStyle))
-                WormPrototype.Spawn();
-            // Row 4, under the worm's (U).
-            if (GUI.Button(new Rect(x, y + 4f * (HEIGHT + 6f), WIDTH, HEIGHT), "+ Паук (P)", _buttonStyle))
-                SpawnSpider();
-            if (SandboxRoaches.Active != null
-                && GUI.Button(new Rect(x, y + 5f * (HEIGHT + 6f), WIDTH, HEIGHT), "+ Тараканы (Y)", _buttonStyle))
-                SandboxRoaches.Active.Release();
-            if (GUI.Button(new Rect(x, y + 6f * (HEIGHT + 6f), WIDTH, HEIGHT), "+ Сколопендра (I)", _buttonStyle))
-                SpawnCentipede();
+            // The spawn buttons are in the debug panel's «Враги» tab now (the user, 2026-11-23: off the screen; they cost
+            // ~0.2 ms and a kilobyte of garbage a frame). The hotkeys J, K, U, P, Y, I stay.
         }
     }
 }

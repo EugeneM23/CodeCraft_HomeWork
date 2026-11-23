@@ -127,6 +127,14 @@ namespace Game
             if (asleep && _settled)
                 return;
 
+            // Out of the camera's view nothing of it is seen: the wheels, links and treads are posed again once it is
+            // (perf-150: four tanks' running gear was ~0.27 ms a frame, the allies mostly off screen).
+            if (!InView(_hull.position))
+            {
+                _settled = false;
+                return;
+            }
+
             Vector3 up = _hull.up;
             float follow = 1f - Mathf.Exp(-FOLLOW * deltaTime);
 
@@ -172,6 +180,29 @@ namespace Game
                        hullPosition.Equals(_hullPosition) && hullRotation.Equals(_hullRotation);
             _hullPosition = hullPosition;
             _hullRotation = hullRotation;
+        }
+
+        // The main camera's frustum, once a frame for every tank.
+        private static readonly Plane[] s_planes = new Plane[6];
+        private static int s_planesFrame = -1;
+        private static Camera s_camera;
+
+        /// <summary>A tank's running gear reaches this far (m) from the hull's pivot, with room to spare.</summary>
+        private const float VIEW_REACH = 6f;
+
+        private static bool InView(Vector3 hull)
+        {
+            if (s_planesFrame != Time.frameCount)
+            {
+                s_planesFrame = Time.frameCount;
+                if (s_camera == null || !s_camera.isActiveAndEnabled)
+                    s_camera = Camera.main;
+                if (s_camera != null)
+                    GeometryUtility.CalculateFrustumPlanes(s_camera, s_planes);
+            }
+
+            return s_camera == null
+                   || GeometryUtility.TestPlanesAABB(s_planes, new Bounds(hull, new Vector3(VIEW_REACH, VIEW_REACH, VIEW_REACH) * 2f));
         }
 
         // ---------------------------------------------------------------- sprocket, idler and the tread loop

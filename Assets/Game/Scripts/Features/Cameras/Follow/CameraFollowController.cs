@@ -31,6 +31,11 @@ namespace Game
         // Metres the camera is raised over a house, eased.
         private float _rise;
 
+        /// <summary>Seconds between the searches for the rise that clears the houses (20 a second).</summary>
+        private const float SEARCH_INTERVAL = 0.05f;
+        private float _riseWanted;
+        private float _searchLeft;
+
         // A snap asked for by RequestSnap: the camera jumps to the target instead of easing there
         private static int s_snapRequests;
         private int _snapsSeen;
@@ -118,6 +123,8 @@ namespace Game
             {
                 _followPosition = _cameraRoot.position;
                 _rise = 0f;
+                _riseWanted = 0f;
+                _searchLeft = 0f;
                 _hasFollowPosition = true;
             }
 
@@ -140,17 +147,23 @@ namespace Game
             // A house below the camera, in the way: the camera rises straight up, as little as lets
             // it see the tank over the roof. Only what is below it moves it, and only up: a roof or
             // an overhang over the camera never pushes it down or in.
-            Vector3 target = pivot + Vector3.up * _collision.TargetHeight;
-            float rise = CameraCollisionUseCase.RiseToClear(
-                _followPosition, target, _collision.ViewRadius, mask, _ignore, _hits,
-                CameraCollisionUseCase.IsBuilding, _collision.MaxRise, _collision.SearchStep, out bool cleared);
+            // The search sweeps a sphere through the town's voxel colliders, a sweep per rise step: ~0.13 ms a frame
+            // (perf-150). It runs SEARCH_INTERVAL apart; the camera eases to what it found every frame.
+            _searchLeft -= deltaTime;
+            if (_searchLeft <= 0f)
+            {
+                _searchLeft = SEARCH_INTERVAL;
+                Vector3 target = pivot + Vector3.up * _collision.TargetHeight;
+                float rise = CameraCollisionUseCase.RiseToClear(
+                    _followPosition, target, _collision.ViewRadius, mask, _ignore, _hits,
+                    CameraCollisionUseCase.IsBuilding, _collision.MaxRise, _collision.SearchStep, out bool cleared);
 
-            // Nothing clears it (the tank is inside a house, under its roof): no rise either. The
-            // camera stays where the follow puts it.
-            if (!cleared)
-                rise = 0f;
+                // Nothing clears it (the tank is inside a house, under its roof): no rise either. The
+                // camera stays where the follow puts it.
+                _riseWanted = cleared ? rise : 0f;
+            }
 
-            _rise = CameraCollisionUseCase.Ease(_rise, rise, _collision.RiseSpeed, _collision.ReturnSpeed, deltaTime);
+            _rise = CameraCollisionUseCase.Ease(_rise, _riseWanted, _collision.RiseSpeed, _collision.ReturnSpeed, deltaTime);
             Vector3 raised = _followPosition + Vector3.up * _rise - pivot;
             Vector3 raisedDirection = raised.normalized;
 
@@ -168,6 +181,8 @@ namespace Game
             _followPosition = position;
             _hasFollowPosition = _collision != null && _collision.Enabled;
             _rise = 0f;
+            _riseWanted = 0f;
+            _searchLeft = 0f;
             Tilt(Quaternion.identity);
         }
 
