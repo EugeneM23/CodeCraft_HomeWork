@@ -97,6 +97,18 @@ namespace Game.Horde
         /// </summary>
         public float Jerk;
 
+        /// <summary>
+        /// Climbs (the cockroaches, the user): m/s up and down a wall. 0: walks the grid's step rule (a house is a block it
+        /// goes round). A climber goes up any rise it runs into, over the roof and down the other side, belly to the wall.
+        /// </summary>
+        public float ClimbSpeed;
+
+        /// <summary>
+        /// Climbers only: the share of them that, with no place at the hull, run straight at the tank over whatever stands in
+        /// the way (houses) instead of round it along the flow field (the user: the swarm pours over the houses).
+        /// </summary>
+        public float Overrun;
+
         /// <summary>The crawler's speed, m/s: the zombie run's root speed at the crawler's size (see <see cref="Crawler"/>).</summary>
         public const float CRAWLER_SPEED = 3.554f;
 
@@ -367,6 +379,22 @@ namespace Game.Horde
         /// </summary>
         public static float KindAndSeed(int kindRow, int slot) =>
             kindRow + 0.01f + 0.98f * math.frac(slot * 0.6180339887f + 0.137f);
+
+        /// <summary>A pitch step of <see cref="HeadingAndPitch"/>: a quarter turn in this many.</summary>
+        public const float PITCH_STEPS = 64f;
+
+        /// <summary>The heading's room in <see cref="HeadingAndPitch"/>: the pitch goes in whole multiples of it.</summary>
+        public const float PITCH_PACK = 1000f;
+
+        /// <summary>
+        /// PositionHeading.w of a climber (a cockroach up a wall): its yaw plus its pitch (+ nose up, a quarter turn at most)
+        /// in whole steps of <see cref="PITCH_PACK"/>; HordeVAT unpacks it. A level one keeps its plain yaw.
+        /// </summary>
+        public static float HeadingAndPitch(float heading, float pitch)
+        {
+            float steps = math.round(math.clamp(pitch / (math.PI * 0.5f), -1f, 1f) * PITCH_STEPS);
+            return heading + steps * PITCH_PACK;
+        }
     }
 
     /// <summary>A clip in the VAT texture: <c>count</c> rows from <c>start</c>, played at <c>frameRate</c>.</summary>

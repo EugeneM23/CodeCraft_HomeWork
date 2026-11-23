@@ -39,7 +39,7 @@ namespace Game.Voxels
 
             /// <summary>
             /// A two-storey house with a flat roof, a terrace over the ground floor and a garage: the SimplePoly
-            /// House_02 redrawn in whole voxels, in our brick and stucco. Its front faces -Z. Grid 104 x 70 x 67.
+            /// House_02 redrawn in whole voxels, in our brick and stucco. Its front faces -Z. Grid 104 x 74 x 67.
             /// </summary>
             Villa,
 
@@ -47,7 +47,10 @@ namespace Game.Voxels
             /// A one-storey village shop, a bakery: shop windows under awnings, a porch on two columns, a sign on the
             /// roof. The SimplePoly Bakery redrawn in whole voxels. Its front faces -Z. Grid 86 x 54 x 70.
             /// </summary>
-            Shop
+            Shop,
+
+            /// <summary>A house of the SimplePoly town drawn from a blueprint (see TownBlueprint): which one is the blueprint index.</summary>
+            Town
         }
 
         private enum Material
@@ -104,7 +107,7 @@ namespace Game.Voxels
         public Shape Kind => _shape;
 
         /// <summary>A house, a Victorian town house or a tower — not a wall, a tree or the ground.</summary>
-        public bool IsBuilding => _shape is Shape.House or Shape.Victorian or Shape.Tower or Shape.Villa or Shape.Shop;
+        public bool IsBuilding => _shape is Shape.House or Shape.Victorian or Shape.Tower or Shape.Villa or Shape.Shop or Shape.Town;
 
         /// <summary>A room of a building: its inside (local metres, this transform's space) and which of its walls are outer ones.</summary>
         public struct Room
@@ -127,7 +130,7 @@ namespace Game.Voxels
                 return;
             float v = _voxelSize;
             float ox = -_size.x * 0.5f * v, oz = -_size.z * 0.5f * v;
-            if (_shape is Shape.Villa or Shape.Shop)
+            if (_shape is Shape.Villa or Shape.Shop or Shape.Town)
             {
                 TownRooms(into);
                 return;
@@ -170,6 +173,9 @@ namespace Game.Voxels
         [SerializeField] private Vector3Int _size = new(60, 44, 50);
         [SerializeField] private float _voxelSize = 0.1f;
         [SerializeField] private int _seed = 1;
+
+        [Tooltip("Town only: which SimplePoly blueprint (see VoxelStructure.TownBlueprint).")]
+        [SerializeField] private int _blueprint;
 
         [Header("Colours")]
         [SerializeField] private Color _brick = new(0.62f, 0.31f, 0.23f);
@@ -271,6 +277,8 @@ namespace Game.Voxels
             public NativeArray<Color32> Palette;
             public NativeArray<float4> Pads;
             public NativeArray<float4> Streets;
+            public NativeArray<TownPart> Parts;
+            public NativeArray<byte> Text;
             public int3 Size;
             public int Materials;
             public VoxelTerrainSettings Terrain;
@@ -321,6 +329,8 @@ namespace Game.Voxels
                     build.Handle.Complete();
                     build.Pads.Dispose();
                     build.Streets.Dispose();
+                    build.Parts.Dispose();
+                    build.Text.Dispose();
                     build.Voxels.Dispose();
                     build.Palette.Dispose();
                 }
@@ -333,7 +343,10 @@ namespace Game.Voxels
             if (_body != null)
                 return null;
 
+            if (_shape == Shape.Town)
+                _size = TownSize(_blueprint);
             int3 size = math.max(new int3(_size.x, _size.y, _size.z), 1);
+            MakeTownParts(out NativeArray<TownPart> parts, out NativeArray<byte> text);
             var voxels = new NativeArray<byte>(size.x * size.y * size.z, Allocator.Persistent);
             var palette = new NativeArray<Color32>(256, Allocator.Persistent);
 
@@ -384,6 +397,8 @@ namespace Game.Voxels
                 TerrainShape = terrain != null ? terrain.Shape : default,
                 Pads = pads,
                 Streets = streets,
+                Parts = parts,
+                Text = text,
                 StreetCount = streetList?.Length ?? 0,
                 RoadHalf = terrain != null ? terrain.RoadHalfWidth : 0f,
                 Verge = terrain != null ? terrain.VergeWidth : 0f,
@@ -398,6 +413,8 @@ namespace Game.Voxels
                 Palette = palette,
                 Pads = pads,
                 Streets = streets,
+                Parts = parts,
+                Text = text,
                 Size = size,
                 Materials = colors.Length,
                 Terrain = terrain
@@ -409,6 +426,8 @@ namespace Game.Voxels
         {
             pending.Pads.Dispose();
             pending.Streets.Dispose();
+            pending.Parts.Dispose();
+            pending.Text.Dispose();
             int3 size = pending.Size;
             NativeArray<byte> voxels = pending.Voxels;
             NativeArray<Color32> palette = pending.Palette;
@@ -431,10 +450,10 @@ namespace Game.Voxels
             // colliders become about 170 — fewer draws in every pass (both shadow cascades, depth,
             // depth-normals, forward), in the scene view as well.
             settings.ChunkSize = terrain != null ? (terrain.Smooth ? 32 : 64)
-                : _shape is Shape.Tree or Shape.Victorian or Shape.Villa or Shape.Shop ? 32 : 0;
+                : _shape is Shape.Tree or Shape.Victorian or Shape.Villa or Shape.Shop or Shape.Town ? 32 : 0;
             // A crown is ragged: collide with it in 30 cm cells, not voxel by voxel. A house's
             // window frames and trim need no more than 20 cm either.
-            settings.ColliderCell = _shape == Shape.Tree ? 3 : _shape is Shape.Victorian or Shape.Villa or Shape.Shop ? 2 : 1;
+            settings.ColliderCell = _shape == Shape.Tree ? 3 : _shape is Shape.Victorian or Shape.Villa or Shape.Shop or Shape.Town ? 2 : 1;
             // Rolling ground is drawn smooth (no 10 cm terraces on the slopes), collides smooth,
             // and is one body too big to flood-fill on every shot: it never looks for loose pieces.
             settings.Smooth = terrain != null && terrain.Smooth;
@@ -444,13 +463,13 @@ namespace Game.Voxels
             _body = go.AddComponent<VoxelBody>();
             _body.Init(size, voxels, palette, settings);
             // Buildings bear their own weight (VoxelBody.SolveStructure): the ground and trees do not.
-            if (_shape is Shape.Wall or Shape.House or Shape.Tower or Shape.Victorian or Shape.Villa or Shape.Shop)
+            if (_shape is Shape.Wall or Shape.House or Shape.Tower or Shape.Victorian or Shape.Villa or Shape.Shop or Shape.Town)
             {
                 _body.SetStrength(BuildStrength(pending.Materials));
                 if (HasSkeleton)
                     _body.SetHardness(BuildHardness());
                 // A town house's panes, listed once: a blast blows them out (VoxelBody.ShatterGlass).
-                if (_shape is Shape.Victorian or Shape.Villa or Shape.Shop)
+                if (_shape is Shape.Victorian or Shape.Villa or Shape.Shop or Shape.Town)
                     _body.SetGlass(1 + (int)Material.Glass * MeshVoxelizer.VARIANTS, MeshVoxelizer.VARIANTS);
                 _body.DesignStructure();
             }
@@ -465,7 +484,7 @@ namespace Game.Voxels
         /// bite (BEARING_HARDNESS): bombed, the walls between them fall out and the skeleton stands, as
         /// bombed towns did (user, 2026-11-19).
         /// </summary>
-        private bool HasSkeleton => _shape is Shape.House or Shape.Tower or Shape.Victorian or Shape.Villa or Shape.Shop;
+        private bool HasSkeleton => _shape is Shape.House or Shape.Tower or Shape.Victorian or Shape.Villa or Shape.Shop or Shape.Town;
 
         /// <summary>How many materials have a load-bearing copy (see BearingMaterial).</summary>
         private const int BEARING_MATERIALS = 14;
@@ -616,6 +635,8 @@ namespace Game.Voxels
             public TerrainShape TerrainShape;
             [ReadOnly] public NativeArray<float4> Pads;
             [ReadOnly] public NativeArray<float4> Streets;
+            [ReadOnly] public NativeArray<TownPart> Parts;
+            [ReadOnly] public NativeArray<byte> Text;
             public int StreetCount;
             public float RoadHalf;
             public float Verge;
@@ -643,6 +664,7 @@ namespace Game.Voxels
                         Shape.Victorian => Victorian(p),
                         Shape.Villa => Villa(p),
                         Shape.Shop => Shop(p),
+                        Shape.Town => Town(p),
                         _ => House(p)
                     };
 

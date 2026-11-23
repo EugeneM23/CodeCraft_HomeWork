@@ -99,6 +99,8 @@ namespace Game.AIKit.Adapters
             installer.gameObject.AddComponent<SandboxHordeCounter>();
             // Experiment (the user): a Silent Hill mood — fog at the edges, dim light, lamps; O toggles.
             installer.gameObject.AddComponent<SandboxAtmosphere>().Init(s_config.mapMin, s_config.mapMax);
+            // Daytime instead of the night (the user); L switches.
+            installer.gameObject.AddComponent<SandboxDaylight>();
             // Crows on the roofs that scatter when a house is hit (the user).
             installer.gameObject.AddComponent<SandboxCrows>().Init(s_config.mapMin, s_config.mapMax);
             // A light rain (the user); N toggles.

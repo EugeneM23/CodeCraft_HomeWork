@@ -883,6 +883,8 @@ namespace Game.Horde
         [ReadOnly] public NativeArray<float> SpeedScale;
         /// <summary>Per slot, 1: crawls (HordeSettings.CrawlShare): slower, at the crawl clip's root speed.</summary>
         [ReadOnly] public NativeArray<byte> Crawling;
+        /// <summary>Per slot: a climber's body pitch (rad, + nose up), eased toward the wall it is on.</summary>
+        public NativeArray<float> Pitch;
         [ReadOnly] public NativeArray<byte> Kind;
         [ReadOnly] public NativeArray<HordeKind> Kinds;
         [ReadOnly] public NativeArray<int> CellStart;
@@ -933,6 +935,7 @@ namespace Game.Horde
                 if (state != HordeState.Walk && state != HordeState.Attack)
                 {
                     NextPosition[i] = p;
+                    Pitch[i] = 0f;
                     if (state == HordeState.Dropping)
                         AnimTime[i] += DeltaTime; // its run plays in the air; the contact job moves it
                     else if (state == HordeState.Emerging || state == HordeState.Riding || state == HordeState.Knocked)
@@ -972,7 +975,9 @@ namespace Game.Horde
                         float hull = HordeHull.Distance(Tank, local);
                         int slot = Slot[i];
                         bool ringed = Ring.Active && kind.Radius <= Ring.MaxRadius;
-                        if (ringed && slot >= 0 && state == HordeState.Attack)
+                        if (kind.ClimbSpeed > 0f && slot < 0 && state != HordeState.Attack && Overruns(i, kind, p, cell, toTank, hull))
+                            wish = math.normalizesafe(toTank) * speed; // no place at the hull: straight at it, over the houses
+                        else if (ringed && slot >= 0 && state == HordeState.Attack)
                             wish = float2.zero;   // at the hull: it stands and bites, the hull may turn under it
                         else if (ringed && slot >= 0 && hull < DIRECT_RANGE + Ring.Standoff)
                             wish = ToRing(local.xz, HordeHullRing.SlotParam(slot, Ring.Count, Ring.Length), Ring.Standoff,
@@ -1090,6 +1095,22 @@ namespace Game.Horde
                     shift *= maxShift / shiftLength;
                 float2 next = xz + v * DeltaTime + shift;
                 int2 nextCell = Grid.CellOf(next);
+                if (kind.ClimbSpeed > 0f)
+                {
+                    // A climber: up any wall, over the roof, down the other side (no step rule, no slide along walls).
+                    float pace = math.saturate(math.length(v) / math.max(kind.Speed * 0.5f, 0.1f));
+                    float climbY = Climb(p, cell, v, ref next, kind.ClimbSpeed * pace * DeltaTime, out float pitchTo);
+                    Pitch[i] += (pitchTo - Pitch[i]) * math.min(1f, PITCH_EASE * DeltaTime);
+                    NextPosition[i] = new float3(next.x, climbY, next.y);
+                    Velocity[i] = v;
+                    Heading[i] = heading;
+                    float climbRate = state == HordeState.Attack ? 1f : math.length(v) / math.max(Settings.RunClipSpeed * kind.RenderScale, 0.1f);
+                    float climbT = AnimTime[i] + DeltaTime * climbRate;
+                    AnimTime[i] = climbT > ANIM_WRAP ? climbT - ANIM_WRAP : climbT;
+                    continue;
+                }
+
+                Pitch[i] = 0f;
                 if (!math.all(nextCell == cell) && !Grid.CanEnter(cell, nextCell))
                 {
                     var alongX = new float2(next.x, xz.y);
@@ -1140,6 +1161,139 @@ namespace Game.Horde
                 return float2.zero;
             float2 world = math.rotate(Tank.Rotation, new float3(to.x, 0f, to.y)).xz;
             return math.normalizesafe(world) * (speed * math.saturate(d / RING_SLOW));
+        }
+
+        // ---- Climbers (the cockroaches, the user): with no place at the hull they run straight over the houses ----
+
+        /// <summary>Feet this far over or under a cell's surface are on it, m; more is a wall.</summary>
+        private const float CLIMB_TOL = 0.3f;
+        /// <summary>It looks this far ahead for the wall it would climb, m.</summary>
+        private const float CLIMB_PROBE = 0.3f;
+        /// <summary>Its spot at a wall: this far inside its own cell from the edge, m.</summary>
+        private const float CLIMB_EDGE = 0.03f;
+        /// <summary>A rise this high on the straight line to the tank is something to go over (a house), not a curb, m.</summary>
+        private const float OVERRUN_RISE = 1.2f;
+        /// <summary>It looks this far along the straight line for one, m.</summary>
+        private const float OVERRUN_LOOK = 16f;
+        /// <summary>Closer than this to the hull (beyond the ring's waiting place) it goes with the crowd, m.</summary>
+        private const float OVERRUN_CLEAR = 3f;
+        /// <summary>The body turns to the wall at this rate, 1/s.</summary>
+        private const float PITCH_EASE = 16f;
+        private const float HALF_PI = math.PI * 0.5f;
+
+        /// <summary>
+        /// A climber with no place at the hull goes straight at the tank (over what stands in the way) instead of along the
+        /// flow field: one of the kind's <see cref="HordeKind.Overrun"/> share, away from the hull, and with a house on the
+        /// straight line ahead or already up a wall or on a roof.
+        /// </summary>
+        private bool Overruns(int i, in HordeKind kind, float3 p, int2 cell, float2 toTank, float hull)
+        {
+            if (kind.Overrun <= 0f || math.frac(i * 0.7548777f + 0.2113249f) >= kind.Overrun)
+                return false;
+            if (hull < Ring.WaitStandoff + Settings.SlowRadius + OVERRUN_CLEAR)
+                return false;
+            if (!Grid.InBounds(cell))
+                return false;
+            float here = Grid.HeightOf(cell);
+            if (math.isnan(here))
+                return false;
+            if (p.y > here + CLIMB_TOL || math.lengthsq(Grid.FlowOf(cell)) < 0.25f)
+                return true; // up a wall, or on a roof (no way off it on the flow field)
+            float d = math.length(toTank);
+            if (d < 1e-3f)
+                return false;
+            float2 dir = toTank / d;
+            float look = math.min(OVERRUN_LOOK, d - OVERRUN_CLEAR);
+            for (float s = Grid.CellSize; s < look; s += Grid.CellSize)
+            {
+                int2 c = Grid.CellOf(p.xz + dir * s);
+                if (!Grid.InBounds(c))
+                    break;
+                float h = Grid.HeightOf(c);
+                if (!math.isnan(h) && h > p.y + OVERRUN_RISE)
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// A climber's move to <paramref name="next"/> (changed when it holds at a wall) and the height of its feet: up a
+        /// wall ahead at its cell's edge, over the top onto the roof, over an edge and down the wall belly to it, else on the
+        /// surface. Never into a cell with no ground or off the grid. <paramref name="pitch"/>: + nose up a wall, - down one.
+        /// </summary>
+        private float Climb(float3 p, int2 cell, float2 v, ref float2 next, float step, out float pitch)
+        {
+            pitch = 0f;
+            float here = Grid.InBounds(cell) ? Grid.HeightOf(cell) : HordeNavGrid.NO_GROUND;
+            if (math.isnan(here))
+            {
+                // No ground under it (the ground went): out by the usual rule.
+                float y0 = Grid.HeightAt(next);
+                return math.isnan(y0) ? p.y : y0;
+            }
+
+            int2 nextCell = Grid.CellOf(next);
+            if (!math.all(nextCell == cell) && (!Grid.InBounds(nextCell) || math.isnan(Grid.HeightOf(nextCell))))
+            {
+                next = p.xz; // never into a hole or off the grid
+                nextCell = cell;
+            }
+
+            // What is just ahead the way it goes.
+            float2 dir = math.normalizesafe(v);
+            int2 probeCell = Grid.CellOf(p.xz + dir * CLIMB_PROBE);
+            bool edge = !math.all(probeCell == cell) && math.lengthsq(dir) > 0f && Grid.InBounds(probeCell);
+            float ahead = edge ? Grid.HeightOf(probeCell) : here;
+            if (math.isnan(ahead))
+            {
+                edge = false;
+                ahead = here;
+            }
+
+            if (edge && ahead > p.y + CLIMB_TOL)
+            {
+                // A wall up ahead: at this cell's edge, up it.
+                next = ClampInto(next, cell);
+                pitch = HALF_PI;
+                return math.min(p.y + step, ahead);
+            }
+
+            if (p.y > here + CLIMB_TOL)
+            {
+                if (edge && ahead >= p.y - CLIMB_TOL)
+                {
+                    // At the top of the wall: over the edge onto the roof.
+                    if (math.all(Grid.CellOf(next) == cell))
+                        return p.y;
+                    float top = Grid.HeightAt(next);
+                    return math.isnan(top) ? ahead : top;
+                }
+
+                // On a wall above the ground under it: down it, held to the wall.
+                next = p.xz;
+                pitch = -HALF_PI;
+                return math.max(p.y - step, here);
+            }
+
+            if (edge && ahead < p.y - CLIMB_TOL)
+            {
+                // Over an edge: just past it, and down the wall.
+                next = ClampInto(math.all(nextCell == probeCell) ? next : p.xz + dir * CLIMB_PROBE, probeCell);
+                pitch = -HALF_PI;
+                return math.max(p.y - step, ahead);
+            }
+
+            float y = Grid.HeightAt(next);
+            return math.isnan(y) ? p.y : y;
+        }
+
+        /// <summary><paramref name="point"/> moved inside <paramref name="cell"/> by <see cref="CLIMB_EDGE"/> from its edges.</summary>
+        private float2 ClampInto(float2 point, int2 cell)
+        {
+            float2 min = Grid.Origin + (float2)cell * Grid.CellSize + CLIMB_EDGE;
+            float2 max = Grid.Origin + (float2)(cell + 1) * Grid.CellSize - CLIMB_EDGE;
+            return math.clamp(point, min, max);
         }
 
         private float2 RangedWish(float3 p, int2 cell, float2 toTank, in HordeKind kind, float speed)
@@ -1665,6 +1819,8 @@ namespace Game.Horde
         /// <summary>The crawl row, for the monsters that crawl (<see cref="Crawling"/>): on the ground they play it moving or not.</summary>
         public HordeClip Crawl;
         [ReadOnly] public NativeArray<byte> Crawling;
+        /// <summary>Per slot: a climber's pitch (rad), packed into the heading for the shader.</summary>
+        [ReadOnly] public NativeArray<float> Pitch;
         /// <summary>The fall (not looped): a knocked-down monster plays it once and lies in its last frame.</summary>
         public HordeClip Fall;
         public bool Cull;
@@ -1719,7 +1875,7 @@ namespace Game.Horde
                 float3 frame = clip.Sample(AnimTime[i]);
                 batch.AddNoResize(new HordeInstance
                 {
-                    PositionHeading = new float4(p, Heading[i]),
+                    PositionHeading = new float4(p, HordeInstance.HeadingAndPitch(Heading[i], Pitch[i])), // a climber tilts to the wall
                     // The kind in the whole part (the sort reads (int)w), the monster's own tint seed in the fraction
                     // (HordeVAT: hue and saturation a little off, the user), kept 0.01..0.99 so 0 still means none.
                     Animation = new float4(frame, HordeInstance.KindAndSeed(kindIndex, i))

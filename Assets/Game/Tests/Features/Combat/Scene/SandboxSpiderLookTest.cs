@@ -51,7 +51,7 @@ namespace Game.Tests
             {
                 Transform t = body.Find(part);
                 Assert.That(t, Is.Not.Null, part);
-                Mesh mesh = t.GetComponent<MeshFilter>().sharedMesh;
+                Mesh mesh = t.GetComponentInChildren<MeshFilter>().sharedMesh; // a fang hangs from its pivot
                 Assert.Greater(mesh.vertexCount, 0, part + " is built");
             }
 

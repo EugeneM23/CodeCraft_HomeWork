@@ -65,8 +65,21 @@ void HordeVertex(uint vertexId, uint svInstanceId, float3 meshPosition, float3 m
     float seed = f < 0.005 ? 0.5 : saturate((f - 0.01) / 0.98);
     float size = 1.0 + (frac(seed * 13.7 + 0.21) * 2.0 - 1.0) * _HordeSizeRange;
 
+    // A climber's pitch (a cockroach up or down a wall, Game.Horde.HordeInstance.HeadingAndPitch): whole steps of 1000
+    // over the yaw, 64 to a quarter turn, + nose up. About the feet, before the yaw: belly to the wall.
+    float packed = inst.positionHeading.w;
+    float pitchSteps = round(packed / 1000.0);
+    float yaw = packed - pitchSteps * 1000.0;
+    if (pitchSteps != 0)
+    {
+        float sp, cp;
+        sincos(pitchSteps * (1.5707963 / 64.0), sp, cp);
+        p = float3(p.x, p.y * cp + p.z * sp, -p.y * sp + p.z * cp);
+        n = float3(n.x, n.y * cp + n.z * sp, -n.y * sp + n.z * cp);
+    }
+
     float s, c;
-    sincos(inst.positionHeading.w, s, c);
+    sincos(yaw, s, c);
     worldPosition = float3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z) * (_HordeScale * size) + inst.positionHeading.xyz;
     worldNormal = normalize(float3(c * n.x + s * n.z, n.y, -s * n.x + c * n.z));
 }

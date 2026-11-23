@@ -32,6 +32,9 @@ namespace Game
         private const float SHELL_PUFF_TUNNEL = 2f;
         private const float BULLET_PUFF_PUSH = 0.8f;
 
+        /// <summary>Prototype: a bullet's splash in voxel water against a shell's (1).</summary>
+        private const float WATER_BULLET_SPLASH = 0.08f;
+
         /// <summary>Radius (m) of the ball a bullet is taken for against horde monsters.</summary>
         private const float ENEMY_HIT_RADIUS = 0.3f;
 
@@ -105,6 +108,10 @@ namespace Game
             Vector3 from = _transform.position;
             MoveUseCase.MoveSwept(_transform, _body, _own, _direction.Value * _speed.Value * deltaTime);
             Vector3 to = _transform.position;
+
+            // Prototype: through the surface of voxel water (a pond) it splashes - a shell a tall column, a bullet a spurt.
+            if (VoxelWater.All.Count > 0)
+                VoxelWater.Cross(from, to, _smokeTunnel < SHELL_SMOKE_TUNNEL ? WATER_BULLET_SPLASH : 1f);
 
             // The sweep stopped the step at a wall: monsters behind it are not hit.
             if (HitEnemies(from, to))
