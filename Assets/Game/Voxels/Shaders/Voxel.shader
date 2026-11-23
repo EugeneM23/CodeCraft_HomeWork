@@ -174,6 +174,19 @@ Shader "Game/Voxel"
                     float sheen = wet * lerp(0.75, 1.0, up) * lerp(1.0, saturate(patches * 1.6 - 0.1), _WetPatches);
                     albedo *= 1.0 - _WetDarken * wet;
                     s.smoothness = lerp(_Glossiness, _WetSmoothness, saturate(sheen));
+
+                    // Liquid: blood and goo are the wettest voxels (wetness ~1; mud stays below 0.9). The user: glossy
+                    // like water, more glints - near-mirror, plus a tight bright glint of the main light (sun or moon).
+                    float liquid = smoothstep(0.9, 0.97, wet);
+                    if (liquid > 0.0)
+                    {
+                        s.smoothness = lerp(s.smoothness, 0.96, liquid);
+                        Light glintLight = GetMainLight();
+                        half3 glintH = SafeNormalize(glintLight.direction + GetWorldSpaceNormalizeViewDir(input.positionWS));
+                        half glint = pow(saturate(dot(normalWS, glintH)), 90.0) * 2.5
+                                   + pow(saturate(dot(normalWS, glintH)), 12.0) * 0.25;
+                        s.emission += glintLight.color * glint * liquid;
+                    }
                 }
 
                 // Rain (the user: the tank wet in the rain): every voxel surface darkens a little and turns glossy -

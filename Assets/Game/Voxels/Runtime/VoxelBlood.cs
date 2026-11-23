@@ -66,7 +66,7 @@ namespace Game.Voxels
 
         /// <summary>The cockroaches' goo: yellowish (red and green close, little blue), not bright.</summary>
         private static bool IsSlime(float4 color) =>
-            color.x > 0.025f && color.x < 0.8f && color.y > color.x * 0.7f && color.y < color.x * 1.05f && color.z < color.y * 0.5f;
+            color.x > 0.025f && color.x < 0.8f && color.y > color.x * 0.62f && color.y < color.x * 1.05f && color.z < color.y * 0.5f;
 
         /// <summary>The shade a drop of this colour soaks in as: its kind (blood or slime), then how dark it is.</summary>
         public static int ShadeOf(float4 color) => IsSlime(color)
