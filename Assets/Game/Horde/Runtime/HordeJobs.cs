@@ -953,11 +953,14 @@ namespace Game.Horde
 
                 float2 wish = float2.zero;
                 float2 toTank = float2.zero;
+                // A weaver (a share of the kind) snakes along at a steady run: only its path bends, it never freezes
+                // (the user: the snake is the trajectory on the ground, not stopping in the chase).
+                bool weaver = kind.Weave > 0f && math.frac(i * 0.5698403f + 0.7713f) < kind.Weave;
                 if (Tank.Present)
                 {
                     toTank = Tank.Center.xz - xz;
                     float speed = kind.Speed * SpeedScale[i];
-                    if (kind.Jerk > 0f)
+                    if (kind.Jerk > 0f && !weaver)
                     {
                         // Stop-and-go, each on its own beat: a dash, a freeze, a dash (the cockroaches).
                         float beat = math.frac(Clock * (1.1f + math.frac(i * 0.618034f) * 0.9f) + i * 0.381966f);
@@ -1062,9 +1065,9 @@ namespace Game.Horde
                     push += d / dist;
                 }
 
-                // A weaver (a share of the kind, the user: some roaches snake along, not straight): its way swings side to
-                // side, each on its own beat; on the ground only, not up a wall.
-                if (kind.Weave > 0f && math.lengthsq(wish) > 0.01f && math.lengthsq(toTank) > WEAVE_NEAR * WEAVE_NEAR && math.frac(i * 0.5698403f + 0.7713f) < kind.Weave
+                // A weaver's way swings side to side, each on its own beat, at the same speed (the wish is turned, not
+                // shortened); on the ground only, not up a wall.
+                if (weaver && math.lengthsq(wish) > 0.01f && math.lengthsq(toTank) > WEAVE_NEAR * WEAVE_NEAR
                     && !(Grid.InBounds(cell) && p.y > Grid.HeightOf(cell) + CLIMB_TOL))
                 {
                     float hz = WEAVE_HZ_MIN + math.frac(i * 0.3819660f + 0.17f) * (WEAVE_HZ_MAX - WEAVE_HZ_MIN);
