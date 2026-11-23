@@ -50,6 +50,7 @@ namespace Game.Voxels
         private const int OP_DOOR = 1;
         private const int OP_ROLLER = 2;
         private const int OP_OPEN = 3;
+        private const int OP_PLANKS = 4;
 
         /// <summary>
         /// One part of a blueprint, a box [Min, Max) in the grid. What A..E mean depends on the kind: a block's storey height,
@@ -450,7 +451,23 @@ namespace Game.Voxels
                 stand.Solid(Material.Iron, px, px + 2, 0, 60, 20, 22, bearing: true);
             list.Add(stand);
 
-            // 23 — Building_Super Market: a tall middle hall with two doors, a canopy and the name, a lower wing either side.
+            // 23 — our Villa (Building_House_02) at 0.8 of its first size: a two-storey block, its upper front half a step
+            // forward with a door onto the terrace, a boarded ground floor in front, a garage with plank doors, iron railings.
+            list.Add(new Blueprint("Villa", 88, 66, 60)
+                .Rail(8, 36, 35, 45, 6, 16, 1 | 4)
+                .Rail(56, 86, 35, 45, 6, 40, 1 | 2 | 8)
+                .Opening(OP_WINDOW, 6, 32, 36, 51, 16, 18, 6, 10)
+                .Opening(OP_DOOR, 40, 50, 31, 50, 11, 13, 1, 4)
+                .Opening(OP_DOOR, 25, 33, 3, 24, 6, 8, 1, 3)
+                .Opening(OP_WINDOW, 11, 22, 8, 22, 6, 8, 4, 9)
+                .Opening(OP_WINDOW, 37, 50, 8, 22, 6, 8, 4, 9)
+                .Opening(OP_PLANKS, 60, 82, 3, 25, 6, 8)
+                .Block(36, 54, 11, 16, 1, y0: 28, half: 0, flags: NGF)
+                .Block(2, 54, 16, 56, 2, half: 4, period: 18, flags: NGF | F_QUOINS)
+                .Block(8, 54, 6, 16, 1, half: 0, flags: NGF, ground: (int)Material.Wood)
+                .Block(56, 86, 6, 40, 1, half: 3, period: 14, flags: NGF, group: 1));
+
+            // 24 — Building_Super Market: a tall middle hall with two doors, a canopy and the name, a lower wing either side.
             list.Add(new Blueprint("Super Market", 130, 44, 74)
                 .Sign("SUPERMARKET", 42, 88, 33, 42, 4, 6)
                 .Solid(Material.Furniture, 44, 86, 29, 31, 0, 6)
@@ -841,6 +858,13 @@ namespace Game.Voxels
                     {
                         case OP_WINDOW:
                             return Pane(u, v, w, h, o.B, o.C);
+                        case OP_PLANKS:
+                            // Plank doors, two leaves, a row of small panes along the top.
+                            if (u == 0 || u == w - 1 || v == h - 1 || u == w / 2 || u == (w - 1) / 2)
+                                return (int)Material.Frame;
+                            if (v >= h - 6 && v < h - 2 && (u - 1) % 6 != 5)
+                                return Pane((u - 1) % 6, v - (h - 6), 5, 4, 0, -1);
+                            return u % 3 == 2 ? (int)Material.Panel : (int)Material.Wood;
                         case OP_ROLLER:
                             return u == 0 || u == w - 1 || v == h - 1 ? (int)Material.Panel : v % 2 == 0 ? (int)Material.Iron : (int)Material.Slate;
                         default:

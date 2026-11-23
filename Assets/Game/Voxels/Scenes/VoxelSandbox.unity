@@ -1511,7 +1511,7 @@ MonoBehaviour:
   _size: {x: 130, y: 44, z: 74}
   _voxelSize: 0.1
   _seed: 163
-  _blueprint: 23
+  _blueprint: 24
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
@@ -2010,11 +2010,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
-  _shape: 6
-  _size: {x: 104, y: 74, z: 67}
+  _shape: 8
+  _size: {x: 88, y: 74, z: 60}
   _voxelSize: 0.1
   _seed: 3
-  _blueprint: 0
+  _blueprint: 23
   _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
   _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
