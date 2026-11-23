@@ -19,12 +19,26 @@ namespace Game
         [Tooltip("Edge of one drop, m: three quarters of a 5 cm voxel.")]
         public float dropSize = 0.0375f;
 
+        /// <summary>Every blood and goo colour this much darker (the user: darker and glossy, like water).</summary>
+        public const float DARKEN = 0.7f;
+
+        /// <summary>The least wetness any blood or goo voxel has (the user: glossy like water).</summary>
+        public const float MIN_WETNESS = 1f;
+
         public Color32[] ToVoxels()
         {
             var voxels = new Color32[palette.Length];
             for (int i = 0; i < palette.Length; i++)
-                voxels[i] = MeshVoxelizer.WithWetness(MeshVoxelizer.ToVertexColor(palette[i]), wetness);
+                voxels[i] = Voxel(palette[i], wetness);
             return voxels;
+        }
+
+        /// <summary>A blood or goo colour (sRGB) as a voxel: darkened and wet (glossy) like the rest.</summary>
+        public static Color32 Voxel(Color color, float wetness = MIN_WETNESS)
+        {
+            Color dark = color * DARKEN;
+            dark.a = 1f;
+            return MeshVoxelizer.WithWetness(MeshVoxelizer.ToVertexColor(dark), Mathf.Max(wetness, MIN_WETNESS));
         }
     }
 }

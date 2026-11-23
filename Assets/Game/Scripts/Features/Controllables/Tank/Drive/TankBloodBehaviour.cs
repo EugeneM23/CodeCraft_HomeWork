@@ -66,8 +66,12 @@ namespace Game
         /// <summary>Dark reds: fresh, darker, almost black. Few, as every colour takes a palette slot of a skin part.</summary>
         private static readonly Color32[] Blood =
         {
-            new Color(0.34f, 0.025f, 0.02f), new Color(0.24f, 0.015f, 0.012f), new Color(0.15f, 0.01f, 0.008f)
+            // Darker and wet, glossy like water (the user); sRGB as before, the alpha is the dryness.
+            Wet(new Color(0.34f, 0.025f, 0.02f)), Wet(new Color(0.24f, 0.015f, 0.012f)), Wet(new Color(0.15f, 0.01f, 0.008f))
         };
+
+        private static Color32 Wet(Color c) =>
+            Game.Voxels.MeshVoxelizer.WithWetness(c * BloodLook.DARKEN, BloodLook.MIN_WETNESS);
 
         private struct LocalStain
         {
