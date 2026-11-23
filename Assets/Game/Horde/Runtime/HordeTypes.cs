@@ -109,6 +109,12 @@ namespace Game.Horde
         /// </summary>
         public float Overrun;
 
+        /// <summary>
+        /// The share of the kind that snake along (the cockroaches, the user): the way swings side to side, each on its own
+        /// beat, on the ground (not up a wall). 0: all run straight.
+        /// </summary>
+        public float Weave;
+
         /// <summary>The crawler's speed, m/s: the zombie run's root speed at the crawler's size (see <see cref="Crawler"/>).</summary>
         public const float CRAWLER_SPEED = 3.554f;
 
