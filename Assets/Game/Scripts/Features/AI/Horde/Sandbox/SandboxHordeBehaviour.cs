@@ -111,7 +111,7 @@ namespace Game.AIKit.Adapters
                 return 0;
 
             int size = SandboxHorde.GroupSize;
-            float3 centre = _config.spawnCenter;
+            float3 centre = SpawnCentre(_config);
             float baseHeight = GroundHeight(grid, centre, _config.spawnRadius);
             HordeFlowField flow = _horde.FlowField;
             int spawned = 0;
@@ -136,6 +136,13 @@ namespace Game.AIKit.Adapters
             if (spawned > 0)
                 Groups++;
             return spawned;
+        }
+
+        /// <summary>Where groups and swarms come out: the map's HordeSpawnSite (the village), else the config's spawnCenter.</summary>
+        public static float3 SpawnCentre(SandboxHordeConfig config)
+        {
+            HordeSpawnSite site = Object.FindFirstObjectByType<HordeSpawnSite>(); // perf-ok: prototype, on H / Y only
+            return site != null ? (float3)site.transform.position : (float3)config.spawnCenter;
         }
 
         /// <summary>

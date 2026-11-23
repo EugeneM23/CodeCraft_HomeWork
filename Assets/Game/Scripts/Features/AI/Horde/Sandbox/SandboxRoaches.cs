@@ -279,7 +279,7 @@ namespace Game.AIKit.Adapters
             HordeNavGrid grid = _horde?.Grid;
             if (grid == null)
                 return 0;
-            float3 centre = _config.spawnCenter;
+            float3 centre = SandboxHordeBehaviour.SpawnCentre(_config);
             float baseHeight = SandboxHordeBehaviour.GroundHeight(grid, centre, _config.spawnRadius);
             int spawned = 0;
             for (int n = 0; n < SWARM; n++)
