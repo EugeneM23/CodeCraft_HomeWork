@@ -155,7 +155,7 @@ namespace Game.AIKit.Adapters
             if (horde?.bloodPalette != null && horde.bloodPalette.Length > 0)
                 look.palette = horde.bloodPalette; // the cockroaches: pale goo
             Color32[] blood = look.ToVoxels();
-            _goo = new Color32[] { blood[0], blood[blood.Length - 1], horde?.bloodPalette != null && horde.bloodPalette.Length > 0 ? BloodLook.Voxel(horde.bloodPalette[0]) : BloodLook.Voxel(new Color(0.55f, 0.12f, 0.12f)) };
+            _goo = new Color32[] { blood[0], blood[blood.Length - 1], horde?.bloodPalette != null && horde.bloodPalette.Length > 0 ? horde.bloodPalette[0] : new Color(0.55f, 0.12f, 0.12f) };
             _gooSize = look.dropSize * 3f;
             BodyScale = bodyScale;
         }

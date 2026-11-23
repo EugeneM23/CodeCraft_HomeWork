@@ -40,10 +40,9 @@ namespace Game.Voxels
             for (int s = 0; s < SHADES; s++)
             for (int l = 0; l < LEVELS; l++)
             {
-                // Darker (x 0.7) and wetter, glossy like water (the user).
-                Color c = Color.Lerp(Fresh[s] * 0.7f, Earth * 0.85f, l * DILUTE_STEP);
+                Color c = Color.Lerp(Fresh[s], Earth, l * DILUTE_STEP);
                 // Wet when fresh, drier as it is churned in.
-                colours[s * LEVELS + l] = MeshVoxelizer.WithWetness(c, Mathf.Lerp(0.95f, 0.5f, l / (LEVELS - 1f)));
+                colours[s * LEVELS + l] = MeshVoxelizer.WithWetness(c, Mathf.Lerp(0.4f, 0.15f, l / (LEVELS - 1f)));
             }
 
             return colours;
@@ -62,11 +61,11 @@ namespace Game.Voxels
         public static bool IsBlood(Color32 color) => IsBlood(new float4(color.r, color.g, color.b, 255f) / 255f);
 
         private static bool IsRed(float4 color) =>
-            color.x > 0.02f && color.x > color.y * 2.2f && color.x > color.z * 2.2f && color.x < 0.85f;
+            color.x > 0.04f && color.x > color.y * 2.2f && color.x > color.z * 2.2f && color.x < 0.85f;
 
         /// <summary>The cockroaches' goo: yellowish (red and green close, little blue), not bright.</summary>
         private static bool IsSlime(float4 color) =>
-            color.x > 0.025f && color.x < 0.8f && color.y > color.x * 0.7f && color.y < color.x * 1.05f && color.z < color.y * 0.5f;
+            color.x > 0.08f && color.x < 0.8f && color.y > color.x * 0.7f && color.y < color.x * 1.05f && color.z < color.y * 0.5f;
 
         /// <summary>The shade a drop of this colour soaks in as: its kind (blood or slime), then how dark it is.</summary>
         public static int ShadeOf(float4 color) => IsSlime(color)
