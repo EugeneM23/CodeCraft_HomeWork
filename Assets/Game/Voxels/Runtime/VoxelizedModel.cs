@@ -110,6 +110,14 @@ namespace Game.Voxels
 
         private readonly List<VoxelBody> _bodies = new();
 
+        /// <summary>
+        /// Chunk edge (voxels) of the skins' bodies. 32, not the default 16 (perf-150, 2026-11-23): a Tiger's skin
+        /// was ~145 chunk renderers, four tanks ~575, ~0.9 ms of the main thread and ~960 batches; at 32 a quarter
+        /// of that. A skin has no colliders and remeshes on workers, so a bigger chunk costs the hit frame little.
+        /// Read when a model is built (an A/B switch for the bench: set it before a tank is made).
+        /// </summary>
+        public static int SkinChunkSize { get; set; } = 32;
+
         public IReadOnlyList<VoxelBody> Bodies => _bodies;
 
         /// <summary>For builders: what is kept as meshes, the voxel size and shading, the look.</summary>
@@ -139,6 +147,7 @@ namespace Game.Voxels
                 settings.Origin = grid.Origin;
                 settings.Anchor = VoxelAnchor.Largest;
                 settings.Colliders = false;
+                settings.ChunkSize = SkinChunkSize;
                 settings.Layer = part.Root.gameObject.layer;
                 settings.Toughness = _toughness;
                 settings.Density = _density;
