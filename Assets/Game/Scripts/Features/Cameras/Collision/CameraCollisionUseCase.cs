@@ -53,7 +53,8 @@ namespace Game
             int mask,
             Transform ignore,
             RaycastHit[] buffer,
-            Predicate<Collider> isObstacle = null)
+            Predicate<Collider> isObstacle = null,
+            float nearTarget = 0f)
         {
             Vector3 toTarget = target - camera;
             float length = toTarget.magnitude - radius;
@@ -67,6 +68,10 @@ namespace Game
             {
                 RaycastHit hit = buffer[i];
                 Collider collider = hit.collider;
+                // Within nearTarget of the target is the house the target itself stands in or rams, not one in the
+                // way (the user: the camera went mad while the tank rammed a house, its colliders rebuilt every hit).
+                if (nearTarget > 0f && hit.distance > 0f && hit.distance > length - nearTarget)
+                    continue;
                 if (Blocks(collider, ignore) && (isObstacle == null || isObstacle(collider)) && !IsAbove(hit, camera))
                     return false;
             }
@@ -110,14 +115,15 @@ namespace Game
             Predicate<Collider> isObstacle,
             float maxRise,
             float step,
-            out bool cleared)
+            out bool cleared,
+            float nearTarget = 0f)
         {
             maxRise = Mathf.Max(maxRise, 0f);
             step = Mathf.Max(step, 0.1f);
 
             for (float rise = 0f; ; rise = Mathf.Min(rise + step, maxRise))
             {
-                if (Sees(camera + Vector3.up * rise, target, radius, mask, ignore, buffer, isObstacle))
+                if (Sees(camera + Vector3.up * rise, target, radius, mask, ignore, buffer, isObstacle, nearTarget))
                 {
                     cleared = true;
                     return rise;

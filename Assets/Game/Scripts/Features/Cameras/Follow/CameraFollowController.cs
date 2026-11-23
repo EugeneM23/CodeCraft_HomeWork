@@ -36,6 +36,17 @@ namespace Game
         private float _riseWanted;
         private float _searchLeft;
 
+        /// <summary>m from the target along the view within which a house does not count: the one the tank rams or stands in.</summary>
+        private const float NEAR_TARGET = 3f;
+
+        /// <summary>s a lower rise must hold before the camera comes down to it.</summary>
+        private const float LOWER_AFTER = 0.6f;
+
+        /// <summary>m/s the rise changes at most.</summary>
+        private const float MAX_RISE_SPEED = 6f;
+
+        private float _lowerFor;
+
         // A snap asked for by RequestSnap: the camera jumps to the target instead of easing there
         private static int s_snapRequests;
         private int _snapsSeen;
@@ -125,6 +136,7 @@ namespace Game
                 _rise = 0f;
                 _riseWanted = 0f;
                 _searchLeft = 0f;
+                _lowerFor = 0f;
                 _hasFollowPosition = true;
             }
 
@@ -156,14 +168,32 @@ namespace Game
                 Vector3 target = pivot + Vector3.up * _collision.TargetHeight;
                 float rise = CameraCollisionUseCase.RiseToClear(
                     _followPosition, target, _collision.ViewRadius, mask, _ignore, _hits,
-                    CameraCollisionUseCase.IsBuilding, _collision.MaxRise, _collision.SearchStep, out bool cleared);
+                    CameraCollisionUseCase.IsBuilding, _collision.MaxRise, _collision.SearchStep, out bool cleared,
+                    NEAR_TARGET);
 
                 // Nothing clears it (the tank is inside a house, under its roof): no rise either. The
                 // camera stays where the follow puts it.
-                _riseWanted = cleared ? rise : 0f;
+                float found = cleared ? rise : 0f;
+
+                // Up at once; down only once the lower rise has held for LOWER_AFTER (the user: the camera jerked
+                // like mad while the tank rammed a house - the search flipped between a high rise and none as the
+                // walls broke).
+                if (found >= _riseWanted)
+                {
+                    _riseWanted = found;
+                    _lowerFor = 0f;
+                }
+                else
+                {
+                    _lowerFor += SEARCH_INTERVAL;
+                    if (_lowerFor >= LOWER_AFTER)
+                        _riseWanted = found;
+                }
             }
 
-            _rise = CameraCollisionUseCase.Ease(_rise, _riseWanted, _collision.RiseSpeed, _collision.ReturnSpeed, deltaTime);
+            // Eased as before, and never faster than MAX_RISE_SPEED: a rise over a house is a glide, not a jump.
+            float eased = CameraCollisionUseCase.Ease(_rise, _riseWanted, _collision.RiseSpeed, _collision.ReturnSpeed, deltaTime);
+            _rise = Mathf.MoveTowards(_rise, eased, MAX_RISE_SPEED * deltaTime);
             Vector3 raised = _followPosition + Vector3.up * _rise - pivot;
             Vector3 raisedDirection = raised.normalized;
 
@@ -183,6 +213,7 @@ namespace Game
             _rise = 0f;
             _riseWanted = 0f;
             _searchLeft = 0f;
+            _lowerFor = 0f;
             Tilt(Quaternion.identity);
         }
 
