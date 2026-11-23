@@ -16,6 +16,9 @@ namespace Game.AIKit.Adapters
         private string _text = string.Empty;
         private GUIStyle _style;
 
+        // Only GUI.Box with a rect: no GUILayout, so the Layout pass is skipped.
+        private void Awake() => useGUILayout = false;
+
         private void OnGUI()
         {
             SandboxHordeBehaviour horde = SandboxHorde.Active;
