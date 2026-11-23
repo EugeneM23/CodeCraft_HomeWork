@@ -203,9 +203,21 @@ namespace Game.AIKit.Adapters
             for (int i = 0; i < _runners.Count; i++)
                 if (!_runners[i].Hidden)
                     Graphics.DrawMesh(_mesh, _runners[i].Matrix, _material, 0);
+            // The pouring ones (up to POUR a hit) in one instanced call, not one each.
+            int drawn = 0;
             for (int i = 0; i < _pouring.Count; i++)
-                if (_pouring[i].Shown)
-                    Graphics.DrawMesh(_mesh, _pouring[i].Matrix, _material, 0);
+            {
+                if (!_pouring[i].Shown)
+                    continue;
+                if (drawn == _pourMatrices.Length)
+                    System.Array.Resize(ref _pourMatrices, drawn * 2);
+                _pourMatrices[drawn++] = _pouring[i].Matrix;
+            }
+            if (drawn > 0)
+                Graphics.RenderMeshInstanced(new RenderParams(_material)
+                {
+                    shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On, receiveShadows = true
+                }, _mesh, 0, _pourMatrices, drawn);
         }
 
         public void OnUpdate(float deltaTime)
@@ -241,14 +253,25 @@ namespace Game.AIKit.Adapters
             Pour(t, dt);
         }
 
-        // ---- A hit on a cockroach house (the user): they pour out of every window and the hole, run down the walls and
-        // off over the ground - there each turns into a real one of the swarm (SandboxRoaches' horde) ----
+        // ---- A hit on a cockroach house (the user): most of them burst out of the windows or break out through the roof
+        // and run down the walls, only a few come out of the shell's hole (HouseZombies lets a handful out of it); on the
+        // ground each turns into a real one of the swarm (SandboxRoaches' horde) ----
 
-        private const int POUR = 30;                // roaches a hit lets out, at most
-        private const float POUR_TIME = 3.5f;       // s they keep coming out after a hit
-        private const float POUR_GAP = 4f;          // s before the same house pours again
+        private const int POUR = 70;                // roaches a hit lets out, at most
+        private const float POUR_TIME = 5f;         // s they keep coming out after a hit
+        private const float POUR_GAP = 6f;          // s before the same house pours again
         private const float DOWN_SPEED = 3.5f;      // m/s down the wall
         private const float OUT_TIME = 0.35f;       // s to climb out of an opening onto the wall
+        private const float TO_WINDOWS = 0.55f;     // share out of the windows
+        private const float TO_ROOF = 0.4f;         // share through the roof; the rest out of the shell's hole
+        private const int ROOF_HOLES_MIN = 1;       // holes they break in the roof
+        private const int ROOF_HOLES_MAX = 3;
+        private const float ROOF_BREAK_MIN = 0.5f;  // s after the hit the roof starts to give
+        private const float ROOF_BREAK_MAX = 1.6f;
+        private const float ROOF_HOLE = 0.9f;       // m: the bite out of the roof
+        private const float ROOF_SPEED = 3.2f;      // m/s over the roof to its edge
+        private const float ROOF_INSET = 1.2f;      // m in from the walls a roof hole is
+        private const int ROOF_SAMPLES = 4;         // heights read along its way over the roof
 
         private sealed class Pourer
         {
@@ -262,12 +285,30 @@ namespace Game.AIKit.Adapters
             public float Size;
             public Matrix4x4 Matrix;
             public bool Shown;         // has a matrix: started and drawn
+            // Through the roof: up out of the hole at RoofHole, over the roof along Ridge (heights read once) to the eave
+            // over (U, V), then down the wall as the others.
+            public bool Roof;
+            public Vector3 RoofHole;
+            public Vector3[] Ridge;
+            public float RoofLength;
+            public bool OnRoof;
+        }
+
+        private sealed class RoofBreak
+        {
+            public Vector3 At;
+            public float When;
+            public int Left;           // bites left (the first opens it, more widen it as they push out)
         }
 
         private readonly List<House> _houses = new();
         private readonly List<Pourer> _pouring = new();
+        private readonly List<RoofBreak> _roofBreaks = new();
         private readonly Dictionary<House, float> _pouredAt = new();
+        private readonly List<Window> _brokenWindows = new();
+        private Matrix4x4[] _pourMatrices = new Matrix4x4[128];
         private System.Action<Vector3, float, int> _onCarved;
+        private bool _breaking;                      // our own bites out of the roof are not a new hit
 
         private void OnEnable()
         {
@@ -286,7 +327,7 @@ namespace Game.AIKit.Adapters
 
         private void OnCarved(Vector3 point, float radius, int voxels)
         {
-            if (voxels <= 0 || !_built)
+            if (voxels <= 0 || !_built || _breaking)
                 return;
             HouseZombies zombies = SandboxHorde.Active?.Houses;
             if (zombies == null)
@@ -306,19 +347,36 @@ namespace Game.AIKit.Adapters
                 if (n <= 0)
                     return;
                 _pouredAt[h] = t;
-                // Out of every window, and of the hole the hit made.
+                // Most out of the windows (their glass bursts) and through the roof (they break
+                // a few holes in it), a few out of the hole the hit made.
                 Surface s = h.Surface;
                 Vector3 holeNormal = NearestFace(s, point);
+                List<RoofBreak> roof = RoofHoles(h, t);
                 for (int i = 0; i < n; i++)
                 {
                     var p = new Pourer { House = h, StartAt = t + Random.Range(0f, POUR_TIME) * (i / (float)n + 0.1f), Size = Random.Range(1f - SIZE_RANGE, 1f + SIZE_RANGE) };
-                    if (h.Windows.Count > 0 && Random.value < 0.75f)
+                    float pick = Random.value;
+                    if (h.Windows.Count == 0)
+                        pick = TO_WINDOWS + pick * TO_ROOF; // no windows: the roof (and the hole)
+                    if (roof.Count == 0 && pick >= TO_WINDOWS && pick < TO_WINDOWS + TO_ROOF)
+                        pick = h.Windows.Count > 0 ? 0f : 1f;
+                    if (pick < TO_WINDOWS)
                     {
                         Window w = h.Windows[Random.Range(0, h.Windows.Count)];
                         p.Inside = w.Glass - w.Out * INSIDE_DEPTH;
                         p.Normal = w.Out;
                         p.U = w.Spot.x + Random.Range(-0.4f, 0.4f);
                         p.V = w.Spot.y + Random.Range(-0.3f, 0.3f);
+                        if (!_brokenWindows.Contains(w))
+                        {
+                            // The pane bursts before the first one comes through it.
+                            _brokenWindows.Add(w);
+                            VoxelDamage.ShatterGlass(w.Glass, WINDOW_JOIN, WINDOW_JOIN * 1.2f);
+                        }
+                    }
+                    else if (pick < TO_WINDOWS + TO_ROOF && PlanRoof(p, roof[Random.Range(0, roof.Count)], t))
+                    {
+                        // Through the roof: planned above.
                     }
                     else
                     {
@@ -331,6 +389,103 @@ namespace Game.AIKit.Adapters
                     _pouring.Add(p);
                 }
                 return;
+            }
+        }
+
+        // A few spots on the house's roof (rays down at its body, in from the walls) they will break out through, each a
+        // moment after the hit.
+        private List<RoofBreak> RoofHoles(House h, float t)
+        {
+            var holes = new List<RoofBreak>(ROOF_HOLES_MAX);
+            Surface s = h.Surface;
+            int want = Random.Range(ROOF_HOLES_MIN, ROOF_HOLES_MAX + 1);
+            for (int tries = 0; tries < want * 4 && holes.Count < want; tries++)
+            {
+                float x = Mathf.Lerp(s.XMin + ROOF_INSET, s.XMax - ROOF_INSET, Random.value);
+                float z = Mathf.Lerp(s.ZMin + ROOF_INSET, s.ZMax - ROOF_INSET, Random.value);
+                if (!RoofAt(h, x, z, out float y))
+                    continue;
+                var hole = new RoofBreak { At = new Vector3(x, y, z), When = t + Random.Range(ROOF_BREAK_MIN, ROOF_BREAK_MAX), Left = 3 };
+                holes.Add(hole);
+                _roofBreaks.Add(hole);
+            }
+            return holes;
+        }
+
+        // The top of the house's body at (x, z): the first hit of a ray down from over it.
+        private static bool RoofAt(House h, float x, float z, out float y)
+        {
+            y = 0f;
+            Bounds b = h.Body.WorldBounds;
+            var from = new Vector3(x, b.max.y + 2f, z);
+            int count = Physics.RaycastNonAlloc(from, Vector3.down, WallHits, b.size.y + 4f, ~0, QueryTriggerInteraction.Ignore);
+            bool found = false;
+            for (int k = 0; k < count; k++)
+                if (WallHits[k].point.y > y || !found)
+                    if (WallHits[k].collider.GetComponentInParent<VoxelBody>() == h.Body)
+                    {
+                        y = WallHits[k].point.y;
+                        found = true;
+                    }
+            return found;
+        }
+
+        // Its way out through the roof: up out of the hole, over the roof to the eave above one of the walls (heights read
+        // once now), then down that wall.
+        private bool PlanRoof(Pourer p, RoofBreak hole, float t)
+        {
+            House h = p.House;
+            Surface s = h.Surface;
+            Vector3 face = Random.Range(0, 4) switch { 0 => Vector3.left, 1 => Vector3.right, 2 => Vector3.back, _ => Vector3.forward };
+            Vector3 start = hole.At + new Vector3(Random.Range(-0.4f, 0.4f), 0f, Random.Range(-0.4f, 0.4f));
+            Vector2 uv = s.Coords(start, face);
+            float u = uv.x + Random.Range(-0.6f, 0.6f);
+            Vector3 foot = s.Point(u, 0f);
+            Vector3 inner = foot - s.Normal(u) * (OFF_WALL + 0.25f); // just inside the wall's face: the roof over it
+            if (!RoofAt(h, inner.x, inner.z, out float eave))
+                return false;
+            var ridge = new Vector3[ROOF_SAMPLES + 1];
+            float length = 0f;
+            for (int k = 0; k <= ROOF_SAMPLES; k++)
+            {
+                float f = k / (float)ROOF_SAMPLES;
+                Vector3 q = Vector3.Lerp(start, new Vector3(foot.x, eave, foot.z), f);
+                if (k > 0 && k < ROOF_SAMPLES && RoofAt(h, q.x, q.z, out float y))
+                    q.y = y;
+                else if (k == 0)
+                    q.y = hole.At.y;
+                ridge[k] = q + Vector3.up * 0.05f;
+                if (k > 0)
+                    length += Vector3.Distance(ridge[k - 1], ridge[k]);
+            }
+            p.Roof = true;
+            p.RoofHole = hole.At;
+            p.Ridge = ridge;
+            p.RoofLength = Mathf.Max(length, 0.1f);
+            p.Inside = start - Vector3.up * 0.9f;
+            p.Normal = s.Normal(u);
+            p.U = u;
+            p.V = eave - s.Ground;
+            p.StartAt = Mathf.Max(p.StartAt, hole.When + 0.1f); // not before the roof gives
+            return true;
+        }
+
+        // The roof gives where they push out: a bite as the first get there, a couple more as more come through.
+        private void BreakRoofs(float t)
+        {
+            for (int i = _roofBreaks.Count - 1; i >= 0; i--)
+            {
+                RoofBreak r = _roofBreaks[i];
+                if (t < r.When)
+                    continue;
+                _breaking = true;
+                VoxelDamage.Blast(r.At + new Vector3(Random.Range(-0.3f, 0.3f), -0.2f, Random.Range(-0.3f, 0.3f)),
+                    ROOF_HOLE * Random.Range(0.85f, 1.2f), 5f, null, false, 40);
+                _breaking = false;
+                r.Left--;
+                r.When = t + Random.Range(0.4f, 0.9f);
+                if (r.Left <= 0)
+                    _roofBreaks.RemoveAt(i);
             }
         }
 
@@ -348,6 +503,7 @@ namespace Game.AIKit.Adapters
         private void Pour(float t, float dt)
         {
             HordeBehaviour swarm = SandboxRoaches.Active?.Horde;
+            BreakRoofs(t);
             for (int i = _pouring.Count - 1; i >= 0; i--)
             {
                 Pourer p = _pouring[i];
@@ -356,7 +512,44 @@ namespace Game.AIKit.Adapters
                 Surface s = p.House.Surface;
                 Vector3 pos;
                 Quaternion rot;
-                if (!p.Out)
+                if (p.Roof && !p.Out)
+                {
+                    if (!p.OnRoof)
+                    {
+                        // Up out of the roof's hole, head first.
+                        p.T += dt / OUT_TIME;
+                        float k = Mathf.SmoothStep(0f, 1f, Mathf.Min(p.T, 1f));
+                        pos = Vector3.Lerp(p.Inside, p.Ridge[0], k);
+                        Vector3 way = p.Ridge[1] - p.Ridge[0];
+                        way.y = 0f;
+                        if (way.sqrMagnitude < 1e-4f)
+                            way = p.Normal;
+                        rot = Quaternion.Slerp(Quaternion.LookRotation(Vector3.up, -way), Quaternion.LookRotation(way, Vector3.up), Mathf.Max(0f, k * 2f - 1f));
+                        if (p.T >= 1f)
+                        {
+                            p.OnRoof = true;
+                            p.T = 0f;
+                        }
+                    }
+                    else
+                    {
+                        // Over the roof to the eave, wriggling, along the heights read on the way.
+                        p.T += ROOF_SPEED * dt / p.RoofLength;
+                        float f = Mathf.Min(p.T, 1f) * ROOF_SAMPLES;
+                        int a = Mathf.Min((int)f, ROOF_SAMPLES - 1);
+                        Vector3 from = p.Ridge[a], to = p.Ridge[a + 1];
+                        Vector3 side = Vector3.Cross(Vector3.up, to - from).normalized;
+                        pos = Vector3.Lerp(from, to, f - a) + side * (Mathf.Sin(t * 9f + i) * 0.12f);
+                        Vector3 dir = to - from;
+                        rot = dir.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(dir.normalized + side * (Mathf.Sin(t * 9f + i) * 0.3f), Vector3.up) : Quaternion.identity;
+                        if (p.T >= 1f)
+                        {
+                            p.Out = true; // over the edge: down the wall from the eave
+                            p.T = 1f;
+                        }
+                    }
+                }
+                else if (!p.Out)
                 {
                     // Squeezing out of the opening onto the wall, turning from level to belly-to-the-wall, head down.
                     p.T += dt / OUT_TIME;

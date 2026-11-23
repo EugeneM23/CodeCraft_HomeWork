@@ -44,6 +44,12 @@ namespace Game.AIKit.Adapters
         [Tooltip("Stop-and-go: 0 runs evenly, 1 dashes and freezes in turn (the cockroaches).")]
         [Range(0f, 1f)] public float jerk;
 
+        [Tooltip("Climbs walls at this speed, m/s (the cockroaches); 0: a house is a block it goes round.")]
+        public float climbSpeed;
+
+        [Tooltip("Climbers: share of those with no place at the hull that run straight over the houses in the way.")]
+        [Range(0f, 1f)] public float overrun;
+
         public static HordeKindOptions From(in HordeKind kind) => new()
         {
             speed = kind.Speed,
@@ -83,7 +89,9 @@ namespace Game.AIKit.Adapters
             BackOff = backOff,
             Crushable = crushable,
             CrushBelowHealth = crushBelowHealth,
-            Jerk = jerk
+            Jerk = jerk,
+            ClimbSpeed = climbSpeed,
+            Overrun = overrun
         };
     }
 }
