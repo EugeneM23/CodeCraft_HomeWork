@@ -14,7 +14,7 @@ namespace Game.EditorTools
     /// the plan's picture pixels and go through <see cref="World"/>, so a changed plan is copied
     /// into the tables below and the scene is built again.
     /// </summary>
-    public static class VillageBlockoutBuilder
+    public static partial class VillageBlockoutBuilder
     {
         public const string SCENE_PATH = "Assets/Game/Scenes/Levels/Village/VillageBlockout.unity";
         public const string MATERIAL_FOLDER = "Assets/Game/Materials/Village/Blockout";
@@ -193,12 +193,12 @@ namespace Game.EditorTools
         /// (the Rigidbody root of VoxelSandboxStart.Vehicle). The horde, the night mood and the debug panel come only
         /// in scenes named VoxelSandbox (SandboxHorde, DebugPanel), so this scene has none of them.
         /// </summary>
-        private static Transform StripSandbox(Scene scene)
+        private static Transform StripSandbox(Scene scene, string[] removed = null)
         {
             Transform tank = null;
             foreach (GameObject root in scene.GetRootGameObjects())
             {
-                if (System.Array.IndexOf(RemovedRoots, root.name) >= 0 || root.name.StartsWith("Regax_"))
+                if (System.Array.IndexOf(removed ?? RemovedRoots, root.name) >= 0 || root.name.StartsWith("Regax_"))
                 {
                     Object.DestroyImmediate(root);
                     continue;

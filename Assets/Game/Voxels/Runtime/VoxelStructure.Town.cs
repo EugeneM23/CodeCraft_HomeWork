@@ -44,6 +44,8 @@ namespace Game.Voxels
         private const int SP_BEAMS = 7;
         private const int SP_FLOWERS = 8;
         private const int SP_SLATS = 9;
+        private const int SP_GABLE = 10;
+        private const int SP_SPIRE = 11;
 
         // Opening kinds.
         private const int OP_WINDOW = 0;
@@ -136,7 +138,7 @@ namespace Game.Voxels
                         main = i;
                 }
 
-                if (main < 0 || Name is "Factory" or "Stadium" or "Gas Station" or "Super Market")
+                if (main < 0 || Name is "Factory" or "Stadium" or "Gas Station" or "Super Market" or "Church")
                     return;
                 TownPart m = Parts[main];
                 int x0 = m.Min.x + 6, z0 = m.Max.z - 10, roof = m.Max.y - 4, cap = m.Max.y + 8;
@@ -479,6 +481,37 @@ namespace Game.Voxels
                 .Block(42, 88, 6, 72, 1, storey: 36, half: 4, period: 22, flags: NGF | F_BANDS)
                 .Block(2, 42, 14, 72, 1, half: 4, period: 18, flags: NGF)
                 .Block(88, 128, 14, 72, 1, half: 4, period: 18, flags: NGF));
+
+            // 25 — the church for the village (no SimplePoly church): a tall nave of stucco with lancet windows under
+            // a stepped gable of slate, a tower at its west end with the door and a stepped spire.
+            list.Add(new Blueprint("Church", 82, 146, 58)
+                .Solid(Material.Slate, 0, 20, 115, 145, 18, 46, SP_SPIRE)
+                .Solid(Material.Slate, 16, 80, 64, 90, 10, 50, SP_GABLE, Material.Stucco, bearing: true)
+                .Opening(OP_DOOR, 5, 15, 3, 30, 20, 22, 2, 4)
+                .Block(2, 18, 20, 44, 3, storey: 36, half: 1, period: 6, flags: NGF, wall: (int)Material.Stucco)
+                .Block(16, 80, 12, 48, 1, storey: 60, half: 2, period: 12, wall: (int)Material.Stucco, flags: F_QUOINS));
+
+            // 26 — the police station: the offices with POLICE over the canopy.
+            list.Add(new Blueprint("Police Station", 64, 96, 60)
+                .Sign("POLICE", 16, 48, 30, 39, 0, 2)
+                .Solid(Stone, 4, 60, 28, 30, 0, 8)
+                .Opening(OP_DOOR, 26, 38, 3, 25, 8, 12, 2, 3)
+                .Opening(OP_WINDOW, 6, 22, 8, 24, 10, 12, 4, 11)
+                .Opening(OP_WINDOW, 42, 58, 8, 24, 10, 12, 4, 11)
+                .Block(24, 40, 6, 12, 3, half: 2, period: 8, flags: NGF | F_NO_SIDES, wall: (int)Material.Stucco)
+                .Block(2, 62, 10, 56, 3, half: 6, period: 20, flags: NGF | F_BANDS, ground: (int)Material.Stone));
+
+            // 27 — the diner: the coffee shop with DINER on its fascia.
+            list.Add(new Blueprint("Diner", 120, 44, 68)
+                .Awning(10, 42, 22, 26, 2, 8, Material.Slate).Awning(78, 110, 22, 26, 2, 8, Material.Slate)
+                .Sign("DINER", 40, 80, 30, 39, 6, 8)
+                .Cut(52, 68, 3, 28, 3, 8)
+                .Solid(Stone, 48, 72, 3, 32, 3, 8, bearing: true)
+                .Solid(Material.Panel, 2, 118, 28, 40, 6, 8)
+                .Opening(OP_DOOR, 52, 68, 3, 26, 8, 10, 2, 3)
+                .Opening(OP_WINDOW, 12, 40, 7, 22, 8, 10, 4, -1)
+                .Opening(OP_WINDOW, 80, 108, 7, 22, 8, 10, 4, -1)
+                .Block(2, 118, 8, 66, 1, storey: 32, half: 4, period: 22, flags: NGF | F_QUOINS));
 
             foreach (Blueprint b in list)
                 b.Dress();
@@ -943,6 +976,35 @@ namespace Game.Voxels
                     case SP_FLOWERS:
                         m = (x * 7 + z * 3 + y) % 5 < 3 ? t.Mat : t.Mat2;
                         break;
+                    case SP_GABLE:
+                    {
+                        // A gable roof, its ridge along X, a voxel up for every one in: slates two deep, the gable ends walled.
+                        int halfZ = (t.Max.z - t.Min.z) / 2;
+                        int inward = math.min(z - t.Min.z, t.Max.z - 1 - z);
+                        int crest = t.Min.y + math.min(inward, halfZ);
+                        if (y > crest)
+                            return NONE;
+                        if (y >= crest - 1)
+                            break;
+                        if (x <= t.Min.x + 1 || x >= t.Max.x - 2)
+                        {
+                            m = t.Mat2;
+                            return t.Group == 1 ? Bear(m) : m;
+                        }
+
+                        return NONE;
+                    }
+                    case SP_SPIRE:
+                    {
+                        // A stepped spire: the ring a voxel in for every two up.
+                        int inset = (y - t.Min.y) / 2;
+                        int x0 = t.Min.x + inset, x1 = t.Max.x - 1 - inset, z0 = t.Min.z + inset, z1 = t.Max.z - 1 - inset;
+                        if (x < x0 || x > x1 || z < z0 || z > z1)
+                            return NONE;
+                        if (x1 - x0 > 1 && z1 - z0 > 1 && x > x0 && x < x1 && z > z0 && z < z1)
+                            return NONE;
+                        break;
+                    }
                     case SP_SLATS:
                         if ((y - t.Min.y) % 2 != 0)
                             return NONE;

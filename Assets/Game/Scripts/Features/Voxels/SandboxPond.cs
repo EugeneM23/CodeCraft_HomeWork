@@ -75,6 +75,13 @@ namespace Game
             }
             spots.RemoveAll(s => Mathf.Abs(s.Centre.x - origin.x) < s.Size.x * 0.5f + 4f && Mathf.Abs(s.Centre.z - origin.z) < s.Size.y * 0.5f + 4f);
             spots.Sort((p, q) => Flat(p.Centre - origin).CompareTo(Flat(q.Centre - origin)));
+            // A map that says where its pond goes (the village: PondSite) gets it there.
+            var site = FindFirstObjectByType<PondSite>();
+            if (site != null)
+            {
+                spots.Clear();
+                spots.Add(new Spot { Centre = site.transform.position, Size = site.Size });
+            }
 
             // The voxel ground gets its colliders after load: wait for it, then the first open spot (no house, wall or tree).
             Spot spot = default;
