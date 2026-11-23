@@ -38,6 +38,8 @@ namespace Game.AIKit.Adapters
         /// <summary>A worm under the ground some way off the player, coming at it. Null — no player or no ground.</summary>
         public static WormPrototype Spawn()
         {
+            if (SpawnSwitch.Off)
+                return null; // the debug panel's «Все спавны выкл.»
             WormPrototype worm = new GameObject("[Worm]").AddComponent<WormPrototype>();
             return worm;
         }

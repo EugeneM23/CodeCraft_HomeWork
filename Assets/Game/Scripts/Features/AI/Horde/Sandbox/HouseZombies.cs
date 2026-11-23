@@ -355,8 +355,8 @@ namespace Game.AIKit.Adapters
         {
             if (!_built)
                 Build();
-            if (!Enabled)
-                return;
+            if (!Enabled || SpawnSwitch.Off)
+                return; // off: the holes wait, the stock is kept
             int streams = 0;
             for (int h = _holes.Count - 1; h >= 0; h--)
             {

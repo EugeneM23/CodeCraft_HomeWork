@@ -25,7 +25,7 @@ namespace Game
         public const string RESOURCE_PATH = "UI/DebugPanel";
         private const float REFRESH_INTERVAL = 0.25f;
         private const float FRAME_SMOOTHING = 0.05f;
-        private static readonly string[] SandboxScenes = { "VoxelSandbox", "VoxelSandbox_Level" };
+        private static readonly string[] SandboxScenes = { "VoxelSandbox", "VoxelSandbox_Level", "VillageBlockout" };
 
         [SerializeField] private GameObject _window;
         [SerializeField] private TMP_Text _status;
