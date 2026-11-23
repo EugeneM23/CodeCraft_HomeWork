@@ -13,7 +13,7 @@ namespace Game.AIKit.Adapters
     /// </summary>
     public static class SandboxHorde
     {
-        private static readonly string[] Scenes = { "VoxelSandbox", "VoxelSandbox_Level" };
+        private static readonly string[] Scenes = { "VoxelSandbox", "VoxelSandbox_Level", "VillageBlockout" };
         private static readonly string[] Buttons = { "Группа сейчас", "Убрать всех" };
 
         private static SandboxHordeBehaviour s_active;

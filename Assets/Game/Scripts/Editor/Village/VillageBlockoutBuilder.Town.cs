@@ -302,6 +302,12 @@ namespace Game.EditorTools
             pond.transform.position = pondCentre;
             pond.AddComponent<PondSite>().Configure(pondSize);
 
+            // Zombie groups (H) and roach swarms (Y) come out on the main road, about as far ahead of the tank as in the sandbox.
+            var hordeSite = new GameObject("HordeSpawnSite");
+            hordeSite.transform.SetParent(root, false);
+            hordeSite.transform.position = RoadPointAt(HORDE_X);
+            hordeSite.AddComponent<HordeSpawnSite>();
+
             // The map's edge: walls nobody sees.
             Transform border = Group(root, "Border");
             float e = MAP * 0.5f + 0.25f;
@@ -337,11 +343,17 @@ namespace Game.EditorTools
         }
 
         /// <summary>Where PlaceTank puts the tank: the main road where it passes SPAWN_X.</summary>
-        private static Vector3 SpawnPoint()
+        private static Vector3 SpawnPoint() => RoadPointAt(SPAWN_X);
+
+        /// <summary>Where the horde comes out (HordeSpawnSite): the main road this far east.</summary>
+        private const float HORDE_X = -12f;
+
+        /// <summary>The main road where it passes <paramref name="x"/>.</summary>
+        private static Vector3 RoadPointAt(float x)
         {
             List<Vector3> road = Sample(Roads[0].Points, 10);
             int i = 0;
-            while (i < road.Count - 2 && road[i].x < SPAWN_X)
+            while (i < road.Count - 2 && road[i].x < x)
                 i++;
             return road[i];
         }
