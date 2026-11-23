@@ -112,9 +112,7 @@ namespace Game.AIKit.Adapters
 
             int size = SandboxHorde.GroupSize;
             float3 centre = _config.spawnCenter;
-            float baseHeight = grid.HeightAt(centre);
-            if (float.IsNaN(baseHeight))
-                baseHeight = centre.y;
+            float baseHeight = GroundHeight(grid, centre, _config.spawnRadius);
             HordeFlowField flow = _horde.FlowField;
             int spawned = 0;
             for (int n = 0; n < size; n++)
@@ -138,6 +136,35 @@ namespace Game.AIKit.Adapters
             if (spawned > 0)
                 Groups++;
             return spawned;
+        }
+
+        /// <summary>
+        /// The ground level round a spawn point: the median of the grid's heights on a few rings round it, so a house
+        /// standing on the point (its roof is the grid's height there) does not lift the base and reject every street
+        /// spot (the SimplePoly town put House03 on the sandbox's spawn centre). <paramref name="centre"/>.y when the grid has none.
+        /// </summary>
+        public static float GroundHeight(HordeNavGrid grid, float3 centre, float radius)
+        {
+            var heights = new System.Collections.Generic.List<float>(25);
+            float h0 = grid.HeightAt(centre);
+            if (!float.IsNaN(h0))
+                heights.Add(h0);
+            for (int ring = 1; ring <= 3; ring++)
+            {
+                float r = radius * ring / 6f;
+                for (int k = 0; k < 8; k++)
+                {
+                    float a = k * math.PI / 4f + ring * 0.4f;
+                    float h = grid.HeightAt(centre + new float3(math.cos(a) * r, 0f, math.sin(a) * r));
+                    if (!float.IsNaN(h))
+                        heights.Add(h);
+                }
+            }
+
+            if (heights.Count == 0)
+                return centre.y;
+            heights.Sort();
+            return heights[heights.Count / 2];
         }
 
         /// <summary>
