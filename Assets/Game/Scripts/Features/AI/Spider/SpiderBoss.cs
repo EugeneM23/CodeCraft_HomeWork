@@ -17,9 +17,9 @@ namespace Game.AIKit.Adapters
     public sealed class SpiderBoss : MonoBehaviour
     {
         private const float BODY_HEIGHT = 1.45f;    // m, body centre above the surface it walks on (long legs, high knees)
-        private const float SPEED = 3.4f;           // m/s
-        private const float TURN_SPEED = 40f;       // deg/s (at 110 its 9 m span swept the feet faster than they could step)
-        private const float TURN_ACCEL = 90f;       // deg/s² it speeds its turning up or down
+        private const float SPEED = 6.8f;           // m/s (the user: twice as fast, was 3.4)
+        private const float TURN_SPEED = 80f;       // deg/s, x2 with SPEED (was 40) (at 110 its 9 m span swept the feet faster than they could step)
+        private const float TURN_ACCEL = 180f;      // deg/s² it speeds its turning up or down
         private const float TILT_PACE = 0.8f;       // share of SPEED left while tilting fast onto a wall or over a ridge (0.35 stalled it)
         private const float WALL_PACE = 0.85f;      // share of SPEED up a wall (at full speed the feet lagged into their neighbours' way)
         private const float TURN_PACE = 0.35f;      // share of SPEED left turning hard
@@ -32,14 +32,14 @@ namespace Game.AIKit.Adapters
         // ---- The gait: each leg on its own (LateUpdate): a planted foot holds on until strained, then lifts and lands
         // well ahead where its rest spot is going, a little off it each time ----
         private const float STRIDE = 1.9f;          // m, how far ahead a landing spot is foreseen, a share of it
-        private const float STEP_MIN = 0.22f;       // s, the quickest step (quicker ones snapped: the twitching)
-        private const float STEP_MAX = 0.5f;        // s, the slowest
+        private const float STEP_MIN = 0.12f;       // s, the quickest step (x0.55 with the doubled SPEED, was 0.22) (quicker ones snapped: the twitching)
+        private const float STEP_MAX = 0.25f;       // s, the slowest (was 0.5)
         private const float STEP_HEIGHT = 0.7f;     // m, the arc of a full stride (shorter steps lower)
         private const float SIDE_ARC = 0.4f;        // m the swing bows out to the side (the user: an arc, not only up)
         private const float JITTER_ALONG = 0.3f;    // m a foot lands off its rest spot along the leg, at most (the user: not always the same spot)
         private const float JITTER_ACROSS = 0.12f;  // m across the leg, towards a neighbour: kept small
         private const float SECTOR = 6f;            // deg a landing spot may lie off its rest bearing from the hip
-        private const float RETARGET_SPEED = 3f;    // m/s a flying foot's aim may move (the body turned meanwhile)
+        private const float RETARGET_SPEED = 6f;    // m/s a flying foot's aim may move (the body turned meanwhile)
         private const float ASTRAY = 20f;           // deg off its rest bearing (behind it) a planted foot holds at most
         private const float HIT_SECTOR = 12f;       // deg more a found spot may lie off the rest bearing than SECTOR
         private const float MIN_SPAN = 0.5f;       // share of a leg's reach a foot stands off its hip at least
@@ -638,7 +638,7 @@ namespace Game.AIKit.Adapters
         private const float HOLD = 1.9f;          // m a planted foot may fall behind its rest spot before it lifts (lift late)
         private const float LAND_AHEAD = 1.4f;    // m ahead of its rest spot a foot lands (reach far)
         private const float LEAD_SECTOR = 16f;    // deg ahead of its rest bearing a foot may land, the most
-        private const float FOOT_SPEED = 7f;      // m/s a foot swings
+        private const float FOOT_SPEED = 14f;     // m/s a foot swings (x2 with SPEED, was 7)
         private float _stillFor;                  // s the body has stood still
         private float _fidget;                    // s to the next idle shift of a foot
 
