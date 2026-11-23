@@ -11,8 +11,13 @@ namespace Game
     [Serializable]
     public sealed class VoxelExhaustSettings
     {
-        [Tooltip("On: voxel cubes. Off: the particle smoke (the user, 2026-11-23: particles, the cubes cost ~0.3 ms for four tanks).")]
+        [Tooltip("On: voxel cubes simulated in C# (they spread over walls and part round hulls; ~0.3 ms a frame for four tanks). " +
+                 "Off: the pipes' particles.")]
         public bool Voxel;
+
+        [Tooltip("With Voxel off: the particles are the same see-through cubes (the user, 2026-11-23: «частицы настроить как " +
+                 "кубики») - sizes, colours, rise, drag and fade from below, cheap. Off: the old soft particle smoke.")]
+        public bool ParticleCubes = true;
 
         [Tooltip("Cubes per particle the old smoke would emit: cubes are bigger, so fewer.")]
         [Range(0.05f, 2f)] public float RateScale = 0.3f;
