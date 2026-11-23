@@ -52,6 +52,13 @@ namespace Game.AIKit.Adapters
         private const float PAUSE_MIN = 1.2f;    // s from the hole opening to the first zombie out of it
         private const float PAUSE_MAX = 2f;
 
+        /// <summary>
+        /// Cockroaches out of one hole at most (the user: most of them leave through the windows and the roof,
+        /// SandboxHouseRoaches; only a few come out of the shell's hole), and a second out of it.
+        /// </summary>
+        private const int ROACH_HOLE = 6;
+        private const float ROACH_RATE = 6f;
+
         private sealed class Room
         {
             public Transform House;
@@ -73,6 +80,7 @@ namespace Game.AIKit.Adapters
             public int Breaks;      // bites taken so far
             public float ScreamAt;
             public int Screams;
+            public int Let;         // let out of it so far
         }
 
         // ---- They break the wall as they come out (the user): bites round the hole, wider and higher, debris out ----
@@ -368,9 +376,16 @@ namespace Game.AIKit.Adapters
                     BreakWall(hole, now);
                 if (!hole.Room.Roaches && hole.Screams < SCREAMS_PER_HOLE && now >= hole.ScreamAt)
                     Scream(hole, now);
-                hole.Carry += RATE * Mathf.Max(0f, now - hole.Last);
+                bool roaches = hole.Room.Roaches && _roaches != null;
+                if (roaches && hole.Let >= ROACH_HOLE)
+                {
+                    // A few came out of it; the rest leave by the windows and the roof (SandboxHouseRoaches).
+                    _holes.RemoveAt(h);
+                    continue;
+                }
+                hole.Carry += (roaches ? ROACH_RATE : RATE) * Mathf.Max(0f, now - hole.Last);
                 hole.Last = now;
-                while (hole.Carry >= 1f && hole.Room.Stock > 0)
+                while (hole.Carry >= 1f && hole.Room.Stock > 0 && !(roaches && hole.Let >= ROACH_HOLE))
                 {
                     Vector3 at = hole.Out + hole.Along * Random.Range(-SPREAD, SPREAD);
                     Vector3 jump = hole.Normal * (JUMP_OUT * Random.Range(0.8f, 1.2f)) + Vector3.up * (JUMP_UP * Random.Range(0.8f, 1.2f));
@@ -379,6 +394,7 @@ namespace Game.AIKit.Adapters
                         break; // the horde is full or its queue is: next tick
                     hole.Carry -= 1f;
                     hole.Room.Stock--;
+                    hole.Let++;
                 }
 
                 hole.Carry = Mathf.Min(hole.Carry, 2f);
