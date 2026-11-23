@@ -34,7 +34,12 @@ namespace Game.AIKit.Adapters
         /// <summary>The sandbox's spawner while the sandbox is up (the debug panel's button).</summary>
         public static EnemyTankSpawner Active { get; private set; }
 
-        private void OnEnable() => Active = this;
+        private void OnEnable()
+        {
+            Active = this;
+            // Only GUI.* with rects below: no GUILayout, so the Layout pass (half the OnGUI calls) is skipped.
+            useGUILayout = false;
+        }
 
         private void OnDisable()
         {

@@ -19,7 +19,7 @@ namespace Game
     /// pipes emit by distance, so the trail has no gaps at speed. It simulates in world space and
     /// is left behind; with the engine off the pipes stop emitting and what is out thins away.
     /// </summary>
-    public sealed class TankExhaustBehaviour : IEntityInit, IEntityTick
+    public sealed class TankExhaustBehaviour : IEntityInit, IEntityTick, IEntityDispose
     {
         private const int GEARS = 4;
 
@@ -128,6 +128,9 @@ namespace Game
                 pipe.Play(true);
             }
         }
+
+        // The cloud's native copies (VoxelExhaustCloud.Burst).
+        public void Dispose(IEntity entity) => _cloud?.Dispose();
 
         public void Tick(IEntity entity, float deltaTime)
         {
