@@ -672,6 +672,98 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 396366802}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &419349333
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 419349334}
+  - component: {fileID: 419349335}
+  m_Layer: 0
+  m_Name: Shop_SimplePoly
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &419349334
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 419349333}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 1, z: -0, w: -0.00000004371139}
+  m_LocalPosition: {x: 0, y: 0, z: -19}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 504289808}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &419349335
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 419349333}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 7
+  _size: {x: 86, y: 54, z: 70}
+  _voxelSize: 0.1
+  _seed: 4
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
 --- !u!1 &460514775
 GameObject:
   m_ObjectHideFlags: 0
@@ -898,6 +990,8 @@ Transform:
   - {fileID: 873352380}
   - {fileID: 781401910}
   - {fileID: 560047628}
+  - {fileID: 862623162}
+  - {fileID: 419349334}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &560047627
@@ -1308,6 +1402,98 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 810626783}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &862623161
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 862623162}
+  - component: {fileID: 862623163}
+  m_Layer: 0
+  m_Name: Villa_SimplePoly
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &862623162
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 862623161}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 1, z: -0, w: -0.00000004371139}
+  m_LocalPosition: {x: -12, y: 0, z: -19}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 504289808}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &862623163
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 862623161}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f5ea03e7f9d91444a302348cc26963f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Voxels::Game.Voxels.VoxelStructure
+  _shape: 6
+  _size: {x: 104, y: 70, z: 67}
+  _voxelSize: 0.1
+  _seed: 3
+  _brick: {r: 0.62, g: 0.31, b: 0.23, a: 1}
+  _mortar: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  _concrete: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+  _roof: {r: 0.36, g: 0.22, b: 0.18, a: 1}
+  _wood: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  _mudDry: {r: 0.36, g: 0.25, b: 0.15, a: 1}
+  _mudWet: {r: 0.17, g: 0.11, b: 0.06, a: 1}
+  _grass: {r: 0.44, g: 0.42, b: 0.32, a: 1}
+  _grassLush: {r: 0.55, g: 0.48, b: 0.25, a: 1}
+  _grassPale: {r: 0.47, g: 0.47, b: 0.43, a: 1}
+  _muddyGrass: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+  _brickRed: {r: 0.36, g: 0.19, b: 0.15, a: 1}
+  _brickYellow: {r: 0.45, g: 0.41, b: 0.34, a: 1}
+  _stucco: {r: 0.52, g: 0.5, b: 0.47, a: 1}
+  _stone: {r: 0.32, g: 0.3, b: 0.28, a: 1}
+  _trim: {r: 0.58, g: 0.56, b: 0.52, a: 1}
+  _glass: {r: 0.12, g: 0.15, b: 0.17, a: 1}
+  _frame: {r: 0.66, g: 0.64, b: 0.59, a: 1}
+  _door: {r: 0.12, g: 0.14, b: 0.12, a: 1}
+  _slate: {r: 0.19, g: 0.2, b: 0.23, a: 1}
+  _floorWood: {r: 0.38, g: 0.28, b: 0.19, a: 1}
+  _pot: {r: 0.45, g: 0.26, b: 0.18, a: 1}
+  _wallpaper1: {r: 0.31, g: 0.35, b: 0.28, a: 1}
+  _wallpaper2: {r: 0.4, g: 0.28, b: 0.25, a: 1}
+  _wallpaper3: {r: 0.44, g: 0.39, b: 0.29, a: 1}
+  _panel: {r: 0.24, g: 0.17, b: 0.12, a: 1}
+  _furniture: {r: 0.3, g: 0.2, b: 0.13, a: 1}
+  _fabric: {r: 0.35, g: 0.15, b: 0.13, a: 1}
+  _linen: {r: 0.72, g: 0.7, b: 0.64, a: 1}
+  _iron: {r: 0.1, g: 0.1, b: 0.11, a: 1}
+  _carpet: {r: 0.3, g: 0.13, b: 0.14, a: 1}
+  _cobble: {r: 0.36, g: 0.35, b: 0.34, a: 1}
+  _joint: {r: 0.2, g: 0.19, b: 0.17, a: 1}
+  _flagstone: {r: 0.5, g: 0.49, b: 0.46, a: 1}
+  _kerb: {r: 0.47, g: 0.47, b: 0.46, a: 1}
+  _cobbleWarm: {r: 0.41, g: 0.36, b: 0.3, a: 1}
+  _cobbleDark: {r: 0.26, g: 0.26, b: 0.26, a: 1}
+  _bark: {r: 0.33, g: 0.23, b: 0.14, a: 1}
+  _leaves: {r: 0.25, g: 0.45, b: 0.15, a: 1}
+  _leavesDark: {r: 0.15, g: 0.32, b: 0.1, a: 1}
+  _needles: {r: 0.12, g: 0.29, b: 0.16, a: 1}
+  _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
+  _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
+  _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
 --- !u!1 &873352379
 GameObject:
   m_ObjectHideFlags: 0
@@ -1400,6 +1586,232 @@ MonoBehaviour:
   _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
   _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
   _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &905653867
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 905653868}
+  - component: {fileID: 905653871}
+  - component: {fileID: 905653870}
+  - component: {fileID: 905653869}
+  m_Layer: 0
+  m_Name: Original_House02
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &905653868
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 905653867}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 1, z: -0, w: -0.00000004371139}
+  m_LocalPosition: {x: -23.5, y: 0, z: -23}
+  m_LocalScale: {x: 0.62, y: 0.62, z: 0.62}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1445966346}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!64 &905653869
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 905653867}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 4300000, guid: 8cb6d953267a0884288df6a274f09c40, type: 3}
+--- !u!23 &905653870
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 905653867}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 4a35e437807befc4fb09c4da62ed9cd4, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &905653871
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 905653867}
+  m_Mesh: {fileID: 4300000, guid: 8cb6d953267a0884288df6a274f09c40, type: 3}
+--- !u!1 &948247319
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 948247320}
+  - component: {fileID: 948247323}
+  - component: {fileID: 948247322}
+  - component: {fileID: 948247321}
+  m_Layer: 0
+  m_Name: Original_Bakery
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &948247320
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 948247319}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 1, z: -0, w: -0.00000004371139}
+  m_LocalPosition: {x: 12, y: 0, z: -19}
+  m_LocalScale: {x: 0.62, y: 0.62, z: 0.62}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1445966346}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!64 &948247321
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 948247319}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 4300000, guid: ea9803764c3c1e74b83f6dda1cfa0885, type: 3}
+--- !u!23 &948247322
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 948247319}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: b77cee8fd0063564c8d397ec5940fcff, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &948247323
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 948247319}
+  m_Mesh: {fileID: 4300000, guid: ea9803764c3c1e74b83f6dda1cfa0885, type: 3}
 --- !u!1 &1084915687
 GameObject:
   m_ObjectHideFlags: 0
@@ -1640,6 +2052,10 @@ MonoBehaviour:
   - {x: 14, y: 33, z: 4.6868844, w: 0}
   - {x: -34, y: 0, z: 4, w: 0}
   - {x: -34, y: -4, z: 1.5, w: 0}
+  - {x: -12, y: -19, z: 6.5, w: 0}
+  - {x: 0, y: -19, z: 6, w: 0}
+  - {x: -23.5, y: -23, z: 6.5, w: 0}
+  - {x: 12, y: -19, z: 5.5, w: 0}
 --- !u!4 &1189808963
 Transform:
   m_ObjectHideFlags: 0
@@ -2130,6 +2546,39 @@ MonoBehaviour:
   _dryGrass: {r: 0.62, g: 0.53, b: 0.28, a: 1}
   _dirt: {r: 0.37, g: 0.27, b: 0.17, a: 1}
   _rock: {r: 0.42, g: 0.41, b: 0.4, a: 1}
+--- !u!1 &1445966345
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1445966346}
+  m_Layer: 0
+  m_Name: <SimplePolyOriginals>
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1445966346
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1445966345}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 905653868}
+  - {fileID: 948247320}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1500469006
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3203,3 +3652,4 @@ SceneRoots:
   - {fileID: 143304720}
   - {fileID: 1240368399}
   - {fileID: 1703720740}
+  - {fileID: 1445966346}
