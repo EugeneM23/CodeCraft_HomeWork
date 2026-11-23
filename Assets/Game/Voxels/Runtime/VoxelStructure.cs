@@ -13,7 +13,7 @@ namespace Game.Voxels
     /// </summary>
     /// <remarks>The object's position is the middle of the building's footprint, on the ground.</remarks>
     [DisallowMultipleComponent]
-    public sealed class VoxelStructure : MonoBehaviour
+    public sealed partial class VoxelStructure : MonoBehaviour
     {
         public enum Shape
         {
@@ -35,7 +35,19 @@ namespace Game.Voxels
             /// sash windows, a door with a fanlight and pediment, maybe a bay window, a slate gable
             /// roof with chimneys. Its front faces -Z. Two or three storeys, by the grid's height.
             /// </summary>
-            Victorian
+            Victorian,
+
+            /// <summary>
+            /// A two-storey house with a flat roof, a terrace over the ground floor and a garage: the SimplePoly
+            /// House_02 redrawn in whole voxels, in our brick and stucco. Its front faces -Z. Grid 104 x 70 x 67.
+            /// </summary>
+            Villa,
+
+            /// <summary>
+            /// A one-storey village shop, a bakery: shop windows under awnings, a porch on two columns, a sign on the
+            /// roof. The SimplePoly Bakery redrawn in whole voxels. Its front faces -Z. Grid 86 x 54 x 70.
+            /// </summary>
+            Shop
         }
 
         private enum Material
@@ -92,7 +104,7 @@ namespace Game.Voxels
         public Shape Kind => _shape;
 
         /// <summary>A house, a Victorian town house or a tower — not a wall, a tree or the ground.</summary>
-        public bool IsBuilding => _shape is Shape.House or Shape.Victorian or Shape.Tower;
+        public bool IsBuilding => _shape is Shape.House or Shape.Victorian or Shape.Tower or Shape.Villa or Shape.Shop;
 
         /// <summary>A room of a building: its inside (local metres, this transform's space) and which of its walls are outer ones.</summary>
         public struct Room
@@ -115,6 +127,12 @@ namespace Game.Voxels
                 return;
             float v = _voxelSize;
             float ox = -_size.x * 0.5f * v, oz = -_size.z * 0.5f * v;
+            if (_shape is Shape.Villa or Shape.Shop)
+            {
+                TownRooms(into);
+                return;
+            }
+
             if (_shape == Shape.Victorian)
             {
                 // The generator's layout (Victorian(), Interior()): walls at 3 / 6 / 3 voxels in, 2 thick; a plinth of 5,
@@ -413,10 +431,10 @@ namespace Game.Voxels
             // colliders become about 170 — fewer draws in every pass (both shadow cascades, depth,
             // depth-normals, forward), in the scene view as well.
             settings.ChunkSize = terrain != null ? (terrain.Smooth ? 32 : 64)
-                : _shape is Shape.Tree or Shape.Victorian ? 32 : 0;
+                : _shape is Shape.Tree or Shape.Victorian or Shape.Villa or Shape.Shop ? 32 : 0;
             // A crown is ragged: collide with it in 30 cm cells, not voxel by voxel. A house's
             // window frames and trim need no more than 20 cm either.
-            settings.ColliderCell = _shape == Shape.Tree ? 3 : _shape == Shape.Victorian ? 2 : 1;
+            settings.ColliderCell = _shape == Shape.Tree ? 3 : _shape is Shape.Victorian or Shape.Villa or Shape.Shop ? 2 : 1;
             // Rolling ground is drawn smooth (no 10 cm terraces on the slopes), collides smooth,
             // and is one body too big to flood-fill on every shot: it never looks for loose pieces.
             settings.Smooth = terrain != null && terrain.Smooth;
@@ -426,13 +444,13 @@ namespace Game.Voxels
             _body = go.AddComponent<VoxelBody>();
             _body.Init(size, voxels, palette, settings);
             // Buildings bear their own weight (VoxelBody.SolveStructure): the ground and trees do not.
-            if (_shape is Shape.Wall or Shape.House or Shape.Tower or Shape.Victorian)
+            if (_shape is Shape.Wall or Shape.House or Shape.Tower or Shape.Victorian or Shape.Villa or Shape.Shop)
             {
                 _body.SetStrength(BuildStrength(pending.Materials));
                 if (HasSkeleton)
                     _body.SetHardness(BuildHardness());
                 // A town house's panes, listed once: a blast blows them out (VoxelBody.ShatterGlass).
-                if (_shape == Shape.Victorian)
+                if (_shape is Shape.Victorian or Shape.Villa or Shape.Shop)
                     _body.SetGlass(1 + (int)Material.Glass * MeshVoxelizer.VARIANTS, MeshVoxelizer.VARIANTS);
                 _body.DesignStructure();
             }
@@ -447,7 +465,7 @@ namespace Game.Voxels
         /// bite (BEARING_HARDNESS): bombed, the walls between them fall out and the skeleton stands, as
         /// bombed towns did (user, 2026-11-19).
         /// </summary>
-        private bool HasSkeleton => _shape is Shape.House or Shape.Tower or Shape.Victorian;
+        private bool HasSkeleton => _shape is Shape.House or Shape.Tower or Shape.Victorian or Shape.Villa or Shape.Shop;
 
         /// <summary>How many materials have a load-bearing copy (see BearingMaterial).</summary>
         private const int BEARING_MATERIALS = 14;
@@ -583,7 +601,7 @@ namespace Game.Voxels
         }
 
         [BurstCompile]
-        private struct BuildVoxelsJob : IJob
+        private partial struct BuildVoxelsJob : IJob
         {
             public NativeArray<byte> Voxels;
             public int3 Size;
@@ -623,6 +641,8 @@ namespace Game.Voxels
                         Shape.Ground => Ground(p, surface),
                         Shape.Tree => Tree(p),
                         Shape.Victorian => Victorian(p),
+                        Shape.Villa => Villa(p),
+                        Shape.Shop => Shop(p),
                         _ => House(p)
                     };
 
