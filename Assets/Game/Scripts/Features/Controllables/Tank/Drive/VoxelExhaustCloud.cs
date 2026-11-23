@@ -1,5 +1,9 @@
+using Game.Voxels;
+using Unity.Collections;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Random = UnityEngine.Random;
 
 namespace Game
 {
@@ -8,8 +12,24 @@ namespace Game
     /// rising a little, torn by turbulence, swelling and thinning away; drawn instanced with
     /// Game/VoxelPuff (see-through).
     /// </summary>
-    public sealed class VoxelExhaustCloud
+    public sealed class VoxelExhaustCloud : System.IDisposable
     {
+        /// <summary>A/B switch for the perf bench: the cubes' step in Burst (VoxelExhaustStepJob) or in C# as before.</summary>
+        public static bool Burst { get; set; } = true;
+
+        // The same cubes for the Burst step, and what it draws.
+        private NativeArray<float3> _nPosition;
+        private NativeArray<float3> _nVelocity;
+        private NativeArray<float> _nAge;
+        private NativeArray<float> _nLife;
+        private NativeArray<float> _nSize;
+        private NativeArray<float> _nAlpha;
+        private NativeArray<float> _nShade;
+        private NativeArray<int> _nCount;
+        private NativeArray<Matrix4x4> _nMatrices;
+        private NativeArray<Vector4> _nColors;
+        private uint _seed = 0x9E3779B9u;
+
         private const int MAX = 6138;
         private const int BATCH = 1023;
 
@@ -69,6 +89,120 @@ namespace Game
             float noise = s.Noise * deltaTime;
             float grid = s.Grid;
 
+            if (Burst)
+                StepBurst(s, deltaTime, damp, rise, noise, grid);
+            else
+                StepManaged(s, deltaTime, damp, rise, noise, grid);
+
+            if (_count == 0)
+                return;
+
+            s_mesh ??= TankVoxelMuzzleSmokeBehaviour.BuildCubeMesh();
+            s_material ??= TankVoxelMuzzleSmokeBehaviour.LoadMaterial();
+            _block ??= new MaterialPropertyBlock();
+            for (int start = 0; start < _count; start += BATCH)
+            {
+                int n = Mathf.Min(BATCH, _count - start);
+                if (Burst)
+                {
+                    NativeArray<Matrix4x4>.Copy(_nMatrices, start, _batchMatrices, 0, n);
+                    NativeArray<Vector4>.Copy(_nColors, start, _batchColors, 0, n);
+                }
+                else
+                {
+                    System.Array.Copy(_matrices, start, _batchMatrices, 0, n);
+                    System.Array.Copy(_colors, start, _batchColors, 0, n);
+                }
+                _block.SetVectorArray(InstanceColorId, _batchColors);
+                Graphics.DrawMeshInstanced(s_mesh, 0, s_material, _batchMatrices, n, _block, ShadowCastingMode.Off, false);
+            }
+        }
+
+        // The cubes' frame in Burst: copied over, stepped, copied back (the hulls and walls push the managed copy).
+        private void StepBurst(VoxelExhaustSettings s, float deltaTime, float damp, float rise, float noise, float grid)
+        {
+            if (!_nPosition.IsCreated)
+                Allocate();
+
+            int count = _count;
+            NativeArray<Vector3>.Copy(_position, _nPosition.Reinterpret<Vector3>(), count);
+            NativeArray<Vector3>.Copy(_velocity, _nVelocity.Reinterpret<Vector3>(), count);
+            NativeArray<float>.Copy(_age, _nAge, count);
+            NativeArray<float>.Copy(_life, _nLife, count);
+            NativeArray<float>.Copy(_size, _nSize, count);
+            NativeArray<float>.Copy(_alpha, _nAlpha, count);
+            NativeArray<float>.Copy(_shade, _nShade, count);
+            _nCount[0] = count;
+            _seed = _seed * 1664525u + 1013904223u;
+
+            Color dark = s.DarkColor, light = s.LightColor;
+            new VoxelExhaustStepJob
+            {
+                DeltaTime = deltaTime,
+                Damp = damp,
+                Rise = rise,
+                Noise = noise,
+                Grid = grid,
+                Grow = s.Grow,
+                FadeStart = s.FadeStart,
+                Opacity = s.OpacityScale,
+                DarkColor = new float4(dark.r, dark.g, dark.b, dark.a),
+                LightColor = new float4(light.r, light.g, light.b, light.a),
+                Seed = _seed,
+                Count = _nCount,
+                Position = _nPosition,
+                Velocity = _nVelocity,
+                Age = _nAge,
+                Life = _nLife,
+                Size = _nSize,
+                Alpha = _nAlpha,
+                Shade = _nShade,
+                Matrices = _nMatrices,
+                Colors = _nColors
+            }.RunNow();
+
+            _count = _nCount[0];
+            NativeArray<Vector3>.Copy(_nPosition.Reinterpret<Vector3>(), _position, _count);
+            NativeArray<Vector3>.Copy(_nVelocity.Reinterpret<Vector3>(), _velocity, _count);
+            NativeArray<float>.Copy(_nAge, _age, _count);
+            NativeArray<float>.Copy(_nLife, _life, _count);
+            NativeArray<float>.Copy(_nSize, _size, _count);
+            NativeArray<float>.Copy(_nAlpha, _alpha, _count);
+            NativeArray<float>.Copy(_nShade, _shade, _count);
+        }
+
+        private void Allocate()
+        {
+            _nPosition = new NativeArray<float3>(MAX, Allocator.Persistent);
+            _nVelocity = new NativeArray<float3>(MAX, Allocator.Persistent);
+            _nAge = new NativeArray<float>(MAX, Allocator.Persistent);
+            _nLife = new NativeArray<float>(MAX, Allocator.Persistent);
+            _nSize = new NativeArray<float>(MAX, Allocator.Persistent);
+            _nAlpha = new NativeArray<float>(MAX, Allocator.Persistent);
+            _nShade = new NativeArray<float>(MAX, Allocator.Persistent);
+            _nCount = new NativeArray<int>(1, Allocator.Persistent);
+            _nMatrices = new NativeArray<Matrix4x4>(MAX, Allocator.Persistent);
+            _nColors = new NativeArray<Vector4>(MAX, Allocator.Persistent);
+        }
+
+        public void Dispose()
+        {
+            if (!_nPosition.IsCreated)
+                return;
+            _nPosition.Dispose();
+            _nVelocity.Dispose();
+            _nAge.Dispose();
+            _nLife.Dispose();
+            _nSize.Dispose();
+            _nAlpha.Dispose();
+            _nShade.Dispose();
+            _nCount.Dispose();
+            _nMatrices.Dispose();
+            _nColors.Dispose();
+        }
+
+        private void StepManaged(VoxelExhaustSettings s, float deltaTime, float damp, float rise, float noise, float grid)
+        {
             for (int i = 0; i < _count; i++)
             {
                 _age[i] += deltaTime;
@@ -107,21 +241,6 @@ namespace Game
 
                 Color c = Color.Lerp(s.DarkColor, s.LightColor, _shade[i]);
                 _colors[i] = new Vector4(c.r, c.g, c.b, Mathf.Clamp01(alpha));
-            }
-
-            if (_count == 0)
-                return;
-
-            s_mesh ??= TankVoxelMuzzleSmokeBehaviour.BuildCubeMesh();
-            s_material ??= TankVoxelMuzzleSmokeBehaviour.LoadMaterial();
-            _block ??= new MaterialPropertyBlock();
-            for (int start = 0; start < _count; start += BATCH)
-            {
-                int n = Mathf.Min(BATCH, _count - start);
-                System.Array.Copy(_matrices, start, _batchMatrices, 0, n);
-                System.Array.Copy(_colors, start, _batchColors, 0, n);
-                _block.SetVectorArray(InstanceColorId, _batchColors);
-                Graphics.DrawMeshInstanced(s_mesh, 0, s_material, _batchMatrices, n, _block, ShadowCastingMode.Off, false);
             }
         }
     }
