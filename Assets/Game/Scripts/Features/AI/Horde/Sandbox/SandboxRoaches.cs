@@ -55,7 +55,7 @@ namespace Game.AIKit.Adapters
             options.crawlShare = 0f;
             // What spills from a crushed or shot one: a pale yellowish goo, not blood (the user: more repulsive).
             // A yellowish slime as dark as the zombies' blood, so it does not stand out (the user; was a pale cream).
-            options.bloodPalette = Varied(new[] { new Color(0.42f, 0.37f, 0.09f), new Color(0.31f, 0.27f, 0.06f), new Color(0.52f, 0.46f, 0.14f) });
+            options.bloodPalette = new[] { new Color(0.42f, 0.37f, 0.09f), new Color(0.31f, 0.27f, 0.06f), new Color(0.52f, 0.46f, 0.14f) };
             options.capacity = 4096;
             // They climb onto the tank (the user), the zombies do not: this horde leaps whatever the game's switch says.
             options.riders.enabled = true;
@@ -271,30 +271,6 @@ namespace Game.AIKit.Adapters
             AudioClip clip = AudioClip.Create("RoachCrunch" + seed, length, 1, RATE, false);
             clip.SetData(data, 0);
             return clip;
-        }
-
-        /// <summary>
-        /// The slime in several colours (the user: ±10 % hue and saturation): each base colour plus two variants with
-        /// the hue and the saturation each moved by up to ±10 % of their value. Fixed seed: the same shades every load.
-        /// </summary>
-        private static Color[] Varied(Color[] bases)
-        {
-            const int PER_BASE = 3;
-            var random = new Unity.Mathematics.Random(0x51A3E1u);
-            var colours = new Color[bases.Length * PER_BASE];
-            for (int b = 0; b < bases.Length; b++)
-            {
-                Color.RGBToHSV(bases[b], out float h, out float s, out float v);
-                colours[b * PER_BASE] = bases[b];
-                for (int k = 1; k < PER_BASE; k++)
-                {
-                    float hue = h * (1f + random.NextFloat(-0.1f, 0.1f));
-                    float sat = Mathf.Clamp01(s * (1f + random.NextFloat(-0.1f, 0.1f)));
-                    colours[b * PER_BASE + k] = Color.HSVToRGB(hue, sat, v);
-                }
-            }
-
-            return colours;
         }
 
         /// <summary>A swarm out now, round the zombies' spawn point.</summary>

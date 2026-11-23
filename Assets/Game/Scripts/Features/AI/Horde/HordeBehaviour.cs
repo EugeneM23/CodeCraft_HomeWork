@@ -227,9 +227,8 @@ namespace Game.AIKit.Adapters
             _blood = look.ToVoxels();
             _bloodSize = look.dropSize;
             _splat = ownGoo;
-            // Their own goo in all its shades (the roaches' slime varies in hue and saturation, the user).
             _goo = ownGoo
-                ? (Color32[])_blood.Clone()
+                ? new Color32[] { _blood[0], _blood[_blood.Length - 1], _blood[0], BloodLook.Voxel(_options.bloodPalette[0]), BloodLook.Voxel(_options.bloodPalette[_options.bloodPalette.Length - 1]) }
                 : new Color32[] { _blood[0], _blood[_blood.Length - 1], _blood[0], BloodLook.Voxel(new Color(0.55f, 0.12f, 0.12f)), BloodLook.Voxel(new Color(0.7f, 0.28f, 0.28f)) };
             _acidDrops = new Color32[] { _art.acidColor, Color.Lerp(_art.acidColor, Color.black, 0.4f) };
             // A torn body's parts in the zombie's own colours, sampled from its atlas in the editor (the user; the crowd mesh
