@@ -24,6 +24,8 @@ int swarms = domain.GetData("stress_swarms") is int ss ? ss : 2;
 int allies = domain.GetData("stress_allies") is int aa ? aa : 2;
 const float MEASURE = 8f;
 const float CLEAN = 8f;
+// "stress_profiledFirst": the load is profiled first, then measured clean (the first seconds of the fight are the heaviest).
+bool profiledFirst = domain.GetData("stress_profiledFirst") is bool pf && pf;
 
 var asm = typeof(Game.EntityAPI).Assembly;
 MethodInfo FindExt(string name)
@@ -272,7 +274,7 @@ onUpdate = () =>
             if (t > 0.2f) cleanDt.Add(Time.unscaledDeltaTime * 1000.0);
             if (t < CLEAN) return;
             output.Append(CleanReport(phase));
-            StartMeasure(phase == "idleClean" ? "idle" : "load");
+            if (phase == "loadClean" && profiledFirst) Finish("done"); else StartMeasure(phase == "idleClean" ? "idle" : "load");
             return;
         }
         if (phase == "idle")
@@ -293,14 +295,14 @@ onUpdate = () =>
             phase = "settle"; phaseStart = Time.time;
             return;
         }
-        if (phase == "settle") { if (t >= 6f) StartClean("loadClean"); return; }
+        if (phase == "settle") { if (t >= 6f) { if (profiledFirst) StartMeasure("load"); else StartClean("loadClean"); } return; }
         if (phase == "load")
         {
             Tick(t);
             if (t < MEASURE) return;
             Read(ProfilerDriver.lastFrameIndex);
             output.Append(Report("LOAD (200 zombies + roaches + 2 allies, tank drives)"));
-            Finish("done");
+            if (profiledFirst) StartClean("loadClean"); else Finish("done");
         }
     }
     catch (Exception e)

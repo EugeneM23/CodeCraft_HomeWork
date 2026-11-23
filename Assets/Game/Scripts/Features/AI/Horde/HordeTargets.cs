@@ -121,6 +121,16 @@ namespace Game.AIKit.Adapters
             {
                 if (!_simulation.IsSlotLive(i))
                     continue;
+                // Out of reach for certain: the body lies within its column from the feet up to H (its middle or HIT_TOP,
+                // whichever is higher), at most its radius off it. Tested from the column's middle, half the column more.
+                int kind = _simulation.GetKindOf(i);
+                float3 feet = _simulation.GetTargetPosition(i);
+                float column = math.max(BODY_HEIGHT * KindScale(kind), HIT_TOP);
+                float3 mid = feet + new float3(0f, column * 0.5f, 0f);
+                float tm = lengthSq > 1e-8f ? math.saturate(math.dot(mid - a, ab) / lengthSq) : 0f;
+                float far = radius + math.max(KindRadius(kind), BODY_HEIGHT * 0.8f * KindScale(kind)) + column * 0.5f;
+                if (math.distancesq(a + ab * tm, mid) > far * far)
+                    continue;
                 float3 c = Center(i);
                 // A low body (a cockroach, a crawler) is hit as a column from its middle up to HIT_TOP over its feet (the
                 // user: shells and the MG flew over the cockroaches): the column's point nearest the ray stands in for it.
@@ -183,16 +193,53 @@ namespace Game.AIKit.Adapters
 
         private float3 Center(int i)
         {
-            float scale = _simulation.GetKind(_simulation.GetKindOf(i)).RenderScale * _simulation.Settings.BodyScale;
+            float scale = KindScale(_simulation.GetKindOf(i));
             float height = _simulation.IsCrawling(i) ? CRAWL_HEIGHT : 1f;
             return _simulation.GetTargetPosition(i) + new float3(0f, BODY_HEIGHT * scale * height, 0f);
         }
 
         private float BodyRadius(int i)
         {
-            HordeKind kind = _simulation.GetKind(_simulation.GetKindOf(i));
+            int kind = _simulation.GetKindOf(i);
             float height = _simulation.IsCrawling(i) ? CRAWL_HEIGHT : 1f;
-            return math.max(kind.Radius, BODY_HEIGHT * 0.8f * height * kind.RenderScale * _simulation.Settings.BodyScale);
+            return math.max(KindRadius(kind), BODY_HEIGHT * 0.8f * height * KindScale(kind));
+        }
+
+        // Per kind, once a frame: its render scale times the horde's body scale, and its radius. GetKind and Settings
+        // copy structs; read for every slot of every scan they were most of a scan's time (perf-150, 2026-11-23).
+        private float[] _kindScale = new float[8];
+        private float[] _kindRadius = new float[8];
+        private int[] _kindFrame = new int[8];
+
+        private float KindScale(int kind)
+        {
+            Refresh(kind);
+            return _kindScale[kind];
+        }
+
+        private float KindRadius(int kind)
+        {
+            Refresh(kind);
+            return _kindRadius[kind];
+        }
+
+        private void Refresh(int kind)
+        {
+            if (kind >= _kindFrame.Length)
+            {
+                int length = math.max(kind + 1, _kindFrame.Length * 2);
+                System.Array.Resize(ref _kindScale, length);
+                System.Array.Resize(ref _kindRadius, length);
+                System.Array.Resize(ref _kindFrame, length);
+            }
+
+            int frame = Time.frameCount + 1; // 0 is "never"
+            if (_kindFrame[kind] == frame)
+                return;
+            HordeKind k = _simulation.GetKind(kind);
+            _kindScale[kind] = k.RenderScale * _simulation.Settings.BodyScale;
+            _kindRadius[kind] = k.Radius;
+            _kindFrame[kind] = frame;
         }
     }
 }

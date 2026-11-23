@@ -250,6 +250,38 @@ namespace Game.Voxels
 
         private void OnDisable() => VoxelTicks.Remove(this);
 
+        // The wheels' rays down, one batch a frame on the job threads (perf-150: 64 single raycasts a frame for four
+        // tanks were most of the ruts' time).
+        private Unity.Collections.NativeArray<RaycastCommand> _rays;
+        private Unity.Collections.NativeArray<RaycastHit> _rayHits;
+
+        private void OnDestroy()
+        {
+            if (_rays.IsCreated)
+                _rays.Dispose();
+            if (_rayHits.IsCreated)
+                _rayHits.Dispose();
+        }
+
+        private void CastWheels()
+        {
+            int n = _wheelList.Count;
+            if (!_rays.IsCreated || _rays.Length != n)
+            {
+                OnDestroy();
+                _rays = new Unity.Collections.NativeArray<RaycastCommand>(n, Unity.Collections.Allocator.Persistent);
+                _rayHits = new Unity.Collections.NativeArray<RaycastHit>(n, Unity.Collections.Allocator.Persistent);
+            }
+
+            var query = new QueryParameters(~(1 << 2), false, QueryTriggerInteraction.Ignore, false);
+            // As deep as a rut: the rear wheels run in the rut the front ones dug (in mud), and a reach of a quarter metre
+            // missed its floor - no bite there, so no bloody print on mud (the user).
+            float reach = _wheelRadius + 0.25f + _maxDepth;
+            for (int i = 0; i < n; i++)
+                _rays[i] = new RaycastCommand(_wheelList[i].position, Vector3.down, query, reach);
+            RaycastCommand.ScheduleBatch(_rays, _rayHits, 4, 1).Complete();
+        }
+
         private void LateUpdate() // perf-ok: ticks itself without the game loop (tests, demo scenes); one flag check when driven
         {
             if (!VoxelTicks.Driven)
@@ -270,10 +302,12 @@ namespace Game.Voxels
             _wheelsOnGround = 0;
             _wheelsInMud = 0;
             _wheelsOnDry = 0;
+            if (_wheelList.Count > 0)
+                CastWheels();
             for (int i = 0; i < _wheelList.Count; i++)
-                Bite(i, moving, speed);
+                using (BiteMarker.Auto()) Bite(i, moving, speed);
 
-            CrushDebris(velocity, speed);
+            using (CrushMarker.Auto()) CrushDebris(velocity, speed);
 
             // Shares of the wheels in mud and on dry ground, eased so a single wheel crossing a
             // border does not flick the tank's speed.
@@ -348,19 +382,19 @@ namespace Game.Voxels
             float inMud = _wheelsOnGround > 0 ? _wheelsInMud / (float)_wheelsOnGround : 0f;
             if (inMud > 0f)
             {
-                DropClods(travelled * inMud, moving, speed);
-                CoatRunningGear(travelled * inMud);
-                Splash(travelled * inMud);
+                using (MudMarker.Auto()) DropClods(travelled * inMud, moving, speed);
+                using (MudMarker.Auto()) CoatRunningGear(travelled * inMud);
+                using (MudMarker.Auto()) Splash(travelled * inMud);
             }
 
             // Mud sprays mud; grass throws a few torn green bits; bare dry ground a little earth.
             float onGrass = _wheelsOnGround > 0 ? (_wheelsOnGround - _wheelsInMud - _wheelsOnDry) / (float)_wheelsOnGround : 0f;
             float share = inMud >= 0.5f ? Mathf.Lerp(_dryCrumbShare, 1f, inMud) : onGrass >= 0.5f ? _grassCrumbShare : _dryCrumbShare;
             Color32 colour = inMud >= 0.5f ? _mud : onGrass >= 0.5f ? _grassColour : _dust;
-            SprayCrumbs(travelled * share, moving, speed, colour);
+            using (CrumbsMarker.Auto()) SprayCrumbs(travelled * share, moving, speed, colour);
 
             if (inMud < 0.5f)
-                Clean(travelled * (1f - inMud));
+                using (MudMarker.Auto()) Clean(travelled * (1f - inMud));
         }
 
         /// <summary>
@@ -461,10 +495,9 @@ namespace Game.Voxels
             Transform wheel = _wheelList[i];
             Vector3 position = wheel.position;
 
-            // As deep as a rut: the rear wheels run in the rut the front ones dug (in mud), and a reach of a quarter metre
-            // missed its floor - no bite there, so no bloody print on mud (the user).
-            if (!Physics.Raycast(position, Vector3.down, out RaycastHit hit, _wheelRadius + 0.25f + _maxDepth, ~(1 << 2),
-                    QueryTriggerInteraction.Ignore))
+            // The ray down this frame (CastWheels).
+            RaycastHit hit = _rayHits[i];
+            if (hit.collider == null)
                 return;
 
             VoxelBody ground = GroundOf(i, hit.collider);
@@ -482,7 +515,13 @@ namespace Game.Voxels
             else if (soil != TerrainSoil.Grass)
                 _wheelsOnDry++;
 
-            // A little below the top: the earth under the grass, not the grass.
+            if ((position - _lastBite[i]).sqrMagnitude < _spacing * _spacing)
+                return;
+            _lastBite[i] = position;
+            using var ground_ = GroundMarker.Auto();
+
+            // The colours are taken at a bite, not every frame: what they colour (crumbs, clods, the belt's mud) comes
+            // from the bites. A little below the top: the earth under the grass, not the grass.
             if (ground.TryGetColor(hit.point - Vector3.up * 0.2f, out Color32 color))
             {
                 if (mud)
@@ -496,10 +535,6 @@ namespace Game.Voxels
             Vector3 beside = hit.point + transform.right * (transform.InverseTransformPoint(position).x >= 0f ? 0.45f : -0.45f);
             if (soil is TerrainSoil.Grass or TerrainSoil.DryGrass && ground.TryGetColor(beside + Vector3.up * 0.05f, out Color32 blade))
                 _grassColour = blade;
-
-            if ((position - _lastBite[i]).sqrMagnitude < _spacing * _spacing)
-                return;
-            _lastBite[i] = position;
 
             // Blood in the ground: the track churns it into the earth and takes some along (the prints lay it further on); what
             // the tracks throw from here (crumbs, the rooster tail) carries its red, and a rut dug here throws it with the clods.
@@ -627,6 +662,12 @@ namespace Game.Voxels
         }
 
         private static readonly Unity.Profiling.ProfilerMarker RutsMarker = new("Voxels.Ruts");
+        private static readonly Unity.Profiling.ProfilerMarker BiteMarker = new("Ruts.Bite");
+        private static readonly Unity.Profiling.ProfilerMarker GroundMarker = new("Ruts.Ground");
+        private static readonly Unity.Profiling.ProfilerMarker CrushMarker = new("Ruts.Crush");
+        private static readonly Unity.Profiling.ProfilerMarker BeltMarker = new("Ruts.Belt");
+        private static readonly Unity.Profiling.ProfilerMarker MudMarker = new("Ruts.Mud");
+        private static readonly Unity.Profiling.ProfilerMarker CrumbsMarker = new("Ruts.Crumbs");
 
         private bool _stainsReserved;
 
@@ -969,6 +1010,7 @@ namespace Game.Voxels
             if (_block == null)
                 return;
 
+            using var belt_ = BeltMarker.Auto();
             Color mud = ((Color)_mud).gamma;
             for (int i = 0; i < _belt.Count; i++)
             {
