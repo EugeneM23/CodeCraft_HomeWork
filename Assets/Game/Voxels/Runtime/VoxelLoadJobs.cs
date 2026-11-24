@@ -192,6 +192,9 @@ namespace Game.Voxels
         /// <summary>Work out the whole building's load and set <see cref="Scale"/> from it; nothing breaks.</summary>
         public bool Design;
 
+        /// <summary>The design pass makes no joint bear less than this share (1: as designed; more for big buildings).</summary>
+        public float MinScale;
+
         /// <summary>Blocks whose joints may break (inclusive): round the damage. Load goes everywhere.</summary>
         public int3 ZoneLo;
         public int3 ZoneHi;
@@ -235,7 +238,7 @@ namespace Game.Voxels
                 Paths(dist, order, heap);
                 Accumulate(dist, order, load, moment, ratio);
                 for (int slot = 0; slot < ratio.Length; slot++)
-                    Scale[slot] = math.clamp(ratio[slot] * VoxelLoad.DESIGN_MARGIN, 1f, 1e6f);
+                    Scale[slot] = math.clamp(ratio[slot] * VoxelLoad.DESIGN_MARGIN, math.max(1f, MinScale), 1e6f);
                 Result[0] = 0;
                 Result[1] = 0;
                 Result[3] = order.Length;

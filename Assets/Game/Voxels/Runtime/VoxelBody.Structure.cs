@@ -133,6 +133,8 @@ namespace Game.Voxels
                 return;
             float3 center = ((float3)transform.InverseTransformPoint(worldCenter) - Origin) / VoxelSize;
             float radius = worldRadius / (VoxelSize * Mathf.Abs(transform.lossyScale.x));
+            // New damage: a big building may give way again for a few solves (see CASCADE_SOLVES).
+            _cascadeSolves = 0;
             // Damage down by its foot may have taken the ground from under it: probe it again.
             if (center.y - radius < SUPPORT_REPROBE / VoxelSize)
                 MarkSupportStale();
@@ -184,12 +186,29 @@ namespace Game.Voxels
         {
             if (!HasStrength || !IsStatic || kg <= 0f)
                 return;
+            // A big building (DesignFloor over 1) is not crushed by its own falling pieces: in the solves they
+            // were what took a whole block down after a few shells (a piece falls, its hit breaks the slab under it,
+            // that falls on the next one...). The pieces still fall and scatter; only what they press is left out.
+            if (DesignFloor > 1f)
+                return;
 
             float3 p = ((float3)transform.InverseTransformPoint(worldPoint) - Origin) / VoxelSize;
             if (_impactCount < MAX_IMPACTS)
                 _impacts[_impactCount++] = new Vector4(p.x, p.y, p.z, kg);
             MarkStructureDirtyAt(p, new float3(IMPACT_REACH / (VoxelSize * Mathf.Abs(transform.lossyScale.x))));
         }
+
+        /// <summary>
+        /// The least share of its materials' strength every joint is made to bear (1 — as the design pass found it;
+        /// more for big buildings, VoxelStructure.DesignFloor). Set before DesignStructure.
+        /// </summary>
+        public float DesignFloor { get; set; } = 1f;
+
+        /// <summary>Solves a big building (DesignFloor over 1) may go on giving way after one hit (each ROUNDS rounds).</summary>
+        private const int CASCADE_SOLVES = 3;
+
+        /// <summary>Solves since the last hit that left joints overloaded.</summary>
+        private int _cascadeSolves;
 
         /// <summary>
         /// Works out the whole, undamaged building's load and makes every joint bear it with a
@@ -225,6 +244,12 @@ namespace Game.Voxels
                 Destroy(gameObject);
                 return;
             }
+
+            // A big building gives way for a few solves after a hit and then holds until the next one (the user:
+            // «не должны так легко разрушаться за 3 выстрела»): a shell takes its chunk, a corner or a balcony,
+            // rather than one overloaded joint after another bringing the whole block down over the next seconds.
+            if (unsettled && DesignFloor > 1f && ++_cascadeSolves >= CASCADE_SOLVES)
+                unsettled = false;
 
             // Joints still overloaded after the last round: go on next frame (the cracks so far
             // are kept, and the zone) — a collapse spreads over a few frames rather than in one.
@@ -296,7 +321,7 @@ namespace Game.Voxels
             new StructuralLoadJob
             {
                 Blocks = blocks, Mass = mass, BondX = bondX, BondY = bondY, BondZ = bondZ, Support = support, Extra = extra,
-                Step = VoxelLoad.BLOCK * edge, Broken = _cracks, Scale = _scale, Design = design, Island = island,
+                Step = VoxelLoad.BLOCK * edge, Broken = _cracks, Scale = _scale, Design = design, MinScale = DesignFloor, Island = island,
                 ZoneLo = design || !_hasZone ? new int3(-1) : _zoneLo / VoxelLoad.BLOCK - VoxelLoad.ZONE_MARGIN,
                 ZoneHi = design || !_hasZone ? blocks : _zoneHi / VoxelLoad.BLOCK + VoxelLoad.ZONE_MARGIN,
                 Result = result
