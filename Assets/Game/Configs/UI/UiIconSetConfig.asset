@@ -14,70 +14,70 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game::Game.UiIconSetConfig
   _skills:
   - id: turret
-    sprite: {fileID: 21300000, guid: 9e34d3eabdf58bc498232bc6a12cf1ce, type: 3}
+    sprite: {fileID: 21300000, guid: 0c538b5e8ad9e8e4f884ff50815f9314, type: 3}
   - id: side_flamers
-    sprite: {fileID: 21300000, guid: b9ed1157e47350849a4469c0372cee94, type: 3}
+    sprite: {fileID: 21300000, guid: a4627b7710d2e42438baeb80805cbb51, type: 3}
   - id: mortar
-    sprite: {fileID: 21300000, guid: cd721a31a6f13dc4ca34ed02da770ace, type: 3}
+    sprite: {fileID: 21300000, guid: 09906e64fd4cb5e42864c962a4db71d4, type: 3}
   - id: rockets
-    sprite: {fileID: 21300000, guid: 37c7faa38711a6044bf12b84912e0dd5, type: 3}
+    sprite: {fileID: 21300000, guid: 81fc17a93ae46cc4d88546482bc1bec7, type: 3}
   - id: rear_mines
-    sprite: {fileID: 21300000, guid: e8cfafe9591c9b2409f3f71b63212f36, type: 3}
+    sprite: {fileID: 21300000, guid: 9c6f33777871c284bbe4987e98614c68, type: 3}
   - id: air_strike
-    sprite: {fileID: 21300000, guid: 3f129cabb35ab4d45bd2fa4880196b4b, type: 3}
+    sprite: {fileID: 21300000, guid: a8d702d679318b44ca69b4f867c1b332, type: 3}
   - id: ricochet
-    sprite: {fileID: 21300000, guid: 67f11e788b9d89b41b789201f7254509, type: 3}
+    sprite: {fileID: 21300000, guid: af0a6119284dba54ab947984a195dfe3, type: 3}
   - id: double_shot
-    sprite: {fileID: 21300000, guid: 11e40dd8122b5a14282c0f6900aef54c, type: 3}
+    sprite: {fileID: 21300000, guid: 130f1f8e9664ea64cbf414e4b970d3e6, type: 3}
   - id: piercing
-    sprite: {fileID: 21300000, guid: 9175634cb85ec4f4c9b9630f1883bdb6, type: 3}
+    sprite: {fileID: 21300000, guid: e0cfa1739a6b7144481ccffc2bc27b50, type: 3}
   - id: big_caliber
-    sprite: {fileID: 21300000, guid: ba23bc7dabcd5e342a50aa57c482e496, type: 3}
+    sprite: {fileID: 21300000, guid: 9c1bf5e48bbb6144e9977241a8c9d6ef, type: 3}
   - id: rate_of_fire
-    sprite: {fileID: 21300000, guid: db7e2dc1a8334d94482fe0e0a13d9287, type: 3}
+    sprite: {fileID: 21300000, guid: 3ebadddec8f6b2a47997730a78e0b6b0, type: 3}
   - id: shrapnel
-    sprite: {fileID: 21300000, guid: 2c6681b6993fb3d4f808d9a03529682f, type: 3}
+    sprite: {fileID: 21300000, guid: c7041b392a10e924f9f2baa072176b59, type: 3}
   - id: high_explosive
-    sprite: {fileID: 21300000, guid: ed85cb47d95031848bcbf95240be0f3f, type: 3}
+    sprite: {fileID: 21300000, guid: 1458be508d6262d43a4afa7d87f4a658, type: 3}
   - id: track_spikes
-    sprite: {fileID: 21300000, guid: 155929a4f2db1354fa17e65dc2fd461c, type: 3}
+    sprite: {fileID: 21300000, guid: 7b3113d60f1f0e94590c6c914257370e, type: 3}
   - id: armor
-    sprite: {fileID: 21300000, guid: e7ce837574cb7ef48883710e912c3718, type: 3}
+    sprite: {fileID: 21300000, guid: 1acaa59fd8634f74b9664cdaa3b45a46, type: 3}
   - id: regeneration
-    sprite: {fileID: 21300000, guid: 8144acae632f40449aa9f42c8ccc8074, type: 3}
+    sprite: {fileID: 21300000, guid: 32b0ac8e485bed64f9f66a962a2b7b79, type: 3}
   - id: magnet
-    sprite: {fileID: 21300000, guid: 9a6189c894559c546a8fc639ae5d57b6, type: 3}
+    sprite: {fileID: 21300000, guid: 8a65f66b8fbcf4248a5b819cb71edfeb, type: 3}
   - id: boost
-    sprite: {fileID: 21300000, guid: 1ff5d6fba10b2b544ac75fe449d694cb, type: 3}
+    sprite: {fileID: 21300000, guid: ceaf1262ccf7e9043b848928bdaa53c8, type: 3}
   - id: shake
-    sprite: {fileID: 21300000, guid: d737cdde835ca9a4baa9b19745e12be9, type: 3}
+    sprite: {fileID: 21300000, guid: 3539a6b2f29c5834289c701192890dc9, type: 3}
   - id: luck
-    sprite: {fileID: 21300000, guid: df7474daad255e043a59778fa495adbf, type: 3}
+    sprite: {fileID: 21300000, guid: 467dbf9ecfa5519469cc92bf44c13a00, type: 3}
   _slots:
   - id: Gun
-    sprite: {fileID: 21300000, guid: 9e406253d198e3144bfc5127c13048a1, type: 3}
+    sprite: {fileID: 21300000, guid: e0cfa1739a6b7144481ccffc2bc27b50, type: 3}
   - id: MachineGun
-    sprite: {fileID: 21300000, guid: 89c94b010a5928f4a9b03d41d3a4d4c1, type: 3}
+    sprite: {fileID: 21300000, guid: 87708a55a2c079348b2bb390c96d4369, type: 3}
   - id: Armor
-    sprite: {fileID: 21300000, guid: e7ce837574cb7ef48883710e912c3718, type: 3}
+    sprite: {fileID: 21300000, guid: 3f185c73ff4c87c4a88e1727c3c77b45, type: 3}
   - id: Engine
-    sprite: {fileID: 21300000, guid: 1ff5d6fba10b2b544ac75fe449d694cb, type: 3}
+    sprite: {fileID: 21300000, guid: f08651b7352cfac4e82078c2d938c85e, type: 3}
   - id: Tracks
-    sprite: {fileID: 21300000, guid: 9e8685da8eab2e440aa989ce0e12eb99, type: 3}
+    sprite: {fileID: 21300000, guid: 73b06da295851fe4cb8197bfe5daa54b, type: 3}
   - id: Special
-    sprite: {fileID: 21300000, guid: 4fa83e931ac3a3c468c2e1e9d20c3ab7, type: 3}
+    sprite: {fileID: 21300000, guid: 62b25a71ccf0bc147a37fcec0f480e4d, type: 3}
   _modules:
   - id: gun_howitzer
-    sprite: {fileID: 21300000, guid: cd721a31a6f13dc4ca34ed02da770ace, type: 3}
+    sprite: {fileID: 21300000, guid: 09906e64fd4cb5e42864c962a4db71d4, type: 3}
   - id: gun_88_he
-    sprite: {fileID: 21300000, guid: e8cfafe9591c9b2409f3f71b63212f36, type: 3}
+    sprite: {fileID: 21300000, guid: 1458be508d6262d43a4afa7d87f4a658, type: 3}
   - id: armor_dozer
-    sprite: {fileID: 21300000, guid: d59646037ab90d544b36716b5f97a3ca, type: 3}
+    sprite: {fileID: 21300000, guid: 1a9c1b00c043d714e8f5b88f7b121759, type: 3}
   - id: engine_boosted
-    sprite: {fileID: 21300000, guid: b9ed1157e47350849a4469c0372cee94, type: 3}
+    sprite: {fileID: 21300000, guid: 3a5d144318074824cbca199edcf1a9d7, type: 3}
   - id: special_smoke
-    sprite: {fileID: 21300000, guid: 7727f52e047c0ea4ba9789dbd81e9ad7, type: 3}
+    sprite: {fileID: 21300000, guid: ce364b5bdc045a544801d3cb90f86768, type: 3}
   - id: special_repair
-    sprite: {fileID: 21300000, guid: d3f16ebab9d0dc54f8fb385141bd4942, type: 3}
+    sprite: {fileID: 21300000, guid: 3d3fe7f79c082264fa15db41a0a7e0d3, type: 3}
   - id: special_shockwave
-    sprite: {fileID: 21300000, guid: 7c536c3322895954c95d114305537088, type: 3}
+    sprite: {fileID: 21300000, guid: 489366355da6cce40b755a44cc0ef1b6, type: 3}

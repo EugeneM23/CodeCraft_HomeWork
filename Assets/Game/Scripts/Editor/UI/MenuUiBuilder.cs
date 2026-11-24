@@ -122,14 +122,20 @@ namespace Game.EditorTools
         {
             MainMenuScreen screen = UiFactory.Screen<MainMenuScreen>("MainMenuScreen", parent, canGoBack: false);
 
-            // Top left, on the pack's striped title backdrop: the tank sits low right in the menu framing
+            // Top left, the pack's quarantine-zone band: a black grungy strip, warning stripes over it, the title in
+            // yellow. The tank sits low right in the menu framing.
             Vector2 titleSize = new(1109f * TITLE_SCALE, 254f * TITLE_SCALE);
-            Image titleBack = UiFactory.Frame("TitleBack", screen.transform, UiPackSprites.LargeTitle);
+            Image titleBack = UiFactory.Frame("TitleBack", screen.transform, UiPackSprites.LargeTitle,
+                new Color(0f, 0f, 0f, 0.86f));
             titleBack.raycastTarget = false;
             UiFactory.Place(titleBack.rectTransform, new Vector2(0f, 1f), new Vector2(UiStyle.PADDING, -UiStyle.PADDING),
                 titleSize);
+            RawImage stripes = UiFactory.HazardStripes("Stripes", titleBack.transform, new Color(1f, 1f, 1f, 0.012f),
+                titleSize - new Vector2(36f, 36f));
+            UiFactory.Stretch(stripes.rectTransform, 18f, 18f, 18f, 18f);
             TextMeshProUGUI title = UiFactory.LocalizedText("GameTitle", titleBack.transform, "game.title",
-                UiStyle.FONT_TITLE * 1.6f, TextAlignmentOptions.Center, bold: true);
+                UiStyle.FONT_TITLE * 1.6f, TextAlignmentOptions.Center, bold: true, color: UiStyle.Accent);
+            title.fontStyle = FontStyles.UpperCase;
             title.textWrappingMode = TextWrappingModes.NoWrap;
             title.enableAutoSizing = true;
             title.fontSizeMin = UiStyle.FONT_TITLE;
@@ -495,7 +501,7 @@ namespace Game.EditorTools
         private static HangarItemView ListItem(Transform parent, string name, bool action, bool icon = true)
         {
             Button button = UiFactory.Button(name, parent, string.Empty);
-            Object.DestroyImmediate(button.transform.Find("Label").gameObject);
+            Object.DestroyImmediate(button.GetComponentInChildren<TMP_Text>(true).gameObject);
             UiFactory.Size(button, ITEM_HEIGHT);
             GameObject marker = UiFactory.TabSkin(button);
             HangarItemView view = button.gameObject.AddComponent<HangarItemView>();

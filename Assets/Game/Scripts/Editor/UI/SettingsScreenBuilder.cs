@@ -196,9 +196,8 @@ namespace Game.EditorTools
 
         private static Button TabButton(RectTransform row, string name, string key)
         {
-            // The pack's tab; SettingsScreen marks the active one by its label's colour
+            // A pack-look button; SettingsScreen marks the active one by its label's colour
             Button button = UiFactory.LocalizedButton(name, row, key);
-            UiFactory.ApplyTintSkin(button, UiPackSprites.Tab.AsSkin);
             UiFactory.Size(button, UiStyle.BUTTON_HEIGHT, TAB_WIDTH);
             Label(button).color = UiStyle.TextMuted;
             return button;
