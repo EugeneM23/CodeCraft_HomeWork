@@ -35,6 +35,7 @@ namespace Game.Voxels
         private const int F_SIDING = 256;     // clapboard: a darker line every third course of the outer wall
         private const int F_NO_ROOF = 512;    // no slab or parapet: a pitched roof (a Solid part before it) sits on the walls
         private const int F_BURNT = 1024;     // soot over the outer wall, thicker toward the top (the burnt house)
+        private const int F_GUTTED = 2048;    // the window rows without glass: an empty shell (the ruined offices)
 
         // Solid patterns.
         private const int SP_PLAIN = 0;
@@ -51,6 +52,7 @@ namespace Game.Voxels
         private const int SP_SPIRE = 11;
         private const int SP_HIP = 12;
         private const int SP_GABLE_Z = 13;
+        private const int SP_CHECK = 14;      // a chequer of two materials, two voxels a square (the diner's band)
 
         // Opening kinds.
         private const int OP_WINDOW = 0;
@@ -144,7 +146,7 @@ namespace Game.Voxels
                 }
 
                 if (main < 0 || Name is "Factory" or "Stadium" or "Gas Station" or "Super Market" or "Church"
-                        or "Brick House" or "Cottage" or "Burnt House")
+                        or "Brick House" or "Cottage" or "Burnt House" || Name.StartsWith("PA "))
                     return;
                 TownPart m = Parts[main];
                 int x0 = m.Min.x + 6, z0 = m.Max.z - 10, roof = m.Max.y - 4, cap = m.Max.y + 8;
@@ -520,6 +522,7 @@ namespace Game.Voxels
                 .Block(2, 118, 8, 66, 1, storey: 32, half: 4, period: 22, flags: NGF | F_QUOINS));
 
             AddApocalypse(list);
+            AddApocalypseAll(list);
 
             foreach (Blueprint b in list)
                 b.Dress();
@@ -692,6 +695,8 @@ namespace Game.Voxels
                 if (pane != (int)Material.Glass && pane != (int)Material.Frame)
                     return pane;
 
+                if ((t.D & F_GUTTED) != 0 && pane == (int)Material.Glass)
+                    return EMPTY;
                 // A house that has seen the war: some windows boarded up, some with their panes gone.
                 float wear = VoxelMath.Hash01(new int3(k, s, face + 7 * t.Min.x), Seed + 911u);
                 if (wear < 0.14f)
@@ -999,6 +1004,9 @@ namespace Game.Voxels
                     case SP_BEAMS:
                         if ((x - t.Min.x) % math.max(2, t.B) >= 2)
                             return NONE;
+                        break;
+                    case SP_CHECK:
+                        m = ((x + z) / 2 + y / 2) % 2 == 0 ? t.Mat : t.Mat2;
                         break;
                     case SP_FLOWERS:
                         m = (x * 7 + z * 3 + y) % 5 < 3 ? t.Mat : t.Mat2;
