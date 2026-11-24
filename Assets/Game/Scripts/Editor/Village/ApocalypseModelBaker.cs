@@ -31,6 +31,9 @@ namespace Game.EditorTools
 
         /// <summary>How deep (voxels, across) the upper storeys are kept from their facades.</summary>
         private const int FACADE = 2;
+
+        /// <summary>Over this many solid voxels a building gets the thin facades (Trim thin) and thicker ground posts.</summary>
+        private const int HEAVY = 100000;
         private const int MARGIN = 6;   // voxels of room round the building for the bushes and rubble at its foot
 
         /// <summary>Our palette's building materials (VoxelStructure.Material order) a pack colour may become.</summary>
@@ -197,13 +200,24 @@ namespace Game.EditorTools
             Smooth(grid);
             Smooth(grid);
             int raw = Count(grid);
+            var basis = (byte[])grid.Mat.Clone();
             Trim(grid);
             Hollow(grid);
+            // The heavy ones (the user chose «thinner facades»): the upper storeys' walls one voxel, the slabs and roof
+            // two, the thin posts of the ground storey a ring thicker so a few shells do not bring the whole block down.
+            bool heavy = grid.Solid > HEAVY;
+            if (heavy)
+            {
+                grid.Mat = basis;
+                Trim(grid, true);
+                Hollow(grid);
+                Thicken(grid);
+            }
             Weather(grid, Stable(pack));
 
             Bearing(grid);
             Write(pack, grid, scale);
-            return $"{pack}: scale {scale:F3}, grid {grid.X}x{grid.Y}x{grid.Z}, solid {grid.Solid} (before hollowing {raw}), triangles {tris.Count}, " +
+            return $"{pack}: scale {scale:F3}, grid {grid.X}x{grid.Y}x{grid.Z}, solid {grid.Solid} (before hollowing {raw}){(heavy ? ", heavy: thin facades" : "")}, triangles {tris.Count}, " +
                    $"{(max.x - min.x) * scale:F1} x {(max.z - min.z) * scale:F1} x {(max.y - min.y) * scale:F1} m";
         }
 
@@ -381,7 +395,51 @@ namespace Game.EditorTools
         /// all round it) keeps its top two; one across a wall (along X or Z, the wall's own voxels above, below and
         /// beside it) keeps the two at its outer end (the end farther from the middle). No hidden cavities.
         /// </summary>
-        private static void Trim(Grid g)
+        /// <summary>
+        /// The ground storey's thin posts (a vertical run of 1.5 m or more with at most four solid cells round it on its
+        /// level) a ring of voxels thicker, of their own material: a heavy block stands on them.
+        /// </summary>
+        private static void Thicken(Grid g)
+        {
+            int X = g.X, Y = g.Y, Z = g.Z;
+            int At(int x, int y, int z) => x + X * (y + Y * z);
+            var src = (byte[])g.Mat.Clone();
+            bool S(int x, int y, int z) => x >= 0 && y >= 0 && z >= 0 && x < X && y < Y && z < Z && src[At(x, y, z)] != 0;
+            int top = System.Math.Min(Y, LOWER);
+            for (int z = 1; z < Z - 1; z++)
+            for (int x = 1; x < X - 1; x++)
+            {
+                int run = 0;
+                for (int y = 0; y < top; y++)
+                    run = S(x, y, z) ? run + 1 : 0;
+                if (run < 15)
+                    continue;
+                for (int y = top - run; y < top; y++)
+                {
+                    // A post, not a wall: few cells round it, and no two opposite ones (a wall runs through).
+                    int around = 0;
+                    bool line = false;
+                    for (int dz = -1; dz <= 1; dz++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        if ((dx != 0 || dz != 0) && S(x + dx, y, z + dz))
+                        {
+                            around++;
+                            line |= S(x - dx, y, z - dz);
+                        }
+                    if (around > 3 || line)
+                        continue;
+                    byte m = src[At(x, y, z)];
+                    for (int dz = -1; dz <= 1; dz++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        if (g.Mat[At(x + dx, y, z + dz)] == 0)
+                            g.Mat[At(x + dx, y, z + dz)] = m;
+                }
+            }
+
+            g.Solid = Count(g);
+        }
+
+        private static void Trim(Grid g, bool thin = false)
         {
             int X = g.X, Y = g.Y, Z = g.Z;
             int At(int x, int y, int z) => x + X * (y + Y * z);
@@ -417,11 +475,12 @@ namespace Game.EditorTools
                     int x0 = x;
                     while (x < X && S(x, y, z)) x++;
                     int len = x - x0, mid = x0 + len / 2;
-                    if (len < 3 || len > 8 || !S(mid, y - 1, z) || !S(mid, y + 1, z) || !S(mid, y, z - 1) || !S(mid, y, z + 1))
+                    int keep = thin && y >= LOWER ? 1 : 2;
+                    if (len < keep + 1 || len > 8 || !S(mid, y - 1, z) || !S(mid, y + 1, z) || !S(mid, y, z - 1) || !S(mid, y, z + 1))
                         continue;
                     bool outerHigh = (x0 + x) * 0.5f > X * 0.5f;
                     for (int k = x0; k < x; k++)
-                        if (outerHigh ? k < x - 2 : k >= x0 + 2)
+                        if (outerHigh ? k < x - keep : k >= x0 + keep)
                             cut[At(k, y, z)] = true;
                 }
             }
@@ -436,11 +495,12 @@ namespace Game.EditorTools
                     int z0 = z;
                     while (z < Z && S(x, y, z)) z++;
                     int len = z - z0, mid = z0 + len / 2;
-                    if (len < 3 || len > 8 || !S(x, y - 1, mid) || !S(x, y + 1, mid) || !S(x - 1, y, mid) || !S(x + 1, y, mid))
+                    int keep = thin && y >= LOWER ? 1 : 2;
+                    if (len < keep + 1 || len > 8 || !S(x, y - 1, mid) || !S(x, y + 1, mid) || !S(x - 1, y, mid) || !S(x + 1, y, mid))
                         continue;
                     bool outerHigh = (z0 + z) * 0.5f > Z * 0.5f;
                     for (int k = z0; k < z; k++)
-                        if (outerHigh ? k < z - 2 : k >= z0 + 2)
+                        if (outerHigh ? k < z - keep : k >= z0 + keep)
                             cut[At(x, y, k)] = true;
                 }
             }
