@@ -75,6 +75,9 @@ namespace Game
             return new Vector3(s.x, s.y, s.z) * TownPropBlueprint.VOXEL_SIZE;
         }
 
+        /// <summary>A traffic light's three lamps (red, amber, green), local metres from its foot, in front of the glass.</summary>
+        public static readonly Vector3[] TrafficLamps = { new(0f, 4.1f, -0.15f), new(0f, 3.7f, -0.15f), new(0f, 3.3f, -0.15f) };
+
         /// <summary>Where a lamp kind's glass is, local metres from the prop's foot (none for other kinds): a light goes there at night.</summary>
         public static Vector3[] LampHeads(TownPropKind kind) => kind switch
         {

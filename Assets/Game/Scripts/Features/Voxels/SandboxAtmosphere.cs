@@ -55,6 +55,8 @@ namespace Game
         private const float TOWN_LAMP_RANGE = 28f;
         private const float TOWN_PARK_LAMP_INTENSITY = 20f;
         private const float TOWN_PARK_LAMP_RANGE = 18f;
+        private const float TOWN_SIGNAL_INTENSITY = 4f;
+        private const float TOWN_SIGNAL_RANGE = 7f;
         private const float FLICKER_SHARE = 0.25f;
 
         /// <summary>On at the start; O toggles.</summary>
@@ -368,6 +370,21 @@ namespace Game
             bool any = false;
             foreach (TownProp prop in FindObjectsByType<TownProp>(FindObjectsSortMode.None)) // perf-ok: once, when the night comes
             {
+                if (prop.Kind == TownPropKind.TrafficLight)
+                {
+                    // A traffic light: one small light that moves between its red, amber and green glass.
+                    Vector3[] signals = TownPropCatalog.TrafficLamps;
+                    Light signal = new GameObject("Signal").AddComponent<Light>();
+                    signal.transform.SetParent(_lamps, false);
+                    signal.transform.position = prop.transform.TransformPoint(signals[0]);
+                    signal.type = LightType.Point;
+                    signal.range = TOWN_SIGNAL_RANGE;
+                    signal.shadows = LightShadows.None;
+                    signal.gameObject.AddComponent<TownLampLight>().Init(signal, prop, TOWN_SIGNAL_INTENSITY,
+                        TownLampLight.MoodOf(prop.transform.position, true), signals);
+                    continue;
+                }
+
                 if (!prop.IsLamp)
                     continue;
                 any = true;
@@ -387,7 +404,9 @@ namespace Game
                 light.intensity = street ? TOWN_LAMP_INTENSITY : TOWN_PARK_LAMP_INTENSITY;
                 light.range = street ? TOWN_LAMP_RANGE : TOWN_PARK_LAMP_RANGE;
                 light.shadows = LightShadows.None;
-                light.gameObject.AddComponent<TownLampLight>().Init(light, prop);
+                // Not all alike (the user): steady, sick, sparking without light, dead — by the lamp's place.
+                light.gameObject.AddComponent<TownLampLight>().Init(light, prop, light.intensity,
+                    TownLampLight.MoodOf(prop.transform.position, false), heads);
             }
 
             return any;

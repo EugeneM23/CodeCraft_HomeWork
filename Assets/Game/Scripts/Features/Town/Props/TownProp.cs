@@ -47,6 +47,9 @@ namespace Game
                 return;
 
             TownPropBlueprint blueprint = TownPropCatalog.Make(_kind, (uint)math.max(1, _seed), _length);
+            // A lamp that is dead or only sparks (TownLampLight.MoodOf: by its place) has dark glass.
+            if (IsLamp && TownLampLight.MoodOf(transform.position, false) is TownLampLight.Mood.Dead or TownLampLight.Mood.Sparking)
+                blueprint.DarkGlass = true;
             int3 size = blueprint.Size;
 
             // Small things go on the Flimsy layer: the tank's hull passes through them, TownPropCrusher breaks them.

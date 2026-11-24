@@ -30,6 +30,9 @@ namespace Game
         /// <summary>The colour of the CarPaint slot (a wreck's faded paint, by the seed).</summary>
         public Color CarPaint = new(0.38f, 0.36f, 0.31f);
 
+        /// <summary>A lamp that gives no light (dead, or only sparking): its glass dark.</summary>
+        public bool DarkGlass;
+
         public TownPropBlueprint(int x, int y, int z, uint seed)
         {
             Size = new int3(math.max(1, x), math.max(1, y), math.max(1, z));
@@ -187,7 +190,7 @@ namespace Game
             for (int i = 0; i < count; i++)
             {
                 var m = (TownPropMaterial)i;
-                Color colour = m == TownPropMaterial.CarPaint ? CarPaint : Colour(m);
+                Color colour = m == TownPropMaterial.CarPaint ? CarPaint : m == TownPropMaterial.LampGlass && DarkGlass ? new Color(0.16f, 0.16f, 0.15f) : Colour(m);
                 float spread = m is TownPropMaterial.Glass or TownPropMaterial.LampGlass ? 0.02f
                     : m is TownPropMaterial.Leaves or TownPropMaterial.LeavesDark or TownPropMaterial.Earth ? 0.14f : SHADE_SPREAD;
                 MeshVoxelizer.FillShades(palette, 1 + i * MeshVoxelizer.VARIANTS, colour, spread);
