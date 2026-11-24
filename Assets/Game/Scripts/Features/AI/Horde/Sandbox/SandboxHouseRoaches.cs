@@ -341,7 +341,9 @@ namespace Game.AIKit.Adapters
                 b.Expand(radius * 2f + 0.5f);
                 if (!b.Contains(point))
                     continue;
-                if (_pouredAt.TryGetValue(h, out float last) && t - last < POUR_GAP)
+                float since = _pouredAt.TryGetValue(h, out float last) ? t - last : float.MaxValue;
+                // AI Kit: the house's release is its group rules' (HordeHouseRules.Release); off — the old check.
+                if (HordeCrowdRules.Enabled ? HordeHouseRules.Release(since) != HordeHouseRules.RELEASE : since < POUR_GAP)
                     return;
                 int n = zombies.TakeRoaches(h.Root, POUR);
                 if (n <= 0)
@@ -356,10 +358,20 @@ namespace Game.AIKit.Adapters
                 {
                     var p = new Pourer { House = h, StartAt = t + Random.Range(0f, POUR_TIME) * (i / (float)n + 0.1f), Size = Random.Range(1f - SIZE_RANGE, 1f + SIZE_RANGE) };
                     float pick = Random.value;
-                    if (h.Windows.Count == 0)
-                        pick = TO_WINDOWS + pick * TO_ROOF; // no windows: the roof (and the hole)
-                    if (roof.Count == 0 && pick >= TO_WINDOWS && pick < TO_WINDOWS + TO_ROOF)
-                        pick = h.Windows.Count > 0 ? 0f : 1f;
+                    if (HordeCrowdRules.Enabled)
+                    {
+                        // AI Kit: where it comes out is its house's group rules' (HordeHouseRules.Exit), mapped onto
+                        // the old bands so the body below plays it as before.
+                        byte exit = HordeHouseRules.Exit(h.Windows.Count > 0, roof.Count > 0, pick);
+                        pick = exit == HordeHouseRules.WINDOW ? 0f : exit == HordeHouseRules.ROOF ? TO_WINDOWS : 1f;
+                    }
+                    else
+                    {
+                        if (h.Windows.Count == 0)
+                            pick = TO_WINDOWS + pick * TO_ROOF; // no windows: the roof (and the hole)
+                        if (roof.Count == 0 && pick >= TO_WINDOWS && pick < TO_WINDOWS + TO_ROOF)
+                            pick = h.Windows.Count > 0 ? 0f : 1f;
+                    }
                     if (pick < TO_WINDOWS)
                     {
                         Window w = h.Windows[Random.Range(0, h.Windows.Count)];
