@@ -20,12 +20,12 @@ namespace Game.EditorTools
         private static void PlaceCommerce()
         {
             // North of Main Street, west of Mill Road: a general store, a pizzeria, a chicken shop, their lot on the corner.
-            Shop("General Store", -47.5f, true);
-            Shop(Fit("PA Shop Medium 02|Pizza", 9.4f, 9f), -38.9f, true);
-            Shop(Fit("PA Brick Shop 02|Chicken Shop", 7.1f, 9f), -28.5f, true);
-            Lot(-21f, 6.25f, -13.3f, 19.2f, -19.6f, -14.6f, true);
-            Prop(TownPropKind.SuvWreck, new Vector3(-18.4f, 0f, 10f), 90f);
-            Prop(TownPropKind.CarWreck, new Vector3(-18.4f, 0f, 15f), 270f);
+            // The shops stand side by side as wide as they are; the lot takes the rest of the row (at least LOT_WIDTH).
+            float right = ShopRow(new[] { "General Store", "PA Shop Medium 02|Pizza", "PA Brick Shop 02|Chicken Shop" }, -47.5f, -13.3f - LOT_WIDTH - 0.6f, true);
+            float lot0 = right + 0.6f;
+            Lot(lot0, MAIN_EDGE, -13.3f, 19.2f, lot0 + 1.4f, lot0 + 6.4f, true);
+            Prop(TownPropKind.SuvWreck, new Vector3(lot0 + 2.6f, 0f, 10f), 90f);
+            Prop(TownPropKind.CarWreck, new Vector3(lot0 + 2.6f, 0f, 15f), 270f);
             Prop(TownPropKind.Dumpster, new Vector3(-44f, 0f, 17.9f), 0f);
             Prop(TownPropKind.TrashBags, new Vector3(-40.6f, 0f, 18.2f), 0f);
             Prop(TownPropKind.Pallet, new Vector3(-35.2f, 0f, 17.9f), 0f);
@@ -38,7 +38,7 @@ namespace Game.EditorTools
 
             // North of Main Street, east of the park: the church on its lawn, the police and their lot.
             // Set back a metre, less if the church is deep (the PolygonApocalypse one is 12 m long).
-            string churchName = Fit("PA Church 01|Church", 9.8f, 12.6f);
+            string churchName = Fit("PA Church 01|Church", 9.8f, 19.2f - SHOP_FRONT);
             Vector2 church = BuildingSize(churchName);
             float setback = Mathf.Clamp(19.2f - SHOP_FRONT - church.y, 0f, 1f);
             Building(churchName, new Vector3(29.5f, 0f, SHOP_FRONT + setback + church.y * 0.5f), 0f);
@@ -55,10 +55,11 @@ namespace Game.EditorTools
             Prop(TownPropKind.SuvWreck, new Vector3(45.2f, 0f, 13f), 0f);
 
             // South of Main Street, west of Mill Road: a diner and a coffee shop, their lot between them.
-            Shop(Fit("PA Diner 01|Diner", 12.2f, 9f), -47.5f, false);
-            Lot(-35f, -19.2f, -26.8f, -MAIN_EDGE, -33.4f, -28.4f, false);
-            Prop(TownPropKind.CarWreck, new Vector3(-32.4f, 0f, -14f), 90f);
-            Shop(Fit("PA Cafe 01|Coffee Shop", 12.8f, 9f), -26.2f, false);
+            float dinerEnd = ShopRow(new[] { "PA Diner 01|Diner" }, -47.5f, -13.4f - LOT_WIDTH - 1.2f - 6f, false);
+            float lotS = dinerEnd + 0.6f;
+            Lot(lotS, -19.2f, lotS + LOT_WIDTH, -MAIN_EDGE, lotS + 1.6f, lotS + 6.6f, false);
+            Prop(TownPropKind.CarWreck, new Vector3(lotS + 2.6f, 0f, -14f), 90f);
+            ShopRow(new[] { "PA Cafe 01|Coffee Shop" }, lotS + LOT_WIDTH + 0.6f, -13.4f, false);
             Prop(TownPropKind.Dumpster, new Vector3(-42f, 0f, -17.9f), 0f);
             Prop(TownPropKind.TrashBags, new Vector3(-38.2f, 0f, -18.2f), 0f);
             Prop(TownPropKind.WheelieBin, new Vector3(-22f, 0f, -18.4f), 180f);
@@ -95,6 +96,37 @@ namespace Game.EditorTools
             Prop(TownPropKind.TirePile, new Vector3(31.8f, 0f, -7.6f), 0f);
             Prop(TownPropKind.Barrel, new Vector3(38f, 0f, -18.4f), 0f);
             Prop(TownPropKind.Barrel, new Vector3(38.8f, 0f, -18.4f), 0f);
+        }
+
+        /// <summary>A shop row's parking lot: a row of bays and the aisle need about 7.6 m.</summary>
+        private const float LOT_WIDTH = 7.6f;
+
+        /// <summary>The deepest a shop may be: the rest of the block behind it is its yard.</summary>
+        private const float SHOP_DEPTH = 9f;
+
+        /// <summary>
+        /// Shops side by side along Main Street from <paramref name="x0"/>, a metre apart, each the first of its options
+        /// that still fits before <paramref name="limit"/> (and is no deeper than SHOP_DEPTH); one that fits nowhere is
+        /// left out. Returns where the row ends.
+        /// </summary>
+        private static float ShopRow(string[] slots, float x0, float limit, bool north)
+        {
+            float x = x0;
+            foreach (string slot in slots)
+            {
+                string name = Fit(slot, limit - x, SHOP_DEPTH);
+                Vector2 s = BuildingSize(name);
+                if (x + s.x > limit + 0.01f || s.y > SHOP_DEPTH + 0.01f)
+                {
+                    s_report.Add($"  shop {slot}: no room left in its row");
+                    continue;
+                }
+
+                Shop(name, x, north);
+                x += s.x + 1f;
+            }
+
+            return x - 1f;
         }
 
         /// <summary>A shop on Main Street, its left end at <paramref name="left"/>, its front on the pavement (north side faces south).</summary>
