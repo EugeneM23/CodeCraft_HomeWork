@@ -32,7 +32,7 @@ namespace Game.Voxels
             // 32 — Apartment_01: four storeys of yellow brick between brick piers, a stone cornice, a shop floor of
             // smashed windows; a corner of the roof gone.
             list.Add(new Blueprint("PA Apartment 01", 60, 108, 56)
-                .Cut(44, 56, 98, 108, 40, 54)
+                .Ruin(40, 60, 94, 112, 36, 58, scorch: 25).Solid(Material.Joint, 44, 56, 79, 85, 40, 54, SP_HEAP)
                 .Solid(Stone, 2, 58, 103, 106, 3, 6)
                 .Solid(Material.BrickRed, 4, 8, 0, 103, 4, 6, bearing: true)
                 .Solid(Material.BrickRed, 52, 56, 0, 103, 4, 6, bearing: true)
@@ -46,7 +46,7 @@ namespace Game.Voxels
             // 33 — AutoRepair_01: a one-storey garage of three bays, two roller doors and one torn open, a glazed office
             // at the end, dark trim, machines on the flat roof and a hole in it.
             list.Add(new Blueprint("PA Auto Repair 01", 118, 52, 84)
-                .Cut(40, 56, 38, 44, 50, 66)
+                .Ruin(36, 60, 34, 46, 46, 70, scorch: 34).Solid(Material.Joint, 40, 56, 3, 10, 50, 66, SP_HEAP)
                 .Solid(Iron, 20, 30, 41, 47, 40, 50).Solid(Iron, 50, 58, 41, 46, 26, 34).Solid(Iron, 90, 98, 35, 40, 30, 38)
                 .Opening(OP_ROLLER, 8, 28, 3, 32, 6, 8)
                 .Opening(OP_OPEN, 31, 51, 3, 32, 6, 8)
@@ -75,9 +75,9 @@ namespace Game.Voxels
             list.Add(new Blueprint("PA Church 01", 70, 120, 122)
                 .Solid(Material.Joint, 44, 68, 0, 4, 104, 118)
                 .Solid(Material.Wood, 40, 62, 0, 2, 118, 122)
-                .Cut(40, 66, 22, 80, 92, 118)
-                .Cut(50, 66, 8, 22, 102, 118)
-                .Cut(10, 30, 58, 80, 60, 80)
+                .Ruin(36, 72, 10, 84, 86, 124)
+                .Solid(Material.Joint, 40, 62, 3, 12, 92, 114, SP_HEAP)
+                .Ruin(8, 32, 54, 82, 56, 84, scorch: 50).Solid(Material.Joint, 12, 28, 3, 10, 60, 80, SP_HEAP)
                 .Solid(Material.Slate, 25, 45, 77, 118, 4, 22, SP_SPIRE)
                 .Solid(Material.Slate, 4, 66, 47, 80, 18, 118, SP_GABLE_Z, Material.Trim, bearing: true)
                 .Opening(OP_DOOR, 30, 40, 3, 30, 4, 6, 2, 4)
@@ -88,8 +88,8 @@ namespace Game.Voxels
             // dark red string at every floor, a canopy over the open ground floor, a stair hut on the roof, a top corner
             // broken away.
             list.Add(new Blueprint("PA Office Tower 01", 64, 132, 64)
-                .Cut(4, 24, 82, 132, 8, 30)
-                .Cut(4, 14, 62, 82, 8, 20)
+                .Ruin(0, 28, 76, 136, 4, 34, false)
+                .Ruin(0, 16, 58, 84, 4, 22, false).Solid(Material.Joint, 14, 30, 0, 5, 0, 8, SP_HEAP)
                 .Solid(Iron, 10, 20, 111, 116, 14, 22).Solid(Iron, 24, 32, 111, 115, 14, 20)
                 .Solid(Material.Concrete, 8, 56, 30, 33, 0, 8)
                 .Solid(Material.Concrete, 9, 12, 0, 30, 1, 4, bearing: true).Solid(Material.Concrete, 52, 55, 0, 30, 1, 4, bearing: true)
@@ -101,8 +101,8 @@ namespace Game.Voxels
             // 37 — Commercial_Medium_01: a long three-storey office block of empty window bands, a stair hut on the roof,
             // its right end broken down.
             list.Add(new Blueprint("PA Office Block 01", 110, 112, 58)
-                .Cut(88, 106, 44, 112, 4, 22)
-                .Cut(96, 106, 28, 44, 4, 14)
+                .Ruin(84, 112, 40, 116, 0, 26, false)
+                .Ruin(92, 112, 24, 46, 0, 18, false)
                 .Solid(Iron, 40, 50, 85, 90, 20, 30)
                 .Opening(OP_OPEN, 40, 70, 3, 26, 4, 6)
                 .Block(8, 30, 28, 52, 1, storey: 20, y0: 82, wall: (int)Material.Concrete, half: 2, period: 8, flags: 0)
@@ -142,8 +142,8 @@ namespace Game.Voxels
             // 40 — House_02: a clapboard bungalow under a hipped roof, a door up two steps, a garage with a roller door
             // and its drive, holes in the roof and a split in the boards.
             list.Add(new Blueprint("PA House 02", 112, 64, 92)
-                .Cut(30, 42, 44, 52, 20, 30)
-                .Cut(22, 28, 13, 18, 8, 9)
+                .Ruin(26, 46, 40, 56, 16, 34).Solid(Material.Joint, 30, 42, 3, 8, 20, 30, SP_HEAP)
+                .Ruin(20, 30, 11, 20, 6, 10, false)
                 .Solid(Material.Slate, 2, 110, 35, 62, 6, 90, SP_HIP, param: 2, bearing: true)
                 .Solid(Material.Concrete, 70, 102, 0, 1, 0, 8)
                 .Opening(OP_WINDOW, 12, 26, 8, 24, 8, 10, 1, 16)
@@ -155,8 +155,8 @@ namespace Game.Voxels
             // 41 — Industrial_Large_01: a long two-storey works of yellow brick with brick bands, a three-storey stair
             // tower at its end, a wall blown out at the front.
             list.Add(new Blueprint("PA Factory 01", 124, 96, 52)
-                .Cut(30, 46, 32, 56, 4, 8)
-                .Cut(34, 42, 26, 32, 4, 8)
+                .Ruin(26, 50, 22, 60, 0, 12, false)
+                .Solid(Material.Joint, 26, 50, 0, 6, 0, 4, SP_HEAP)
                 .Opening(OP_ROLLER, 10, 30, 3, 26, 4, 6)
                 .Opening(OP_DOOR, 100, 108, 3, 24, 4, 6, 1, 3)
                 .Block(94, 120, 4, 40, 3, storey: 27, wall: (int)Material.BrickYellow, trim: Material.BrickRed, half: 3, period: 10, flags: NGF | F_BANDS)
@@ -234,7 +234,7 @@ namespace Game.Voxels
             // and junk on the roof.
             var shop2 = new Blueprint("PA Shop Medium 02", 92, 72, 62)
                 .Solid(Material.Wood, 10, 22, 61, 70, 40, 42).Solid(Material.Panel, 60, 72, 61, 68, 30, 32).Solid(Iron, 40, 48, 61, 65, 20, 28)
-                .Cut(40, 60, 24, 30, 0, 4)
+                .Ruin(38, 62, 22, 32, -2, 6, false)
                 .Awning(8, 84, 25, 29, 0, 4, Material.Fabric, Material.Stucco)
                 .Solid(Iron, 70, 76, 4, 62, 2, 3, SP_SLATS);
             foreach (int px in new[] { 2, 30, 58, 86 })
@@ -281,7 +281,7 @@ namespace Game.Voxels
             // 53 — Market_Large_01: a one-storey brick supermarket, shop windows either side of the doors, a canopy on
             // posts, a plant room on the roof, machines and a hole up there.
             list.Add(new Blueprint("PA Supermarket 01", 120, 62, 92)
-                .Cut(20, 40, 36, 42, 40, 60)
+                .Ruin(16, 44, 34, 46, 36, 64, scorch: 36).Solid(Material.Joint, 20, 40, 3, 10, 40, 60, SP_HEAP)
                 .Solid(Iron, 70, 80, 41, 46, 20, 30).Solid(Iron, 90, 100, 41, 46, 20, 28)
                 .Solid(Material.Concrete, 40, 80, 36, 39, 0, 10)
                 .Solid(Material.Concrete, 41, 44, 0, 36, 1, 4, bearing: true).Solid(Material.Concrete, 76, 79, 0, 36, 1, 4, bearing: true)
