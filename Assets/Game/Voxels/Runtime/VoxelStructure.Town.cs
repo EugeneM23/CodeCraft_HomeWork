@@ -22,7 +22,8 @@ namespace Game.Voxels
         private const int TP_SIGN = 5;
         private const int TP_RAIL = 6;
         private const int TP_OPENING = 7;
-        private const int TP_RUIN = 8;    // a ragged hole: eroded outline, charred rim, dangling rafters, scorched floor under it
+        private const int TP_RUIN = 8;
+        private const int TP_MODEL = 9;   // a baked voxel grid (a pack building voxelised: VoxelStructure.TownModels.cs)    // a ragged hole: eroded outline, charred rim, dangling rafters, scorched floor under it
 
         // Block flags.
         private const int F_NO_GROUND_FRONT = 1;
@@ -81,6 +82,9 @@ namespace Game.Voxels
             public int3 Size;
             public readonly List<TownPart> Parts = new();
             public readonly System.Text.StringBuilder Text = new();
+
+            /// <summary>A baked grid this blueprint builds from (Resources/TownModels/{Model}.bytes), or null.</summary>
+            public string Model;
 
             public Blueprint(string name, int x, int y, int z)
             {
@@ -216,9 +220,21 @@ namespace Game.Voxels
             for (int i = 0; i < b.Parts.Count; i++)
                 parts[i] = b.Parts[i];
             string s = b.Text.ToString();
-            text = new NativeArray<byte>(math.max(1, s.Length), Allocator.TempJob);
+            byte[] model = b.Model != null ? LoadModel(b.Model, out _) : null;
+            text = new NativeArray<byte>(math.max(1, s.Length + (model?.Length ?? 0)), Allocator.TempJob);
             for (int i = 0; i < s.Length; i++)
                 text[i] = (byte)s[i];
+            if (model == null)
+                return;
+            // The baked grid after the signs' letters: the model part reads it from there.
+            NativeArray<byte>.Copy(model, 0, text, s.Length, model.Length);
+            for (int i = 0; i < b.Parts.Count; i++)
+                if (b.Parts[i].Kind == TP_MODEL)
+                {
+                    TownPart t = parts[i];
+                    t.A = s.Length;
+                    parts[i] = t;
+                }
         }
 
         /// <summary>Set from code before the build: a town house from blueprint <paramref name="blueprint"/>.</summary>
@@ -533,6 +549,7 @@ namespace Game.Voxels
 
             AddApocalypse(list);
             AddApocalypseAll(list);
+            UseApocalypseModels(list);
 
             foreach (Blueprint b in list)
                 b.Dress();
@@ -571,6 +588,7 @@ namespace Game.Voxels
                         TP_AWNING => TownAwning(t, p),
                         TP_SIGN => TownSign(t, p),
                         TP_RAIL => TownRail(t, p),
+                        TP_MODEL => TownModel(t, p),
                         _ => NONE
                     };
                     if (m != NONE)
