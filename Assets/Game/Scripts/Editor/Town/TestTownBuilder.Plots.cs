@@ -36,34 +36,41 @@ namespace Game.EditorTools
             public PlotDef With(string house, float x0, float x1) => new(house, Garage, Car, Hedge, Burnt, Kennel, x0, x1);
         }
 
-        /// <summary>From a plot's front line to the back of the map.</summary>
-        private const float PLOT_DEPTH = 19.45f;
-
         /// <summary>A plot is its house's width and this much more (a side yard, the driveway); never narrower than PLOT_MIN.</summary>
         private const float PLOT_SPARE = 5.4f;
         private const float PLOT_MIN = 13.5f;
 
-        /// <summary>The deepest a house may be: 4 m of front garden before it, a back yard behind.</summary>
-        private const float HOUSE_DEPTH = 11.6f;
+        /// <summary>The plots of the row being laid: from the front line to the map's edge.</summary>
+        private static float s_plotDepth = 25f;
+
+        /// <summary>The deepest a house may be on a plot: 4 m of front garden before it, ~10 m of back yard (garage, washing line).</summary>
+        private static float HouseDepth => s_plotDepth - 9.8f;
 
         private static void PlacePlots()
         {
             float north = Streets[OAK].A.y + Streets[OAK].Edge, south = Streets[ELM].A.y - Streets[ELM].Edge;
-            float apron = KERB + Streets[OAK].Side;
-            float west = -HALF_MAP, millWest = Streets[MILL].A.x - Streets[MILL].Edge, millEast = Streets[MILL].A.x + Streets[MILL].Edge;
-            Row(new[] { new PlotDef("Brick House", true, true, kennel: true), new PlotDef("Cottage", false, false, hedge: true) },
-                west, millWest, north, true, apron);
-            Row(new[] { new PlotDef("House 04", true, false), new PlotDef("House 01", false, true, hedge: true), new PlotDef("Victorian2", true, true, kennel: true) },
-                millEast, HALF_MAP, north, true, apron);
-            Row(new[] { new PlotDef("Villa", true, true), new PlotDef("PA House 02|House 03", false, false, kennel: true) },
-                west, millWest, south, false, apron);
-            Row(new[] { new PlotDef("Burnt House", false, true, burnt: true), new PlotDef("Cottage", true, true, hedge: true), new PlotDef("Victorian3", false, false) },
-                millEast, HALF_MAP, south, false, apron);
-        }
+            float apronOak = KERB + Streets[OAK].Side, apronElm = KERB + Streets[ELM].Side;
+            float birchWest = Streets[BIRCH].A.x - Streets[BIRCH].Edge, birchEast = Streets[BIRCH].A.x + Streets[BIRCH].Edge;
 
+            s_plotDepth = HALF_MAP - north - 0.3f;
+            Row(new[] { new PlotDef("Brick House|House 04", true, true, kennel: true), new PlotDef("Cottage|House 03", false, false, hedge: true),
+                    new PlotDef("Victorian2", true, true) },
+                -HALF_MAP, MillWest, north, true, apronOak);
+            Row(new[] { new PlotDef("House 04", true, false), new PlotDef("Victorian2", true, true, kennel: true) },
+                MillEast, birchWest, north, true, apronOak);
+            Row(new[] { new PlotDef("PA House 02|Villa", false, true, hedge: true), new PlotDef("Cottage|House 03", true, false) },
+                birchEast, HALF_MAP, north, true, apronOak);
+
+            s_plotDepth = south + HALF_MAP - 0.3f;
+            Row(new[] { new PlotDef("Villa", true, true), new PlotDef("Brick House|House 04", false, false, kennel: true) },
+                -HALF_MAP, MillWest, south, false, apronElm);
+            Row(new[] { new PlotDef("Burnt House|House 01", false, true, burnt: true), new PlotDef("Cottage|House 03", true, true, hedge: true),
+                    new PlotDef("PA House 02|House 01", false, false, kennel: true), new PlotDef("Victorian3", true, true) },
+                MillEast, HALF_MAP, south, false, apronElm);
+        }
         /// <summary>
         /// A row of plots along a street between <paramref name="x0"/> and <paramref name="x1"/>: each house the first of its
-        /// options that exists and is no deeper than HOUSE_DEPTH, a larger one giving way to its next option while the row
+        /// options that exists and is no deeper than HouseDepth, a larger one giving way to its next option while the row
         /// is too short; each plot as wide as its house needs, the spare frontage shared out. North of its street a plot's
         /// local frame is the world's; south of it, turned half round (its frontage then runs from east to west). Each plot
         /// fences its own left side and the back; the row's last plot its right side as well.
@@ -77,7 +84,7 @@ namespace Game.EditorTools
             {
                 options[i] = new System.Collections.Generic.List<string>();
                 foreach (string o in plots[i].House.Split('|'))
-                    if ((o.StartsWith("Victorian") || Blueprint(o) >= 0) && BuildingSize(o).y <= HOUSE_DEPTH)
+                    if ((o.StartsWith("Victorian") || Blueprint(o) >= 0) && BuildingSize(o).y <= HouseDepth)
                         options[i].Add(o);
                 if (options[i].Count == 0)
                     options[i].Add(plots[i].House.Split('|')[^1]);
@@ -125,7 +132,7 @@ namespace Game.EditorTools
             s_plotX1 = p.X1;
             s_plotFront = front;
             s_plotNorth = north;
-            float w = p.X1 - p.X0, d = PLOT_DEPTH;
+            float w = p.X1 - p.X0, d = s_plotDepth;
             float baseYaw = north ? 0f : 180f;
             Vector3 W(float u, float v) => north ? new Vector3(p.X0 + u, 0f, front + v) : new Vector3(p.X1 - u, 0f, front - v);
             void Rect(int kind, float u0, float v0, float u1, float v1)

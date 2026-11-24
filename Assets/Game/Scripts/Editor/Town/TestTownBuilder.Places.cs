@@ -4,106 +4,151 @@ using UnityEngine;
 namespace Game.EditorTools
 {
     /// <summary>
-    /// The town's public places: shops along the main street with a parking lot and their bins behind a back fence,
-    /// a church on its lawn, the police with its lot, a supermarket behind its car park, a gas station with pump islands;
-    /// the park with a fountain, paths, lamps, benches, trees and swings; and what the apocalypse left: barricades at
-    /// both ends of the main street, cars across the north end of Mill Road, wrecks pushed to the kerbs, rubbish.
+    /// The town's public places, at the PolygonApocalypse buildings' true scale (a pack storey is our 28-voxel storey):
+    /// north of Main Street a row of shops with their yard and a rear car park off Oak Street, the park, the church, an
+    /// office block with its rear car park and the police; south of it the motel behind its car park and a diner with
+    /// its lot off Mill Road, the supermarket on its own big plot beside its car park, the gas station with a junk yard
+    /// behind it. And what the apocalypse left: barricades at both ends of Main Street, cars across Mill Road's north
+    /// end, wrecks pushed to the kerbs, rubbish. Every building is the first of its options that fits its plot
+    /// ("PA ...|fallback"), so the houses team's blueprints drop in as they are merged.
     /// </summary>
     public static partial class TestTownBuilder
     {
-        /// <summary>Main Street's pavement edge and the setback of a shop front behind it.</summary>
-        private const float MAIN_EDGE = 6.25f;
-        private const float SHOP_FRONT = MAIN_EDGE + 0.3f;
+        private static float MAIN_EDGE => Streets[MAIN].Edge;
+        private static float SHOP_FRONT => MAIN_EDGE + 0.3f;
 
-        private static float MainLaneCarriageway => Streets[MAIN].Half;
+        /// <summary>The blocks between Main Street and Oak / Elm Street end here (their back property lines).</summary>
+        private static float NorthBack => Streets[OAK].A.y - Streets[OAK].Edge;
+        private static float SouthBack => Streets[ELM].A.y + Streets[ELM].Edge;
+
+        private static float MillWest => Streets[MILL].A.x - Streets[MILL].Edge;
+        private static float MillEast => Streets[MILL].A.x + Streets[MILL].Edge;
+        private static float StationWest => Streets[STATION].A.x - Streets[STATION].Edge;
+        private static float StationEast => Streets[STATION].A.x + Streets[STATION].Edge;
+
+        /// <summary>A shop row's parking lot: a row of bays and its aisle.</summary>
+        private const float LOT_WIDTH = 7.6f;
+
+        /// <summary>The deepest a shop on Main Street may be: the rest of the block behind it is its yard and car park.</summary>
+        private const float SHOP_DEPTH = 15f;
 
         private static void PlaceCommerce()
         {
-            // North of Main Street, west of Mill Road: a general store, a pizzeria, a chicken shop, their lot on the corner.
-            // The shops stand side by side as wide as they are; the lot takes the rest of the row (at least LOT_WIDTH).
-            float right = ShopRow(new[] { "General Store", "PA Shop Medium 02|Pizza", "PA Brick Shop 02|Chicken Shop" }, -47.5f, -13.3f - LOT_WIDTH - 0.6f, true);
-            float lot0 = right + 0.6f;
-            Lot(lot0, MAIN_EDGE, -13.3f, 19.2f, lot0 + 1.4f, lot0 + 6.4f, true);
-            Prop(TownPropKind.SuvWreck, new Vector3(lot0 + 2.6f, 0f, 10f), 90f);
-            Prop(TownPropKind.CarWreck, new Vector3(lot0 + 2.6f, 0f, 15f), 270f);
-            Prop(TownPropKind.Dumpster, new Vector3(-44f, 0f, 17.9f), 0f);
-            Prop(TownPropKind.TrashBags, new Vector3(-40.6f, 0f, 18.2f), 0f);
-            Prop(TownPropKind.Pallet, new Vector3(-35.2f, 0f, 17.9f), 0f);
-            Prop(TownPropKind.Crate, new Vector3(-33.2f, 0f, 18.3f), 0f);
-            Prop(TownPropKind.Crate, new Vector3(-32.3f, 0f, 18.3f), 0f);
-            Prop(TownPropKind.WheelieBin, new Vector3(-27.4f, 0f, 18.4f), 0f);
-            Prop(TownPropKind.WheelieBin, new Vector3(-26.7f, 0f, 18.4f), 0f);
-            Prop(TownPropKind.Rubble, new Vector3(-15f, 0f, 17.6f), 0f);
-            BackFence(-47.8f, -13.4f, 19.25f, 0f);
+            float back = NorthBack - 0.2f;
 
-            // North of Main Street, east of the park: the church on its lawn, the police and their lot.
-            // Set back a metre, less if the church is deep; a church too long for that stands right on the pavement.
-            string churchName = Fit("PA Church 01|Church", 9.8f, 19.2f - MAIN_EDGE);
+            // North of Main Street, west of Mill Road: the shops, their yard behind (bins, pallets) and a car park off Oak Street.
+            ShopRow(new[] { "PA Corner Shop 01|General Store", "PA Shop Medium 01|Pizza", "PA Brick Shop 02|Chicken Shop", "General Store" },
+                -HALF_MAP + 0.5f, MillWest - 0.4f, true);
+            float yardZ = SHOP_FRONT + SHOP_DEPTH + 0.3f;
+            Paved(VoxelTerrain.PAVED_LOT, -48f, yardZ, MillWest - 0.3f, back);
+            CutZ(-38f, -32f, OAK, -1);
+            Prop(TownPropKind.SuvWreck, new Vector3(-44f, 0f, yardZ + 2.6f), 0f);
+            Prop(TownPropKind.CarWreck, new Vector3(-28.5f, 0f, yardZ + 2.6f), 180f);
+            Paved(VoxelTerrain.PAVED_DRIVEWAY, -HALF_MAP + 0.3f, yardZ, -48.5f, back);
+            Prop(TownPropKind.Dumpster, new Vector3(-66f, 0f, yardZ + 2f), 0f);
+            Prop(TownPropKind.Dumpster, new Vector3(-62.5f, 0f, yardZ + 2f), 0f);
+            Prop(TownPropKind.TrashBags, new Vector3(-59f, 0f, yardZ + 1.4f), 0f);
+            Prop(TownPropKind.Pallet, new Vector3(-55.5f, 0f, yardZ + 2f), 0f);
+            Prop(TownPropKind.Crate, new Vector3(-53.4f, 0f, yardZ + 1.2f), 0f);
+            Prop(TownPropKind.Crate, new Vector3(-52.5f, 0f, yardZ + 1.2f), 0f);
+            Prop(TownPropKind.WheelieBin, new Vector3(-50.6f, 0f, yardZ + 1f), 0f);
+            Prop(TownPropKind.WheelieBin, new Vector3(-49.9f, 0f, yardZ + 1f), 0f);
+            BackFence(-HALF_MAP + 0.3f, -48.6f, back + 0.05f, 0f);
+
+            // North of Main Street, east of the park: the church on its lawn, an office block with its car park behind,
+            // the police.
+            string churchName = Fit("PA Church 01|Church", 13f, back - SHOP_FRONT);
             Vector2 church = BuildingSize(churchName);
-            float churchFront = Mathf.Min(SHOP_FRONT, 19.2f - church.y);
-            float setback = Mathf.Clamp(19.2f - churchFront - church.y, 0f, 1f);
-            Building(churchName, new Vector3(29.5f, 0f, churchFront + setback + church.y * 0.5f), 0f);
-            Paved(VoxelTerrain.PAVED_PATH, 28.8f, MAIN_EDGE, 30.2f, churchFront + setback);
-            Paved(VoxelTerrain.PAVED_LAWN, 24.4f, MAIN_EDGE, 34.8f, 19.2f);
-            // A dead tree and a bush in the churchyard behind it, when the church leaves room.
-            if (19.2f - (churchFront + setback + church.y) > 4.6f)
+            float churchFront = Mathf.Min(SHOP_FRONT + 1f, back - church.y);
+            Building(churchName, new Vector3(23.5f + church.x * 0.5f, 0f, churchFront + church.y * 0.5f), 0f);
+            Paved(VoxelTerrain.PAVED_PATH, 23.5f + church.x * 0.5f - 0.7f, MAIN_EDGE, 23.5f + church.x * 0.5f + 0.7f, churchFront);
+            Paved(VoxelTerrain.PAVED_LAWN, 23f, MAIN_EDGE, 36.6f, back);
+            if (back - (churchFront + church.y) > 4.6f)
             {
-                Prop(TownPropKind.DeadTree, new Vector3(32.4f, 0f, 16.6f), 0f);
-                Prop(TownPropKind.Bush, new Vector3(26f, 0f, 17.6f), 0f);
+                Prop(TownPropKind.DeadTree, new Vector3(33.5f, 0f, back - 2.4f), 0f);
+                Prop(TownPropKind.Bush, new Vector3(25f, 0f, back - 1.2f), 0f);
             }
-            Building("Police Station", new Vector3(38.8f, 0f, SHOP_FRONT + 3f), 0f);
-            Lot(42.6f, MAIN_EDGE, 47.8f, 19.2f, 43.6f, 47.4f, true);
-            Prop(TownPropKind.SuvWreck, new Vector3(45.2f, 0f, 13f), 0f);
 
-            // South of Main Street, west of Mill Road: a diner and a coffee shop, their lot between them.
-            float dinerEnd = ShopRow(new[] { "PA Diner 01|Diner" }, -47.5f, -13.4f - LOT_WIDTH - 1.2f - 6f, false);
-            float lotS = dinerEnd + 0.6f;
-            Lot(lotS, -19.2f, lotS + LOT_WIDTH, -MAIN_EDGE, lotS + 1.6f, lotS + 6.6f, false);
-            Prop(TownPropKind.CarWreck, new Vector3(lotS + 2.6f, 0f, -14f), 90f);
-            ShopRow(new[] { "PA Cafe 01|Coffee Shop" }, lotS + LOT_WIDTH + 0.6f, -13.4f, false);
-            Prop(TownPropKind.Dumpster, new Vector3(-42f, 0f, -17.9f), 0f);
-            Prop(TownPropKind.TrashBags, new Vector3(-38.2f, 0f, -18.2f), 0f);
-            Prop(TownPropKind.WheelieBin, new Vector3(-22f, 0f, -18.4f), 180f);
-            Prop(TownPropKind.WheelieBin, new Vector3(-21.3f, 0f, -18.4f), 180f);
-            Prop(TownPropKind.Crate, new Vector3(-17f, 0f, -18.3f), 0f);
-            BackFence(-47.8f, -13.4f, -19.25f, 180f);
+            string office = Fit("PA Office Block 01|Offices", 25.6f, back - SHOP_FRONT - 6f);
+            Vector2 os = BuildingSize(office);
+            Building(office, new Vector3(37f + os.x * 0.5f, 0f, SHOP_FRONT + os.y * 0.5f), 0f);
+            Paved(VoxelTerrain.PAVED_DRIVEWAY, 37f, MAIN_EDGE, 37f + os.x, SHOP_FRONT);
+            Paved(VoxelTerrain.PAVED_LOT, 37f, SHOP_FRONT + os.y + 0.5f, 62.6f, back);
+            CutZ(47f, 52f, OAK, -1);
+            Prop(TownPropKind.SuvWreck, new Vector3(41f, 0f, back - 2.6f), 180f);
+            Building("Police Station", new Vector3(66.2f, 0f, SHOP_FRONT + 3f), 0f);
+            Paved(VoxelTerrain.PAVED_LOT, 63f, SHOP_FRONT + 6.5f, HALF_MAP - 0.3f, back);
+            CutZ(64f, 69f, OAK, -1);
 
-            // South of Main Street between Mill Road and Station Road: the supermarket behind its car park.
-            Building("Super Market", new Vector3(8f, 0f, -19.2f + 3.7f), 180f);
-            Paved(VoxelTerrain.PAVED_LOT, -2.6f, -11.6f, 21f, -MAIN_EDGE);
-            Cut(-1.8f, 2.2f, false);
-            Cut(16.5f, 20.5f, false);
-            Prop(TownPropKind.CarWreck, new Vector3(5.4f, 0f, -8.9f), 180f);
-            Prop(TownPropKind.VanWreck, new Vector3(12.9f, 0f, -8.9f), 0f);
-            Paved(VoxelTerrain.PAVED_DRIVEWAY, 15f, -19.2f, 21f, -11.8f);
-            Prop(TownPropKind.Dumpster, new Vector3(17f, 0f, -18f), 0f);
-            Prop(TownPropKind.Dumpster, new Vector3(19.7f, 0f, -18f), 0f);
-            Prop(TownPropKind.Pallet, new Vector3(17.2f, 0f, -14f), 0f);
-            Prop(TownPropKind.Crate, new Vector3(19.8f, 0f, -13.6f), 0f);
-            Paved(VoxelTerrain.PAVED_LAWN, -2.6f, -19.2f, 1.6f, -11.8f);
-            Prop(TownPropKind.Billboard, new Vector3(-1.2f, 0f, -15.5f), 90f);
+            // South of Main Street, west of Mill Road: the motel behind its car park, the diner on the corner with a
+            // lot behind it off Mill Road.
+            float southBack = SouthBack + 0.2f;
+            string motel = Fit("PA Motel 01|Diner", 28f, southBack * -1f - SHOP_FRONT - 8f);
+            Vector2 ms = BuildingSize(motel);
+            Building(motel, new Vector3(-HALF_MAP + 0.5f + ms.x * 0.5f, 0f, southBack + 0.4f + ms.y * 0.5f), 180f);
+            Paved(VoxelTerrain.PAVED_LOT, -HALF_MAP + 0.5f, southBack + 0.4f + ms.y + 0.5f, -HALF_MAP + 0.5f + Mathf.Max(ms.x, 20f), -MAIN_EDGE);
+            CutZ(-60f, -54f, MAIN, -1);
+            Prop(TownPropKind.CarWreck, new Vector3(-63f, 0f, -12f), 0f);
+            Prop(TownPropKind.VanWreck, new Vector3(-50f, 0f, -12f), 180f);
+            Prop(TownPropKind.Billboard, new Vector3(-41.2f, 0f, -12f), 90f);
 
-            // The gas station on the corner of Main Street and Station Road: a concrete forecourt, two pump islands.
-            Paved(VoxelTerrain.PAVED_DRIVEWAY, 30.6f, -19.2f, 47.8f, -MAIN_EDGE);
-            Cut(32f, 38f, false);
-            Cut(41f, 46f, false);
-            Paved(VoxelTerrain.PAVED_DRIVEWAY, 28.5f, -16.5f, 30.6f, -11.5f);
-            KeepClear(28.5f, -16.5f, 30.6f, -11.5f);
-            Building("Gas Station", new Vector3(43.4f, 0f, -13.7f), 180f);
-            Prop(TownPropKind.GasPumps, new Vector3(34.6f, 0f, -10.2f), 0f);
-            Prop(TownPropKind.GasPumps, new Vector3(34.6f, 0f, -14.8f), 0f);
-            Prop(TownPropKind.CarWreck, new Vector3(34.6f, 0f, -12.5f), 90f);
-            Prop(TownPropKind.Billboard, new Vector3(32.2f, 0f, -18.4f), 180f);
-            Prop(TownPropKind.TirePile, new Vector3(31.8f, 0f, -7.6f), 0f);
-            Prop(TownPropKind.Barrel, new Vector3(38f, 0f, -18.4f), 0f);
-            Prop(TownPropKind.Barrel, new Vector3(38.8f, 0f, -18.4f), 0f);
+            float dinerX0 = -40f;
+            string diner = Fit("PA Diner 01|Diner", MillWest - 0.4f - dinerX0, SHOP_DEPTH);
+            Vector2 ds = BuildingSize(diner);
+            Shop(diner, dinerX0, false);
+            Paved(VoxelTerrain.PAVED_LOT, dinerX0, southBack, MillWest - 0.3f, -SHOP_FRONT - ds.y - 0.5f);
+            CutX(southBack + 6f, southBack + 11f, MILL, -1);
+            Prop(TownPropKind.Dumpster, new Vector3(dinerX0 + 1.6f, 0f, southBack + 2f), 90f);
+            Prop(TownPropKind.TrashBags, new Vector3(dinerX0 + 1.2f, 0f, southBack + 4.6f), 0f);
+            BackFence(-HALF_MAP + 0.3f, MillWest - 0.4f, southBack - 0.05f, 180f);
+
+            // Between Mill Road and Station Road: the supermarket on its own plot at the back, its car park beside and before it.
+            string market = Fit("PA Supermarket 01|Super Market", StationWest - MillEast - 12f, southBack * -1f - MAIN_EDGE - 1f);
+            Vector2 mk = BuildingSize(market);
+            float mx1 = StationWest - 0.3f, mx0 = mx1 - mk.x;
+            Building(market, new Vector3((mx0 + mx1) * 0.5f, 0f, southBack + 0.4f + mk.y * 0.5f), 180f);
+            Paved(VoxelTerrain.PAVED_LOT, MillEast + 0.3f, southBack, mx0 - 0.5f, -MAIN_EDGE);
+            if (-MAIN_EDGE - (southBack + 0.4f + mk.y) > 5f)
+                Paved(VoxelTerrain.PAVED_LOT, mx0 - 0.5f, southBack + mk.y + 0.8f, mx1, -MAIN_EDGE);
+            CutZ(MillEast + 2f, MillEast + 8f, MAIN, -1);
+            CutX(-26f, -20f, MILL, 1);
+            for (int i = 0; i < 4; i++)
+                Prop(i % 2 == 0 ? TownPropKind.CarWreck : TownPropKind.SuvWreck, new Vector3(mx0 - 3.1f, 0f, southBack + 9f + i * 5f), 90f);
+            Prop(TownPropKind.TrashBags, new Vector3(mx0 - 1.6f, 0f, southBack + 1f), 0f);
+            Prop(TownPropKind.Dumpster, new Vector3(mx0 - 2f, 0f, southBack + 3.6f), 90f);
+
+            // The gas station on the corner of Main Street and Station Road, a fenced junk yard behind it.
+            float forecourtBack = -21f;
+            Paved(VoxelTerrain.PAVED_DRIVEWAY, StationEast + 0.2f, forecourtBack, HALF_MAP - 0.3f, -MAIN_EDGE);
+            CutZ(47f, 53f, MAIN, -1);
+            CutZ(57f, 62f, MAIN, -1);
+            CutX(-17f, -12f, STATION, 1);
+            Vector2 gs = BuildingSize("Gas Station");
+            Building("Gas Station", new Vector3(HALF_MAP - 0.5f - gs.x * 0.5f, 0f, forecourtBack + 0.3f + gs.y * 0.5f), 180f);
+            Prop(TownPropKind.GasPumps, new Vector3(51.5f, 0f, -10.5f), 0f);
+            Prop(TownPropKind.GasPumps, new Vector3(51.5f, 0f, -16f), 0f);
+            Prop(TownPropKind.CarWreck, new Vector3(51.5f, 0f, -13.25f), 90f);
+            Prop(TownPropKind.Billboard, new Vector3(47.2f, 0f, forecourtBack + 1.2f), 180f);
+            Prop(TownPropKind.TirePile, new Vector3(46.8f, 0f, -8.4f), 0f);
+
+            float jy0 = southBack, jy1 = forecourtBack - 0.6f;
+            Paved(VoxelTerrain.PAVED_GRAVEL, StationEast + 0.2f, jy0, HALF_MAP - 0.3f, jy1);
+            for (float x = StationEast + 0.4f; x < HALF_MAP - 1f; x += 5f)
+            {
+                float length = Mathf.Min(5f, HALF_MAP - 0.5f - x);
+                if (length > 0.8f)
+                    Prop(s_seed % 3 == 0 ? TownPropKind.FenceChainBroken : TownPropKind.FenceChain, new Vector3(x + length * 0.5f, 0f, jy1 - 0.3f), 0f, length);
+            }
+
+            Building("PA Trailer Damaged 01|PA Trailer 01|Auto Service", new Vector3(StationEast + 5.4f, 0f, jy0 + 5.5f), 90f);
+            Prop(TownPropKind.VanWreck, new Vector3(58f, 0f, jy0 + 3f), 90f);
+            Prop(TownPropKind.CarWreck, new Vector3(64.5f, 0f, jy0 + 3f), 270f);
+            Prop(TownPropKind.TirePile, new Vector3(60f, 0f, jy1 - 2.4f), 0f);
+            Prop(TownPropKind.TirePile, new Vector3(66f, 0f, jy1 - 2.6f), 90f);
+            Prop(TownPropKind.Rubble, new Vector3(56f, 0f, jy1 - 3f), 0f);
+            Prop(TownPropKind.Barrel, new Vector3(68.6f, 0f, jy0 + 6.5f), 0f);
+            Prop(TownPropKind.Barrel, new Vector3(68.6f, 0f, jy0 + 7.3f), 0f);
         }
-
-        /// <summary>A shop row's parking lot: a row of bays and the aisle need about 7.6 m.</summary>
-        private const float LOT_WIDTH = 7.6f;
-
-        /// <summary>The deepest a shop may be: the rest of the block behind it is its yard.</summary>
-        private const float SHOP_DEPTH = 9.3f;
 
         /// <summary>
         /// Shops side by side along Main Street from <paramref name="x0"/>, a metre apart, each the first of its options
@@ -139,22 +184,28 @@ namespace Game.EditorTools
             Paved(VoxelTerrain.PAVED_DRIVEWAY, left, north ? MAIN_EDGE : -MAIN_EDGE, left + s.x, north ? SHOP_FRONT : -SHOP_FRONT);
         }
 
-        /// <summary>A parking lot with its entrance cut through Main Street's kerb and pavement between <paramref name="cutX0"/> and <paramref name="cutX1"/>.</summary>
-        private static void Lot(float x0, float z0, float x1, float z1, float cutX0, float cutX1, bool north)
+        /// <summary>
+        /// A driveway mouth from an E-W street's carriageway through its kerb and pavement, between x0 and x1, on the
+        /// street's <paramref name="side"/> (+1 north, -1 south): concrete flush with the road; nothing may stand in it.
+        /// </summary>
+        private static void CutZ(float x0, float x1, int street, int side)
         {
-            Paved(VoxelTerrain.PAVED_LOT, x0, z0, x1, z1);
-            Cut(cutX0, cutX1, north);
-        }
-
-        /// <summary>A driveway mouth through Main Street's kerb and pavement: concrete flush with the road; nothing may stand in it.</summary>
-        private static void Cut(float x0, float x1, bool north)
-        {
-            float a = north ? MainLaneCarriageway : -MainLaneCarriageway, b = north ? MAIN_EDGE : -MAIN_EDGE;
+            Street s = Streets[street];
+            float a = s.A.y + side * s.Half, b = s.A.y + side * s.Edge;
             Paved(VoxelTerrain.PAVED_DRIVEWAY, x0, a, x1, b);
             KeepClear(x0, a, x1, b);
         }
 
-        /// <summary>A chain-link fence along the back of a row of shops (runs of 5 m, some torn).</summary>
+        /// <summary>The same through a N-S street's kerb and pavement between z0 and z1 (+1 east, -1 west).</summary>
+        private static void CutX(float z0, float z1, int street, int side)
+        {
+            Street s = Streets[street];
+            float a = s.A.x + side * s.Half, b = s.A.x + side * s.Edge;
+            Paved(VoxelTerrain.PAVED_DRIVEWAY, a, z0, b, z1);
+            KeepClear(a, z0, b, z1);
+        }
+
+        /// <summary>A chain-link fence along the back of a block (runs of 5 m, some torn).</summary>
         private static void BackFence(float x0, float x1, float z, float yaw)
         {
             for (float x = x0; x < x1 - 1f; x += 5f)
@@ -165,60 +216,75 @@ namespace Game.EditorTools
         }
 
         /// <summary>
-        /// The park between Main Street and Oak Street: hedged round with gaps where its two paths come in, a gravel square
-        /// with the fountain where the paths cross, park lamps along the paths, benches by them, trees, swings and a table.
+        /// The park between Main Street and Oak Street, east of Mill Road: hedged round with gaps where its two paths come
+        /// in, a gravel square with the fountain where they cross, park lamps along the paths, benches by them, trees,
+        /// swings, picnic tables.
         /// </summary>
         private static void PlacePark()
         {
-            const float x0 = -3f, x1 = 23.8f, z0 = MAIN_EDGE, z1 = 19.45f;
-            const float cx = 9.5f, cz = 12.85f;
-            Paved(VoxelTerrain.PAVED_GRAVEL, cx - 3.5f, cz - 3.5f, cx + 3.5f, cz + 3.5f);
-            Paved(VoxelTerrain.PAVED_PATH, x0, cz - 0.75f, x1, cz + 0.75f);
-            Paved(VoxelTerrain.PAVED_PATH, cx - 0.75f, z0, cx + 0.75f, z1);
+            float x0 = MillEast + 0.3f, x1 = 22f, z0 = MAIN_EDGE, z1 = NorthBack;
+            float cx = (x0 + x1) * 0.5f, cz = (z0 + z1) * 0.5f;
+            Paved(VoxelTerrain.PAVED_GRAVEL, cx - 4.5f, cz - 4.5f, cx + 4.5f, cz + 4.5f);
+            Paved(VoxelTerrain.PAVED_PATH, x0, cz - 0.9f, x1, cz + 0.9f);
+            Paved(VoxelTerrain.PAVED_PATH, cx - 0.9f, z0, cx + 0.9f, z1);
             Paved(VoxelTerrain.PAVED_LAWN, x0, z0, x1, z1);
-            KeepClear(cx - 1f, 3.5f, cx + 1f, z0);
-            KeepClear(cx - 1f, z1, cx + 1f, z1 + 2.5f);
+            KeepClear(cx - 1.2f, MAIN_EDGE - 3.5f, cx + 1.2f, z0);
+            KeepClear(cx - 1.2f, z1, cx + 1.2f, z1 + 3f);
+            KeepClear(x0 - 3f, cz - 1.2f, x0, cz + 1.2f);
 
             Prop(TownPropKind.Fountain, new Vector3(cx, 0f, cz), 0f);
 
-            // Hedges along all four sides, open where the paths come in.
-            HedgeRun(x0 + 0.2f, cx - 1f, z0 + 0.4f);
-            HedgeRun(cx + 1f, x1 - 0.2f, z0 + 0.4f);
-            HedgeRun(x0 + 0.2f, cx - 1f, z1 - 0.45f);
-            HedgeRun(cx + 1f, x1 - 0.2f, z1 - 0.45f);
-            HedgeRunZ(x0 + 0.4f, z0 + 0.8f, cz - 1f);
-            HedgeRunZ(x0 + 0.4f, cz + 1f, z1 - 0.85f);
-            HedgeRunZ(x1 - 0.4f, z0 + 0.8f, cz - 1f);
-            HedgeRunZ(x1 - 0.4f, cz + 1f, z1 - 0.85f);
+            HedgeRun(x0 + 0.2f, cx - 1.2f, z0 + 0.4f);
+            HedgeRun(cx + 1.2f, x1 - 0.2f, z0 + 0.4f);
+            HedgeRun(x0 + 0.2f, cx - 1.2f, z1 - 0.45f);
+            HedgeRun(cx + 1.2f, x1 - 0.2f, z1 - 0.45f);
+            HedgeRunZ(x0 + 0.4f, z0 + 0.8f, cz - 1.2f);
+            HedgeRunZ(x0 + 0.4f, cz + 1.2f, z1 - 0.85f);
+            HedgeRunZ(x1 - 0.4f, z0 + 0.8f, cz - 1.2f);
+            HedgeRunZ(x1 - 0.4f, cz + 1.2f, z1 - 0.85f);
 
-            // Park lamps along the paths, alternating sides, and at two corners of the square.
-            foreach ((float x, float z) in new[] { (1.5f, cz - 1.25f), (5.2f, cz + 1.25f), (14.2f, cz - 1.25f), (19f, cz + 1.25f),
-                         (cx - 1.25f, 8f), (cx + 1.25f, 17.6f), (cx - 3.1f, cz + 3.1f), (cx + 3.1f, cz - 3.1f) })
-            {
-                Prop(TownPropKind.ParkLamp, new Vector3(x, 0f, z), 0f);
-                s_lamps.Add(new Vector2(x, z));
-            }
+            // Park lamps along both paths every 7 m or so, alternating sides, and at two corners of the square.
+            for (float x = x0 + 3f; x < x1 - 2f; x += 7f)
+                if (Mathf.Abs(x - cx) > 5.5f)
+                    ParkLamp(x, cz + ((int)(x / 7f) % 2 == 0 ? -1.4f : 1.4f));
+            for (float z = z0 + 3f; z < z1 - 2f; z += 7f)
+                if (Mathf.Abs(z - cz) > 5.5f)
+                    ParkLamp(cx + ((int)(z / 7f) % 2 == 0 ? -1.4f : 1.4f), z);
+            ParkLamp(cx - 4f, cz + 4f);
+            ParkLamp(cx + 4f, cz - 4f);
 
-            Prop(TownPropKind.Bench, new Vector3(3.2f, 0f, cz - 1.15f), 180f);
-            Prop(TownPropKind.Bench, new Vector3(16.6f, 0f, cz + 1.15f), 0f);
-            Prop(TownPropKind.Bench, new Vector3(cx, 0f, cz + 2.95f), 0f);
-            Prop(TownPropKind.Bench, new Vector3(cx, 0f, cz - 2.95f), 180f);
-            Prop(TownPropKind.TrashCan, new Vector3(cx + 1.4f, 0f, z0 + 1.6f), 0f);
-            Prop(TownPropKind.TrashCan, new Vector3(cx - 1.4f, 0f, z1 - 1.6f), 0f);
-            Prop(TownPropKind.PicnicTable, new Vector3(4f, 0f, 8.9f), 0f);
-            Prop(TownPropKind.Swing, new Vector3(16.2f, 0f, 17.2f), 0f);
+            Prop(TownPropKind.Bench, new Vector3(cx - 10.5f, 0f, cz - 1.3f), 180f);
+            Prop(TownPropKind.Bench, new Vector3(cx + 10.5f, 0f, cz + 1.3f), 0f);
+            Prop(TownPropKind.Bench, new Vector3(cx, 0f, cz + 3.8f), 0f);
+            Prop(TownPropKind.Bench, new Vector3(cx, 0f, cz - 3.8f), 180f);
+            Prop(TownPropKind.TrashCan, new Vector3(cx + 1.6f, 0f, z0 + 1.6f), 0f);
+            Prop(TownPropKind.TrashCan, new Vector3(cx - 1.6f, 0f, z1 - 1.6f), 0f);
+            Prop(TownPropKind.PicnicTable, new Vector3(x0 + 5f, 0f, z0 + 3.5f), 0f);
+            Prop(TownPropKind.PicnicTable, new Vector3(x0 + 9f, 0f, z0 + 3.5f), 0f);
+            Prop(TownPropKind.Swing, new Vector3(x1 - 6f, 0f, z1 - 3f), 0f);
 
-            Tree(new Vector3(0.6f, 0f, 9f));
-            Tree(new Vector3(21.4f, 0f, 9.2f));
-            Tree(new Vector3(0.4f, 0f, 16.8f), true);
-            Tree(new Vector3(21.6f, 0f, 16.4f));
-            Tree(new Vector3(14.6f, 0f, 8.6f));
+            Tree(new Vector3(x0 + 2.5f, 0f, z1 - 3f), true);
+            Tree(new Vector3(x0 + 7f, 0f, z1 - 4f));
+            Tree(new Vector3(x1 - 2.5f, 0f, z0 + 3f));
+            Tree(new Vector3(x1 - 7.5f, 0f, z0 + 3.5f));
+            Tree(new Vector3(x1 - 2.5f, 0f, cz + 5f));
+            Tree(new Vector3(x0 + 2.5f, 0f, cz - 5f));
+        }
+
+        private static void ParkLamp(float x, float z)
+        {
+            Prop(TownPropKind.ParkLamp, new Vector3(x, 0f, z), 0f);
+            s_lamps.Add(new Vector2(x, z));
         }
 
         private static void HedgeRun(float xa, float xb, float z)
         {
-            if (xb - xa > 0.8f)
-                Prop(TownPropKind.Hedge, new Vector3((xa + xb) * 0.5f, 0f, z), 0f, xb - xa);
+            for (float x = xa; x < xb - 0.8f; x += 8f)
+            {
+                float e = Mathf.Min(xb, x + 8f);
+                if (e - x > 0.8f)
+                    Prop(TownPropKind.Hedge, new Vector3((x + e) * 0.5f, 0f, z), 0f, e - x);
+            }
         }
 
         private static void HedgeRunZ(float x, float za, float zb)
@@ -230,43 +296,41 @@ namespace Game.EditorTools
         /// <summary>
         /// Barricades where the town was closed: concrete blocks and sandbags across the west end of Main Street behind
         /// the tank, a checkpoint with a boom at its east end, cars dragged across Mill Road's north end; wrecks pushed to
-        /// the kerbs; rubbish bags and debris.
+        /// the kerbs; rubbish bags.
         /// </summary>
         private static void PlaceApocalypse(Transform root)
         {
-            // West end: the north lane blocked, sandbags on the south pavement; the tank starts just inside.
-            Prop(TownPropKind.ConcreteBarrier, new Vector3(-45.6f, 0f, 1f), 90f);
-            Prop(TownPropKind.ConcreteBarrier, new Vector3(-45f, 0f, 2.9f), 90f);
-            SidewalkProp(TownPropKind.Sandbags, new Vector3(-45f, 0f, -5f), 90f, 3f);
-            SidewalkProp(TownPropKind.Barrel, new Vector3(-44.2f, 0f, 4.6f), 0f);
-            SidewalkProp(TownPropKind.Barrel, new Vector3(-43.5f, 0f, 4.9f), 0f);
-            Prop(TownPropKind.TirePile, new Vector3(-46.6f, 0f, -1.8f), 90f);
+            float w = -HALF_MAP + 2.5f;
+            Prop(TownPropKind.ConcreteBarrier, new Vector3(w, 0f, 1f), 90f);
+            Prop(TownPropKind.ConcreteBarrier, new Vector3(w + 0.6f, 0f, 2.9f), 90f);
+            SidewalkProp(TownPropKind.Sandbags, new Vector3(w + 0.6f, 0f, -5.2f), 90f, 3f);
+            SidewalkProp(TownPropKind.Barrel, new Vector3(w + 1.4f, 0f, 4.8f), 0f);
+            SidewalkProp(TownPropKind.Barrel, new Vector3(w + 2.1f, 0f, 5.2f), 0f);
+            Prop(TownPropKind.TirePile, new Vector3(w - 1f, 0f, -1.8f), 90f);
 
-            // East end: the checkpoint.
-            Prop(TownPropKind.RoadBarrier, new Vector3(41.2f, 0f, -1.5f), 90f);
-            Prop(TownPropKind.ConcreteBarrier, new Vector3(42.4f, 0f, 1.1f), 90f);
-            Prop(TownPropKind.ConcreteBarrier, new Vector3(43f, 0f, 2.9f), 90f);
-            SidewalkProp(TownPropKind.Sandbags, new Vector3(41.6f, 0f, 4.9f), 0f, 3f);
-            SidewalkProp(TownPropKind.Barricade, new Vector3(44.6f, 0f, -5f), 0f);
-            foreach ((float x, float z) in new[] { (39.4f, -0.6f), (38.9f, -1.9f), (38.5f, -3f), (39.6f, 0.8f) })
+            float e = HALF_MAP - 6.5f;
+            Prop(TownPropKind.RoadBarrier, new Vector3(e, 0f, -1.5f), 90f);
+            Prop(TownPropKind.ConcreteBarrier, new Vector3(e + 1.2f, 0f, 1.1f), 90f);
+            Prop(TownPropKind.ConcreteBarrier, new Vector3(e + 1.8f, 0f, 2.9f), 90f);
+            SidewalkProp(TownPropKind.Sandbags, new Vector3(e + 0.4f, 0f, 5.2f), 0f, 3f);
+            SidewalkProp(TownPropKind.Barricade, new Vector3(e + 3.4f, 0f, -5.2f), 0f);
+            foreach ((float x, float z) in new[] { (e - 1.8f, -0.6f), (e - 2.3f, -1.9f), (e - 2.7f, -3f), (e - 1.6f, 0.8f) })
                 Prop(TownPropKind.Cone, new Vector3(x, 0f, z), 0f);
 
-            // Mill Road's north end: two cars dragged across, tyres and barrels by them.
-            Prop(TownPropKind.CarWreck, new Vector3(-8f, 0f, 44.6f), 90f);
-            Prop(TownPropKind.SuvWreck, new Vector3(-8.4f, 0f, 41.6f), 270f);
-            SidewalkProp(TownPropKind.TirePile, new Vector3(-4.7f, 0f, 44.4f), 90f);
-            SidewalkProp(TownPropKind.Barrel, new Vector3(-11.6f, 0f, 43.4f), 0f);
+            float n = HALF_MAP - 4f, mx = Streets[MILL].A.x;
+            Prop(TownPropKind.CarWreck, new Vector3(mx, 0f, n), 90f);
+            Prop(TownPropKind.SuvWreck, new Vector3(mx - 0.4f, 0f, n - 3f), 270f);
+            SidewalkProp(TownPropKind.TirePile, new Vector3(mx + Streets[MILL].Half + 1.6f, 0f, n - 0.2f), 90f);
+            SidewalkProp(TownPropKind.Barrel, new Vector3(mx - Streets[MILL].Half - 1f, 0f, n - 1.2f), 0f);
 
-            // Wrecks pushed to the kerb.
-            Prop(TownPropKind.CarWreck, new Vector3(-28f, 0f, 2.3f), 90f);
-            Prop(TownPropKind.SuvWreck, new Vector3(17.5f, 0f, -2.3f), 270f);
-            Prop(TownPropKind.CarWreck, new Vector3(-30f, 0f, 22.5f), 270f);
-            Prop(TownPropKind.VanWreck, new Vector3(14f, 0f, -25.4f), 90f);
-            Prop(TownPropKind.CarWreck, new Vector3(-9.6f, 0f, -36f), 0f);
+            Prop(TownPropKind.CarWreck, new Vector3(-40f, 0f, 2.3f), 90f);
+            Prop(TownPropKind.SuvWreck, new Vector3(28f, 0f, -2.3f), 270f);
+            Prop(TownPropKind.CarWreck, new Vector3(-46f, 0f, Streets[OAK].A.y - 1.7f), 270f);
+            Prop(TownPropKind.VanWreck, new Vector3(20f, 0f, Streets[ELM].A.y - 1.6f), 90f);
+            Prop(TownPropKind.CarWreck, new Vector3(mx - 1.6f, 0f, -56f), 0f);
 
-            // Rubbish bags by the shops.
-            SidewalkProp(TownPropKind.TrashBags, new Vector3(-31.2f, 0f, 5.4f), 0f);
-            SidewalkProp(TownPropKind.TrashBags, new Vector3(-16.4f, 0f, -5.4f), 0f);
+            SidewalkProp(TownPropKind.TrashBags, new Vector3(-36f, 0f, MAIN_EDGE - 1f), 0f);
+            SidewalkProp(TownPropKind.TrashBags, new Vector3(-30f, 0f, -MAIN_EDGE + 1f), 0f);
         }
 
         /// <summary>A prop on a pavement, which then keeps the lamps and signs off its spot.</summary>
@@ -275,8 +339,8 @@ namespace Game.EditorTools
             Prop(kind, at, yaw, length, pavement: true);
             Vector3 f = TownPropCatalog.Footprint(kind, length);
             bool turned = Mathf.Abs(Mathf.DeltaAngle(yaw, 90f)) < 1f || Mathf.Abs(Mathf.DeltaAngle(yaw, 270f)) < 1f;
-            float w = turned ? f.z : f.x, d = turned ? f.x : f.z;
-            KeepClear(at.x - w * 0.5f, at.z - d * 0.5f, at.x + w * 0.5f, at.z + d * 0.5f);
+            float fw = turned ? f.z : f.x, fd = turned ? f.x : f.z;
+            KeepClear(at.x - fw * 0.5f, at.z - fd * 0.5f, at.x + fw * 0.5f, at.z + fd * 0.5f);
         }
     }
 }

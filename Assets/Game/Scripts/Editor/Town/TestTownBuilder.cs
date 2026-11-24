@@ -28,7 +28,7 @@ namespace Game.EditorTools
         private const string SANDBOX_SCENE = "Assets/Game/Voxels/Scenes/VoxelSandbox.unity";
         private const string PLAN_PATH = "Docs/Game/TestTown/town-plan.svg";
 
-        private const float MAP = 96f;
+        private const float MAP = 140f;
         private const float HALF_MAP = MAP * 0.5f;
 
         /// <summary>The ground's height in voxels: 2.4 m below the street, 1.6 m above (the town is flat).</summary>
@@ -37,8 +37,8 @@ namespace Game.EditorTools
         private static readonly string[] RemovedRoots = { "<Town>", "<Ramps>", "TargetTank", "<SimplePolyTown>", "<SimplePolyOriginals>" };
         private static readonly string[] CameraRoots = { "[CameraRoot]", "[WoT Camera]" };
 
-        private static readonly Vector3 TankSpawn = new(-40f, 0f, -1.75f);
-        private static readonly Vector3 HordeSite = new(4f, 0f, 1.5f);
+        private static readonly Vector3 TankSpawn = new(-62f, 0f, -1.75f);
+        private static readonly Vector3 HordeSite = new(6f, 0f, 1.5f);
 
         // What the build lays down, kept for the ground, the plan, the lamp rule and the report.
         private static Transform s_props, s_houses, s_trees;

@@ -50,14 +50,15 @@ namespace Game.EditorTools
 
         private static readonly Street[] Streets =
         {
-            new("Main Street", -HALF_MAP, 0f, HALF_MAP, 0f, 3.5f, 2.5f, 3, 0),
-            new("Mill Road", -8f, -HALF_MAP, -8f, HALF_MAP, 2.75f, 2f, 2, 0),
-            new("Oak Street", -HALF_MAP, 24f, HALF_MAP, 24f, 2.5f, 1.8f, 1, 1),
-            new("Elm Street", -HALF_MAP, -24f, HALF_MAP, -24f, 2.5f, 1.8f, 1, -1),
-            new("Station Road", 26f, -24f, 26f, 0f, 2.5f, 1.8f, 1, -1)
+            new("Main Street", -HALF_MAP, 0f, HALF_MAP, 0f, 3.5f, 3f, 3, 0),
+            new("Mill Road", -18f, -HALF_MAP, -18f, HALF_MAP, 3f, 2.2f, 2, 0),
+            new("Oak Street", -HALF_MAP, 34f, HALF_MAP, 34f, 2.75f, 2f, 1, 1),
+            new("Elm Street", -HALF_MAP, -40f, HALF_MAP, -40f, 2.75f, 2f, 1, -1),
+            new("Station Road", 40f, -40f, 40f, 0f, 2.75f, 2f, 1, -1),
+            new("Birch Lane", 26f, 34f, 26f, HALF_MAP, 2.5f, 1.6f, 1, 1)
         };
 
-        private const int MAIN = 0, MILL = 1, OAK = 2, ELM = 3, STATION = 4;
+        private const int MAIN = 0, MILL = 1, OAK = 2, ELM = 3, STATION = 4, BIRCH = 5;
 
         /// <summary>Where an E-W street (Ew) and a N-S street (Ns) meet.</summary>
         private readonly struct Junction
@@ -205,8 +206,30 @@ namespace Game.EditorTools
         /// </summary>
         private static void PowerLines()
         {
-            Line(OAK, -1, new[] { -45f, -22f, 4f, 28f, 45f });
-            Line(ELM, 1, new[] { -45f, -22f, 4f, 34f, 45f });
+            Line(OAK, -1);
+            Line(ELM, 1);
+        }
+
+        /// <summary>Poles along a street every 24-28 m, kept out of junctions, driveway mouths and the map's last metres.</summary>
+        private static void Line(int street, int side)
+        {
+            Street s = Streets[street];
+            List<Junction> junctions = Junctions();
+            var poles = new List<float>();
+            float z0 = s.A.y + side * (s.Edge - 0.35f);
+            for (float x = -HALF_MAP + 3f; x < HALF_MAP - 2f; x += 26f)
+            {
+                foreach (float shift in new[] { 0f, 2f, -2f, 4f, -4f })
+                {
+                    var q = new Vector2(x + shift, z0);
+                    if (q.x < -HALF_MAP + 2f || q.x > HALF_MAP - 2f || NearJunction(junctions, street, q, 2f) || Blocked(q, 0.6f))
+                        continue;
+                    poles.Add(q.x);
+                    break;
+                }
+            }
+
+            Line(street, side, poles.ToArray());
         }
 
         private static void Line(int street, int side, float[] at)
@@ -247,8 +270,10 @@ namespace Game.EditorTools
                         var right = new Vector2(d.y, -d.x);
                         Vector2 p = j.At - d * (Streets[other].Half + KERB + 4.2f) + right * (s.Half + KERB + 0.5f);
                         float yaw = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg;
-                        if (!Blocked(p, 0.3f))
-                            Prop(lights ? TownPropKind.TrafficLight : TownPropKind.StopSign, new Vector3(p.x, 0f, p.y), yaw, pavement: true);
+                        if (Blocked(p, 0.3f))
+                            continue;
+                        Prop(lights ? TownPropKind.TrafficLight : TownPropKind.StopSign, new Vector3(p.x, 0f, p.y), yaw, pavement: true);
+                        KeepClear(p.x - 0.5f, p.y - 0.5f, p.x + 0.5f, p.y + 0.5f);
                     }
                 }
             }

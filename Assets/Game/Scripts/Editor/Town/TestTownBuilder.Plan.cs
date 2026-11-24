@@ -120,7 +120,7 @@ namespace Game.EditorTools
 
             // Legend.
             float lx = size + 14f, ly = 24f;
-            sb.Append($"<text x=\"{F(lx)}\" y=\"{F(ly)}\" font-size=\"15\" fill=\"#fff\">Test town, 96 x 96 m</text>\n");
+            sb.Append($"<text x=\"{F(lx)}\" y=\"{F(ly)}\" font-size=\"15\" fill=\"#fff\">Test town, {MAP:0} x {MAP:0} m</text>\n");
             ly += 22f;
             (string, string)[] keys =
             {
