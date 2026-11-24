@@ -84,18 +84,21 @@ namespace Game.AIKit.Adapters
         private Vector3 _up = Vector3.up;
         private Vector3 _forward = Vector3.forward;
         private Vector3 _fall;
+        // What its agent wants (AI Kit): where to go; its up for the agent.
+        private Atomic.Elements.IReactiveVariable<Vector3> _goalValue;
+        private readonly Atomic.Elements.ReactiveVariable<Vector3> _upValue = new(Vector3.up);
         private Vector3 _goal;
-        private float _bestDistance;
-        private float _bestTime;
 
         public static CentipedeBoss Spawn(Vector3 at, Vector3 facing)
         {
             facing.y = 0f;
-            var go = new GameObject("[CentipedeBoss]");
-            go.transform.localScale = Vector3.one * SIZE;
-            go.transform.SetPositionAndRotation(at + Vector3.up * (HEIGHT * SIZE),
+            Atomic.Entities.MonoEntity entity = BossAgent.Create("[CentipedeBoss]", at + Vector3.up * (HEIGHT * SIZE),
                 Quaternion.LookRotation(facing.sqrMagnitude > 0.01f ? facing.normalized : Vector3.forward));
-            return go.AddComponent<CentipedeBoss>();
+            entity.transform.localScale = Vector3.one * SIZE;
+            var centipede = entity.gameObject.AddComponent<CentipedeBoss>();
+            BossAgent.Attach(entity, centipede._upValue, Graph(), 1.5f, out centipede._goalValue,
+                out Atomic.Elements.IReactiveVariable<bool> _, centipede._head);
+            return centipede;
         }
 
         public static void KillAll()
@@ -117,7 +120,7 @@ namespace Game.AIKit.Adapters
             // The body starts laid out straight behind the head.
             for (int i = 0; i <= SEGMENTS + 2; i++)
                 _track.Add(new Sample { Position = transform.position - _forward * (i * GAP * SIZE), Up = Vector3.up, Forward = _forward });
-            PickGoal();
+            _goal = _head.position;
             SearchlightTargets.Add(_head);
         }
 
@@ -327,7 +330,10 @@ namespace Game.AIKit.Adapters
             float dt = deltaTime;
             if (dt <= 0f)
                 return;
-            Steer(dt);
+            if (_upValue.Value != _up)
+                _upValue.Value = _up;
+            if (_goalValue != null)
+                _goal = _goalValue.Value;
             Vector3 p = _head.position;
 
             // Towards the goal on the plane it is on, winding from side to side.
@@ -581,31 +587,20 @@ namespace Game.AIKit.Adapters
             part.localScale = new Vector3(1f, 1f, length / Mathf.Max(part.parent.lossyScale.z, 1e-4f)); // the beast is scaled (SIZE)
         }
 
-        // ---- Where to go: a wander point on the map, a new one when reached or stuck ----
+        // ---- Where to go is its AI Kit graph's: a wander point on the map, a new one when reached or stuck ----
 
-        private void Steer(float dt)
+        /// <summary>
+        /// The centipede's graph: <c>Brain ─► Wander (1) → Wander (anywhere on the map, arrive 3 m, stuck 7 s)</c>.
+        /// </summary>
+        public static global::AIKit.BehaviorGraph Graph()
         {
-            Vector3 p = _head.position;
-            float distance = Flat(_goal - p).magnitude;
-            if (distance < ARRIVE && _up.y > 0.6f)
+            var g = new global::AIKit.BrainGraphBuilder();
+            global::AIKit.AgentState wander = g.Decision(new global::AIKit.DailyRoutineReasoner(), 1, "Wander");
+            g.Chain(wander, new global::AIKit.WanderTask
             {
-                PickGoal();
-                return;
-            }
-            if (distance < _bestDistance - 1f)
-            {
-                _bestDistance = distance;
-                _bestTime = 0f;
-            }
-            else if ((_bestTime += dt) > STUCK_TIME)
-                PickGoal();
-        }
-
-        private void PickGoal()
-        {
-            _bestTime = 0f;
-            _goal = new Vector3(Random.Range(MapMin.x, MapMax.x), 0f, Random.Range(MapMin.y, MapMax.y));
-            _bestDistance = Flat(_goal - (_head != null ? _head.position : transform.position)).magnitude;
+                AreaMin = MapMin, AreaMax = MapMax, Arrive = ARRIVE, StuckTime = STUCK_TIME
+            });
+            return g.Build();
         }
 
         private static Vector3 Clamp(Vector3 p) =>

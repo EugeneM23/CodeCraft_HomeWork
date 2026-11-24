@@ -1,3 +1,4 @@
+using AIKit;
 using Atomic.Entities;
 using UnityEngine;
 
@@ -34,7 +35,6 @@ namespace Game.AIKit.Adapters
         /// <summary>Spawned and alive friendly tanks (for the sandbox's counter).</summary>
         public static int Alive { get; private set; }
 
-        protected override Vector2 FirePause => new(0.6f, 1.4f);
 
         private static readonly System.Collections.Generic.List<AllyTankBrain> s_all = new();
 
@@ -82,18 +82,81 @@ namespace Game.AIKit.Adapters
             }
         }
 
-        protected override void Think()
-        {
-            Transform player = Player.Transform;
-            if (!Player.IsPresent || player == null)
-            {
-                Hold(Vector3.zero);
-                return;
-            }
+        /// <summary>Its side of the player: 1 — right, −1 — left (two allies do not fight for one spot).</summary>
+        public float Side => _side;
 
-            Follow(player);
-            Shoot(player);
-            Crush();
+        public const string LEADER = "Target";
+        public const string SPOT = "Spot";
+        public const string SPOT_DISTANCE = "Spot Distance";
+
+        protected override BehaviorGraph BuildGraph() => Graph();
+
+        /// <summary>
+        /// The ally tank's graph:
+        /// <code>
+        /// Player Tank ─► [Target] ─► Brain      Escort Spot ─► [Spot], [Spot Distance]
+        /// Brain ─► Back Off (1)   player nearer than 5    → Drive To Target (−0.8)                    On Tick → Ally Gunnery
+        ///       ─► Follow (2)     only if Spot Distance > 4 → Drive To Point (slow within 12, boost beyond 28) On Tick → Ally Gunnery
+        ///       ─► Settled (3)    the player is seen      → Hold Facing (along the player)            On Tick → Ally Gunnery
+        ///       ─► No Player (4)                          → Hold Facing
+        /// </code>
+        /// </summary>
+        public static BehaviorGraph Graph()
+        {
+            var g = new BrainGraphBuilder();
+            g.Variable(LEADER, VariableType.Transform);
+            g.Variable(SPOT, VariableType.Vector3);
+            g.Variable(SPOT_DISTANCE, VariableType.Float);
+            g.Sensor(new PlayerTankSensorTask { StoreIn = LEADER });
+            g.Sensor(new EscortSpotSensorTask
+            {
+                Leader = LEADER, StorePoint = SPOT, StoreDistance = SPOT_DISTANCE, Behind = BEHIND, Aside = ASIDE
+            });
+            g.BrainTask.Target = LEADER;
+
+            AgentState guns = g.Block(new AllyGunneryTask(), "Ally Gunnery");
+
+            AgentState backOff = g.Decision(new DistanceReasoner { NearerThan = TOO_CLOSE }, 1, "Back Off");
+            g.Chain(backOff, new DriveToTargetTask { Throttle = -0.8f });
+            g.OnTick(backOff, guns);
+
+            AgentState follow = g.Decision(new DailyRoutineReasoner
+            {
+                Condition = new CompareCondition(SPOT_DISTANCE, NumberComparison.Greater, SETTLED)
+            }, 2, "Follow");
+            g.Chain(follow, new DriveToPointTask
+            {
+                Point = SPOT, Arrive = SETTLED, SlowWithin = SLOW, SlowThrottle = 0.5f, BoostBeyond = CATCH_UP
+            });
+            g.OnTick(follow, guns);
+
+            AgentState settled = g.Decision(new DistanceReasoner(), 3, "Settled");
+            g.Chain(settled, new HoldFacingTask { AlongTarget = true });
+            g.OnTick(settled, guns);
+
+            AgentState idle = g.Decision(new DailyRoutineReasoner(), 4, "No Player");
+            g.Chain(idle, new HoldFacingTask());
+            return g.Build();
+        }
+
+        protected override void BodyTick() => Crush();
+
+        /// <summary>One think of its guns (the graph's Ally Gunnery block), the player being <paramref name="player"/>.</summary>
+        public void Gunnery(Transform player)
+        {
+            if (IsAlive && player != null)
+                Shoot(player);
+        }
+
+        private float _nextShot;
+
+        // The cannon with its own pause between shots (0.6–1.4 s on top of the reload).
+        private void TryCannon(Vector3 target, LineOfFire line)
+        {
+            if (Time.time < _nextShot || line == LineOfFire.Blocked)
+                return;
+            if (Fire(CANNON, target))
+                _nextShot = Time.time + Random.Range(0.6f, 1.4f);
         }
 
         // ---- It runs zombies down too (the user): the horde's own crush knows only the player's hull, so the ones under
@@ -104,9 +167,9 @@ namespace Game.AIKit.Adapters
 
         private void Crush()
         {
-            if (Body == null)
+            if (Hull == null)
                 return;
-            Vector3 velocity = Flat(Body.linearVelocity);
+            Vector3 velocity = Flat(Hull.linearVelocity);
             if (velocity.magnitude < CRUSH_SPEED || !GameContext.TryGetInstance(out GameContext context)
                 || !context.TryGetEnemyTargets(out IEnemyTargets targets))
                 return;
@@ -114,26 +177,6 @@ namespace Game.AIKit.Adapters
             Vector3 way = velocity.normalized;
             targets.DamageArea(middle + way * CRUSH_NOSE, CRUSH_RADIUS, 100000f, 1f);
             targets.DamageArea(middle, CRUSH_RADIUS, 100000f, 1f);
-        }
-
-        private void Follow(Transform player)
-        {
-            Vector3 back = Flat(player.forward).normalized;
-            Vector3 right = Flat(player.right).normalized;
-            Vector3 spot = player.position - back * BEHIND + right * (ASIDE * _side);
-            // Kept on the map: at the sandbox's start the player stands at its west edge, the spot behind was over the void.
-            spot.x = Mathf.Clamp(spot.x, MapMin.x, MapMax.x);
-            spot.z = Mathf.Clamp(spot.z, MapMin.y, MapMax.y);
-            Vector3 toSpot = Flat(spot - transform.position);
-            float distance = toSpot.magnitude;
-            Vector3 toPlayer = Flat(player.position - transform.position);
-
-            if (toPlayer.magnitude < TOO_CLOSE)
-                DriveTo(toPlayer, -0.8f); // facing us, in reverse: away
-            else if (distance > SETTLED)
-                DriveTo(toSpot, distance > SLOW ? 1f : 0.5f, distance > CATCH_UP);
-            else
-                Hold(back);
         }
 
         // ---- Its own mind (the user: not a copy of the player's every move, at once) ----
@@ -239,7 +282,7 @@ namespace Game.AIKit.Adapters
             if (Time.frameCount % 6 == 0)
                 _line = Line(target, body, player);
             if (_gun is Gun.Cannon or Gun.Both)
-                TryFire(target, _line);
+                TryCannon(target, _line);
             if (_gun is Gun.Mg or Gun.Both && _line != LineOfFire.Blocked
                 && Flat(target - transform.position).magnitude < MG_RANGE)
                 _mgPoint = target;

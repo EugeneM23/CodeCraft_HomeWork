@@ -46,9 +46,6 @@ namespace Game.AIKit.Adapters
         private const float REST_SETTLE = 0.3f;     // m, standing still it tidies feet further off than this
 
         private const float ARRIVE = 3f;            // m, a wander point is reached
-        private const float CHASE_STOP = 7f;        // m off the player it stops and stares
-        private const float CHASE_TIME = 18f;       // s it follows the player before wandering again
-        private const float CHASE_SHARE = 0f;      // the user: no chasing for now - it roams the map, over the houses
         private const float STUCK_TIME = 7f;        // s with no headway: a new goal
 
         private static readonly Color SKIN = new(0.035f, 0.03f, 0.035f);   // a widow's black
@@ -65,7 +62,6 @@ namespace Game.AIKit.Adapters
 
         public static int Alive => s_alive.Count;
 
-        private readonly PlayerTank _player = new();
         private readonly List<Material> _materials = new();
         private SpiderLeg[] _legs;
         private Transform _look;    // the cubes of the body (bobs a little inside the root)
@@ -79,11 +75,12 @@ namespace Game.AIKit.Adapters
         private float _tilting;         // deg/s its up turned last frame (onto a wall, over an edge)
         private Vector3 _fall;
 
+        // What its agent wants (AI Kit, Docs/AI/AIKit_AllMonsters.md §3): where to go and whether to stand; its up for the agent.
+        private Atomic.Elements.IReactiveVariable<Vector3> _goalValue;
+        private Atomic.Elements.IReactiveVariable<bool> _haltedValue;
+        private readonly Atomic.Elements.ReactiveVariable<Vector3> _upValue = new(Vector3.up);
         private Vector3 _goal;
-        private bool _chasing;
-        private float _goalTime;
-        private float _bestDistance;
-        private float _bestTime;
+        private bool _halted;
 
         /// <summary>Where the spider is going now (debug).</summary>
         public Vector3 Goal => _goal;
@@ -95,10 +92,13 @@ namespace Game.AIKit.Adapters
         public static SpiderBoss Spawn(Vector3 at, Vector3 facing)
         {
             facing.y = 0f;
-            var go = new GameObject("[SpiderBoss]");
-            go.transform.SetPositionAndRotation(at + Vector3.up * BODY_HEIGHT,
+            Atomic.Entities.MonoEntity entity = BossAgent.Create("[SpiderBoss]", at + Vector3.up * BODY_HEIGHT,
                 Quaternion.LookRotation(facing.sqrMagnitude > 0.01f ? facing.normalized : Vector3.forward));
-            return go.AddComponent<SpiderBoss>();
+            var spider = entity.gameObject.AddComponent<SpiderBoss>();
+            BossAgent.Attach(entity, spider.UpValue, Graph(), 2f,
+                out Atomic.Elements.IReactiveVariable<Vector3> goal, out Atomic.Elements.IReactiveVariable<bool> halted);
+            spider.Bind(goal, halted);
+            return spider;
         }
 
         /// <summary>Removes every spider (the debug panel).</summary>
@@ -120,7 +120,7 @@ namespace Game.AIKit.Adapters
             _up = Vector3.up;
             _groundY = transform.position.y - BODY_HEIGHT;
             Build();
-            PickGoal();
+            _goal = transform.position;
             PlantAll();
             // The tank's searchlight picks a boss out from far off (the user).
             SearchlightTargets.Add(_look != null ? _look : transform);
@@ -392,7 +392,7 @@ namespace Game.AIKit.Adapters
                 return;
 
             Vector3 start = transform.position;
-            Steer(dt);
+            ReadIntent();
             Vector3 p = transform.position;
 
             // Turn the forward towards where it wants to go, on the plane it stands on.
@@ -616,7 +616,7 @@ namespace Game.AIKit.Adapters
                 Lift(_legs[worst]);
 
             // Standing about (idling on a house): now and then a foot is shifted a little (the user: idle motions).
-            if (_idle > 0f && (_fidget -= dt) <= 0f)
+            if (_halted && (_fidget -= dt) <= 0f)
             {
                 _fidget = Random.Range(1.2f, 3f);
                 SpiderLeg leg = _legs[Random.Range(0, _legs.Length)];
@@ -652,7 +652,7 @@ namespace Game.AIKit.Adapters
             float behind = Vector3.ProjectOnPlane(transform.TransformPoint(leg.RestLocal + leg.Jitter) - leg.Foot, _up).magnitude;
             float strain = Mathf.Max(behind / HOLD, bearing / ASTRAY, Vector3.Distance(hip, leg.Foot) / (leg.Reach + 0.1f));
             // Standing still a while: feet far off their spots are tidied in.
-            if (still && _stillFor > 0.6f && _idle <= 0f && behind > REST_SETTLE * 2f)
+            if (still && _stillFor > 0.6f && !_halted && behind > REST_SETTLE * 2f)
                 strain = Mathf.Max(strain, 1f);
             return strain;
         }
@@ -1000,7 +1000,7 @@ namespace Game.AIKit.Adapters
             _pitch = Mathf.Lerp(_pitch, Mathf.Min(pitch, 1f) * BOB_PITCH, k);
             float breath = Mathf.Sin(Time.time * 2.3f) * 0.03f;
             // Standing idle it shifts its weight slowly from side to side and back to front.
-            _sway = Mathf.MoveTowards(_sway, _idle > 0f ? 1f : 0f, dt * 0.8f);
+            _sway = Mathf.MoveTowards(_sway, _halted ? 1f : 0f, dt * 0.8f);
             float t = Time.time;
             float swayRoll = Mathf.Sin(t * 0.9f) * 3f * _sway, swayPitch = Mathf.Sin(t * 0.55f + 1f) * 2f * _sway;
             float swayDip = (Mathf.Sin(t * 0.7f) * 0.5f - 0.5f) * 0.12f * _sway;
@@ -1008,121 +1008,63 @@ namespace Game.AIKit.Adapters
             _look.localRotation = Quaternion.Euler(_pitch + swayPitch, 0f, _roll + swayRoll);
         }
 
-        // ---- On a house (the user): now and then it stops up there and stands a while (shifting its weight, moving a
-        // foot, its fangs working), then turns round or crawls over to another side and stands again, then goes on ----
+        // ---- What it does is its AI Kit graph's (Graph): wander over the map, and on a house (the user) now and then
+        // stop up there and stand a while (shifting its weight, moving a foot, its fangs working), then turn round or crawl
+        // over to another side, at most twice a house. The body only walks to the goal its agent sets, or stands ----
 
         private const float ON_HOUSE = 2.5f;      // m over the ground it started on: it is up on a house
-        private const int HOUSE_STOPS = 2;        // stops on one house at most
         private float _groundY;
-        private float _idle;                      // s it still stands idle
-        private int _houseStops;
-        private float _sinceStop;
 
-        // True while it stands idle (Steer does nothing else then).
-        private bool Idle(float dt)
+        /// <summary>Up on a house: higher than the ground it started on by <see cref="ON_HOUSE"/>, standing upright.</summary>
+        public bool OnHouse => transform.position.y > _groundY + ON_HOUSE && _up.y > 0.6f;
+
+        /// <summary>The body's up for its agent (a wall's normal on a wall).</summary>
+        public Atomic.Elements.IValue<Vector3> UpValue => _upValue;
+
+        /// <summary>Its agent's intent: the entity's AgentGoal and AgentHalted (null — it stands where it was put).</summary>
+        public void Bind(Atomic.Elements.IReactiveVariable<Vector3> goal, Atomic.Elements.IReactiveVariable<bool> halted)
         {
-            bool onHouse = transform.position.y > _groundY + ON_HOUSE;
-            if (!onHouse && _idle <= 0f)
-            {
-                _houseStops = 0;
-                _sinceStop = 0f;
-                return false;
-            }
-            if (_idle > 0f)
-            {
-                if ((_idle -= dt) <= 0f)
-                    AfterIdle();
-                return _idle > 0f;
-            }
-            _sinceStop += dt;
-            if (_houseStops < HOUSE_STOPS && _sinceStop > 1.5f && Random.value < dt)
-                StartIdle();
-            return _idle > 0f;
+            _goalValue = goal;
+            _haltedValue = halted;
         }
 
-        private void StartIdle()
+        private void ReadIntent()
         {
-            _idle = Random.Range(3f, 6f);
-            _houseStops++;
-            _sinceStop = 0f;
-            _fidget = 0.8f;
+            if (_upValue.Value != _up)
+                _upValue.Value = _up;
+            if (_goalValue != null)
+                _goal = _goalValue.Value;
+            bool halted = _haltedValue != null && _haltedValue.Value;
+            if (halted && !_halted)
+                _fidget = 0.8f;                   // it has just stopped: the first foot shifts soon
+            _halted = halted;
         }
 
-        // Done standing: turn round, or over to another side of the house - or, stood enough, off somewhere else.
-        private void AfterIdle()
+        /// <summary>
+        /// The spider's graph:
+        /// <code>
+        /// Brain ─► Rest On Roof (1)  up on a house, ≤ 2 stops there, now and then  → Stand 3–6 s → Wander near (6–9 m, half the time back)
+        ///       ─► Wander (2)                                                       → Wander (anywhere on the map, arrive 3 m, stuck 7 s)
+        /// </code>
+        /// It does not chase the player (the user: it roams the map, over the houses).
+        /// </summary>
+        public static global::AIKit.BehaviorGraph Graph()
         {
-            _idle = 0f;
-            if (_houseStops >= HOUSE_STOPS)
+            var g = new global::AIKit.BrainGraphBuilder();
+            global::AIKit.AgentState rest = g.Decision(new RestOnRoofReasoner(), 1, "Rest On Roof");
+            g.Chain(rest,
+                new global::AIKit.StandTask { Time = 3f, TimeMax = 6f },
+                new global::AIKit.WanderTask
+                {
+                    AreaMin = MapMin, AreaMax = MapMax, NearMin = 6f, NearMax = 9f, BackChance = 0.5f, Arrive = ARRIVE,
+                    StuckTime = STUCK_TIME
+                });
+            global::AIKit.AgentState wander = g.Decision(new global::AIKit.DailyRoutineReasoner(), 2, "Wander");
+            g.Chain(wander, new global::AIKit.WanderTask
             {
-                PickGoal();
-                return;
-            }
-            Vector3 p = transform.position;
-            Vector3 back = -Flat(_forward);
-            Vector3 way = Random.value < 0.5f && back.sqrMagnitude > 0.04f
-                ? back.normalized
-                : Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
-            SetGoal(Clamp(p + way * Random.Range(6f, 9f)));
-        }
-
-        private void SetGoal(Vector3 goal)
-        {
-            _goal = goal;
-            _chasing = false;
-            _goalTime = 0f;
-            _bestTime = 0f;
-            _bestDistance = Flat(_goal - transform.position).magnitude;
-        }
-
-        // ---- Where to go ----
-
-        private void Steer(float dt)
-        {
-            if (Idle(dt))
-                return;
-            _goalTime += dt;
-            _player.Refresh();
-            Transform player = _player.Transform;
-            if (_chasing)
-            {
-                if (player == null || _goalTime > CHASE_TIME)
-                    PickGoal();
-                else
-                    _goal = Clamp(player.position);
-            }
-
-            Vector3 p = transform.position;
-            float distance = Flat(_goal - p).magnitude;
-            if (!_chasing && distance < ARRIVE && _up.y > 0.6f)
-            {
-                // Got there up on a house: it stands a while first (Idle).
-                if (transform.position.y > _groundY + ON_HOUSE && _houseStops < HOUSE_STOPS)
-                    StartIdle();
-                else
-                    PickGoal();
-                return;
-            }
-            // No headway for a while (a dead end, a corner it cannot get round): somewhere else.
-            if (distance < _bestDistance - 1f)
-            {
-                _bestDistance = distance;
-                _bestTime = 0f;
-            }
-            else if ((_bestTime += dt) > STUCK_TIME && !(_chasing && distance < CHASE_STOP + 1f))
-                PickGoal();
-        }
-
-        private void PickGoal()
-        {
-            _goalTime = 0f;
-            _bestTime = 0f;
-            _player.Refresh();
-            Transform player = _player.Transform;
-            _chasing = player != null && Random.value < CHASE_SHARE;
-            _goal = _chasing
-                ? Clamp(player.position)
-                : new Vector3(Random.Range(MapMin.x, MapMax.x), 0f, Random.Range(MapMin.y, MapMax.y));
-            _bestDistance = Flat(_goal - transform.position).magnitude;
+                AreaMin = MapMin, AreaMax = MapMax, Arrive = ARRIVE, StuckTime = STUCK_TIME
+            });
+            return g.Build();
         }
 
         private static Vector3 Clamp(Vector3 p) =>
@@ -1132,8 +1074,8 @@ namespace Game.AIKit.Adapters
         private Vector3 Desired(Vector3 p, out bool stop)
         {
             Vector3 to = _goal - p;
-            stop = _chasing && Flat(to).magnitude < CHASE_STOP && _up.y > 0.6f;
-            if (_idle > 0f)
+            stop = false;
+            if (_halted)
             {
                 stop = true; // standing idle: no walking, no turning
                 return Vector3.zero;

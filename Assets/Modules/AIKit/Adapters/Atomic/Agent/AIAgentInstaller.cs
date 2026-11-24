@@ -43,6 +43,27 @@ namespace AIKit.Entities
             Behaviour = Install(entity, character, _world);
         }
 
+        /// <summary>
+        /// Makes a live entity (one made in code: a spawned tank, a boss) an agent: its character goes on an "[AI]" child
+        /// at the entity's root, or on <paramref name="at"/> (the part that moves: a centipede's head; built inactive, so the parts are set before it wakes), with <paramref name="actuator"/>
+        /// for its gamepad and <paramref name="graph"/> for its behaviour; then the agent's values and behaviour.
+        /// </summary>
+        public static AIAgentBehaviour AddTo(MonoEntity entity, IAgentActuator actuator, BehaviorGraph graph,
+            IEntity world = null, INavigator navigator = null, Transform at = null)
+        {
+            if (entity == null)
+                throw new System.ArgumentNullException(nameof(entity));
+
+            var holder = new GameObject("[AI]");
+            holder.SetActive(false);
+            holder.transform.SetParent(at != null ? at : entity.transform, false);
+            AICharacter character = holder.AddComponent<AICharacter>();
+            character.SetParts(actuator, navigator);
+            holder.SetActive(true);                       // wakes: Initialize with the parts above
+            character.SetGraph(graph);
+            return Install(entity, character, world);
+        }
+
         /// <summary>The agent's values and behaviour on <paramref name="entity"/> (an entity made in code, a game's installer).</summary>
         public static AIAgentBehaviour Install(IEntity entity, AICharacter character, IEntity world = null)
         {
