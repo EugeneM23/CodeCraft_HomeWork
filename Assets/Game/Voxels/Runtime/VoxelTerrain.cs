@@ -160,6 +160,14 @@ namespace Game.Voxels
         /// <summary>Width (m) of a kerb.</summary>
         public const float KERB = 0.25f;
 
+        /// <summary>Paved and planted areas of a town (VoxelTerrainSettings.Asphalt): what each rectangle is.</summary>
+        public const int PAVED_DRIVEWAY = 1;   // concrete in slabs, flush with the road: a dropped kerb where it crosses the pavement
+        public const int PAVED_PATH = 2;       // flagstones, grass in the joints
+        public const int PAVED_LOT = 3;        // asphalt with parking bays painted along its long sides
+        public const int PAVED_LAWN = 4;       // mown grass
+        public const int PAVED_BED = 5;        // dug earth
+        public const int PAVED_GRAVEL = 6;     // grey gravel
+
         /// <summary>
         /// Which part of a street a point is on — the cobbled road along each segment
         /// (x0, z0, x1, z1), the kerb at its edge, the verge beyond — or none. Also gives the

@@ -49,6 +49,14 @@ namespace Game
         private static readonly Color SODIUM = new(1f, 0.72f, 0.42f);
         private const float LAMP_INTENSITY = 6f;
         private const float LAMP_RANGE = 10f;
+
+        // The town's own lamps (TownProp): street lamps on 4.5 m posts, park lamps on 3.3 m ones.
+        private const float TOWN_LAMP_INTENSITY = 45f;
+        private const float TOWN_LAMP_RANGE = 28f;
+        private const float TOWN_PARK_LAMP_INTENSITY = 20f;
+        private const float TOWN_PARK_LAMP_RANGE = 18f;
+        private const float TOWN_SIGNAL_INTENSITY = 4f;
+        private const float TOWN_SIGNAL_RANGE = 7f;
         private const float FLICKER_SHARE = 0.25f;
 
         /// <summary>On at the start; O toggles.</summary>
@@ -335,6 +343,10 @@ namespace Game
             glow.EnableKeyword("_EMISSION");
             glow.SetColor(EmissionColorId, SODIUM * 3f);
 
+            // A town (TestTown) has its own lamp posts, laid out along its streets and park paths: light those, put up none.
+            if (LightTownLamps())
+                return;
+
             for (float x = _mapMin.x; x <= _mapMax.x; x += LAMP_STEP)
             for (float z = _mapMin.y; z <= _mapMax.y; z += LAMP_STEP)
             {
@@ -350,6 +362,54 @@ namespace Game
                 _lamps = null;
                 _lampsAt = Time.time + 1f;
             }
+        }
+
+        /// <summary>A warm light in the glass of every town lamp (TownProp); false when the map has none.</summary>
+        private bool LightTownLamps()
+        {
+            bool any = false;
+            foreach (TownProp prop in FindObjectsByType<TownProp>(FindObjectsSortMode.None)) // perf-ok: once, when the night comes
+            {
+                if (prop.Kind == TownPropKind.TrafficLight)
+                {
+                    // A traffic light: one small light that moves between its red, amber and green glass.
+                    Vector3[] signals = TownPropCatalog.TrafficLamps;
+                    Light signal = new GameObject("Signal").AddComponent<Light>();
+                    signal.transform.SetParent(_lamps, false);
+                    signal.transform.position = prop.transform.TransformPoint(signals[0]);
+                    signal.type = LightType.Point;
+                    signal.range = TOWN_SIGNAL_RANGE;
+                    signal.shadows = LightShadows.None;
+                    signal.gameObject.AddComponent<TownLampLight>().Init(signal, prop, TOWN_SIGNAL_INTENSITY,
+                        TownLampLight.MoodOf(prop.transform.position, true), signals);
+                    continue;
+                }
+
+                if (!prop.IsLamp)
+                    continue;
+                any = true;
+                Vector3[] heads = TownPropCatalog.LampHeads(prop.Kind);
+                Vector3 head = Vector3.zero;
+                foreach (Vector3 h in heads)
+                    head += h;
+                head /= heads.Length;
+                Light light = new GameObject("Light").AddComponent<Light>();
+                light.transform.SetParent(_lamps, false);
+                light.transform.position = prop.transform.TransformPoint(head + Vector3.down * 0.3f);
+                light.type = LightType.Point;
+                light.color = SODIUM;
+                // The user: much stronger and much further — pools of light that meet between neighbouring lamps (street
+                // lamps stand 24-26 m apart). Forward+ lights them in clusters, no per-object limit; no shadows.
+                bool street = heads.Length > 1;
+                light.intensity = street ? TOWN_LAMP_INTENSITY : TOWN_PARK_LAMP_INTENSITY;
+                light.range = street ? TOWN_LAMP_RANGE : TOWN_PARK_LAMP_RANGE;
+                light.shadows = LightShadows.None;
+                // Not all alike (the user): steady, sick, sparking without light, dead — by the lamp's place.
+                light.gameObject.AddComponent<TownLampLight>().Init(light, prop, light.intensity,
+                    TownLampLight.MoodOf(prop.transform.position, false), heads);
+            }
+
+            return any;
         }
 
         private void Lamp(Vector3 foot, float yaw, Material iron, Material glow)
