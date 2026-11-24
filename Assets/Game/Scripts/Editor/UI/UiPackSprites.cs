@@ -5,113 +5,157 @@ using UnityEngine;
 namespace Game.EditorTools
 {
     /// <summary>
-    /// The SCI-FI UI Pack Pro pieces the screen builders use (cyan V2 set and the common white icons), by asset
-    /// path in one place. Only sprites and fonts are taken from the pack, never its scripts: our assemblies do not
-    /// depend on the pack's Assembly-CSharp. A skin is a sprite with the pixels-per-unit multiplier it is drawn
-    /// with (the pack is drawn for 2560×1440, our canvas is 1920×1080 and our controls are smaller, so the 9-slice
-    /// borders are scaled down).
+    /// The Synty Interface Apocalypse HUD pieces the screen builders use, by asset path in one place: sprites,
+    /// fonts and the Animator Controllers of its animations. Only assets are taken from the pack, never its sample
+    /// scripts. Two kinds of sprite: the rusty metal art keeps its own colours (drawn white), the HUD's white
+    /// grunge plates, borders and rings are tinted (black plates, yellow accents). A skin is a sprite with the
+    /// pixels-per-unit multiplier it is drawn with (the pack's sprites are large: a bigger multiplier draws the
+    /// 9-slice borders smaller). The pack lives in the main checkout only (not in git): prefabs refer to it by GUID.
     /// </summary>
     public static class UiPackSprites
     {
-        public const string ROOT = "Assets/SCI-FI UI Pack Pro/";
-        private const string CYAN = ROOT + "SCI-FI UI Pack_V2 Pro(Cyan)/Textures/DemoScene_Cyan/";
-        private const string BUTTONS = CYAN + "Buttons/";
-        private const string OPTIONS = CYAN + "Options/";
-        private const string PANELS = CYAN + "PopupsAndPanels/";
-        private const string DECOR = CYAN + "Decorations/";
-        private const string VICTORY = CYAN + "VictoryAndFailed/";
-        public const string WHITE_ICONS = ROOT + "Common/White Icons/Textures/";
-        public const string ICONS000 = ROOT + "Common/Icons000/";
+        public const string ROOT = "Assets/Synty/InterfaceApocalypseHUD/";
+        private const string SPRITES = ROOT + "Sprites/";
+        private const string APOC = SPRITES + "Apocalypse/SPR_Apocalypse_";
+        private const string HUD = SPRITES + "HUD/SPR_";
+        private const string FX = SPRITES + "FX/SPR_UI_FX_";
+        private const string CONTROLLERS = ROOT + "Animation/Controllers/";
 
-        // Fonts (the pack's SDF assets are static Latin atlases: UiFactory makes dynamic ones from these ttf)
-        public const string FONT_PLAY_REGULAR = ROOT + "Common/Fonts/Play-Regular.ttf";
-        public const string FONT_PLAY_BOLD = ROOT + "Common/Fonts/Play-Bold.ttf";
+        // Fonts: Saira Condensed has Latin only; UiFactory puts Roboto behind it for Cyrillic.
+        public const string FONT_REGULAR = ROOT + "Fonts/SairaCondensed/SairaCondensed-SemiBold.ttf";
+        public const string FONT_BOLD = ROOT + "Fonts/SairaCondensed/SairaCondensed-ExtraBold.ttf";
 
-        // ---------- Frames ----------
+        // ---------- Animations (the pack's controllers, used as they are) ----------
 
-        /// <summary>Translucent teal panel with chamfered corners: side panels over the 3D hangar, HUD blocks.</summary>
-        public static readonly Skin Panel = new(PANELS + "Panel_CharacterCreation.png", 2f);
-        /// <summary>Opaque dark panel with chamfers: overlays that cover what is under them.</summary>
-        public static readonly Skin PanelSolid = new(PANELS + "Panel_StoreItem.png", 1.5f);
+        /// <summary>Generic event: In fades the "Content" child's CanvasGroup up in 0.33 s, Out fades it away.</summary>
+        public const string ANIM_EVENT = CONTROLLERS + "AC_HUD_Event_Generic.controller";
+        /// <summary>Level-up event: "Background" stretches, "Content" fades, "LevelBox" pops with "LevelBox/LevelBox_Glow".</summary>
+        public const string ANIM_LEVEL_UP = CONTROLLERS + "AC_HUD_Event_LevelUp.controller";
+        /// <summary>HUD: the six "ScreenSpace/…" corner groups slide in from off screen with a bounce, and out.</summary>
+        public const string ANIM_SCREEN_HUD = CONTROLLERS + "AC_Screen_HUD.controller";
+        /// <summary>Icon button: the "ICON" child pops on hover and on press.</summary>
+        public const string ANIM_BUTTON = CONTROLLERS + "AC_Button_Icon_Generic.controller";
+        /// <summary>Fade to black ("VIGNETTE" child alpha).</summary>
+        public const string ANIM_FADE_BLACK = CONTROLLERS + "AC_Overlay_FadeToBlack_Fast.controller";
+
+        // ---------- Plates and frames ----------
+
+        /// <summary>Translucent grungy plate (tint UiStyle.Panel): HUD blocks, side panels over the 3D hangar.</summary>
+        public static readonly Skin Panel = new(HUD + "Background_Square_Tile_Grunge_Med_01.png", 3f);
+        /// <summary>Opaque plate with a large grunge edge: overlays that cover what is under them.</summary>
+        public static readonly Skin PanelSolid = new(HUD + "Background_Square_Tile_Grunge_Lrg_01.png", 5f);
         /// <summary>Card in a grid (shop modules, tanks).</summary>
-        public static readonly Skin Card = new(PANELS + "Panel_StoreHero.png", 1.5f);
-        /// <summary>Plain row (rebind rows).</summary>
-        public static readonly Skin Row = new(OPTIONS + "Panel_Language.png", 1.5f);
-        /// <summary>Modal window frame (settings, pause, results, the Yes/No dialog).</summary>
-        public static readonly Skin Window = new(PANELS + "Popup_GameTips.png", 2.5f);
-        /// <summary>Hexagonal title plate on a window's top edge (only horizontal borders: keep its height).</summary>
-        public static readonly Skin WindowTitle = new(PANELS + "DialogBoxTitle.png", 1.75f);
-        public const float WINDOW_TITLE_HEIGHT = 98f / 1.75f;
+        public static readonly Skin Card = new(HUD + "Background_Square_Tile_Grunge_Med_01.png", 3.5f);
+        /// <summary>Plain row (rebind rows, lists).</summary>
+        public static readonly Skin Row = new(HUD + "Background_Square_Tile_Grunge_Sml_02.png", 2f);
+        /// <summary>The rusty frame of a modal window (settings, pause, results, the Yes/No dialog), drawn over its plate.</summary>
+        public static readonly Skin Window = new(APOC + "Box_Rusty01.png", 3f);
+        /// <summary>The window's dark backing plate under the frame.</summary>
+        public static readonly Skin WindowBack = new(APOC + "Box_Background_Shadowed.png", 1.5f);
+        /// <summary>Grungy horizontal plate behind a window's title.</summary>
+        public static readonly Skin WindowTitle = new(HUD + "Background_Square_Tile_Grunge_Horizontal.png", 1f);
+        public const float WINDOW_TITLE_HEIGHT = 54f;
         /// <summary>The menus' top strip under the currency and the title.</summary>
-        public static readonly Skin TopBar = new(PANELS + "Panel_StoreTop.png", 1.33f);
+        public static readonly Skin TopBar = new(HUD + "Background_Square_Tile_Grunge_Horizontal.png", 1f);
         /// <summary>Plate under a currency value.</summary>
-        public static readonly Skin CoinPlate = new(DECOR + "CoinBg.png", 1.6f);
-        /// <summary>Striped title backdrop of the main menu.</summary>
-        public static readonly Skin LargeTitle = new(DECOR + "LargeTitle01.png", 1f);
-        public static readonly Skin TitleLineLeft = new(DECOR + "TitleLinePause_Left.png", 1f);
-        public static readonly Skin TitleLineRight = new(DECOR + "TitleLinePause_Right.png", 1f);
+        public static readonly Skin CoinPlate = new(HUD + "Background_Square_Tile_Grunge_Sml_01.png", 2f);
+        /// <summary>Diagonal warning stripes (tiled): the main menu's title band, the quarantine-zone look.</summary>
+        public static readonly Skin HazardStripes = new(HUD + "Background_HazardStripes.png", 2f);
+        /// <summary>Grungy band the title stripes sit on.</summary>
+        public static readonly Skin LargeTitle = new(HUD + "Background_Square_Tile_Grunge_Lrg_TopBottom.png", 3f);
+        /// <summary>The pack's thin scratched line (title underlines, separators).</summary>
+        public static readonly Skin TitleLine = new(HUD + "HUD_Line.png", 1f);
+        public static readonly Skin TitleLineLeft = TitleLine;
+        public static readonly Skin TitleLineRight = TitleLine;
+        /// <summary>Grunge border: a button's highlight, a selected tab, a hovered card.</summary>
+        public static readonly Skin Highlight = new(HUD + "HUD_Frame_Border_Grunge_Edge.png", 2.5f);
+        /// <summary>Thin border (selected list rows).</summary>
+        public static readonly Skin ThinFrame = new(HUD + "HUD_Frame_Edge_Thin.png", 1f);
+        /// <summary>Soft glow behind a pop (level-up box).</summary>
+        public static readonly Skin Glow = new(FX + "Glow.png", 1f);
+        /// <summary>Screen-edge vignette (loading screen, results).</summary>
+        public static readonly Skin Vignette = new(FX + "Background_Vignette.png", 1f);
+        /// <summary>The pack's loading ring.</summary>
+        public static readonly Skin LoadingRing = new(HUD + "HUD_LoadingRing.png", 1f);
 
-        // ---------- Buttons (normal, pressed, disabled) ----------
+        // ---------- Buttons (plate, grunge border on highlight) ----------
 
-        public static readonly ButtonSkin ButtonAccent = new(BUTTONS + "Btn_Rectangle01Cyan_n.png",
-            BUTTONS + "Btn_Rectangle01Cyan_p.png", BUTTONS + "Btn_Rectangle01Gray_n.png", 2.4f);
-        public static readonly ButtonSkin ButtonSecondary = new(BUTTONS + "Btn_Rectangle02Cyan_n.png",
-            BUTTONS + "Btn_Rectangle02Cyan_p.png", BUTTONS + "Btn_Rectangle02Gray_n.png", 2.4f);
+        public static readonly ButtonSkin ButtonAccent = new(HUD + "Background_Square_Tile_Grunge_Sml_02.png", 2f, true);
+        public static readonly ButtonSkin ButtonSecondary = new(HUD + "Background_Square_Tile_Grunge_Sml_02.png", 2f, false);
         /// <summary>The main menu's long buttons, label on the left.</summary>
-        public static readonly ButtonSkin ButtonMenu = new(BUTTONS + "Btn_MainMenuCyan_n.png",
-            BUTTONS + "Btn_MainMenuCyan_P.png", BUTTONS + "Btn_MainMenuCyan_d.png", 1.85f);
+        public static readonly ButtonSkin ButtonMenu = new(HUD + "Background_Square_Tile_Grunge_Sml_LeftRight.png", 2f, false);
         /// <summary>Tabs and list rows (hangar slots, modules, chapters); the selected look is TabSelected over it.</summary>
-        public static readonly ButtonSkin Tab = new(BUTTONS + "Btn_WeaponSelect_n.png",
-            BUTTONS + "Btn_WeaponSelect_s.png", BUTTONS + "Btn_WeaponSelect_n.png", 2f);
-        public static readonly Skin TabSelected = new(BUTTONS + "Btn_WeaponSelect_s.png", 2f);
-        /// <summary>Skill choice card.</summary>
-        public static readonly ButtonSkin SkillCard = new(BUTTONS + "Btn_Item1_n.png", BUTTONS + "Btn_Item1_p.png",
-            BUTTONS + "Btn_Item1_n.png", 1f);
+        public static readonly ButtonSkin Tab = new(HUD + "Background_Square_Tile_Grunge_Sml_02.png", 2f, false);
+        /// <summary>A selected tab or row: the pack's yellow grunge border.</summary>
+        public static readonly Skin TabSelected = Highlight;
+        /// <summary>Skill choice card: a large grungy plate, the border on hover.</summary>
+        public static readonly ButtonSkin SkillCard = new(HUD + "Background_Square_Tile_Grunge_Lrg_01.png", 4f, false);
 
         // ---------- Icons ----------
 
-        /// <summary>Frame of a large icon (skill card, shop card).</summary>
-        public static readonly Skin IconFrameLarge = new(DECOR + "Icon_ItemShowCyan.png", 2.2f);
-        /// <summary>Frame of a small icon (HUD skills, list rows).</summary>
-        public static readonly Skin IconFrame = new(OPTIONS + "AvatarBg2.png", 2f);
-        /// <summary>Plate of a skill's level in the icon's corner.</summary>
-        public static readonly Skin LevelPlate = new(VICTORY + "Progress_Lv_Textbg.png", 2.5f);
-        /// <summary>Round frame of the special module (HUD).</summary>
-        public static readonly Skin SpecialFrame = new(BUTTONS + "Btn_Skill_n.png", 1f);
-        public static readonly Skin GateArrow = new(OPTIONS + "DropdownArrow_n.png", 1f);
+        /// <summary>Frame of a large icon (skill card, shop card): the rusty bolted box, drawn whole.</summary>
+        public static readonly Skin IconFrameLarge = new(APOC + "Box_RustyBolts01.png", 1f);
+        /// <summary>Frame of a small icon (HUD skills, list rows): the action bar's rusty box, drawn whole.</summary>
+        public static readonly Skin IconFrame = new(APOC + "Box_Rusty02.png", 1f);
+        /// <summary>Dark backing under an icon inside its frame.</summary>
+        public static readonly Skin IconBack = new(APOC + "Box_Background_Shadowed.png", 1f);
+        /// <summary>The pack's yellow level flag (skill level in the icon's corner, the player level).</summary>
+        public static readonly Skin LevelPlate = new(HUD + "HUD_Flag_Grunge.png", 1f);
+        /// <summary>Round rusty dial of the special module (HUD).</summary>
+        public static readonly Skin SpecialFrame = new(APOC + "Dial_Rusty01.png", 1f);
+        /// <summary>Ring inside a dial, tinted by state (special ready).</summary>
+        public static readonly Skin DialRing = new(HUD + "HUD_DialRing_Sml.png", 1f);
+        /// <summary>Solid octagon filled radially (special charge, reload).</summary>
+        public static readonly Skin DialFill = new(HUD + "HUD_Map_Circle_Sml.png", 1f);
+        public static readonly Skin GateArrow = new(HUD + "HUD_Arrow_Simple.png", 1f);
 
         // ---------- Bars and controls ----------
 
-        /// <summary>White bar pair, tinted: background dark, fill by state (health, ammo, elite).</summary>
-        public static readonly Skin BarBack = new(OPTIONS + "Hp_Bg.png", 1f);
-        public static readonly Skin BarFill = new(OPTIONS + "Hp_Progress.png", 1f);
-        /// <summary>Cyan progress pair (experience).</summary>
-        public static readonly Skin ProgressBack = new(VICTORY + "ProgressLv_bg.png", 1f);
-        public static readonly Skin ProgressFill = new(VICTORY + "ProgressLv.png", 1f);
-        public static readonly Skin SliderBack = new(OPTIONS + "Slider1_bg.png", 1f);
-        public static readonly Skin SliderFill = new(OPTIONS + "Slider1.png", 1f);
-        public static readonly Skin SliderHandle = new(OPTIONS + "Slider1_Btn.png", 1f);
-        public static readonly Skin CheckOff = new(OPTIONS + "Checkbox_Off.png", 1f);
-        public static readonly Skin CheckOn = new(OPTIONS + "Checkbox_On.png", 1f);
-        public static readonly Skin Field = new(OPTIONS + "Dropdown_n.png", 1f);
-        public static readonly Skin FieldSelected = new(OPTIONS + "Dropdown_s.png", 1f);
-        public static readonly Skin DropdownArrow = new(OPTIONS + "DropdownArrow_n.png", 1f);
+        /// <summary>A bar's dark backing and its fill (white, tinted by state).</summary>
+        public static readonly Skin BarBack = new(HUD + "Square_White.png", 1f);
+        public static readonly Skin BarFill = new(HUD + "Square_White.png", 1f);
+        /// <summary>Rusty metal frame over a HUD bar (health, gun, machine gun).</summary>
+        public static readonly Skin BarFrame = new(APOC + "Bar_MetalRusty01.png", 1f);
+        /// <summary>Clean metal frame over a thin bar.</summary>
+        public static readonly Skin BarFrameThin = new(APOC + "Bar_Metal02.png", 1f);
+        /// <summary>The pack's boss bar frame (elite).</summary>
+        public static readonly Skin BossBarFrame = new(APOC + "Bar_MetalRounded01.png", 1f);
+        /// <summary>The pack's glass-vial XP bar frame.</summary>
+        public static readonly Skin ProgressFrame = new(APOC + "Bar_GlassVial01.png", 1f);
+        public static readonly Skin ProgressBack = BarBack;
+        public static readonly Skin ProgressFill = BarFill;
+        public static readonly Skin SliderBack = new(HUD + "Background_Square_Tile_Grunge_Sml_LeftRight.png", 3f);
+        public static readonly Skin SliderFill = new(HUD + "Square_White.png", 1f);
+        public static readonly Skin SliderHandle = new(APOC + "Box_Metal04.png", 1f);
+        public static readonly Skin CheckOff = new(HUD + "HUD_Frame_Edge_Simple.png", 3f);
+        public static readonly Skin CheckOn = new(HUD + "HUD_Objective_Active.png", 1f);
+        public static readonly Skin Field = new(HUD + "Background_Square_Tile_Grunge_Sml_02.png", 2f);
+        public static readonly Skin FieldSelected = new(HUD + "Background_Square_Tile_Grunge_Sml_02.png", 2f);
+        public static readonly Skin DropdownArrow = new(HUD + "HUD_Arrow_Simple.png", 1f);
 
         private static readonly Dictionary<string, Sprite> Cache = new();
 
-        // Drawn orange (UiStyle.Accent); every other pack sprite is graphite (UiStyle.FrameTint).
+        // The pack's coloured art (rusty metal, glass): drawn white, keeping its colours.
+        private static readonly HashSet<string> ColouredPaths = new()
+        {
+            Window.Path, WindowBack.Path, IconFrameLarge.Path, IconFrame.Path, IconBack.Path, SpecialFrame.Path,
+            BarFrame.Path, BarFrameThin.Path, BossBarFrame.Path, ProgressFrame.Path, SliderHandle.Path
+        };
+
+        // White HUD sprites drawn yellow unless the caller tints them.
         private static readonly HashSet<string> AccentPaths = new()
         {
-            ButtonAccent.Normal, ButtonAccent.Pressed, TabSelected.Path, ProgressFill.Path, SliderFill.Path,
-            SliderHandle.Path, CheckOn.Path, FieldSelected.Path, LevelPlate.Path, IconFrameLarge.Path, GateArrow.Path
+            LevelPlate.Path, GateArrow.Path, CheckOn.Path, TitleLine.Path, LoadingRing.Path, DialFill.Path
         };
 
         /// <summary>
-        /// The colour a pack sprite is drawn with when the caller gives none: its grey copy tinted orange for the
-        /// accents, graphite for the rest (the pack's own cyan is gone, see UiPackNeutralizer).
+        /// The colour a pack sprite is drawn with when the caller gives none: white for the coloured metal art,
+        /// yellow for the accents, the black plate colour for the rest.
         /// </summary>
         public static Color DefaultTint(string path) =>
-            path != null && AccentPaths.Contains(path) ? UiStyle.Accent : UiStyle.FrameTint;
+            path != null && ColouredPaths.Contains(path) ? Color.white
+            : path != null && AccentPaths.Contains(path) ? UiStyle.Accent
+            : UiStyle.Panel;
 
         /// <summary>The sprite at the path (cached); null with a warning when the pack is not there.</summary>
         public static Sprite Get(string path)
@@ -121,19 +165,24 @@ namespace Game.EditorTools
             if (Cache.TryGetValue(path, out Sprite sprite) && sprite != null)
                 return sprite;
 
-            // The pack's cyan art is drawn from its grey copy (Image colours tint it: graphite and orange);
-            // the white icons are neutral already.
-            string drawn = path.StartsWith(WHITE_ICONS) || path.StartsWith(ICONS000) ? path : UiPackNeutralizer.Ensure(path);
-            sprite = AssetDatabase.LoadAssetAtPath<Sprite>(drawn);
+            sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
             if (sprite == null)
                 Debug.LogWarning($"{nameof(UiPackSprites)}: no sprite at {path}");
             Cache[path] = sprite;
             return sprite;
         }
 
-        /// <summary>A white icon of Common/White Icons/Textures (path below it, e.g. "Icons2/Icon_Shield.png").</summary>
-        public static Sprite WhiteIcon(string relativePath) =>
-            relativePath.StartsWith("Icons000/") ? Get(ROOT + "Common/" + relativePath) : Get(WHITE_ICONS + relativePath);
+        /// <summary>An icon of the pack by its path below Sprites/ (e.g. "Icons_Status/ICON_Status_Armor.png").</summary>
+        public static Sprite Icon(string relativePath) => Get(SPRITES + relativePath);
+
+        /// <summary>One of the pack's Animator Controllers (ANIM_… paths above).</summary>
+        public static RuntimeAnimatorController Controller(string path)
+        {
+            RuntimeAnimatorController controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(path);
+            if (controller == null)
+                Debug.LogWarning($"{nameof(UiPackSprites)}: no animator controller at {path}");
+            return controller;
+        }
 
         public readonly struct Skin
         {
@@ -150,22 +199,21 @@ namespace Game.EditorTools
             public Sprite Sprite => Get(Path);
         }
 
+        /// <summary>A button: its plate (black, or yellow for the accent) and the yellow grunge border shown on highlight.</summary>
         public readonly struct ButtonSkin
         {
-            public readonly string Normal;
-            public readonly string Pressed;
-            public readonly string Disabled;
+            public readonly string Plate;
             public readonly float Ppu;
+            public readonly bool Accent;
 
-            public ButtonSkin(string normal, string pressed, string disabled, float ppu)
+            public ButtonSkin(string plate, float ppu, bool accent)
             {
-                Normal = normal;
-                Pressed = pressed;
-                Disabled = disabled;
+                Plate = plate;
                 Ppu = ppu;
+                Accent = accent;
             }
 
-            public Skin AsSkin => new(Normal, Ppu);
+            public Skin AsSkin => new(Plate, Ppu);
         }
     }
 }

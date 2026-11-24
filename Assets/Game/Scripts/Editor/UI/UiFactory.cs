@@ -3,6 +3,7 @@ using ScreenNavigation;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TextCore;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
 
@@ -10,29 +11,37 @@ namespace Game.EditorTools
 {
     /// <summary>
     /// Building blocks for the screen prefab builders: every panel, text, button and control in the
-    /// one UiStyle, drawn with grey copies of the SCI-FI UI Pack Pro sprites (UiPackSprites, UiPackNeutralizer). Builders compose these,
-    /// wire the screen's serialized fields with SetField and save the prefab with SavePrefab.
+    /// one UiStyle, drawn with the Synty Interface Apocalypse HUD sprites (UiPackSprites) and animated by its
+    /// Animator Controllers (screens fade and slide in, buttons pop). Builders compose these, wire the screen's
+    /// serialized fields with SetField and save the prefab with SavePrefab.
     /// </summary>
     public static class UiFactory
     {
         public const string PREFAB_FOLDER = "Assets/Game/Prefabs/UI";
-        private const string FONT_FOLDER = "Assets/Game/Fonts/Play";
+        private const string FONT_FOLDER = "Assets/Game/Fonts/SairaCondensed";
         private const string FALLBACK_FONT_FOLDER = "Assets/Game/Fonts/Roboto";
 
+        /// <summary>Inner padding of a window inside its rusty frame.</summary>
+        public const int WINDOW_INSET = 46;
         /// <summary>Inner top padding of a window with a title plate on its top edge.</summary>
-        public const float WINDOW_TOP = UiStyle.PADDING + UiPackSprites.WINDOW_TITLE_HEIGHT / 2f + 4f;
+        public const float WINDOW_TOP = WINDOW_INSET + UiPackSprites.WINDOW_TITLE_HEIGHT / 2f;
         private const float WINDOW_TITLE_WIDTH = 440f;
+        /// <summary>How far the rusty frame reaches out of the window's plate.</summary>
+        private const float WINDOW_FRAME_OUT = 10f;
 
         private static TMP_FontAsset s_regular;
         private static TMP_FontAsset s_bold;
         private static TMP_FontAsset s_fallbackRegular;
         private static TMP_FontAsset s_fallbackBold;
 
-        /// <summary>Play (the pack's font, Latin and Cyrillic), dynamic; Roboto behind it for the signs Play lacks (→, −).</summary>
+        /// <summary>
+        /// Saira Condensed (the pack's font: Latin, digits, signs), dynamic; Roboto behind it draws the Cyrillic
+        /// Saira lacks.
+        /// </summary>
         public static TMP_FontAsset Regular => s_regular != null ? s_regular
-            : s_regular = EnsureFont(UiPackSprites.FONT_PLAY_REGULAR, FONT_FOLDER, "Play_Regular_SDF", FallbackRegular);
+            : s_regular = EnsureFont(UiPackSprites.FONT_REGULAR, FONT_FOLDER, "Saira_SemiBold_SDF", FallbackRegular);
         public static TMP_FontAsset Bold => s_bold != null ? s_bold
-            : s_bold = EnsureFont(UiPackSprites.FONT_PLAY_BOLD, FONT_FOLDER, "Play_Bold_SDF", FallbackBold);
+            : s_bold = EnsureFont(UiPackSprites.FONT_BOLD, FONT_FOLDER, "Saira_ExtraBold_SDF", FallbackBold);
 
         public static TMP_FontAsset FallbackRegular => s_fallbackRegular != null ? s_fallbackRegular
             : s_fallbackRegular = EnsureFont($"{FALLBACK_FONT_FOLDER}/Roboto-Regular.ttf", FALLBACK_FONT_FOLDER, "Roboto_Regular_SDF", null);
@@ -185,8 +194,34 @@ namespace Game.EditorTools
             image.type = sprite != null && sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
             image.fillCenter = true;
             image.pixelsPerUnitMultiplier = skin.Ppu;
-            // The pack's art is drawn from grey copies: graphite or orange unless the caller tints it.
+            // Metal art white (own colours), white HUD sprites black or yellow unless the caller tints them.
             image.color = tint ?? UiPackSprites.DefaultTint(skin.Path);
+        }
+
+        /// <summary>
+        /// The pack's diagonal warning stripes, tiled over an area of the given size (the stripes texture is a plain
+        /// repeating texture in the pack, not a sprite: a RawImage repeats it by its UV rect).
+        /// </summary>
+        public static RawImage HazardStripes(string name, Transform parent, Color color, Vector2 areaSize, float tile = 96f)
+        {
+            RectTransform rect = Rect(name, parent);
+            RawImage stripes = rect.gameObject.AddComponent<RawImage>();
+            stripes.texture = AssetDatabase.LoadAssetAtPath<Texture2D>(UiPackSprites.HazardStripes.Path);
+            stripes.color = color;
+            stripes.raycastTarget = false;
+            stripes.uvRect = new Rect(0f, 0f, areaSize.x / tile, areaSize.y / tile);
+            Stretch(rect);
+            return stripes;
+        }
+
+        /// <summary>A pack sprite drawn whole (no 9-slice), keeping its aspect: frames of icons, dials, arrows.</summary>
+        public static Image Picture(string name, Transform parent, UiPackSprites.Skin skin, Color? tint = null)
+        {
+            Image image = Frame(name, parent, skin, tint);
+            image.type = Image.Type.Simple;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            return image;
         }
 
         public static TextMeshProUGUI Text(string name, Transform parent, string text, float size = UiStyle.FONT_BODY,
@@ -205,78 +240,130 @@ namespace Game.EditorTools
             return label;
         }
 
-        /// <summary>A button with a centred label child named "Label". Accent: the screen's main action (orange).</summary>
+        /// <summary>
+        /// A button in the pack's look: a black grungy plate (yellow for the accent, the screen's main action), the
+        /// pack's grunge border shown in yellow on hover and selection, and an "ICON" group with the centred label
+        /// child named "Label" that pops with the pack's icon-button animation.
+        /// </summary>
         public static Button Button(string name, Transform parent, string label, bool accent = false,
             float fontSize = UiStyle.FONT_BODY)
         {
-            Image image = Panel(name, parent, Color.white);
-            Button button = image.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            ApplyButtonSkin(button, accent ? UiPackSprites.ButtonAccent : UiPackSprites.ButtonSecondary);
-            image.gameObject.AddComponent<SelectOnPointerEnter>();
-            image.gameObject.AddComponent<UiButtonSounds>();
+            UiPackButton button = PackButton(name, parent,
+                accent ? UiPackSprites.ButtonAccent : UiPackSprites.ButtonSecondary, out RectTransform content);
 
-            TextMeshProUGUI text = Text("Label", image.transform, label, fontSize, TextAlignmentOptions.Center, true,
-                UiStyle.Text);
+            TextMeshProUGUI text = Text("Label", content, label, fontSize, TextAlignmentOptions.Center, true,
+                accent ? UiStyle.AccentText : UiStyle.Text);
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.enableAutoSizing = true; // long Russian labels shrink instead of being cut
             text.fontSizeMin = UiStyle.FONT_SMALL - 2f;
             text.fontSizeMax = fontSize;
             Stretch(text.rectTransform, 16, 16, 0, 0);
-            Size(image, UiStyle.BUTTON_HEIGHT);
+            Size(button, UiStyle.BUTTON_HEIGHT);
             return button;
         }
 
         /// <summary>
-        /// Draws a selectable with the pack's state sprites: normal, the pressed sprite on hover, selection and
-        /// press, the grey one when disabled.
+        /// The pack-look button without a label: plate, the highlight border (the colour tint's target) and the
+        /// "ICON" content group the pack's pop scales and the disabled state dims. Children go into content.
         /// </summary>
-        public static void ApplyButtonSkin(Selectable selectable, UiPackSprites.ButtonSkin skin)
+        public static UiPackButton PackButton(string name, Transform parent, UiPackSprites.ButtonSkin skin,
+            out RectTransform content)
         {
-            Image image = selectable.targetGraphic as Image;
-            Skin(image, skin.AsSkin);
-            Sprite pressed = UiPackSprites.Get(skin.Pressed);
-            selectable.transition = Selectable.Transition.SpriteSwap;
-            selectable.spriteState = new SpriteState
-            {
-                highlightedSprite = pressed,
-                selectedSprite = pressed,
-                pressedSprite = pressed,
-                disabledSprite = UiPackSprites.Get(skin.Disabled)
-            };
+            Image plate = Frame(name, parent, skin.AsSkin, skin.Accent ? UiStyle.Accent : UiStyle.Button);
+            UiPackButton button = plate.gameObject.AddComponent<UiPackButton>();
+
+            Image highlight = Frame("Highlight", plate.transform, UiPackSprites.Highlight,
+                skin.Accent ? Color.white : UiStyle.Accent);
+            Stretch(highlight.rectTransform, -3, -3, -3, -3);
+            highlight.raycastTarget = false;
+            IgnoreLayout(highlight);
+            button.targetGraphic = highlight;
+            button.transition = Selectable.Transition.ColorTint;
+            button.colors = HighlightColors();
+
+            content = Stretch(Rect("ICON", plate.transform));
+            IgnoreLayout(content);
+            CanvasGroup group = content.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            UiPackAnimator motion = AddPackAnimator(plate.gameObject, UiPackSprites.ANIM_BUTTON);
+            SetField(button, "_content", group);
+            SetField(button, "_motion", motion);
+
+            plate.gameObject.AddComponent<SelectOnPointerEnter>();
+            plate.gameObject.AddComponent<UiButtonSounds>();
+            return button;
+        }
+
+        /// <summary>An Animator with the pack's controller, asleep until a UiPackAnimator plays a state on it.</summary>
+        public static UiPackAnimator AddPackAnimator(GameObject go, string controllerPath)
+        {
+            Animator animator = go.GetComponent<Animator>();
+            if (animator == null)
+                animator = go.AddComponent<Animator>();
+            animator.runtimeAnimatorController = UiPackSprites.Controller(controllerPath);
+            animator.updateMode = AnimatorUpdateMode.UnscaledTime;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            animator.keepAnimatorStateOnDisable = true;
+            animator.enabled = false;
+            UiPackAnimator player = go.GetComponent<UiPackAnimator>();
+            return player != null ? player : go.AddComponent<UiPackAnimator>();
+        }
+
+        /// <summary>Colour states of a highlight overlay: hidden at rest, full on hover and selection, softer pressed.</summary>
+        public static ColorBlock HighlightColors()
+        {
+            ColorBlock colors = ColorBlock.defaultColorBlock;
+            colors.normalColor = new Color(1f, 1f, 1f, 0f);
+            colors.highlightedColor = Color.white;
+            colors.selectedColor = Color.white;
+            colors.pressedColor = new Color(0.75f, 0.75f, 0.75f, 1f);
+            colors.disabledColor = new Color(1f, 1f, 1f, 0f);
+            colors.colorMultiplier = 1f;
+            colors.fadeDuration = 0.06f;
+            return colors;
         }
 
         /// <summary>
-        /// Draws a selectable with one pack sprite and a colour tint for the states (list rows and tabs, whose
-        /// selected look is a separate overlay).
+        /// Draws a selectable with one pack sprite and a colour tint for the states (sliders, dropdowns, rows
+        /// without a highlight border).
         /// </summary>
-        public static void ApplyTintSkin(Selectable selectable, UiPackSprites.Skin skin)
+        public static void ApplyTintSkin(Selectable selectable, UiPackSprites.Skin skin, Color? tint = null)
         {
-            Skin(selectable.targetGraphic as Image, skin);
+            Skin(selectable.targetGraphic as Image, skin, tint);
             selectable.transition = Selectable.Transition.ColorTint;
             selectable.colors = TintColors();
         }
 
-        /// <summary>The main menu's long button: the pack's menu sprite, label on the left.</summary>
+        /// <summary>The main menu's long button: the pack's long plate, label on the left with a yellow marker.</summary>
         public static Button LocalizedMenuButton(string name, Transform parent, string key, float height)
         {
-            Button button = LocalizedButton(name, parent, key, false, UiStyle.FONT_HEADER);
-            ApplyButtonSkin(button, UiPackSprites.ButtonMenu);
-            TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
-            label.alignment = TextAlignmentOptions.Left;
+            UiPackButton button = PackButton(name, parent, UiPackSprites.ButtonMenu, out RectTransform content);
+            Image marker = Picture("Marker", content, UiPackSprites.GateArrow, UiStyle.Accent);
+            marker.rectTransform.localEulerAngles = new Vector3(0f, 0f, 90f); // the pack's down triangle, pointing right
+            Place(marker.rectTransform, new Vector2(0f, 0.5f), new Vector2(26f, 0f), new Vector2(22f, 22f));
+            marker.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+
+            TextMeshProUGUI label = LocalizedText("Label", content, key, UiStyle.FONT_HEADER, TextAlignmentOptions.Left,
+                true, UiStyle.Text);
+            label.fontStyle = FontStyles.UpperCase;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = UiStyle.FONT_SMALL;
+            label.fontSizeMax = UiStyle.FONT_HEADER;
             Stretch(label.rectTransform, 64, 24, 0, 0);
             Size(button, height);
             return button;
         }
 
         /// <summary>
-        /// A tab or list row: the pack's tab sprite, tinted on hover and press. The returned overlay is its
-        /// selected look (behind the label, switched off): the screen shows it on the active one.
+        /// A tab or list row made by Button: the returned overlay is its selected look (a yellow wash over the plate,
+        /// behind the label, switched off): the screen shows it on the active one. Hover shows the yellow border.
         /// </summary>
         public static GameObject TabSkin(Button button)
         {
-            ApplyTintSkin(button, UiPackSprites.Tab.AsSkin);
-            Image selected = Frame("Selected", button.transform, UiPackSprites.TabSelected);
+            Image selected = Frame("Selected", button.transform, UiPackSprites.Row,
+                new Color(UiStyle.Accent.r, UiStyle.Accent.g, UiStyle.Accent.b, 0.28f));
             Stretch(selected.rectTransform);
             selected.raycastTarget = false;
             selected.transform.SetAsFirstSibling();
@@ -286,12 +373,17 @@ namespace Game.EditorTools
         }
 
         /// <summary>
-        /// A modal window frame (the pack's popup) with nothing in it; the caller places it and adds the layout
-        /// (WindowLayout leaves room for a title plate).
+        /// A modal window: the pack's dark plate with its rusty metal frame around it and nothing inside; the caller
+        /// places it and adds the layout (WindowLayout keeps clear of the frame and leaves room for a title plate).
         /// </summary>
         public static Image Window(string name, Transform parent)
         {
-            Image window = Frame(name, parent, UiPackSprites.Window);
+            Image window = Frame(name, parent, UiPackSprites.PanelSolid, UiStyle.Background);
+            Image frame = Frame("Frame", window.transform, UiPackSprites.Window, Color.white);
+            frame.fillCenter = false;
+            frame.raycastTarget = false;
+            Stretch(frame.rectTransform, -WINDOW_FRAME_OUT, -WINDOW_FRAME_OUT, -WINDOW_FRAME_OUT, -WINDOW_FRAME_OUT);
+            IgnoreLayout(frame);
             return window;
         }
 
@@ -299,27 +391,28 @@ namespace Game.EditorTools
         public static VerticalLayoutGroup WindowLayout(RectTransform window, float spacing, bool titled,
             TextAnchor align = TextAnchor.UpperLeft)
         {
-            const int inset = (int)UiStyle.PADDING + 8;
+            const int inset = WINDOW_INSET;
             VerticalLayoutGroup group = Vertical(window, spacing, inset, align);
             group.padding = new RectOffset(inset, inset, titled ? (int)WINDOW_TOP + 8 : inset, inset);
             return group;
         }
 
-        /// <summary>The pack's hexagonal title plate on the window's top edge with a text (set by the screen).</summary>
+        /// <summary>The pack's black grungy title plate on the window's top edge with a yellow title (set by the screen).</summary>
         public static TextMeshProUGUI WindowTitle(Image window, string text, float width = WINDOW_TITLE_WIDTH)
         {
-            Image plate = Frame("TitlePlate", window.transform, UiPackSprites.WindowTitle);
+            Image plate = Frame("TitlePlate", window.transform, UiPackSprites.WindowTitle, UiStyle.Background);
             plate.raycastTarget = false;
             IgnoreLayout(plate);
             RectTransform rect = plate.rectTransform;
             rect.anchorMin = new Vector2(0.5f, 1f);
             rect.anchorMax = new Vector2(0.5f, 1f);
             rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = new Vector2(0f, -6f);
+            rect.anchoredPosition = new Vector2(0f, 4f);
             rect.sizeDelta = new Vector2(width, UiPackSprites.WINDOW_TITLE_HEIGHT);
 
-            TextMeshProUGUI title = Text("Title", plate.transform, text, UiStyle.FONT_HEADER, TextAlignmentOptions.Center,
-                true, UiStyle.Text);
+            TextMeshProUGUI title = Text("Title", plate.transform, text.ToUpperInvariant(), UiStyle.FONT_HEADER,
+                TextAlignmentOptions.Center, true, UiStyle.Accent);
+            title.fontStyle = FontStyles.UpperCase;
             title.textWrappingMode = TextWrappingModes.NoWrap;
             title.enableAutoSizing = true;
             title.fontSizeMin = UiStyle.FONT_SMALL;
@@ -363,11 +456,18 @@ namespace Game.EditorTools
         public static Image IconFrame(string name, Transform parent, float size, bool large, out Image symbol,
             out TextMeshProUGUI glyph)
         {
+            // The rusty box drawn whole; its open middle gets the pack's dark shadowed plate.
             Image frame = Frame(name, parent, large ? UiPackSprites.IconFrameLarge : UiPackSprites.IconFrame);
+            frame.type = Image.Type.Simple;
             frame.raycastTarget = false;
             frame.rectTransform.sizeDelta = new Vector2(size, size);
+            Image back = Frame("Back", frame.transform, UiPackSprites.IconBack, new Color(1f, 1f, 1f, 0.9f));
+            back.type = Image.Type.Simple;
+            back.raycastTarget = false;
+            float backInset = Mathf.Round(size * (large ? 0.2f : 0.19f));
+            Stretch(back.rectTransform, backInset, backInset, backInset, backInset);
 
-            float inset = Mathf.Round(size * (large ? 0.22f : 0.18f));
+            float inset = Mathf.Round(size * (large ? 0.24f : 0.2f));
             symbol = Panel("Symbol", frame.transform, UiStyle.Text);
             Stretch(symbol.rectTransform, inset, inset, inset, inset);
             symbol.preserveAspect = true;
@@ -448,21 +548,23 @@ namespace Game.EditorTools
         }
 
         /// <summary>
-        /// A horizontal bar: the pack's white bar pair, the background darkened and the filled image named "Fill"
-        /// (Image.Type.Filled, horizontal) tinted with the fill colour.
+        /// A horizontal bar in the pack's look: a black backing, the filled image named "Fill" (Image.Type.Filled,
+        /// horizontal) tinted with the fill colour, and the pack's clean metal frame over it.
         /// </summary>
         public static Image Bar(string name, Transform parent, Color fill, Vector2 size) =>
-            Bar(name, parent, fill, size, UiPackSprites.BarBack, UiPackSprites.BarFill, new Color(0f, 0.05f, 0.07f, 0.85f));
+            Bar(name, parent, fill, size, UiPackSprites.BarFrameThin);
 
-        /// <summary>A horizontal bar with the given pack sprites (the fill is never 9-sliced: Filled ignores borders).</summary>
-        public static Image Bar(string name, Transform parent, Color fill, Vector2 size, UiPackSprites.Skin backSkin,
-            UiPackSprites.Skin fillSkin, Color backTint)
+        /// <summary>
+        /// A bar under one of the pack's metal frames (rusty, boss, glass vial): the frame reaches out of the bar by
+        /// a part of its height and is scaled so its caps keep their shape.
+        /// </summary>
+        public static Image Bar(string name, Transform parent, Color fill, Vector2 size, UiPackSprites.Skin frameSkin)
         {
-            Image back = Frame(name, parent, backSkin, backTint);
+            Image back = Frame(name, parent, UiPackSprites.BarBack, new Color(0.03f, 0.03f, 0.03f, 0.92f));
             back.type = Image.Type.Simple;
             back.rectTransform.sizeDelta = size;
-            Image bar = Frame("Fill", back.transform, fillSkin, fill);
-            Stretch(bar.rectTransform, 2, 2, 2, 2);
+            Image bar = Frame("Fill", back.transform, UiPackSprites.BarFill, fill);
+            Stretch(bar.rectTransform, 1, 1, 1, 1);
             if (bar.sprite == null)
                 bar.sprite = WhiteSprite;
             bar.type = Image.Type.Filled;
@@ -470,6 +572,16 @@ namespace Game.EditorTools
             bar.fillAmount = 1f;
             bar.raycastTarget = false;
             back.raycastTarget = false;
+
+            Image frame = Frame("Frame", back.transform, frameSkin, Color.white); // its middle is a window or glass
+            frame.raycastTarget = false;
+            IgnoreLayout(frame);
+            float outY = Mathf.Round(size.y * 0.55f);
+            float outX = Mathf.Round(size.y * 0.7f);
+            Stretch(frame.rectTransform, -outX, -outX, -outY, -outY);
+            Sprite sprite = frame.sprite;
+            if (sprite != null)
+                frame.pixelsPerUnitMultiplier = sprite.rect.height / (size.y + 2f * outY);
             return bar;
         }
 
@@ -481,11 +593,11 @@ namespace Game.EditorTools
             SetLayerRecursive(go);
             Slider slider = go.GetComponent<Slider>();
             SkinChild(go.transform, "Background", UiPackSprites.SliderBack);
-            SkinChild(go.transform, "Fill Area/Fill", UiPackSprites.SliderFill);
+            SkinChild(go.transform, "Fill Area/Fill", UiPackSprites.SliderFill, UiStyle.Accent);
             if (go.transform.Find("Handle Slide Area/Handle") is RectTransform handle)
             {
                 Skin(handle.GetComponent<Image>(), UiPackSprites.SliderHandle);
-                handle.sizeDelta = new Vector2(17f, 4f); // 34×58 at half size: as tall as the slider plus a little
+                handle.sizeDelta = new Vector2(26f, 12f); // the pack's metal plate, a little taller than the slider
             }
             slider.colors = TintColors();
             go.AddComponent<SelectOnPointerEnter>();
@@ -503,7 +615,7 @@ namespace Game.EditorTools
             Transform background = go.transform.Find("Background");
             ((RectTransform)background).sizeDelta = new Vector2(30, 30);
             ((RectTransform)background).anchoredPosition = new Vector2(15, -16); // centred in the 32-high row
-            SkinChild(go.transform, "Background", UiPackSprites.CheckOff);
+            SkinChild(go.transform, "Background", UiPackSprites.CheckOff, UiStyle.FrameTint);
             // The pack's "on" box is the whole box with the tick: it covers the "off" one
             if (go.transform.Find("Background/Checkmark") is RectTransform check)
             {
@@ -536,13 +648,14 @@ namespace Game.EditorTools
                 text.fontSize = UiStyle.FONT_BODY;
                 text.color = UiStyle.Text;
             }
-            SkinChild(go.transform, "Template", UiPackSprites.PanelSolid);
-            SkinChild(go.transform, "Template/Viewport/Content/Item/Item Background", UiPackSprites.FieldSelected);
+            SkinChild(go.transform, "Template", UiPackSprites.PanelSolid, UiStyle.Background);
+            SkinChild(go.transform, "Template/Viewport/Content/Item/Item Background", UiPackSprites.FieldSelected,
+                new Color(UiStyle.Accent.r, UiStyle.Accent.g, UiStyle.Accent.b, 0.35f));
             if (go.transform.Find("Template/Viewport/Content/Item") is Transform item && item.TryGetComponent(out Toggle itemToggle))
                 itemToggle.colors = TintColors();
             Recolor(go.transform.Find("Template/Viewport/Content/Item/Item Checkmark"), UiStyle.Accent);
             SkinChild(go.transform, "Template/Scrollbar", UiPackSprites.Field);
-            SkinChild(go.transform, "Template/Scrollbar/Sliding Area/Handle", UiPackSprites.SliderFill);
+            SkinChild(go.transform, "Template/Scrollbar/Sliding Area/Handle", UiPackSprites.SliderFill, UiStyle.Accent);
             if (go.transform.Find("Arrow") is RectTransform arrow)
             {
                 Skin(arrow.GetComponent<Image>(), UiPackSprites.DropdownArrow);
@@ -573,7 +686,7 @@ namespace Game.EditorTools
             Object.DestroyImmediate(scroll.horizontalScrollbar.gameObject);
             scroll.horizontalScrollbar = null;
             Skin(scroll.verticalScrollbar.GetComponent<Image>(), UiPackSprites.Field);
-            Skin(scroll.verticalScrollbar.handleRect.GetComponent<Image>(), UiPackSprites.SliderFill);
+            Skin(scroll.verticalScrollbar.handleRect.GetComponent<Image>(), UiPackSprites.SliderFill, UiStyle.Accent);
             scroll.verticalScrollbar.colors = TintColors();
             scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHideAndExpandViewport;
 
@@ -606,15 +719,17 @@ namespace Game.EditorTools
         }
 
         /// <summary>
-        /// A full-screen screen object with CanvasGroup and a fade, switched off (only the stack shows it).
-        /// Optional dim background behind overlays.
+        /// A full-screen screen object with CanvasGroup, switched off (only the stack shows it), shown and hidden by
+        /// one of the pack's Animator Controllers (default: the generic event fade of a "Content" child, which
+        /// SavePrefab wraps around the screen's children). Optional dim background behind overlays.
         /// </summary>
         public static T Screen<T>(string name, Transform parent, bool overlay = false, bool canGoBack = true,
-            bool dim = false) where T : UIScreen
+            bool dim = false, string controller = UiPackSprites.ANIM_EVENT) where T : UIScreen
         {
             RectTransform rect = Stretch(Rect(name, parent));
             rect.gameObject.AddComponent<CanvasGroup>();
-            FadeTransition fade = rect.gameObject.AddComponent<FadeTransition>();
+            AddPackAnimator(rect.gameObject, controller);
+            UiPackScreenTransition transition = rect.gameObject.AddComponent<UiPackScreenTransition>();
             if (dim)
             {
                 Image back = Panel("Dim", rect, UiStyle.Dim);
@@ -622,9 +737,34 @@ namespace Game.EditorTools
             }
 
             T screen = rect.gameObject.AddComponent<T>();
-            screen.Configure(null, overlay, canGoBack, fade);
+            screen.Configure(null, overlay, canGoBack, transition);
             rect.gameObject.SetActive(false);
             return screen;
+        }
+
+        /// <summary>
+        /// Gives every screen animated by the pack's generic event controller the "Content" child its clips fade:
+        /// a stretched group with a CanvasGroup around all the screen's children (references and order kept).
+        /// </summary>
+        public static void WrapEventScreens(GameObject root)
+        {
+            RuntimeAnimatorController eventController = UiPackSprites.Controller(UiPackSprites.ANIM_EVENT);
+            foreach (UiPackScreenTransition transition in root.GetComponentsInChildren<UiPackScreenTransition>(true))
+            {
+                Animator animator = transition.GetComponent<Animator>();
+                if (animator == null || animator.runtimeAnimatorController != eventController)
+                    continue;
+                Transform screen = transition.transform;
+                if (screen.childCount == 1 && screen.GetChild(0).name == "Content" &&
+                    screen.GetChild(0).GetComponent<CanvasGroup>() != null)
+                    continue;
+
+                RectTransform content = Stretch(Rect("Content", screen));
+                CanvasGroup group = content.gameObject.AddComponent<CanvasGroup>();
+                group.alpha = 0f; // shown by the In clip
+                while (screen.childCount > 1)
+                    screen.GetChild(0).SetParent(content, false);
+            }
         }
 
         /// <summary>Sets a serialized field (private [SerializeField] too) by name: object reference, list or value.</summary>
@@ -666,6 +806,7 @@ namespace Game.EditorTools
         public static GameObject SavePrefab(GameObject root, string name)
         {
             EnsureFolder(PREFAB_FOLDER);
+            WrapEventScreens(root);
             string path = $"{PREFAB_FOLDER}/{name}.prefab";
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
@@ -695,11 +836,11 @@ namespace Game.EditorTools
                 image.color = color;
         }
 
-        private static void SkinChild(Transform root, string path, UiPackSprites.Skin skin)
+        private static void SkinChild(Transform root, string path, UiPackSprites.Skin skin, Color? tint = null)
         {
             Transform child = root.Find(path);
             if (child != null && child.TryGetComponent(out Image image))
-                Skin(image, skin);
+                Skin(image, skin, tint);
         }
 
         private static void SetLayerRecursive(GameObject go)
@@ -732,6 +873,23 @@ namespace Game.EditorTools
                 AssetDatabase.AddObjectToAsset(asset.atlasTextures[0], asset);
                 asset.material.name = assetName + " Material";
                 AssetDatabase.AddObjectToAsset(asset.material, asset);
+            }
+
+            // Saira Condensed's line box is 1.57 em tall (room for Vietnamese marks): single-line labels sized for
+            // our text would not fit and TMP's ellipsis would draw nothing. Its box is set to 1.11 em, its line step to Roboto's 1.17 em.
+            if (folder == FONT_FOLDER)
+            {
+                FaceInfo face = asset.faceInfo;
+                float size = face.pointSize;
+                face.ascentLine = size * 0.9f;
+                face.descentLine = -size * 0.21f;
+                face.lineHeight = size * 1.17f;
+                if (!Mathf.Approximately(asset.faceInfo.ascentLine, face.ascentLine) ||
+                    !Mathf.Approximately(asset.faceInfo.lineHeight, face.lineHeight))
+                {
+                    asset.faceInfo = face;
+                    EditorUtility.SetDirty(asset);
+                }
             }
 
             if (fallback != null && (asset.fallbackFontAssetTable == null || !asset.fallbackFontAssetTable.Contains(fallback)))

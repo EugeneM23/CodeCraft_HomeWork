@@ -214,19 +214,25 @@ namespace Game
             var russian = (Dictionary<string, string>)Russian;
             AddRunRussian(russian);
             AddHangarRussian(russian);
+
+            var english = (Dictionary<string, string>)English;
+            AddRunEnglish(english);
+            AddHangarEnglish(english);
         }
 
         static partial void AddRunRussian(Dictionary<string, string> table);
         static partial void AddHangarRussian(Dictionary<string, string> table);
 
-        /// <summary>The table of the language; Russian for any language without one yet.</summary>
+        /// <summary>The table of the language; English for any language without one.</summary>
         public static IReadOnlyDictionary<string, string> For(UiLanguage language)
         {
             switch (language)
             {
                 case UiLanguage.Russian:
-                default:
                     return Russian;
+                case UiLanguage.English:
+                default:
+                    return English;
             }
         }
     }

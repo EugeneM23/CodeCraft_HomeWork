@@ -12,7 +12,7 @@ namespace Game
     public static class UiStrings
     {
         private static readonly HashSet<string> Reported = new();
-        private static UiLanguage s_language = UiLanguage.Russian;
+        private static UiLanguage s_language = UiLanguage.English;
 
         /// <summary>Raised after Language changed: static labels refresh themselves.</summary>
         public static event Action LanguageChanged;
@@ -43,11 +43,11 @@ namespace Game
         /// <summary>Whether the current language's table has this key.</summary>
         public static bool Has(string key) => key != null && UiStringTable.For(s_language).ContainsKey(key);
 
-        // Play without a domain reload keeps statics: start every Play in Russian, warnings and listeners fresh.
+        // Play without a domain reload keeps statics: start every Play in English, warnings and listeners fresh.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
-            s_language = UiLanguage.Russian;
+            s_language = UiLanguage.English;
             Reported.Clear();
             LanguageChanged = null;
         }

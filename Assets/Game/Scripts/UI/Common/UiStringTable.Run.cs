@@ -100,5 +100,97 @@ namespace Game
             table["skill.high_explosive.desc"] = "Кровь, ошмётки и обломки от фугаса летят на 30 % дальше, воронка в домах на 30 % больше";
             table["skill.high_explosive.desc_up"] = "Фугас ещё на 30 % сильнее";
         }
+
+        static partial void AddRunEnglish(Dictionary<string, string> table)
+        {
+            // ---------- HUD ----------
+            table["run.hud_health"] = "Health";
+            table["run.hud_arena_format"] = "Arena {0:0}/{1:0}"; // TMP
+            table["run.hud_time_format"] = "{0:00}:{1:00}"; // TMP
+            table["run.hud_level_format"] = "Lv. {0:0}"; // TMP
+            table["run.hud_xp_format"] = "{0:0}/{1:0}"; // TMP
+            table["run.hud_marks_format"] = "Marks {0:0}"; // TMP
+            table["run.hud_samples_format"] = "Samples {0:0}"; // TMP
+            table["run.hud_crush_format"] = "Crush ×{0:0}"; // TMP
+            table["run.hud_elite"] = "ELITE REGAX";
+            table["run.hud_special"] = "SPECIAL";
+            table["run.hud_special_key"] = "E";
+            table["run.hud_gate"] = "Gate";
+            table["run.hud_hint_crush"] = "Crush the small ones — run them over";
+            table["run.hud_hint_destroy_cover"] = "Destroy the cover — Spitters hide behind houses";
+            table["run.hud_hints_format"] =
+                "{0} — Gun\n{1} — Machine gun\n{2} — Boost\n{3} — Drive\n{4} — Special\n{5} — Pause\n{6} — hide";
+
+            // ---------- Pause ----------
+            table["run.pause_title"] = "PAUSE";
+            table["run.pause_resume"] = "Resume";
+            table["run.pause_settings"] = "Settings";
+            table["run.pause_exit"] = "Exit to hangar";
+            table["run.pause_exit_title"] = "Exit to the hangar?";
+            table["run.pause_exit_text"] = "The run ends, what you collected is kept.";
+            table["run.pause_exit_yes"] = "Exit";
+            table["run.pause_skills"] = "RUN SKILLS";
+            table["run.pause_no_skills"] = "No skills yet";
+
+            // ---------- Skill choice ----------
+            table["run.choice_title"] = "LEVEL UP";
+            table["run.choice_hint"] = "Choose a skill: click or press 1, 2, 3";
+            table["run.choice_new"] = "new";
+            table["run.choice_level_format"] = "{0} → {1}";
+            table["run.choice_key_format"] = "[{0}]";
+            table["run.skill_weapon"] = "Weapon";
+            table["run.skill_upgrade"] = "Upgrade";
+
+            // ---------- Run results ----------
+            table["run.results_victory"] = "VICTORY";
+            table["run.results_defeat"] = "TANK DESTROYED";
+            table["run.results_abandoned"] = "RUN ABANDONED";
+            table["run.results_arena_format"] = "Arena {0:0}/{1:0}"; // TMP
+            table["run.results_time"] = "Time";
+            table["run.results_kills"] = "Kills";
+            table["run.results_crushes"] = "Crushed";
+            table["run.results_elites"] = "Elites";
+            table["run.results_marks"] = "Marks";
+            table["run.results_samples"] = "Samples";
+            table["run.results_record"] = "NEW RECORD";
+            table["run.results_to_hangar"] = "To hangar";
+            table["run.results_again"] = "Again";
+
+            // ---------- Run skills (GDD §3, milestone 1) ----------
+            table["skill.turret.name"] = "MG turret";
+            table["skill.turret.glyph"] = "Tu";
+            table["skill.turret.desc"] = "A second turret: 8 damage every 0.12 s";
+            table["skill.turret.desc_up"] = "Stronger turret; one more turret at levels 3 and 5";
+
+            table["skill.air_strike.name"] = "Air strike";
+            table["skill.air_strike.glyph"] = "As";
+            table["skill.air_strike.desc"] = "Every 10 s a bomb on the thickest crowd: 4 m crater, 400 damage";
+            table["skill.air_strike.desc_up"] = "Strikes 1 s more often; 2 bombs at level 5";
+
+            table["skill.ricochet.name"] = "Ricochet";
+            table["skill.ricochet.glyph"] = "Ri";
+            table["skill.ricochet.desc"] = "The gun's shell bounces once";
+            table["skill.ricochet.desc_up"] = "+1 shell bounce";
+
+            table["skill.rate_of_fire.name"] = "Rate of fire";
+            table["skill.rate_of_fire.glyph"] = "RF";
+            table["skill.rate_of_fire.desc"] = "Gun reload −12 %";
+            table["skill.rate_of_fire.desc_up"] = "Gun reload another −8 %";
+
+            table["skill.armor.name"] = "Armor";
+            table["skill.armor.glyph"] = "Ar";
+            table["skill.armor.desc"] = "+15 % health, heals by the bonus";
+            table["skill.armor.desc_up"] = "Another +15 % health, heals by the bonus";
+
+            table["skill.magnet.name"] = "Magnet";
+            table["skill.magnet.glyph"] = "Mg";
+            table["skill.magnet.desc"] = "XP pickup radius +50 %";
+            table["skill.magnet.desc_up"] = "XP pickup radius another +30 %";
+
+            table["skill.high_explosive.name"] = "Heavy HE";
+            table["skill.high_explosive.glyph"] = "HE";
+            table["skill.high_explosive.desc"] = "Blood, gibs and debris from HE fly 30 % farther, craters in houses are 30 % bigger";
+            table["skill.high_explosive.desc_up"] = "HE another 30 % stronger";
+        }
     }
 }
