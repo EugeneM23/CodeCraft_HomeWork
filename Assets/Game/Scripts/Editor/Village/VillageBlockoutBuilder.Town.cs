@@ -223,6 +223,87 @@ namespace Game.EditorTools
             if (!PutNear(Town("Diner", 13), new Vector2(diner.x, diner.z), Diner.Angle * 0.5f, 0f, 8f))
                 skipped.Add("Diner");
 
+            // The PolygonApocalypse four first (the user: «Подставь на карту городка»): each takes the first plan place it fits.
+            var slots = new List<Building>(Houses);
+            foreach (TownHouse h in new[] { Town("General Store", 41), Town("Cottage", 42), Town("Brick House", 43), Town("Burnt House", 44) })
+            {
+                bool put = false;
+                for (int k = 0; k < slots.Count && !put; k++)
+                {
+                    Vector3 w = World(slots[k].Centre);
+                    if (PutNear(h, new Vector2(w.x, w.z), slots[k].Angle * 0.5f, 0f, 6f))
+                    {
+                        slots.RemoveAt(k);
+                        put = true;
+                    }
+                }
+                if (!put)
+                    skipped.Add(h.Name);
+            }
+
+            // The PolygonApocalypse originals our four are drawn from, at the map's edge for comparison, facing a street.
+            // The pack is not in git: where it is missing they are left out. Off (the user: the town must hold only our
+            // destructible voxel buildings); PLACE_ORIGINALS brings them back for a comparison.
+            Transform originals = null;
+            foreach (string pack in PLACE_ORIGINALS ? ApocalypseOriginals : System.Array.Empty<string>())
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(APOCALYPSE_PREFABS + pack + ".prefab");
+                if (prefab == null)
+                {
+                    skipped.Add(pack + " (original: no pack)");
+                    continue;
+                }
+
+                originals ??= Group(root, "ApocalypseOriginals");
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+                go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                Bounds b = default;
+                bool first = true;
+                foreach (Renderer r in go.GetComponentsInChildren<Renderer>())
+                {
+                    if (first) { b = r.bounds; first = false; }
+                    else b.Encapsulate(r.bounds);
+                }
+                var foot = new Vector2(b.size.x, b.size.z);
+                float bestScore = float.MaxValue, bestYaw = 0f;
+                Vector2 best = default;
+                for (float x = -35f; x <= 35f; x += 0.5f)
+                for (float z = -35f; z <= 35f; z += 0.5f)
+                {
+                    var c = new Vector2(x, z);
+                    float d = RoadDistance(c);
+                    if (d > 30f)
+                        continue;
+                    float yaw = Facing(c, 0f);
+                    if (!Fits(c, foot, yaw))
+                        continue;
+                    float score = MAP * 0.5f - Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) + d * 0.2f;
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        best = c;
+                        bestYaw = yaw;
+                    }
+                }
+
+                if (bestScore == float.MaxValue)
+                {
+                    Object.DestroyImmediate(go);
+                    skipped.Add(pack + " (original: no room)");
+                    continue;
+                }
+
+                // Its front is +Z (ours face -Z): turned round to face the street.
+                Quaternion q = Quaternion.Euler(0f, bestYaw + 180f, 0f);
+                go.transform.SetParent(originals, true);
+                go.transform.SetPositionAndRotation(new Vector3(best.x, 0f, best.y) - q * new Vector3(b.center.x, 0f, b.center.z), q);
+                go.name = pack + "_Original";
+                UrpMaterials(go);
+                taken.Add(Aabb(best, foot, bestYaw));
+                pads.Add(new Vector4(best.x, best.y, foot.magnitude * 0.5f + 0.4f, 0f));
+                placed.Add($"{go.name} at ({best.x:F1}, {best.y:F1}) yaw {bestYaw + 180f:F0}");
+            }
+
             // The 14 plan houses, small ones first, each near its plan spot and leaning as the plan has it.
             var order = new List<TownHouse>
             {
@@ -236,7 +317,7 @@ namespace Game.EditorTools
                 Town("Auto Service", 25), Town("Gas Station", 26), Town("Super Market", 28), Town("Factory", 29), Town("Stadium", 30)
             };
             var remaining = new List<TownHouse>(order);
-            foreach (Building plan in Houses)
+            foreach (Building plan in slots)
             {
                 Vector3 w = World(plan.Centre);
                 for (int j = 0; j < remaining.Count; j++)
@@ -333,6 +414,50 @@ namespace Game.EditorTools
             string report = $"[Village] Voxel town: {placed.Count} buildings placed, skipped: {string.Join(", ", skipped)}\n  " + string.Join("\n  ", placed);
             Debug.Log(report);
             File.WriteAllText(Path.Combine("Logs", "village-town.txt"), report);
+        }
+
+        private const string APOCALYPSE_PREFABS = "Assets/PolygonApocalypse/Prefabs/Buildings/SM_Bld_";
+        private const string APOCALYPSE_MATERIALS = "Assets/Game/Materials/PolygonApocalypse";
+
+        /// <summary>The pack's buildings our Brick House, Cottage, Burnt House and General Store are drawn from.</summary>
+        private static readonly string[] ApocalypseOriginals = { "House_01", "House_03", "House_Burnt_01", "Shop_Small_01" };
+
+        /// <summary>Whether the low-poly originals are placed for comparison: off, the town is voxel buildings only (the user).</summary>
+        private const bool PLACE_ORIGINALS = false;
+
+        /// <summary>The pack's materials are built-in Standard (pink under URP): each swapped for a URP Lit copy with its texture.</summary>
+        private static void UrpMaterials(GameObject go)
+        {
+            EnsureFolder(APOCALYPSE_MATERIALS);
+            foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    Material src = mats[i];
+                    if (src == null || src.shader.name.StartsWith("Universal Render Pipeline"))
+                        continue;
+                    string path = $"{APOCALYPSE_MATERIALS}/MT_{src.name}.mat";
+                    var urp = AssetDatabase.LoadAssetAtPath<Material>(path);
+                    if (urp == null)
+                    {
+                        urp = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                        Texture tex = src.HasProperty("_MainTex") ? src.GetTexture("_MainTex") : null;
+                        urp.SetTexture("_BaseMap", tex);
+                        urp.SetColor("_BaseColor", src.HasProperty("_Color") ? src.GetColor("_Color") : Color.white);
+                        urp.SetFloat("_Smoothness", 0.15f);
+                        if (src.HasProperty("_Mode") && Mathf.Approximately(src.GetFloat("_Mode"), 1f))
+                        {
+                            urp.SetFloat("_AlphaClip", 1f);
+                            urp.SetFloat("_Cutoff", src.HasProperty("_Cutoff") ? src.GetFloat("_Cutoff") : 0.5f);
+                            urp.EnableKeyword("_ALPHATEST_ON");
+                        }
+                        AssetDatabase.CreateAsset(urp, path);
+                    }
+                    mats[i] = urp;
+                }
+                r.sharedMaterials = mats;
+            }
         }
 
         private static void SetVectors(SerializedProperty array, List<Vector4> values)

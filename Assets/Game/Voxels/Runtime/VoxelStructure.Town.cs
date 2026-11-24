@@ -32,6 +32,9 @@ namespace Game.Voxels
         private const int F_NO_WINDOWS = 32;
         private const int F_NO_GROUND_SIDES = 64;
         private const int F_SHUTTERS = 128;
+        private const int F_SIDING = 256;     // clapboard: a darker line every third course of the outer wall
+        private const int F_NO_ROOF = 512;    // no slab or parapet: a pitched roof (a Solid part before it) sits on the walls
+        private const int F_BURNT = 1024;     // soot over the outer wall, thicker toward the top (the burnt house)
 
         // Solid patterns.
         private const int SP_PLAIN = 0;
@@ -46,6 +49,8 @@ namespace Game.Voxels
         private const int SP_SLATS = 9;
         private const int SP_GABLE = 10;
         private const int SP_SPIRE = 11;
+        private const int SP_HIP = 12;
+        private const int SP_GABLE_Z = 13;
 
         // Opening kinds.
         private const int OP_WINDOW = 0;
@@ -138,7 +143,8 @@ namespace Game.Voxels
                         main = i;
                 }
 
-                if (main < 0 || Name is "Factory" or "Stadium" or "Gas Station" or "Super Market" or "Church")
+                if (main < 0 || Name is "Factory" or "Stadium" or "Gas Station" or "Super Market" or "Church"
+                        or "Brick House" or "Cottage" or "Burnt House")
                     return;
                 TownPart m = Parts[main];
                 int x0 = m.Min.x + 6, z0 = m.Max.z - 10, roof = m.Max.y - 4, cap = m.Max.y + 8;
@@ -513,6 +519,8 @@ namespace Game.Voxels
                 .Opening(OP_WINDOW, 80, 108, 7, 22, 8, 10, 4, -1)
                 .Block(2, 118, 8, 66, 1, storey: 32, half: 4, period: 22, flags: NGF | F_QUOINS));
 
+            AddApocalypse(list);
+
             foreach (Blueprint b in list)
                 b.Dress();
             return list.ToArray();
@@ -616,7 +624,7 @@ namespace Game.Voxels
                         return EMPTY;
                     if (y == baseY - 1)
                         return (int)Material.FloorWood;
-                    if (y >= top + 2)
+                    if (y >= top + 2 || (y >= top && (t.D & F_NO_ROOF) != 0))
                         return EMPTY;
                     bool slab = y >= top;
                     bool floor = !slab && rel == storey - 1 && s < floors - 1;
@@ -631,6 +639,8 @@ namespace Game.Voxels
                     wall = t.E;
 
                 int mat;
+                if (y >= top && (t.D & F_NO_ROOF) != 0)
+                    return EMPTY;
                 if (y < baseY)
                     mat = (int)Material.Stone;
                 else if (y >= top)
@@ -650,12 +660,27 @@ namespace Game.Voxels
                         mat = t.Mat2;
                     else if ((t.D & F_QUOINS) != 0 && GroupCorner(t.Group, x, y, z, (y - baseY) / 4 % 2 == 0 ? 4 : 2))
                         mat = t.Mat2;
+                    else if ((t.D & F_SIDING) != 0 && (y - baseY) % 3 == 2)
+                        mat = wall == (int)Material.Wood ? (int)Material.Panel : (int)Material.Stone;
                     else
                         mat = wall;
                 }
 
                 if (mat < 0)
                     return mat;
+                if ((t.D & F_BURNT) != 0 && layer == 0 && mat != (int)Material.Glass && mat != (int)Material.Frame)
+                {
+                    // Soot: streaks down from the top of the wall where the fire came out, each column of three voxels
+                    // reaching its own way down, blacker near the top; a few big patches lower down.
+                    float up = math.saturate((y - t.Min.y) / (float)math.max(1, t.Max.y - t.Min.y));
+                    int u = face <= 1 ? x : z;
+                    float reach = VoxelMath.Hash01(new int3(u / 3, face, t.Min.x), Seed + 517u);
+                    float edge = 0.25f + 0.55f * reach;
+                    if (up > edge)
+                        mat = up > edge + 0.25f ? (int)Material.Iron : (int)Material.Joint;
+                    else if (VoxelMath.Hash01(new int3(u / 7, y / 7, face), Seed + 811u) < 0.12f)
+                        mat = (int)Material.Joint;
+                }
                 bool bearing = y >= baseY && (GroupCorner(t.Group, x, y, z, PIER - 1) || rel >= storey - BEAM || y >= top);
                 return bearing ? Bear(mat) : mat;
             }
@@ -742,6 +767,8 @@ namespace Game.Voxels
                     int top = baseY + floors * storey;
                     int u = face <= 1 ? p.x - t.Min.x : p.z - t.Min.z;
                     int length = face <= 1 ? t.Max.x - t.Min.x : t.Max.z - t.Min.z;
+                    if (y >= top && (t.D & F_NO_ROOF) != 0)
+                        continue; // the pitched roof's eaves instead
 
                     // The cornice: two courses, the lower one dentilled, the upper one two voxels out.
                     if (y >= top && y < top + 2)
@@ -1009,6 +1036,35 @@ namespace Game.Voxels
                         if ((y - t.Min.y) % 2 != 0)
                             return NONE;
                         break;
+                    case SP_HIP:
+                    {
+                        // A hipped roof: every course B voxels in from the one under it on all four sides, a ring of
+                        // B + 1 wide (watertight at the corners); the top courses meet in a ridge.
+                        int run = math.max(1, t.B);
+                        int d = math.min(math.min(x - t.Min.x, t.Max.x - 1 - x), math.min(z - t.Min.z, t.Max.z - 1 - z));
+                        int inset = (y - t.Min.y) * run;
+                        if (d < inset || d > inset + run)
+                            return NONE;
+                        break;
+                    }
+                    case SP_GABLE_Z:
+                    {
+                        // A gable roof, its ridge along Z, a voxel up for every one in: as SP_GABLE turned.
+                        int halfX = (t.Max.x - t.Min.x) / 2;
+                        int inward = math.min(x - t.Min.x, t.Max.x - 1 - x);
+                        int crest = t.Min.y + math.min(inward, halfX);
+                        if (y > crest)
+                            return NONE;
+                        if (y >= crest - 1)
+                            break;
+                        if (z <= t.Min.z + 1 || z >= t.Max.z - 2)
+                        {
+                            m = t.Mat2;
+                            return t.Group == 1 ? Bear(m) : m;
+                        }
+
+                        return NONE;
+                    }
                 }
 
                 return t.Group == 1 ? Bear(m) : m;
