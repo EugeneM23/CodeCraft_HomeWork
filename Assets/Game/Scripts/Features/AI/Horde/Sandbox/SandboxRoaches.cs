@@ -46,7 +46,7 @@ namespace Game.AIKit.Adapters
             options.crawler.radius = 0.28f;
             options.crawler.health = 12f;
             options.crawler.biteDps = 3f;
-            options.crawler.jerk = 1f; // dash, freeze, dash (the user: more repulsive)
+            options.crawler.jerk = 0f; // a smooth, steady run (the user: they ran in jerks, take it out; was 1: dash, freeze, dash)
             // They climb (the user): those with no place at the tank run straight over the houses in the way - up the wall,
             // over the roof, down the other side - instead of round them; the swarm pours over the town.
             options.crawler.climbSpeed = 4.5f;

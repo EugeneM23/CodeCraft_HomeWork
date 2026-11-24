@@ -1068,7 +1068,7 @@ namespace Game.Horde
                 // A weaver's way swings side to side, each on its own beat, at the same speed (the wish is turned, not
                 // shortened); on the ground only, not up a wall.
                 if (weaver && math.lengthsq(wish) > 0.01f && math.lengthsq(toTank) > WEAVE_NEAR * WEAVE_NEAR
-                    && !(Grid.InBounds(cell) && p.y > Grid.HeightOf(cell) + CLIMB_TOL))
+                    && !OffSurface(p, cell))
                 {
                     float hz = WEAVE_HZ_MIN + math.frac(i * 0.3819660f + 0.17f) * (WEAVE_HZ_MAX - WEAVE_HZ_MIN);
                     float angle = WEAVE_ANGLE_MIN + math.frac(i * 0.7071068f + 0.41f) * (WEAVE_ANGLE_MAX - WEAVE_ANGLE_MIN);
@@ -1229,7 +1229,7 @@ namespace Game.Horde
             float here = Grid.HeightOf(cell);
             if (math.isnan(here))
                 return false;
-            if (p.y > here + CLIMB_TOL || math.lengthsq(Grid.FlowOf(cell)) < 0.25f)
+            if (OffSurface(p, cell) || math.lengthsq(Grid.FlowOf(cell)) < 0.25f)
                 return true; // up a wall, or on a roof (no way off it on the flow field)
             float d = math.length(toTank);
             if (d < 1e-3f)
@@ -1254,6 +1254,20 @@ namespace Game.Horde
         /// wall ahead at its cell's edge, over the top onto the roof, over an edge and down the wall belly to it, else on the
         /// surface. Never into a cell with no ground or off the grid. <paramref name="pitch"/>: + nose up a wall, - down one.
         /// </summary>
+        /// <summary>
+        /// Up a wall (or hanging down one): the feet are well over the walked surface at its spot. The surface is the
+        /// grid's blended height, not the bare cell's, so a climber on the ramp the blend makes over a step is on it.
+        /// </summary>
+        private bool OffSurface(float3 p, int2 cell)
+        {
+            if (!Grid.InBounds(cell))
+                return false;
+            float surface = Grid.HeightAt(p.xz);
+            if (math.isnan(surface))
+                surface = Grid.HeightOf(cell);
+            return !math.isnan(surface) && p.y > surface + CLIMB_TOL;
+        }
+
         private float Climb(float3 p, int2 cell, float2 v, ref float2 next, float step, out float pitch, out float2 face)
         {
             pitch = 0f;
@@ -1284,7 +1298,10 @@ namespace Game.Horde
                 ahead = here;
             }
 
-            if (edge && ahead > p.y + CLIMB_TOL)
+            // A step the walkers take (within the grid's max step) is ground, not a wall: the grid's height blends over
+            // it, so the climber runs up and down it like the rest instead of stopping, standing on end and going on
+            // (the user: they ran in jerks).
+            if (edge && ahead > p.y + CLIMB_TOL && ahead - here > Grid.MaxStep)
             {
                 // A wall up ahead: at this cell's edge, up it.
                 next = ClampInto(next, cell);
@@ -1293,7 +1310,7 @@ namespace Game.Horde
                 return math.min(p.y + step, ahead);
             }
 
-            if (p.y > here + CLIMB_TOL)
+            if (OffSurface(p, cell))
             {
                 if (edge && ahead >= p.y - CLIMB_TOL)
                 {
@@ -1311,7 +1328,7 @@ namespace Game.Horde
                 return math.max(p.y - step, here);
             }
 
-            if (edge && ahead < p.y - CLIMB_TOL)
+            if (edge && ahead < p.y - CLIMB_TOL && here - ahead > Grid.MaxStep)
             {
                 // Over an edge: just past it, and down the wall.
                 next = ClampInto(math.all(nextCell == probeCell) ? next : p.xz + dir * CLIMB_PROBE, probeCell);
