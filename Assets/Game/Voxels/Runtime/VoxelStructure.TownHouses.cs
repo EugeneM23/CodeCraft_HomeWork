@@ -25,6 +25,15 @@ namespace Game.Voxels
                 // A room a storey inside every block of the blueprint.
                 foreach (TownPart t in Catalog[math.clamp(_blueprint, 0, Catalog.Length - 1)].Parts)
                 {
+                    if (t.Kind == TP_MODEL)
+                    {
+                        // A baked building: a room a storey high inside its grid, three voxels in from its sides.
+                        int floors = math.max(1, (t.Max.y - t.Min.y) / math.max(12, t.C));
+                        for (int s = 0; s < floors; s++)
+                            Add(t.Min.x + 3, t.Max.x - 3, t.Min.y + 2 + s * t.C, t.Min.y + (s + 1) * t.C, t.Min.z + 3, t.Max.z - 3, 1 | 2 | 4 | 8);
+                        continue;
+                    }
+
                     if (t.Kind != TP_BLOCK)
                         continue;
                     int storeys = math.max(1, (t.Max.y - t.Min.y - 7) / t.A);

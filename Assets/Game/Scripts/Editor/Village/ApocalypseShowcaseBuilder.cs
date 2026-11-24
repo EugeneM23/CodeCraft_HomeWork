@@ -52,14 +52,8 @@ namespace Game.EditorTools
             Transform originals = Group(root, "Originals");
             var report = new List<string>();
 
-            // Every PolygonApocalypse blueprint: the first four (Brick House .. General Store), then the rest.
-            var items = new List<(int blueprint, string pack)>
-            {
-                (VoxelStructure.APOCALYPSE_FIRST, "House_01"), (VoxelStructure.APOCALYPSE_FIRST + 1, "House_03"),
-                (VoxelStructure.APOCALYPSE_FIRST + 2, "House_Burnt_01"), (VoxelStructure.APOCALYPSE_FIRST + 3, "Shop_Small_01")
-            };
-            for (int i = 0; i < VoxelStructure.ApocalypseNames.Length; i++)
-                items.Add((VoxelStructure.APOCALYPSE_ALL_FIRST + i, VoxelStructure.ApocalypseNames[i]));
+            // Every PolygonApocalypse blueprint (28 on: the baked pack buildings and the high-rise kit put together).
+            var items = new List<(int blueprint, string pack)>(VoxelStructure.ApocalypseModels);
 
             float x0 = -40f, x = x0, z = -30f, rowDepth = 0f, maxX = x0;
             foreach ((int bp, string pack) in items)
@@ -70,10 +64,19 @@ namespace Game.EditorTools
                 GameObject original = null;
                 Vector2 orig = Vector2.zero;
                 Bounds ob = default;
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(APOCALYPSE_PREFABS + pack + ".prefab");
-                if (prefab != null)
+                bool havePieces = true;
+                foreach (var (piece, _) in ApocalypseModelBaker.Pieces(pack))
+                    havePieces &= AssetDatabase.LoadAssetAtPath<GameObject>(APOCALYPSE_PREFABS + piece + ".prefab") != null;
+                if (havePieces)
                 {
-                    original = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+                    original = new GameObject(pack);
+                    SceneManager.MoveGameObjectToScene(original, scene);
+                    foreach ((string piece, float py) in ApocalypseModelBaker.Pieces(pack))
+                    {
+                        var part = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(APOCALYPSE_PREFABS + piece + ".prefab"), scene);
+                        part.transform.SetParent(original.transform, false);
+                        part.transform.localPosition = new Vector3(0f, py, 0f);
+                    }
                     original.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(0f, 180f, 0f));
                     bool first = true;
                     foreach (Renderer r in original.GetComponentsInChildren<Renderer>())
