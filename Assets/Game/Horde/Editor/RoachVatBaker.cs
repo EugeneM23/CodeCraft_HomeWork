@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AIKit.Crowd.EditorTools;
 using UnityEditor;
 using UnityEngine;
 
@@ -10,7 +11,8 @@ namespace Game.Horde.EditorTools
     /// horde's way (<see cref="HordeVatBaker"/>): run (a tripod gait), attack (a lunge, front legs up), idle (feelers
     /// twitching), fall (it flips onto its back, legs curling) and the corpse (on its back). A palette texture gives
     /// the colours; the eyes are its last swatch, the shader's eye swatch (_EyeUV), so they glow as the zombies' do.
-    /// Writes Assets/Game/Horde/Art/RoachHordeArtConfig and its mesh, VAT, palette and material.
+    /// The frames are posed here; building the mesh and the VAT and saving them in place is AI Kit's crowd baker's
+    /// (<see cref="CrowdVatBaker"/>). Writes Assets/Game/Horde/Art/RoachHordeArtConfig and its mesh, VAT, palette and material.
     /// </summary>
     public static class RoachVatBaker
     {
@@ -101,18 +103,14 @@ namespace Game.Horde.EditorTools
                 for (int i = 0; i < indices.Length; i += 3)
                     (indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]);
 
-            Mesh crowd = MakeMesh("SM_HordeRoach", pos, nrm, uv, ids, indices);
+            Mesh crowd = CrowdVatBaker.BuildMesh("SM_HordeRoach", pos, nrm, uv, ids, indices);
             crowd.bounds = bounds;
-            crowd = Save(crowd, PREFIX + "SM_HordeRoach.asset");
-            Mesh corpse = Save(MakeMesh("SM_HordeRoach_Corpse", corpsePos, corpseNrm, uv, ids, indices), PREFIX + "SM_HordeRoach_Corpse.asset");
+            crowd = CrowdVatBaker.SaveOrReplace(crowd, PREFIX + "SM_HordeRoach.asset");
+            Mesh corpse = CrowdVatBaker.SaveOrReplace(CrowdVatBaker.BuildMesh("SM_HordeRoach_Corpse", corpsePos, corpseNrm, uv, ids, indices),
+                PREFIX + "SM_HordeRoach_Corpse.asset");
 
-            var vat = new Texture2D(vertexCount, frames * 2, TextureFormat.RGBAHalf, false, true)
-            {
-                name = "T_HordeRoach_VAT", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp
-            };
-            vat.SetPixels(pixels);
-            vat.Apply(false, false);
-            vat = Save(vat, PREFIX + "T_HordeRoach_VAT.asset");
+            Texture2D vat = CrowdVatBaker.BuildVat("T_HordeRoach_VAT", pixels, vertexCount, frames);
+            vat = CrowdVatBaker.SaveOrReplace(vat, PREFIX + "T_HordeRoach_VAT.asset");
 
             var palette = new Texture2D(SWATCHES, 1, TextureFormat.RGBA32, false)
             {
@@ -120,7 +118,7 @@ namespace Game.Horde.EditorTools
             };
             palette.SetPixels(Palette);
             palette.Apply(false, false);
-            palette = Save(palette, PREFIX + "T_HordeRoach_Palette.asset");
+            palette = CrowdVatBaker.SaveOrReplace(palette,PREFIX + "T_HordeRoach_Palette.asset");
 
             Material material = AssetDatabase.LoadAssetAtPath<Material>(PREFIX + "MT_HordeRoach.mat");
             if (material == null)
@@ -188,9 +186,9 @@ namespace Game.Horde.EditorTools
             var dark = new Color32[] { new(36, 20, 10, 255), new(26, 15, 8, 255) };
             config.tornSkins = new HordeTornSkins { head = dark, torso = shell, arms = dark, legs = dark };
             EditorUtility.SetDirty(config);
-            SetNotReadable(crowd);
-            SetNotReadable(corpse);
-            SetNotReadable(vat);
+            CrowdVatBaker.SetNotReadable(crowd);
+            CrowdVatBaker.SetNotReadable(corpse);
+            CrowdVatBaker.SetNotReadable(vat);
             AssetDatabase.SaveAssets();
             return $"Roach baked: {boxes} boxes, {vertexCount} vertices, {indices.Length / 3} triangles, {frames} frames; bounds {bounds.size:F2} -> {CONFIG_PATH}";
         }
@@ -400,67 +398,6 @@ namespace Game.Horde.EditorTools
                     indices[i++] = v; indices[i++] = v + 3; indices[i++] = v + 2;
                 }
             return indices;
-        }
-
-        private static Mesh MakeMesh(string name, Vector3[] positions, Vector3[] normals, Vector2[] uv, Vector2[] ids, int[] indices)
-        {
-            var mesh = new Mesh { name = name };
-            mesh.vertices = positions;
-            mesh.normals = normals;
-            mesh.uv = uv;
-            mesh.uv2 = ids;
-            mesh.SetTriangles(indices, 0);
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
-        private static T Save<T>(T asset, string path) where T : Object
-        {
-            var existing = AssetDatabase.LoadAssetAtPath<T>(path);
-            if (existing is Mesh old)
-            {
-                // A non-readable mesh does not take CopySerialized's vertex data: write the new one into it directly.
-                var fresh = asset as Mesh;
-                var so = new SerializedObject(old);
-                SerializedProperty readable = so.FindProperty("m_IsReadable");
-                if (readable != null)
-                {
-                    readable.boolValue = true;
-                    so.ApplyModifiedPropertiesWithoutUndo();
-                }
-                old.Clear();
-                old.indexFormat = fresh.indexFormat;
-                old.vertices = fresh.vertices;
-                old.normals = fresh.normals;
-                old.uv = fresh.uv;
-                old.uv2 = fresh.uv2;
-                old.SetTriangles(fresh.triangles, 0);
-                old.bounds = fresh.bounds;
-                old.name = fresh.name;
-                Object.DestroyImmediate(fresh);
-                EditorUtility.SetDirty(old);
-                return existing;
-            }
-            if (existing == null)
-            {
-                AssetDatabase.CreateAsset(asset, path);
-                return asset;
-            }
-            EditorUtility.CopySerialized(asset, existing);
-            existing.name = asset.name;
-            Object.DestroyImmediate(asset);
-            EditorUtility.SetDirty(existing);
-            return existing;
-        }
-
-        private static void SetNotReadable(Object asset)
-        {
-            var so = new SerializedObject(asset);
-            SerializedProperty readable = so.FindProperty("m_IsReadable");
-            if (readable == null)
-                return;
-            readable.boolValue = false;
-            so.ApplyModifiedPropertiesWithoutUndo();
         }
     }
 }

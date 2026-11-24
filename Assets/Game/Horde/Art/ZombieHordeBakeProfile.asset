@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bf78c3c7469071a478476c9a9a1edac4, type: 3}
+  m_Name: ZombieHordeBakeProfile
+  m_EditorClassIdentifier: Game.Horde.Editor::Game.Horde.EditorTools.HordeBakeProfile
+  model: {fileID: 100008, guid: b1ebafcb4ef774261e554783c776262f, type: 3}
+  skinName: SM_Chr_Zombie_Male_01
+  clips:
+  - name: run
+    clip: {fileID: -203655887218126122, guid: 66fe220600d0d7b4f93a1a8939f5315b, type: 3}
+    loop: 1
+    grounded: 0
+    measureRootSpeed: 1
+  - name: attack
+    clip: {fileID: 7400000, guid: b90cfff60c41b4cd7857c2c2aee6c0ac, type: 2}
+    loop: 1
+    grounded: 0
+    measureRootSpeed: 0
+  - name: idle
+    clip: {fileID: 7400000, guid: 4a760a091665048d0987ca2908073f27, type: 2}
+    loop: 1
+    grounded: 0
+    measureRootSpeed: 0
+  - name: crawl
+    clip: {fileID: -203655887218126122, guid: 14bacbaea161f26489d25dda360eef2f, type: 3}
+    loop: 1
+    grounded: 1
+    measureRootSpeed: 1
+  - name: fall
+    clip: {fileID: -203655887218126122, guid: 22b6c6669f54dd744b3179767f2d54d0, type: 3}
+    loop: 0
+    grounded: 1
+    measureRootSpeed: 0
+  corpseClip: {fileID: 7400000, guid: 434b1ecde205c414fa32cf8d85433393, type: 2}
+  frameRate: 30
+  maxTriangles: 2000
+  maxLods: 8
+  height: 5.2101564
+  heightPoseClip: {fileID: 7400000, guid: 4a760a091665048d0987ca2908073f27, type: 2}
+  outputFolder: Assets/Game/Horde/Art
+  assetName: HordeZombie
+  shader: {fileID: 4800000, guid: d7d300daf3ef05642b4293bc40492897, type: 3}
+  vatTextureProperty: _HordeVat
+  vatFramesProperty: _HordeVatFrames
+  vatScaleProperty: _HordeScale
+  albedo: {fileID: 2800000, guid: f9873ddcae400354f9921d1daf17b1a7, type: 3}
+  albedoColor: {r: 1.1, g: 1.1, b: 1.1, a: 1}
+  sourceMaterial: {fileID: 0}
+  sourceColorProperty: _Color
+  sourceEmissionProperty: _EmissionMap
+  configPath: Assets/Game/Horde/Art/ZombieHordeArtConfig.asset
+  referenceHeight: 2.6
+  runClipSpeed: 6.75
+  runAtRootSpeed: 1
+  reachScale: 1.096875
+  acidMaterial: 1
+  kindTints:
+  - {r: 0, g: 0, b: 0, a: 0}
+  - {r: 0.62, g: 0.85, b: 0.3, a: 1}
+  kindEmission:
+  - {r: 0, g: 0, b: 0, a: 1}
+  - {r: 0.05, g: 0.1, b: 0, a: 1}
