@@ -22,6 +22,9 @@ namespace Game.Voxels
         [Tooltip("Width (m) of the frayed strip beyond each kerb, where cobbles and earth give way to the ground.")]
         [SerializeField] private float _vergeWidth = 1.2f;
 
+        [Tooltip("A town's streets: asphalt with painted lines and a flagstone pavement (the verge's width) beyond the kerb, not cobbles.")]
+        [SerializeField] private bool _asphalt;
+
         [Tooltip("Flat pads: x, z, radius (m), level (world height). They blend into the hills over a few metres.")]
         [SerializeField] private Vector4[] _pads = new Vector4[0];
 
@@ -33,6 +36,7 @@ namespace Game.Voxels
         public Vector4[] Streets => _streets;
         public float RoadHalfWidth => _roadHalfWidth;
         public float VergeWidth => _vergeWidth;
+        public bool Asphalt => _asphalt;
 
         /// <summary>The terrain of the scene, if it has one.</summary>
         public static VoxelTerrainSettings Active => s_active;
@@ -44,7 +48,7 @@ namespace Game.Voxels
         {
             var xz = new Vector2(world.x, world.z);
             int zone = VoxelTerrain.StreetZone(xz, _streets, _roadHalfWidth, _vergeWidth);
-            return zone is VoxelTerrain.STREET_ROAD or VoxelTerrain.STREET_KERB
+            return zone is VoxelTerrain.STREET_ROAD or VoxelTerrain.STREET_KERB || (_asphalt && zone == VoxelTerrain.STREET_VERGE)
                 ? TerrainSoil.Paved
                 : VoxelTerrain.Soil(xz, _shape, _pads);
         }

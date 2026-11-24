@@ -401,6 +401,7 @@ namespace Game.Voxels
                 Text = text,
                 StreetCount = streetList?.Length ?? 0,
                 RoadHalf = terrain != null ? terrain.RoadHalfWidth : 0f,
+                Asphalt = terrain != null && terrain.Asphalt,
                 Verge = terrain != null ? terrain.VergeWidth : 0f,
                 VoxelSize = _voxelSize,
                 WorldMin = (float3)transform.position + new float3(-size.x * 0.5f, 0f, -size.z * 0.5f) * _voxelSize
@@ -642,6 +643,9 @@ namespace Game.Voxels
             public float Verge;
             public float VoxelSize;
 
+            /// <summary>Streets of asphalt with pavements (a town), not cobbles: see VoxelStructure.Asphalt.cs.</summary>
+            public bool Asphalt;
+
             /// <summary>World position of the min corner of voxel (0, 0, 0).</summary>
             public float3 WorldMin;
 
@@ -709,7 +713,7 @@ namespace Game.Voxels
                 }
 
                 if (soil > SOIL_STREET)
-                    return Street(soil - SOIL_STREET, column.z, depth);
+                    return Asphalt ? AsphaltVoxel(soil - SOIL_STREET, column.z, depth) : Street(soil - SOIL_STREET, column.z, depth);
 
                 if (soil == SOIL_ROCK || depth >= EARTH_DEPTH)
                     return (int)Material.Rock;
@@ -781,7 +785,10 @@ namespace Game.Voxels
                             out float along, out float across, out float distance);
                         if (zone != VoxelTerrain.STREET_NONE)
                         {
-                            StreetColumn(zone, at, along / VoxelSize, across / VoxelSize, distance, ref top, ref soil, ref mud);
+                            if (Asphalt)
+                                AsphaltColumn(zone, at, along / VoxelSize, across / VoxelSize, distance, ref top, ref soil, ref mud);
+                            else
+                                StreetColumn(zone, at, along / VoxelSize, across / VoxelSize, distance, ref top, ref soil, ref mud);
                             top = math.clamp(top, 1, Size.y);
                         }
                     }
