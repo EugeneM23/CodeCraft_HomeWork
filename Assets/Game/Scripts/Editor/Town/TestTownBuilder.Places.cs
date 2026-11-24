@@ -43,8 +43,12 @@ namespace Game.EditorTools
             Building("PA Church 01|Church", new Vector3(29.5f, 0f, SHOP_FRONT + setback + church.y * 0.5f), 0f);
             Paved(VoxelTerrain.PAVED_PATH, 28.8f, MAIN_EDGE, 30.2f, SHOP_FRONT + setback);
             Paved(VoxelTerrain.PAVED_LAWN, 24.4f, MAIN_EDGE, 34.8f, 19.2f);
-            Prop(TownPropKind.DeadTree, new Vector3(32.4f, 0f, 16.6f), 0f);
-            Prop(TownPropKind.Bush, new Vector3(26f, 0f, 17.6f), 0f);
+            // A dead tree and a bush in the churchyard behind it, when the church leaves room.
+            if (19.2f - (SHOP_FRONT + setback + church.y) > 4.6f)
+            {
+                Prop(TownPropKind.DeadTree, new Vector3(32.4f, 0f, 16.6f), 0f);
+                Prop(TownPropKind.Bush, new Vector3(26f, 0f, 17.6f), 0f);
+            }
             Building("Police Station", new Vector3(38.8f, 0f, SHOP_FRONT + 3f), 0f);
             Lot(42.6f, MAIN_EDGE, 47.8f, 19.2f, 43.6f, 47.4f, true);
             Prop(TownPropKind.SuvWreck, new Vector3(45.2f, 0f, 13f), 0f);
