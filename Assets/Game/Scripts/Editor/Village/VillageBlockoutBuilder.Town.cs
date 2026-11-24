@@ -242,9 +242,10 @@ namespace Game.EditorTools
             }
 
             // The PolygonApocalypse originals our four are drawn from, at the map's edge for comparison, facing a street.
-            // The pack is not in git: where it is missing they are left out.
+            // The pack is not in git: where it is missing they are left out. Off (the user: the town must hold only our
+            // destructible voxel buildings); PLACE_ORIGINALS brings them back for a comparison.
             Transform originals = null;
-            foreach (string pack in ApocalypseOriginals)
+            foreach (string pack in PLACE_ORIGINALS ? ApocalypseOriginals : System.Array.Empty<string>())
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(APOCALYPSE_PREFABS + pack + ".prefab");
                 if (prefab == null)
@@ -420,6 +421,9 @@ namespace Game.EditorTools
 
         /// <summary>The pack's buildings our Brick House, Cottage, Burnt House and General Store are drawn from.</summary>
         private static readonly string[] ApocalypseOriginals = { "House_01", "House_03", "House_Burnt_01", "Shop_Small_01" };
+
+        /// <summary>Whether the low-poly originals are placed for comparison: off, the town is voxel buildings only (the user).</summary>
+        private const bool PLACE_ORIGINALS = false;
 
         /// <summary>The pack's materials are built-in Standard (pink under URP): each swapped for a URP Lit copy with its texture.</summary>
         private static void UrpMaterials(GameObject go)
