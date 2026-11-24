@@ -7,7 +7,7 @@ namespace Game.EditorTools
 {
     /// <summary>
     /// Rebuilds the core's loading screen (App prefab → LoadingScreen) in the Interface Apocalypse HUD look: a dark background with
-    /// the pack's warning stripes and vignette, a black band with the pack's loading ring, a yellow «ЗАГРУЗКА» and the
+    /// the pack's warning stripes and vignette, a black band with the pack's loading ring, a yellow «LOADING» and the
     /// progress bar under the pack's rusty frame (a filled image the screen drives), a muted hint. Only the screen's children change; its CanvasGroup and the LoadingScreen component stay.
     /// </summary>
     public static class LoadingScreenBuilder
@@ -58,7 +58,7 @@ namespace Game.EditorTools
                 ring.preserveAspect = true;
                 ring.raycastTarget = false;
                 UiFactory.Place(ring.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-250f, 30f), new Vector2(64f, 64f));
-                TextMeshProUGUI title = UiFactory.Text("Title", band.transform, "ЗАГРУЗКА", UiStyle.FONT_TITLE + 12f,
+                TextMeshProUGUI title = UiFactory.Text("Title", band.transform, "LOADING", UiStyle.FONT_TITLE + 12f,
                     TextAlignmentOptions.Center, true, UiStyle.Accent);
                 title.characterSpacing = 8f;
                 UiFactory.Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(30f, 30f), new Vector2(560f, 84f));
@@ -69,7 +69,7 @@ namespace Game.EditorTools
                 fill.fillOrigin = (int)Image.OriginHorizontal.Left;
                 fill.fillAmount = 0f;
 
-                TextMeshProUGUI hint = UiFactory.Text("Hint", t, "Подготовка поля боя…", UiStyle.FONT_BODY,
+                TextMeshProUGUI hint = UiFactory.Text("Hint", t, "Preparing the battlefield…", UiStyle.FONT_BODY,
                     TextAlignmentOptions.Center, false, UiStyle.TextMuted);
                 UiFactory.Place(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -110f), new Vector2(760f, 40f));
 
