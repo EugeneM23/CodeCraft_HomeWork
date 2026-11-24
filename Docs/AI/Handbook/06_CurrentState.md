@@ -1,5 +1,10 @@
 # 6. Текущая реализация в проекте: что работает сегодня
 
+> **Сверяется с учебником** [AI_Handbook.md](../Platformer/AI_Handbook.md) — главным источником знаний по ИИ
+> ([README](README.md)): §0.2 выбор модели решений ([стр. 115](../Platformer/AI_Handbook.md#L115)) · §26 толпа
+> ([3073](../Platformer/AI_Handbook.md#L3073)) · §26а.1 транспорт — танки ([3142](../Platformer/AI_Handbook.md#L3142)) ·
+> §20б боссы ([2541](../Platformer/AI_Handbook.md#L2541)) · §25а энкаунтеры ([2968](../Platformer/AI_Handbook.md#L2968)).
+
 Снимок `game/develop` на `b47add295`, 2026-11-24. Каждый пункт сверен с кодом, префабами и сценами: GUID всех
 264 рантайм-скриптов AI Kit искали во всех `.prefab`, `.unity` и `.asset` под `Assets/`.
 

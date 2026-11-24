@@ -1,5 +1,11 @@
 # 2. Atomic для ИИ: как фреймворк используется у ИИ
 
+> **Сверяется с учебником** [AI_Handbook.md](../Platformer/AI_Handbook.md) — главным источником знаний по ИИ
+> ([README](README.md)): §7 шов «план → исполнитель» ([стр. 1246](../Platformer/AI_Handbook.md#L1246)) · §8 Blackboard
+> ([1326](../Platformer/AI_Handbook.md#L1326)) · §22 роль — подмена мозга ([2705](../Platformer/AI_Handbook.md#L2705)) ·
+> §28 аллокации и форма API ([3262](../Platformer/AI_Handbook.md#L3262)) · A.13 учебный AI-фреймворк
+> ([3879](../Platformer/AI_Handbook.md#L3879)) · C.1, C.5 ИИ в Unity, данные ([3992](../Platformer/AI_Handbook.md#L3992)).
+
 Сверено с кодом `game/develop` (`b47add295`) и учебными проектами `C:\Users\MY PC\Downloads\Extracted 2026-10-31`,
 2026-11-24. Это выжимка и карта ссылок. Полный разбор — [AIKit_Atomic.md](../AIKit_Atomic.md), справочник по
 фреймворку — [Docs/AtomicGuide](../../AtomicGuide/00-README.md).

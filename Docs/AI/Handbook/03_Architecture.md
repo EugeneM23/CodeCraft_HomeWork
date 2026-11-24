@@ -1,5 +1,11 @@
 # 3. Как сделано у нас: архитектура AI Kit и адаптеров игры
 
+> **Сверяется с учебником** [AI_Handbook.md](../Platformer/AI_Handbook.md) — главным источником знаний по ИИ
+> ([README](README.md)): §0.1 пять слоёв ([стр. 74](../Platformer/AI_Handbook.md#L74)) · §12 поиск пути
+> ([1674](../Platformer/AI_Handbook.md#L1674)) · §27 расписание и LOD ([3194](../Platformer/AI_Handbook.md#L3194)) · §29
+> детерминизм ([3289](../Platformer/AI_Handbook.md#L3289)) · §30 профилирование ([3357](../Platformer/AI_Handbook.md#L3357)) ·
+> §34–36 тесты ([3563](../Platformer/AI_Handbook.md#L3563)) · §37.3 ревью кода ИИ ([3663](../Platformer/AI_Handbook.md#L3663)).
+
 Сверено с кодом `game/develop` (`b47add295`), 2026-11-24. Строки — `wc -l` по `.cs`, тесты — по атрибутам
 `[Test]`/`[UnityTest]`/`[TestCase]` (числа прогонов — из `PORTING.md` и `AIKit_Atomic.md`).
 

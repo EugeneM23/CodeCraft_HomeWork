@@ -1,5 +1,11 @@
 # 4. Стек толпы: орда зомби и тараканов
 
+> **Сверяется с учебником** [AI_Handbook.md](../Platformer/AI_Handbook.md) — главным источником знаний по ИИ
+> ([README](README.md)): §26 толпа — отдельная подсистема ([стр. 3073](../Platformer/AI_Handbook.md#L3073)) · §12.6 волна и
+> Dijkstra ([1780](../Platformer/AI_Handbook.md#L1780)) · §14 steering ([1946](../Platformer/AI_Handbook.md#L1946)) · §18.3
+> кольца ([2186](../Platformer/AI_Handbook.md#L2186)) · §25а волны ([2968](../Platformer/AI_Handbook.md#L2968)) · §30а джобы
+> ([3369](../Platformer/AI_Handbook.md#L3369)) · A.7 1000 NPC при 60 FPS ([3809](../Platformer/AI_Handbook.md#L3809)).
+
 Сверено с кодом `game/develop` (`b47add295`), 2026-11-24. Ссылки вида `файл:строка` — на этот коммит.
 
 Орда — отдельная система «тысячи монстров без объекта на монстра»: данные в `NativeArray`, логика в Burst-задачах,
