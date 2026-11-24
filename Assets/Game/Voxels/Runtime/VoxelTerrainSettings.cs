@@ -25,6 +25,14 @@ namespace Game.Voxels
         [Tooltip("A town's streets: asphalt with painted lines and a flagstone pavement (the verge's width) beyond the kerb, not cobbles.")]
         [SerializeField] private bool _asphalt;
 
+        [Tooltip("Asphalt only, one per street: half the carriageway (x) and the pavement beyond the kerb (y), m. Missing: the road half and verge above.")]
+        [SerializeField] private Vector2[] _streetWidths = new Vector2[0];
+
+        [Tooltip("Asphalt only: paved and planted areas off the street, rectangles x0, z0, x1, z1 (m); the kind of each in Paved Kinds (VoxelTerrain.PAVED_*).")]
+        [SerializeField] private Vector4[] _paved = new Vector4[0];
+
+        [SerializeField] private int[] _pavedKinds = new int[0];
+
         [Tooltip("Flat pads: x, z, radius (m), level (world height). They blend into the hills over a few metres.")]
         [SerializeField] private Vector4[] _pads = new Vector4[0];
 
@@ -38,6 +46,30 @@ namespace Game.Voxels
         public float VergeWidth => _vergeWidth;
         public bool Asphalt => _asphalt;
 
+        /// <summary>
+        /// Everything a town (asphalt) ground needs in one list for the voxel job: the street segments, then one (half,
+        /// pavement, 0, 0) per street, then each paved area as its rectangle and (kind, 0, 0, 0).
+        /// </summary>
+        public Vector4[] AsphaltData()
+        {
+            int n = _streets.Length;
+            var data = new Vector4[n * 2 + _paved.Length * 2];
+            for (int i = 0; i < n; i++)
+            {
+                data[i] = _streets[i];
+                Vector2 w = i < _streetWidths.Length ? _streetWidths[i] : new Vector2(_roadHalfWidth, _vergeWidth);
+                data[n + i] = new Vector4(w.x, w.y, 0f, 0f);
+            }
+
+            for (int r = 0; r < _paved.Length; r++)
+            {
+                data[2 * n + 2 * r] = _paved[r];
+                data[2 * n + 2 * r + 1] = new Vector4(r < _pavedKinds.Length ? _pavedKinds[r] : 0, 0f, 0f, 0f);
+            }
+
+            return data;
+        }
+
         /// <summary>The terrain of the scene, if it has one.</summary>
         public static VoxelTerrainSettings Active => s_active;
 
@@ -47,10 +79,36 @@ namespace Game.Voxels
         public TerrainSoil SoilAt(Vector3 world)
         {
             var xz = new Vector2(world.x, world.z);
+            if (_asphalt)
+                return TownPaved(xz) ? TerrainSoil.Paved : VoxelTerrain.Soil(xz, _shape, _pads);
             int zone = VoxelTerrain.StreetZone(xz, _streets, _roadHalfWidth, _vergeWidth);
-            return zone is VoxelTerrain.STREET_ROAD or VoxelTerrain.STREET_KERB || (_asphalt && zone == VoxelTerrain.STREET_VERGE)
+            return zone is VoxelTerrain.STREET_ROAD or VoxelTerrain.STREET_KERB
                 ? TerrainSoil.Paved
                 : VoxelTerrain.Soil(xz, _shape, _pads);
+        }
+
+        /// <summary>A town point on a carriageway, kerb or pavement (by each street's own widths), or on a hard paved area.</summary>
+        private bool TownPaved(Vector2 xz)
+        {
+            for (int i = 0; i < _streets.Length; i++)
+            {
+                Vector4 s = _streets[i];
+                Vector2 a = new(s.x, s.y), ab = new Vector2(s.z, s.w) - a;
+                float t = Mathf.Clamp01(Vector2.Dot(xz - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-4f));
+                Vector2 w = i < _streetWidths.Length ? _streetWidths[i] : new Vector2(_roadHalfWidth, _vergeWidth);
+                if (Vector2.Distance(xz, a + ab * t) < w.x + VoxelTerrain.KERB + w.y)
+                    return true;
+            }
+
+            for (int r = 0; r < _paved.Length; r++)
+            {
+                Vector4 p = _paved[r];
+                int kind = r < _pavedKinds.Length ? _pavedKinds[r] : 0;
+                if (kind is VoxelTerrain.PAVED_DRIVEWAY or VoxelTerrain.PAVED_PATH or VoxelTerrain.PAVED_LOT && xz.x >= p.x && xz.x < p.z && xz.y >= p.y && xz.y < p.w)
+                    return true;
+            }
+
+            return false;
         }
 
         public void Set(TerrainShape shape, Vector4[] pads, Vector4[] streets = null)

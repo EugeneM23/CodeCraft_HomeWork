@@ -15,6 +15,7 @@ namespace Game
         PowerPole,
         PowerPoleBroken,
         PowerLine,
+        PowerSpan,
         TrafficLight,
         StopSign,
         Mailbox,
@@ -37,6 +38,21 @@ namespace Game
         DeadTree,
         Bush,
         Rubble,
-        TreeStump
+        TreeStump,
+        Gate,
+        Garage,
+        Shed,
+        WashingLine,
+        LetterBox,
+        WheelieBin,
+        Hedge,
+        GasPumps,
+        ParkLamp,
+        Fountain,
+        Swing,
+        PicnicTable,
+        Kennel,
+        TrashBags,
+        Billboard
     }
 }

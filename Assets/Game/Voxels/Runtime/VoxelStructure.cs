@@ -376,7 +376,7 @@ namespace Game.Voxels
             // Ground under a VoxelTerrainSettings follows its hills; on its own it lies flat.
             VoxelTerrainSettings terrain = _shape == Shape.Ground ? GetComponentInParent<VoxelTerrainSettings>() : null;
             Vector4[] padList = terrain != null ? terrain.Pads : null;
-            Vector4[] streetList = terrain != null ? terrain.Streets : null;
+            Vector4[] streetList = terrain != null ? (terrain.Asphalt ? terrain.AsphaltData() : terrain.Streets) : null;
             var streets = new NativeArray<float4>(math.max(1, streetList?.Length ?? 0), Allocator.TempJob);
             for (int i = 0; streetList != null && i < streetList.Length; i++)
                 streets[i] = streetList[i];
@@ -399,7 +399,7 @@ namespace Game.Voxels
                 Streets = streets,
                 Parts = parts,
                 Text = text,
-                StreetCount = streetList?.Length ?? 0,
+                StreetCount = terrain != null ? terrain.Streets.Length : 0,
                 RoadHalf = terrain != null ? terrain.RoadHalfWidth : 0f,
                 Asphalt = terrain != null && terrain.Asphalt,
                 Verge = terrain != null ? terrain.VergeWidth : 0f,
@@ -781,15 +781,20 @@ namespace Game.Voxels
                         soil = (int)VoxelTerrain.SoilFrom(at, height, slope, TerrainShape);
                         mud = (int)math.round(VoxelTerrain.MudAmount(at, height, slope, TerrainShape) * 255f);
 
-                        int zone = VoxelTerrain.StreetZone(at, Streets.GetSubArray(0, StreetCount), RoadHalf, Verge,
-                            out float along, out float across, out float distance);
-                        if (zone != VoxelTerrain.STREET_NONE)
+                        if (Asphalt)
                         {
-                            if (Asphalt)
-                                AsphaltColumn(zone, at, along / VoxelSize, across / VoxelSize, distance, ref top, ref soil, ref mud);
-                            else
-                                StreetColumn(zone, at, along / VoxelSize, across / VoxelSize, distance, ref top, ref soil, ref mud);
+                            TownColumn(at, ref top, ref soil, ref mud);
                             top = math.clamp(top, 1, Size.y);
+                        }
+                        else
+                        {
+                            int zone = VoxelTerrain.StreetZone(at, Streets.GetSubArray(0, StreetCount), RoadHalf, Verge,
+                                out float along, out float across, out float distance);
+                            if (zone != VoxelTerrain.STREET_NONE)
+                            {
+                                StreetColumn(zone, at, along / VoxelSize, across / VoxelSize, distance, ref top, ref soil, ref mud);
+                                top = math.clamp(top, 1, Size.y);
+                            }
                         }
                     }
 

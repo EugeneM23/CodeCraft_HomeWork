@@ -25,6 +25,7 @@ namespace Game
                 TownPropKind.PowerPole => PowerPole(seed),
                 TownPropKind.PowerPoleBroken => PowerPoleBroken(seed),
                 TownPropKind.PowerLine => PowerLine(seed, run > 0 ? run : 160),
+                TownPropKind.PowerSpan => PowerLine(seed, run > 0 ? run : 240, false),
                 TownPropKind.TrafficLight => TrafficLight(seed),
                 TownPropKind.StopSign => StopSign(seed),
                 TownPropKind.Mailbox => Mailbox(seed),
@@ -48,6 +49,21 @@ namespace Game
                 TownPropKind.Bush => Bush(seed),
                 TownPropKind.Rubble => Rubble(seed),
                 TownPropKind.TreeStump => TreeStump(seed),
+                TownPropKind.Gate => Gate(seed, run > 0 ? run : 14),
+                TownPropKind.Garage => Garage(seed),
+                TownPropKind.Shed => Shed(seed),
+                TownPropKind.WashingLine => WashingLine(seed),
+                TownPropKind.LetterBox => LetterBox(seed),
+                TownPropKind.WheelieBin => WheelieBin(seed),
+                TownPropKind.Hedge => Hedge(seed, run > 0 ? run : 30),
+                TownPropKind.GasPumps => GasPumps(seed),
+                TownPropKind.ParkLamp => ParkLamp(seed),
+                TownPropKind.Fountain => Fountain(seed),
+                TownPropKind.Swing => Swing(seed),
+                TownPropKind.PicnicTable => PicnicTable(seed),
+                TownPropKind.Kennel => Kennel(seed),
+                TownPropKind.TrashBags => TrashBags(seed),
+                TownPropKind.Billboard => Billboard(seed),
                 _ => Crate(seed)
             };
         }
@@ -58,6 +74,14 @@ namespace Game
             int3 s = Make(kind, 1, length).Size;
             return new Vector3(s.x, s.y, s.z) * TownPropBlueprint.VOXEL_SIZE;
         }
+
+        /// <summary>Where a lamp kind's glass is, local metres from the prop's foot (none for other kinds): a light goes there at night.</summary>
+        public static Vector3[] LampHeads(TownPropKind kind) => kind switch
+        {
+            TownPropKind.StreetLamp => new[] { new Vector3(-0.4f, 4.45f, 0f), new Vector3(0.4f, 4.45f, 0f) },
+            TownPropKind.ParkLamp => new[] { new Vector3(0f, 3.25f, 0f) },
+            _ => System.Array.Empty<Vector3>()
+        };
 
         /// <summary>Faded car paints: beige, blue-grey, oxblood, olive, the white gone grey.</summary>
         private static readonly Color[] CarPaints =

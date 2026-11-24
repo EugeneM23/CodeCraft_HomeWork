@@ -24,6 +24,12 @@ namespace Game
 
         public TownPropKind Kind => _kind;
 
+        /// <summary>The prop's body once built (null before).</summary>
+        public VoxelBody Body => _body;
+
+        /// <summary>A street or park lamp: SandboxAtmosphere lights its glass at night (LampHeads).</summary>
+        public bool IsLamp => TownPropCatalog.LampHeads(_kind).Length > 0;
+
         public void Configure(TownPropKind kind, int seed, float length = 0f)
         {
             if (_body != null)

@@ -88,17 +88,18 @@ namespace Game
         /// insulator, each sagging a metre at mid-span in whole-voxel steps (each step joined to the next face to face,
         /// so the wire holds).
         /// </summary>
-        private static TownPropBlueprint PowerLine(uint seed, int length)
+        private static TownPropBlueprint PowerLine(uint seed, int length, bool endPole = true)
         {
             const int top = 64, depth = 24;
             var b = new TownPropBlueprint(length, top + 2, depth, seed) { Density = 600f };
             float zc = depth * 0.5f;
             Pole(b, 2f, zc, top, true);
-            Pole(b, length - 2f, zc, top, true);
+            if (endPole)
+                Pole(b, length - 2f, zc, top, true);
             foreach (int dz in Insulators)
             {
                 int z = (int)zc + dz;
-                int x0 = 2, x1 = length - 3;
+                int x0 = 2, x1 = endPole ? length - 3 : length - 1;
                 int last = top - 3;
                 for (int x = x0; x <= x1; x++)
                 {

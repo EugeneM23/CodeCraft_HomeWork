@@ -335,6 +335,10 @@ namespace Game
             glow.EnableKeyword("_EMISSION");
             glow.SetColor(EmissionColorId, SODIUM * 3f);
 
+            // A town (TestTown) has its own lamp posts, laid out along its streets and park paths: light those, put up none.
+            if (LightTownLamps())
+                return;
+
             for (float x = _mapMin.x; x <= _mapMax.x; x += LAMP_STEP)
             for (float z = _mapMin.y; z <= _mapMax.y; z += LAMP_STEP)
             {
@@ -350,6 +354,34 @@ namespace Game
                 _lamps = null;
                 _lampsAt = Time.time + 1f;
             }
+        }
+
+        /// <summary>A warm light in the glass of every town lamp (TownProp); false when the map has none.</summary>
+        private bool LightTownLamps()
+        {
+            bool any = false;
+            foreach (TownProp prop in FindObjectsByType<TownProp>(FindObjectsSortMode.None)) // perf-ok: once, when the night comes
+            {
+                if (!prop.IsLamp)
+                    continue;
+                any = true;
+                Vector3[] heads = TownPropCatalog.LampHeads(prop.Kind);
+                Vector3 head = Vector3.zero;
+                foreach (Vector3 h in heads)
+                    head += h;
+                head /= heads.Length;
+                Light light = new GameObject("Light").AddComponent<Light>();
+                light.transform.SetParent(_lamps, false);
+                light.transform.position = prop.transform.TransformPoint(head + Vector3.down * 0.3f);
+                light.type = LightType.Point;
+                light.color = SODIUM;
+                light.intensity = LAMP_INTENSITY * (heads.Length > 1 ? 1f : 0.7f);
+                light.range = heads.Length > 1 ? LAMP_RANGE : LAMP_RANGE * 0.7f;
+                light.shadows = LightShadows.None;
+                light.gameObject.AddComponent<TownLampLight>().Init(light, prop);
+            }
+
+            return any;
         }
 
         private void Lamp(Vector3 foot, float yaw, Material iron, Material glow)
