@@ -13,8 +13,8 @@ namespace Game.EditorTools
     /// Bakes the PolygonApocalypse buildings into our voxel grids (the user: «наши воксельные дома иногда слишком далеко
     /// по дизайну от тех, что в паке»): every triangle of the pack's prefab is rasterised into 0.1 m voxels (a voxel
     /// touched by a face is solid), its colour read from the pack's atlas at that point and matched to the nearest of
-    /// our palette's building materials (glass stays glass; leaf cards cut by their alpha), the whole scaled once so
-    /// the building lands at about <see cref="TARGET"/> solid voxels. Walls (long vertical runs) and what touches them
+    /// our palette's building materials (glass stays glass; leaf cards cut by their alpha), all at one scale (the
+    /// pack's storey to ours: <see cref="SCALE"/>), hollowed above the lower storeys. Walls (long vertical runs) and what touches them
     /// bear. The grids go to Resources/TownModels as run-length bytes; the town blueprints 28-56 build from them
     /// (VoxelStructure.TownModels.cs), so the pack itself is not needed to play.
     /// </summary>
@@ -23,8 +23,17 @@ namespace Game.EditorTools
         private const string PREFABS = "Assets/PolygonApocalypse/Prefabs/Buildings/SM_Bld_";
         private const string OUT = "Assets/Game/Voxels/Resources/TownModels";
         private const float VOXEL = 0.1f;
-        private const int TARGET = 60000;
-        private const int MIN = 50000, MAX = 70000;
+        /// <summary>The pack's storey (3.13 m: two to a high-rise stack of 6.26 m) to ours (2.8 m, 28 voxels).</summary>
+        private const float SCALE = 2.8f / 3.13f;
+
+        /// <summary>Voxels over the ground up to which the inside is kept whole: the ground storey.</summary>
+        private const int LOWER = 3 + 28;
+
+        /// <summary>How deep (voxels, across) the upper storeys are kept from their facades.</summary>
+        private const int FACADE = 2;
+
+        /// <summary>Over this many solid voxels a building gets the thin facades (Trim thin) and thicker ground posts.</summary>
+        private const int HEAVY = 100000;
         private const int MARGIN = 6;   // voxels of room round the building for the bushes and rubble at its foot
 
         /// <summary>Our palette's building materials (VoxelStructure.Material order) a pack colour may become.</summary>
@@ -183,26 +192,32 @@ namespace Game.EditorTools
             }
 
             Color[] palette = Palette(out int[] candidateIds);
-            // The scale: from the faces' area first (a face takes about 1.5 voxels of depth), then corrected on the count.
-            float area = 0f;
-            foreach (Tri t in tris)
-                area += Vector3.Cross(t.B - t.A, t.C - t.A).magnitude * 0.5f;
-            float scale = Mathf.Min(1f, Mathf.Sqrt(TARGET / Mathf.Max(1f, area * 0.5f / (VOXEL * VOXEL) * 1.5f)));
-            Grid grid = null;
-            for (int pass = 0; pass < 4; pass++)
+            // One scale for every building (the user: «будем мерить всё в окнах»): the pack's storey (3.13 m, its
+            // window about 1.1 x 1.5 m) becomes ours (2.8 m, 28 voxels; the window about 10 x 13 voxels), so a five
+            // storey block stands five storeys over a bungalow and over our tank. Weight is cut by hollowing instead.
+            const float scale = SCALE;
+            Grid grid = Rasterise(tris, surfaces, min, max, scale, palette, candidateIds);
+            Smooth(grid);
+            Smooth(grid);
+            int raw = Count(grid);
+            var basis = (byte[])grid.Mat.Clone();
+            Trim(grid);
+            Hollow(grid);
+            // The heavy ones (the user chose «thinner facades»): the upper storeys' walls one voxel, the slabs and roof
+            // two, the thin posts of the ground storey a ring thicker so a few shells do not bring the whole block down.
+            bool heavy = grid.Solid > HEAVY;
+            if (heavy)
             {
-                grid = Rasterise(tris, surfaces, min, max, scale, palette, candidateIds);
-                Smooth(grid);
-                Smooth(grid);
-                Weather(grid, Stable(pack));
-                if (grid.Solid >= MIN && grid.Solid <= MAX || (scale >= 1f && grid.Solid < MIN))
-                    break;
-                scale = Mathf.Min(1f, scale * Mathf.Sqrt(TARGET / (float)Mathf.Max(1, grid.Solid)));
+                grid.Mat = basis;
+                Trim(grid, true);
+                Hollow(grid);
+                Thicken(grid);
             }
+            Weather(grid, Stable(pack));
 
             Bearing(grid);
             Write(pack, grid, scale);
-            return $"{pack}: scale {scale:F3}, grid {grid.X}x{grid.Y}x{grid.Z}, solid {grid.Solid}, triangles {tris.Count}, " +
+            return $"{pack}: scale {scale:F3}, grid {grid.X}x{grid.Y}x{grid.Z}, solid {grid.Solid} (before hollowing {raw}){(heavy ? ", heavy: thin facades" : "")}, triangles {tris.Count}, " +
                    $"{(max.x - min.x) * scale:F1} x {(max.z - min.z) * scale:F1} x {(max.y - min.y) * scale:F1} m";
         }
 
@@ -240,6 +255,260 @@ namespace Game.EditorTools
             if (mat != null)
                 byMaterial[mat] = surfaces.Count - 1;
             return surfaces.Count - 1;
+        }
+
+        private static int Count(Grid g)
+        {
+            int n = 0;
+            foreach (byte v in g.Mat)
+                if (v != 0)
+                    n++;
+            return n;
+        }
+
+        /// <summary>
+        /// The weight cut at our true scale (the user's «правильные соотношения размеров»): no voxel deeper than two
+        /// in from open air (walls and slabs at most four, solid masses hollow); above the two lower storeys only the
+        /// facades (<see cref="FACADE"/> voxels in from outside) and the roof (the top four voxels of every column)
+        /// stay: the upper floors' insides, their slabs and partitions, go.
+        /// </summary>
+        private static void Hollow(Grid g)
+        {
+            int X = g.X, Y = g.Y, Z = g.Z;
+            int At(int x, int y, int z) => x + X * (y + Y * z);
+            var src = (byte[])g.Mat.Clone();
+            bool Empty(int x, int y, int z) => x < 0 || y < 0 || z < 0 || x >= X || y >= Y || z >= Z || src[At(x, y, z)] == 0;
+
+            // Depth from open air, up to 3.
+            var depth = new byte[src.Length];
+            for (int i = 0; i < src.Length; i++)
+                depth[i] = src[i] == 0 ? (byte)0 : (byte)3;
+            for (int z = 0; z < Z; z++)
+            for (int y = 0; y < Y; y++)
+            for (int x = 0; x < X; x++)
+                if (depth[At(x, y, z)] != 0 && (Empty(x - 1, y, z) || Empty(x + 1, y, z) || Empty(x, y - 1, z) || Empty(x, y + 1, z)
+                                                || Empty(x, y, z - 1) || Empty(x, y, z + 1)))
+                    depth[At(x, y, z)] = 1;
+            for (int z = 0; z < Z; z++)
+            for (int y = 0; y < Y; y++)
+            for (int x = 0; x < X; x++)
+            {
+                int i = At(x, y, z);
+                if (depth[i] != 3)
+                    continue;
+                bool nearSkin = false;
+                for (int k = 0; k < 6 && !nearSkin; k++)
+                {
+                    int nx = x + (k == 0 ? -1 : k == 1 ? 1 : 0), ny = y + (k == 2 ? -1 : k == 3 ? 1 : 0), nz = z + (k == 4 ? -1 : k == 5 ? 1 : 0);
+                    nearSkin = nx >= 0 && ny >= 0 && nz >= 0 && nx < X && ny < Y && nz < Z && depth[At(nx, ny, nz)] == 1;
+                }
+                if (nearSkin)
+                    depth[i] = 2;
+            }
+
+            // The top of every column: the roof and what stands on it.
+            var top = new int[X * Z];
+            for (int z = 0; z < Z; z++)
+            for (int x = 0; x < X; x++)
+            {
+                top[x + X * z] = -1;
+                for (int y = Y - 1; y >= 0; y--)
+                    if (src[At(x, y, z)] != 0)
+                    {
+                        top[x + X * z] = y;
+                        break;
+                    }
+            }
+
+            var outside = new bool[X * Z];
+            var near = new int[X * Z];
+            for (int y = 0; y < Y; y++)
+            {
+                bool upper = y >= LOWER;
+                if (upper)
+                {
+                    // Outside on this level: open cells a straight line from the grid's edge reaches before any wall.
+                    System.Array.Clear(outside, 0, outside.Length);
+                    for (int z = 0; z < Z; z++)
+                    {
+                        for (int x = 0; x < X && src[At(x, y, z)] == 0; x++) outside[x + X * z] = true;
+                        for (int x = X - 1; x >= 0 && src[At(x, y, z)] == 0; x--) outside[x + X * z] = true;
+                    }
+                    for (int x = 0; x < X; x++)
+                    {
+                        for (int z = 0; z < Z && src[At(x, y, z)] == 0; z++) outside[x + X * z] = true;
+                        for (int z = Z - 1; z >= 0 && src[At(x, y, z)] == 0; z--) outside[x + X * z] = true;
+                    }
+                    // How far (cells, up to FACADE + 1) each cell is from outside on this level.
+                    for (int c = 0; c < near.Length; c++)
+                        near[c] = outside[c] ? 0 : FACADE + 1;
+                    for (int pass = 0; pass < FACADE; pass++)
+                    for (int z = 0; z < Z; z++)
+                    for (int x = 0; x < X; x++)
+                    {
+                        int c = x + X * z;
+                        int best = near[c];
+                        if (x > 0) best = System.Math.Min(best, near[c - 1] + 1);
+                        if (x < X - 1) best = System.Math.Min(best, near[c + 1] + 1);
+                        if (z > 0) best = System.Math.Min(best, near[c - X] + 1);
+                        if (z < Z - 1) best = System.Math.Min(best, near[c + X] + 1);
+                        near[c] = best;
+                    }
+                }
+
+                // A floor slab: a level mostly solid inside the outline. It ties the walls together: it stays whole
+                // (without them a facade tube fell apart to three shells).
+                bool slab = false;
+                if (upper)
+                {
+                    int inside = 0, solid = 0;
+                    for (int c = 0; c < X * Z; c++)
+                    {
+                        if (outside[c])
+                            continue;
+                        inside++;
+                        if (src[At(c % X, y, c / X)] != 0)
+                            solid++;
+                    }
+                    slab = inside > 0 && solid > inside * 0.5f;
+                }
+
+                for (int z = 0; z < Z; z++)
+                for (int x = 0; x < X; x++)
+                {
+                    int i = At(x, y, z);
+                    if (src[i] == 0)
+                        continue;
+                    bool keep = depth[i] <= 2;
+                    if (keep && upper && !slab && near[x + X * z] > FACADE && y < top[x + X * z] - 3)
+                        keep = false;
+                    if (!keep)
+                        g.Mat[i] = 0;
+                }
+            }
+
+            g.Solid = Count(g);
+        }
+
+        /// <summary>
+        /// Slabs and walls two voxels thick: a run 3 to 8 voxels long through a slab (up and down, the slab's own voxels
+        /// all round it) keeps its top two; one across a wall (along X or Z, the wall's own voxels above, below and
+        /// beside it) keeps the two at its outer end (the end farther from the middle). No hidden cavities.
+        /// </summary>
+        /// <summary>
+        /// The ground storey's thin posts (a vertical run of 1.5 m or more with at most four solid cells round it on its
+        /// level) a ring of voxels thicker, of their own material: a heavy block stands on them.
+        /// </summary>
+        private static void Thicken(Grid g)
+        {
+            int X = g.X, Y = g.Y, Z = g.Z;
+            int At(int x, int y, int z) => x + X * (y + Y * z);
+            var src = (byte[])g.Mat.Clone();
+            bool S(int x, int y, int z) => x >= 0 && y >= 0 && z >= 0 && x < X && y < Y && z < Z && src[At(x, y, z)] != 0;
+            int top = System.Math.Min(Y, LOWER);
+            for (int z = 1; z < Z - 1; z++)
+            for (int x = 1; x < X - 1; x++)
+            {
+                int run = 0;
+                for (int y = 0; y < top; y++)
+                    run = S(x, y, z) ? run + 1 : 0;
+                if (run < 15)
+                    continue;
+                for (int y = top - run; y < top; y++)
+                {
+                    // A post, not a wall: few cells round it, and no two opposite ones (a wall runs through).
+                    int around = 0;
+                    bool line = false;
+                    for (int dz = -1; dz <= 1; dz++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        if ((dx != 0 || dz != 0) && S(x + dx, y, z + dz))
+                        {
+                            around++;
+                            line |= S(x - dx, y, z - dz);
+                        }
+                    if (around > 3 || line)
+                        continue;
+                    byte m = src[At(x, y, z)];
+                    for (int dz = -1; dz <= 1; dz++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        if (g.Mat[At(x + dx, y, z + dz)] == 0)
+                            g.Mat[At(x + dx, y, z + dz)] = m;
+                }
+            }
+
+            g.Solid = Count(g);
+        }
+
+        private static void Trim(Grid g, bool thin = false)
+        {
+            int X = g.X, Y = g.Y, Z = g.Z;
+            int At(int x, int y, int z) => x + X * (y + Y * z);
+            var src = (byte[])g.Mat.Clone();
+            bool S(int x, int y, int z) => x >= 0 && y >= 0 && z >= 0 && x < X && y < Y && z < Z && src[At(x, y, z)] != 0;
+            var cut = new bool[src.Length];
+
+            // Slabs: vertical runs.
+            for (int z = 0; z < Z; z++)
+            for (int x = 0; x < X; x++)
+            {
+                int y = 3;
+                while (y < Y)
+                {
+                    if (!S(x, y, z)) { y++; continue; }
+                    int y0 = y;
+                    while (y < Y && S(x, y, z)) y++;
+                    int len = y - y0, mid = y0 + len / 2;
+                    if (len >= 3 && len <= 8 && S(x - 1, mid, z) && S(x + 1, mid, z) && S(x, mid, z - 1) && S(x, mid, z + 1))
+                        for (int k = y0; k < y - 2; k++)
+                            cut[At(x, k, z)] = true;
+                }
+            }
+
+            // Walls: runs along X, then along Z.
+            for (int z = 0; z < Z; z++)
+            for (int y = 3; y < Y; y++)
+            {
+                int x = 0;
+                while (x < X)
+                {
+                    if (!S(x, y, z)) { x++; continue; }
+                    int x0 = x;
+                    while (x < X && S(x, y, z)) x++;
+                    int len = x - x0, mid = x0 + len / 2;
+                    int keep = thin && y >= LOWER ? 1 : 2;
+                    if (len < keep + 1 || len > 8 || !S(mid, y - 1, z) || !S(mid, y + 1, z) || !S(mid, y, z - 1) || !S(mid, y, z + 1))
+                        continue;
+                    bool outerHigh = (x0 + x) * 0.5f > X * 0.5f;
+                    for (int k = x0; k < x; k++)
+                        if (outerHigh ? k < x - keep : k >= x0 + keep)
+                            cut[At(k, y, z)] = true;
+                }
+            }
+
+            for (int x = 0; x < X; x++)
+            for (int y = 3; y < Y; y++)
+            {
+                int z = 0;
+                while (z < Z)
+                {
+                    if (!S(x, y, z)) { z++; continue; }
+                    int z0 = z;
+                    while (z < Z && S(x, y, z)) z++;
+                    int len = z - z0, mid = z0 + len / 2;
+                    int keep = thin && y >= LOWER ? 1 : 2;
+                    if (len < keep + 1 || len > 8 || !S(x, y - 1, mid) || !S(x, y + 1, mid) || !S(x - 1, y, mid) || !S(x + 1, y, mid))
+                        continue;
+                    bool outerHigh = (z0 + z) * 0.5f > Z * 0.5f;
+                    for (int k = z0; k < z; k++)
+                        if (outerHigh ? k < z - keep : k >= z0 + keep)
+                            cut[At(x, y, k)] = true;
+                }
+            }
+
+            for (int i = 0; i < cut.Length; i++)
+                if (cut[i])
+                    g.Mat[i] = 0;
+            g.Solid = Count(g);
         }
 
         private static Texture2D Shrink(Texture2D t, int f)
