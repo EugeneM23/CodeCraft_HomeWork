@@ -22,6 +22,7 @@ namespace Game.Voxels
         private const int TP_SIGN = 5;
         private const int TP_RAIL = 6;
         private const int TP_OPENING = 7;
+        private const int TP_RUIN = 8;    // a ragged hole: eroded outline, charred rim, dangling rafters, scorched floor under it
 
         // Block flags.
         private const int F_NO_GROUND_FRONT = 1;
@@ -35,6 +36,7 @@ namespace Game.Voxels
         private const int F_SIDING = 256;     // clapboard: a darker line every third course of the outer wall
         private const int F_NO_ROOF = 512;    // no slab or parapet: a pitched roof (a Solid part before it) sits on the walls
         private const int F_BURNT = 1024;     // soot over the outer wall, thicker toward the top (the burnt house)
+        private const int F_GUTTED = 2048;    // the window rows without glass: an empty shell (the ruined offices)
 
         // Solid patterns.
         private const int SP_PLAIN = 0;
@@ -51,6 +53,8 @@ namespace Game.Voxels
         private const int SP_SPIRE = 11;
         private const int SP_HIP = 12;
         private const int SP_GABLE_Z = 13;
+        private const int SP_CHECK = 14;      // a chequer of two materials, two voxels a square (the diner's band)
+        private const int SP_HEAP = 15;      // a mound of rubble and ash: charcoal, ash, fallen slates, burnt boards
 
         // Opening kinds.
         private const int OP_WINDOW = 0;
@@ -102,6 +106,14 @@ namespace Game.Voxels
 
             public Blueprint Cut(int x0, int x1, int y0, int y1, int z0, int z1) => Add(TP_CUT, x0, x1, y0, y1, z0, z1);
 
+            /// <summary>
+            /// A ragged hole in whatever the parts after it build: an eroded, irregular outline inside the box (no straight
+            /// edge), a charred rim round it, with <paramref name="rafters"/> charred beams spanning in from its edges,
+            /// sagging and broken off; <paramref name="scorch"/> voxels under it burnt (the floor the roof fell on).
+            /// </summary>
+            public Blueprint Ruin(int x0, int x1, int y0, int y1, int z0, int z1, bool rafters = true, int scorch = 0) =>
+                Add(TP_RUIN, x0, x1, y0, y1, z0, z1, 0, 0, rafters ? 1 : 0, scorch);
+
             /// <summary>A striped awning stepping down and out of a wall: facing 0 front (-Z), 1 back, 2 left, 3 right.</summary>
             public Blueprint Awning(int x0, int x1, int y0, int y1, int z0, int z1, Material m = Material.Fabric,
                 Material m2 = Material.Stucco, int facing = 0) =>
@@ -144,7 +156,7 @@ namespace Game.Voxels
                 }
 
                 if (main < 0 || Name is "Factory" or "Stadium" or "Gas Station" or "Super Market" or "Church"
-                        or "Brick House" or "Cottage" or "Burnt House")
+                        or "Brick House" or "Cottage" or "Burnt House" || Name.StartsWith("PA "))
                     return;
                 TownPart m = Parts[main];
                 int x0 = m.Min.x + 6, z0 = m.Max.z - 10, roof = m.Max.y - 4, cap = m.Max.y + 8;
@@ -520,6 +532,7 @@ namespace Game.Voxels
                 .Block(2, 118, 8, 66, 1, storey: 32, half: 4, period: 22, flags: NGF | F_QUOINS));
 
             AddApocalypse(list);
+            AddApocalypseAll(list);
 
             foreach (Blueprint b in list)
                 b.Dress();
@@ -536,9 +549,18 @@ namespace Game.Voxels
             /// <summary>A voxel of a town house: the first part that claims it.</summary>
             private int Town(int3 p)
             {
+                bool charred = false;
                 for (int i = 0; i < Parts.Length; i++)
                 {
                     TownPart t = Parts[i];
+                    if (t.Kind == TP_RUIN)
+                    {
+                        int r = TownRuin(t, p, ref charred);
+                        if (r != NONE)
+                            return r;
+                        continue;
+                    }
+
                     if (t.Kind == 0 || !Has(t, p.x, p.y, p.z))
                         continue;
                     int m = t.Kind switch
@@ -552,10 +574,75 @@ namespace Game.Voxels
                         _ => NONE
                     };
                     if (m != NONE)
-                        return m;
+                        return charred ? Char(m, p) : m;
                 }
 
-                return TownJut(p);
+                int jut = TownJut(p);
+                return charred ? Char(jut, p) : jut;
+            }
+
+            /// <summary>Burnt: charcoal or ash for whatever was here (a load-bearing voxel keeps bearing).</summary>
+            private int Char(int m, int3 p)
+            {
+                if (m < 0)
+                    return m;
+                int bearing = m & BEARING;
+                return bearing | (VoxelMath.Hash01(p, Seed + 4049u) < 0.45f ? (int)Material.Iron : (int)Material.Joint);
+            }
+
+            /// <summary>Smooth-ish noise in [0, 1]: coarse cells with finer ones over them, for eroded outlines.</summary>
+            private float RuinNoise(int3 p) =>
+                0.5f * VoxelMath.Hash01(p / 4, Seed + 3001u) + 0.3f * VoxelMath.Hash01((p + 1) / 2, Seed + 3002u)
+                + 0.2f * VoxelMath.Hash01(p, Seed + 3003u);
+
+            /// <summary>
+            /// A ruin part at p: EMPTY in its ragged hole, a charred rafter where one survives across it, NONE elsewhere
+            /// (the parts after it build); sets <paramref name="charred"/> on its rim and on the floor scorched under it.
+            /// </summary>
+            private int TownRuin(in TownPart t, int3 p, ref bool charred)
+            {
+                bool overX = p.x >= t.Min.x && p.x < t.Max.x, overZ = p.z >= t.Min.z && p.z < t.Max.z;
+                if (!overX || !overZ || p.y >= t.Max.y)
+                    return NONE;
+                float3 c = (float3)(t.Min + t.Max) * 0.5f;
+                float3 h = math.max((float3)(t.Max - t.Min) * 0.5f, 1f);
+                float3 q = ((float3)p + 0.5f - c) / h;
+                float n = RuinNoise(p);
+                if (p.y < t.Min.y)
+                {
+                    // The scorched floor under the hole: within the hole's outline seen from above, B voxels down.
+                    if (t.B > 0 && p.y >= t.Min.y - t.B && math.length(q.xz) < 0.85f + 0.3f * (n - 0.5f))
+                        charred |= VoxelMath.Hash01(p, Seed + 3004u) < 0.75f;
+                    return NONE;
+                }
+
+                float d = math.length(q);
+                float edge = 0.8f + 0.45f * (n - 0.5f);
+                if (d >= edge)
+                {
+                    if (d < edge + 0.25f)
+                        charred = true; // soot round the edge
+                    return NONE;
+                }
+
+                if (t.A != 0)
+                {
+                    // Charred rafters across it every 7 voxels along X, two voxels square: each runs in from both sides
+                    // of the hole, sagging a voxel every four in, and breaks off somewhere short of meeting the other.
+                    int along = p.x - t.Min.x;
+                    if (along % 7 is 3 or 4)
+                    {
+                        int fromEdge = math.min(p.z - t.Min.z, t.Max.z - 1 - p.z);
+                        int k = along / 7;
+                        bool front = p.z - t.Min.z <= t.Max.z - 1 - p.z;
+                        float reach = (0.15f + 0.4f * VoxelMath.Hash01(new int3(k, front ? 1 : 2, t.Min.y), Seed + 3005u)) * (t.Max.z - t.Min.z);
+                        int ry = t.Max.y - 3 - fromEdge / 4;
+                        if (fromEdge <= reach && (p.y == ry || p.y == ry - 1))
+                            return (int)Material.Iron;
+                    }
+                }
+
+                return EMPTY;
             }
 
             /// <summary>Whether any block of the group stands at (x, y, z).</summary>
@@ -692,6 +779,8 @@ namespace Game.Voxels
                 if (pane != (int)Material.Glass && pane != (int)Material.Frame)
                     return pane;
 
+                if ((t.D & F_GUTTED) != 0 && pane == (int)Material.Glass)
+                    return EMPTY;
                 // A house that has seen the war: some windows boarded up, some with their panes gone.
                 float wear = VoxelMath.Hash01(new int3(k, s, face + 7 * t.Min.x), Seed + 911u);
                 if (wear < 0.14f)
@@ -1000,6 +1089,9 @@ namespace Game.Voxels
                         if ((x - t.Min.x) % math.max(2, t.B) >= 2)
                             return NONE;
                         break;
+                    case SP_CHECK:
+                        m = ((x + z) / 2 + y / 2) % 2 == 0 ? t.Mat : t.Mat2;
+                        break;
                     case SP_FLOWERS:
                         m = (x * 7 + z * 3 + y) % 5 < 3 ? t.Mat : t.Mat2;
                         break;
@@ -1036,6 +1128,19 @@ namespace Game.Voxels
                         if ((y - t.Min.y) % 2 != 0)
                             return NONE;
                         break;
+                    case SP_HEAP:
+                    {
+                        // A mound of what fell in: highest in the middle, lumpy, a mix of ash, charcoal, slates and boards.
+                        float2 c = (float2)(t.Min.xz + t.Max.xz) * 0.5f;
+                        float2 half = math.max((float2)(t.Max.xz - t.Min.xz) * 0.5f, 1f);
+                        float r = math.length(((float2)new int2(x, z) + 0.5f - c) / half);
+                        float lump = 0.55f + 0.45f * VoxelMath.Hash01(new int3(x / 2, 0, z / 2), Seed + 3101u);
+                        if (y - t.Min.y >= (1f - r) * (t.Max.y - t.Min.y) * lump + 0.5f)
+                            return NONE;
+                        float pick = VoxelMath.Hash01(new int3(x, y, z), Seed + 3102u);
+                        return pick < 0.4f ? (int)Material.Joint : pick < 0.62f ? (int)Material.Iron
+                            : pick < 0.82f ? (int)Material.Slate : (int)Material.Wood;
+                    }
                     case SP_HIP:
                     {
                         // A hipped roof: every course B voxels in from the one under it on all four sides, a ring of
