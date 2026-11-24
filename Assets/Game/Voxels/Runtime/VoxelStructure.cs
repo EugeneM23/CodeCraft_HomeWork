@@ -469,11 +469,16 @@ namespace Game.Voxels
             // (VoxelWorld), so a bigger chunk costs nothing in the frame, while 625 meshes and
             // colliders become about 170 — fewer draws in every pass (both shadow cascades, depth,
             // depth-normals, forward), in the scene view as well.
+            // A big building (the true-scale town models, over BIG_BUILDING voxels) goes in 64³ chunks like the ground:
+            // a quarter to an eighth of the meshes, renderers and draws (remeshed on workers, VoxelWorld), and collides
+            // in 30 cm cells: half the boxes; its walls are metres across.
+            bool big = _shape == Shape.Town && CountSolid(voxels) > BIG_BUILDING;
             settings.ChunkSize = terrain != null ? (terrain.Smooth ? 32 : 64)
+                : big ? 64
                 : _shape is Shape.Tree or Shape.Victorian or Shape.Villa or Shape.Shop or Shape.Town ? 32 : 0;
             // A crown is ragged: collide with it in 30 cm cells, not voxel by voxel. A house's
             // window frames and trim need no more than 20 cm either.
-            settings.ColliderCell = _shape == Shape.Tree ? 3 : _shape is Shape.Victorian or Shape.Villa or Shape.Shop or Shape.Town ? 2 : 1;
+            settings.ColliderCell = _shape == Shape.Tree || big ? 3 : _shape is Shape.Victorian or Shape.Villa or Shape.Shop or Shape.Town ? 2 : 1;
             // Rolling ground is drawn smooth (no 10 cm terraces on the slopes), collides smooth,
             // and is one body too big to flood-fill on every shot: it never looks for loose pieces.
             settings.Smooth = terrain != null && terrain.Smooth;
@@ -491,9 +496,36 @@ namespace Game.Voxels
                 // A town house's panes, listed once: a blast blows them out (VoxelBody.ShatterGlass).
                 if (_shape is Shape.Victorian or Shape.Villa or Shape.Shop or Shape.Town)
                     _body.SetGlass(1 + (int)Material.Glass * MeshVoxelizer.VARIANTS, MeshVoxelizer.VARIANTS);
+                // A big building (the user: «не должны так легко разрушаться за 3 выстрела»): every joint is made
+                // to bear more than its share of the whole, more the bigger the building, so when a few supports go
+                // the weight finds its way round them instead of the whole block cascading down. Houses stay as they were.
+                _body.DesignFloor = DesignFloor(_body.SolidCount);
                 _body.DesignStructure();
             }
         }
+
+        private static int CountSolid(NativeArray<byte> voxels)
+        {
+            int n = 0;
+            for (int i = 0; i < voxels.Length; i++)
+                if (voxels[i] != 0)
+                    n++;
+            return n;
+        }
+
+        /// <summary>Buildings over this many solid voxels get a design floor (see <see cref="DesignFloor"/>).</summary>
+        private const int BIG_BUILDING = 100000;
+
+        /// <summary>The design floor per <see cref="BIG_BUILDING"/> voxels over it.</summary>
+        private const float FLOOR_PER_BIG = 4f;
+
+        /// <summary>
+        /// The least share of its materials' strength every joint of a building is made to bear (VoxelBody.DesignFloor):
+        /// 1 (as designed) for houses; for a big building it grows with its size, so its slabs and walls carry the
+        /// weight round lost supports.
+        /// </summary>
+        public static float DesignFloor(int solid) =>
+            solid <= BIG_BUILDING ? 1f : 1f + FLOOR_PER_BIG * (solid - BIG_BUILDING) / BIG_BUILDING;
 
         // ---------------------------------------------------------------- skeleton
 
