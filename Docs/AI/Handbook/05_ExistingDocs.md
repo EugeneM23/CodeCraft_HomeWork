@@ -20,12 +20,23 @@
 
 ## 5.2. `Docs/AI/Platformer` — копии из Platformer-AIKit
 
-Скопированы 2026-11-20 без правок из `C:\!!!Work\Platformer-AIKit\Assets\AI\Docs` (коммит папки `db28b1f3`). Ссылки
-внутри ведут на документы того проекта, которых здесь нет (`AIKit_Plan.md`, `Research_AI.md`, `AIKit_Character.md`…).
+Все документы ИИ из `C:\!!!Work\Platformer-AIKit\Assets\AI\Docs` (ветка `feature/aikit-lab`, коммит папки
+`db28b1f3`) скопированы без правок, удалённые там — из истории git в `Archive/`. Полная таблица — в
+[README папки](../Platformer/README.md); здесь — статус относительно нашего кода.
 
 | Документ | Строк | О чём | Статус |
 |---|---|---|---|
-| [README.md](../Platformer/README.md) | 17 | откуда копии, что в каждом файле | актуален |
+| [README.md](../Platformer/README.md) | | откуда копии, что в каждом файле, с чего начать | актуален |
+| [Research_AI.md](../Platformer/Research_AI.md) | 1865 | **главное исследование**: игровой ИИ НИП и как сделать из него плагин | внешний, актуален как источник |
+| [Research_AI_Games.md](../Platformer/Research_AI_Games.md), [_Genres](../Platformer/Research_AI_Genres.md), [_Unity](../Platformer/Research_AI_Unity.md), [_Tools](../Platformer/Research_AI_Tools.md), [_Sources](../Platformer/Research_AI_Sources.md) | 650 / 269 / 219 / 191 / 338 | игры (Game AI Pro), жанры и роли врагов, Unity на практике, инструменты, библиография | внешний, актуален как источник |
+| [Research_Montages.md](../Platformer/Research_Montages.md), [MontageKit.md](../Platformer/MontageKit.md), [_Plan](../Platformer/MontageKit_Plan.md) | 311 / 462 / 186 | монтажи анимации Unreal и плагин MontageKit | внешний; MontageKit к нам не перенесён |
+| [AIKit_Plan.md](../Platformer/AIKit_Plan.md) | 980 | план этапов 1–10 модуля | история (модуль закрыт) |
+| [AIKit_Audit.md](../Platformer/AIKit_Audit.md) | 99 | сверка модуля с учебником, 13.11 | история |
+| [AIKit_Character.md](../Platformer/AIKit_Character.md), [_Plan](../Platformer/AIKit_Character_Plan.md) | 219 / 1241 | персонаж одним компонентом `AICharacter` | актуален как модель; план — история |
+| [AIKit_Reactions_Plan.md](../Platformer/AIKit_Reactions_Plan.md) | 1758 | реакции поверх мозга (шаг 79) | история |
+| [AIKit_Weapons.md](../Platformer/AIKit_Weapons.md), [_Plan](../Platformer/AIKit_Weapons_Plan.md), [AIKit_WeaponSets.md](../Platformer/AIKit_WeaponSets.md) | 173 / 38 / 155 | оружие: шаг 84 и заменивший его шаг 86 | `WeaponSets` актуален, шаг 84 частично отменён |
+| [AIKit_TryGetComponent.md](../Platformer/AIKit_TryGetComponent.md) | 92 | шаг 91: `Try Get Component` | актуален (нода есть в коде) |
+| [Archive/](../Platformer/Archive) | | `Research_PlayMaker`, `Research_Blueprint`, `AIKit_Reasoners_Plan`, `AIKit_Cast`, `Stage4_EnemyAI` (+ план) — удалены в том проекте | история |
 | [AI_Handbook.md](../Platformer/AI_Handbook.md) | 4314 | справочник «как делать ИИ НИП»: модели решений, восприятие, движение, бой, группы, производительность, тесты; §26 — толпа, §26а — транспорт, §27 — LOD. В README модуля его зовут «учебник» | **внешний, актуален как теория**; на него ссылаются ноды и решения модуля |
 | [Research_AI_Code.md](../Platformer/Research_AI_Code.md) | 953 | разбор кода курса (`Downloads\Extracted 2026-10-31`): Utility, GOAP, HTN, BT, FSM, Blackboard, Team AI, навигация, карты влияния | внешний, актуален как источник |
 | [AIKit.md](../Platformer/AIKit.md) | 1105 | спецификация модуля | **частично**: сверху плашки «актуально с 13.11 / 15.11»; «архетип», `AIAgent`, провайдеры графа — история; 2D-адаптер `Platformer2D` у нас отсутствует |
