@@ -30,5 +30,28 @@ namespace AIKit.Crowd
             }
             return fallback;
         }
+
+        /// <summary>The same on the main thread, over a table's plain arrays (<see cref="CrowdRuleTable.RuleArray"/>).</summary>
+        public static byte Evaluate<T>(CrowdRule[] rules, CrowdCondition[] conditions, ref T facts, byte fallback)
+            where T : struct, ICrowdFacts
+        {
+            for (int r = 0; r < rules.Length; r++)
+            {
+                CrowdRule rule = rules[r];
+                bool holds = true;
+                int end = rule.First + rule.Count;
+                for (int c = rule.First; c < end; c++)
+                {
+                    if (!conditions[c].Test(facts.Get(conditions[c].Fact)))
+                    {
+                        holds = false;
+                        break;
+                    }
+                }
+                if (holds)
+                    return rule.Intent;
+            }
+            return fallback;
+        }
     }
 }
