@@ -22,8 +22,10 @@ namespace Game.Voxels
             // 28 — SM_Bld_House_01: a one-storey brick bungalow on an L plan, the wing set back with the door and two
             // windows, hipped slate roofs, a chimney through the back slope; two holes where the slates are gone.
             list.Add(new Blueprint("Brick House", 124, 70, 94)
-                .Cut(20, 32, 40, 52, 60, 72)
-                .Cut(48, 58, 37, 44, 4, 12)
+                .Ruin(16, 36, 38, 56, 56, 76)
+                .Ruin(44, 62, 35, 46, 0, 16)
+                .Solid(Material.Joint, 20, 32, 3, 8, 60, 72, SP_HEAP)
+                .Solid(Material.Joint, 48, 58, 3, 6, 6, 14, SP_HEAP)
                 .Solid(Material.Pot, 31, 33, 66, 69, 72, 74).Solid(Material.Pot, 35, 37, 66, 69, 72, 74)
                 .Solid(Stone, 29, 39, 64, 66, 69, 77, bearing: true)
                 .Solid(Material.BrickRed, 30, 38, 3, 64, 70, 76, bearing: true)
@@ -39,7 +41,8 @@ namespace Game.Voxels
             // 29 — SM_Bld_House_03: a clapboard cottage under a gable roof, a porch on posts the width of the front with
             // its railing and steps, a brick chimney up the left gable; a window boarded, slates missing over it.
             list.Add(new Blueprint("Cottage", 92, 80, 86)
-                .Cut(60, 72, 45, 56, 30, 42)
+                .Ruin(58, 74, 42, 58, 28, 44)
+                .Solid(Material.Joint, 60, 72, 3, 8, 30, 42, SP_HEAP)
                 .Solid(Material.Pot, 5, 7, 78, 80, 50, 52).Solid(Material.Pot, 8, 10, 78, 80, 54, 56)
                 .Solid(Stone, 2, 11, 76, 78, 45, 59, bearing: true)
                 .Solid(Material.BrickRed, 3, 10, 0, 76, 46, 58, SP_TUBE, Stone, bearing: true)
@@ -63,20 +66,20 @@ namespace Game.Voxels
             // storey gone, a one-storey wing with its roof caved in and its windows boarded, the porch half down, charred
             // beams and rubble in front; soot over every wall.
             var burnt = new Blueprint("Burnt House", 150, 96, 80)
-                // The main roof's front slope and the eaves under it, fallen in.
-                .Cut(56, 86, 62, 86, 18, 42)
-                .Cut(62, 80, 59, 64, 18, 30)
-                // The upper storey's front right corner, broken off in steps.
-                .Cut(92, 100, 44, 60, 20, 32)
-                .Cut(96, 100, 36, 44, 20, 28)
-                // The wing's roof caved in, its left wall broken down at the back.
-                .Cut(10, 36, 33, 38, 30, 62)
-                .Cut(16, 30, 33, 38, 22, 30)
-                .Cut(2, 6, 24, 38, 56, 76)
-                .Cut(2, 6, 28, 38, 46, 56)
-                // The porch: its right half's roof down, a gap in the railing, the corner post burnt short.
-                .Cut(124, 150, 30, 36, 6, 30)
-                .Cut(126, 136, 4, 14, 6, 12)
+                // The main roof's front slope fallen in: a ragged hole, charred rafters hanging across it, the upper
+                // floor under it burnt and heaped with what came down.
+                .Ruin(52, 90, 56, 90, 14, 48, scorch: 32)
+                .Solid(Material.Joint, 56, 84, 31, 38, 22, 44, SP_HEAP)
+                // The upper storey's front right corner, broken away.
+                .Ruin(86, 106, 38, 64, 14, 38, false)
+                // The wing's roof caved in onto its floor, its left wall broken down at the back.
+                .Ruin(6, 40, 28, 40, 24, 68, scorch: 28)
+                .Solid(Material.Joint, 10, 36, 3, 11, 30, 62, SP_HEAP)
+                .Ruin(-4, 8, 18, 44, 42, 82, false)
+                // The porch: its right half's roof down on the deck, a gap in the railing, the corner post burnt short.
+                .Ruin(118, 154, 26, 40, 0, 36, scorch: 30)
+                .Solid(Material.Joint, 124, 146, 4, 9, 12, 32, SP_HEAP)
+                .Ruin(122, 140, 2, 16, 2, 16, false)
                 .Solid(Material.Pot, 69, 71, 94, 96, 65, 67)
                 .Solid(Stone, 65, 75, 92, 94, 61, 71, bearing: true)
                 .Solid(Material.BrickRed, 66, 74, 3, 92, 62, 70, SP_TUBE, Stone, bearing: true)
