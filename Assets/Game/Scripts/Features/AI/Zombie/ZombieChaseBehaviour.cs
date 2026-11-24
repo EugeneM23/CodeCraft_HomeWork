@@ -27,7 +27,7 @@ namespace Game.AIKit.Adapters
     /// Steps with the level's agents (<see cref="AIWorldBehaviour"/>); the motor places the body after the walk
     /// (<see cref="Tick"/>). No managed allocations after start.
     /// </summary>
-    public sealed class ZombieChaseBehaviour : IEntityInit, IEntityTick, IEntityDispose, IAIAgent
+    public sealed class ZombieChaseBehaviour : IEntityInit, IEntityTick, IEntityDispose
     {
         /// <summary>Radius of the body (its capsule), m.</summary>
         public const float BODY_RADIUS = 0.5f;
@@ -62,7 +62,6 @@ namespace Game.AIKit.Adapters
         private Health _health;
         private PlayerTank _tank;
         private LevelNav _nav;
-        private AIAgentList _agents;
         private EliteMotor _motor;
         private AtomicActuator _actuator;
         private Stick _stick;
@@ -75,7 +74,6 @@ namespace Game.AIKit.Adapters
         /// <param name="level">The level's AI entity; null â€” <see cref="LevelAI.Ensure"/> at start.</param>
         public ZombieChaseBehaviour(IEntity level = null) => _level = level;
 
-        public AICharacter Character => null;
 
         /// <summary>Its place on the hull ring, -1 none (<see cref="ZombieRing"/>).</summary>
         public int RingSlot { get; internal set; } = -1;
@@ -99,7 +97,6 @@ namespace Game.AIKit.Adapters
             IEntity level = _level ?? LevelAI.Ensure();
             _tank = level.GetPlayerVehicle();
             _nav = level.GetLevelNavigation();
-            _agents = level.GetWorldAgentList();
 
             _motor = new EliteMotor(_transform, KEEP_APART) { MaxDrop = MAX_DROP };
             _motor.Bind(_nav, _tank);
@@ -117,7 +114,6 @@ namespace Game.AIKit.Adapters
             _sincePlan = REPLAN * UnityEngine.Random.value;
             _obstacle = HordeObstacles.Register(_transform.position, BODY_RADIUS);
             ZombieRing.Join(this);
-            _agents.Add(this);
             _bound = true;
         }
 
@@ -137,7 +133,91 @@ namespace Game.AIKit.Adapters
 
         public void Dispose(IEntity entity) => Unbind();
 
-        public void Step(float dt)
+        // ---- What it does is its AI Kit graph's (ZombieChaseInstaller.Graph): the blocks below are its body's moves,
+        // each pressing the stick for this step; Apply (its agent's actuator, ZombieActuator) sends it to the walker ----
+
+        private Vector3 _move;
+        private bool _face;
+
+        /// <summary>The player's tank is there and alive.</summary>
+        public bool HasTank => _bound && _tank != null && _tank.IsPresent;
+
+        /// <summary>The hull's gap from its feet, m (far when there is no tank).</summary>
+        public float HullGap => HasTank ? _tank.DistanceToHull(_transform.position) : float.MaxValue;
+
+        /// <summary>The hull is within the bite and it holds a place on the ring: it stands and bites there.</summary>
+        public bool AtHull => HasTank && HullGap <= RegaxBiteRunner.REACH && RingSlot >= 0;
+
+        /// <summary>Near enough the hull to go for its place on the ring.</summary>
+        public bool NearHull => HasTank && HullGap <= NEAR;
+
+        public bool Biting => _bound && _bite.IsRunning;
+
+        public bool CanBite => HasTank && _bite.CanStart(null);
+
+        /// <summary>Starts a bite at the tank. False — it cannot now.</summary>
+        public bool BeginBite()
+        {
+            if (!CanBite)
+                return false;
+            _bite.Begin(null);
+            _move = Vector3.zero;
+            _face = true;
+            return true;
+        }
+
+        /// <summary>It faces the tank and does not walk (biting).</summary>
+        public void FaceTank()
+        {
+            _move = Vector3.zero;
+            _face = true;
+        }
+
+        /// <summary>At its place on the hull: it stands (the others still push it softly), facing the tank.</summary>
+        public void StandAtHull() => Press(Vector3.zero);
+
+        /// <summary>To its place on the ring (or the waiting row a place further out), round the hull.</summary>
+        public void GoToPlace()
+        {
+            Vector3 p = _transform.position;
+            Press(HasTank && _tank.TryGetHullFrame(out Vector3 c, out Vector3 r, out Vector3 f, out _) ? ToPlace(p, c, r, f)
+                : Vector3.zero);
+        }
+
+        /// <summary>Far: the path to the tank, re-planned every REPLAN s; no path (yet) — straight at it.</summary>
+        public void ChaseTank(float dt)
+        {
+            if (!HasTank)
+            {
+                Idle();
+                return;
+            }
+            Vector3 p = _transform.position;
+            Vector3 toTank = _tank.AimPoint - p;
+            toTank.y = 0f;
+            Press(Chase(p, toTank, dt));
+        }
+
+        /// <summary>No tank: it stands, nothing pressed.</summary>
+        public void Idle()
+        {
+            _navigator?.Clear();
+            _move = Vector3.zero;
+            _face = false;
+        }
+
+        // A move of its own plus the soft push from the others; standing, it faces the tank.
+        private void Press(Vector3 move)
+        {
+            move += Separation(_transform.position) * SEPARATION_WEIGHT;
+            if (move.sqrMagnitude > 1f)
+                move.Normalize();
+            _move = move;
+            _face = move.sqrMagnitude <= 1e-4f;
+        }
+
+        /// <summary>The end of its agent's step: what was pressed goes to the walker (ZombieActuator.Apply).</summary>
+        public void ApplyStep(float dt)
         {
             if (!_bound)
                 return;
@@ -146,51 +226,18 @@ namespace Game.AIKit.Adapters
                 Unbind();
                 return;
             }
-
             _bite.Tick(dt);
             ZombieRing.Update(_tank);
-
-            if (_tank == null || !_tank.IsPresent)
+            if (_move.sqrMagnitude > 1e-4f)
             {
-                _navigator.Clear();
-                _actuator.Apply(dt);                       // nothing pressed: it stands
-                return;
+                _actuator.Move(_move, _move.magnitude);
             }
-
-            Vector3 p = _transform.position;
-            Vector3 toTank = _tank.AimPoint - p;
-            toTank.y = 0f;
-
-            if (_bite.IsRunning)
+            else if (_face && HasTank)
             {
+                Vector3 toTank = _tank.AimPoint - _transform.position;
+                toTank.y = 0f;
                 _actuator.Face(toTank);
-                _actuator.Apply(dt);
-                return;
             }
-
-            if (_bite.CanStart(null))
-            {
-                _bite.Begin(null);
-                _actuator.Face(toTank);
-                _actuator.Apply(dt);
-                return;
-            }
-
-            float gap = _tank.DistanceToHull(p);
-            Vector3 move = gap <= RegaxBiteRunner.REACH && RingSlot >= 0
-                ? Vector3.zero                             // at the hull: it stands and bites, the hull may turn under it
-                : gap <= NEAR && _tank.TryGetHullFrame(out Vector3 c, out Vector3 r, out Vector3 f, out _)
-                    ? ToPlace(p, c, r, f)
-                    : Chase(p, toTank, dt);
-
-            move += Separation(p) * SEPARATION_WEIGHT;
-            if (move.sqrMagnitude > 1f)
-                move.Normalize();
-
-            if (move.sqrMagnitude > 1e-4f)
-                _actuator.Move(move, move.magnitude);
-            else
-                _actuator.Face(toTank);                    // standing at its place: it faces the tank
             _actuator.Apply(dt);
         }
 
@@ -275,7 +322,6 @@ namespace Game.AIKit.Adapters
             if (!_bound)
                 return;
             _bound = false;
-            _agents?.Remove(this);
             ZombieRing.Leave(this);
             HordeObstacles.Unregister(_obstacle);
             _obstacle = -1;

@@ -40,8 +40,94 @@ namespace Game.AIKit.Adapters
         {
             if (SpawnSwitch.Off)
                 return null; // the debug panel's «Все спавны выкл.»
-            WormPrototype worm = new GameObject("[Worm]").AddComponent<WormPrototype>();
+            Atomic.Entities.MonoEntity entity = BossAgent.Create("[Worm]", Vector3.zero, Quaternion.identity);
+            WormPrototype worm = entity.gameObject.AddComponent<WormPrototype>();
+            global::AIKit.Entities.AIAgentInstaller.AddTo(entity, new WormActuator(worm), Graph());
             return worm;
+        }
+
+        // ---- What it does and in what order is its AI Kit graph's; each phase is the body's own (BeginPhase) ----
+
+        public const string SURFACE = "Surface";
+        public const string CRACK = "Crack";
+        public const string BURST = "Burst";
+        public const string WATCH = "Watch";
+        public const string DIVE = "Dive";
+
+        /// <summary>
+        /// The worm's graph: <c>Brain ─► Start (once) → Run Phase Surface → Crack → Burst → Watch → Dive</c>. Surface — a
+        /// spot 30 m off the player on a random side (none: it is gone); Crack — the rift runs at the player and stops 8 m
+        /// short of it; Burst — it tears out; Watch — 3 s turned to the player; Dive — a leap into the ground, and it is gone.
+        /// </summary>
+        public static global::AIKit.BehaviorGraph Graph()
+        {
+            var g = new global::AIKit.BrainGraphBuilder();
+            global::AIKit.AgentState start = g.Decision(new global::AIKit.StartReasoner(), 1, "Start");
+            g.Chain(start,
+                new global::AIKit.RunPhaseTask { Phase = SURFACE },
+                new global::AIKit.RunPhaseTask { Phase = CRACK },
+                new global::AIKit.RunPhaseTask { Phase = BURST },
+                new global::AIKit.RunPhaseTask { Phase = WATCH },
+                new global::AIKit.RunPhaseTask { Phase = DIVE });
+            return g.Build();
+        }
+
+        private Vector3 _head;
+        private Coroutine _phase;
+
+        /// <summary>How the phase begun last stands.</summary>
+        public global::AIKit.PhaseState PhaseState { get; private set; }
+
+        /// <summary>Starts a phase of the worm (its graph's Run Phase). False — no such phase.</summary>
+        public bool BeginPhase(string phase)
+        {
+            IEnumerator run;
+            switch (phase)
+            {
+                case SURFACE:
+                    _player.Refresh();
+                    Transform player = _player.Transform;
+                    if (player == null || !TryStart(player.position, out _head))
+                    {
+                        PhaseState = global::AIKit.PhaseState.Failed;
+                        Destroy(gameObject);                  // nowhere to come up: it is gone
+                        return true;
+                    }
+                    PhaseState = global::AIKit.PhaseState.Done;
+                    return true;
+                case CRACK:
+                    run = Crack(_head, h => _head = h);
+                    break;
+                case BURST:
+                    run = Burst(_head);
+                    break;
+                case WATCH:
+                    run = Idle();
+                    break;
+                case DIVE:
+                    run = DiveAndGo();
+                    break;
+                default:
+                    return false;
+            }
+            if (_phase != null)
+                StopCoroutine(_phase);
+            PhaseState = global::AIKit.PhaseState.Running;
+            _phase = StartCoroutine(Play(run));
+            return true;
+        }
+
+        private IEnumerator Play(IEnumerator phase)
+        {
+            yield return phase;
+            _phase = null;
+            PhaseState = global::AIKit.PhaseState.Done;
+        }
+
+        private IEnumerator DiveAndGo()
+        {
+            yield return Dive();
+            Destroy(gameObject);
         }
 
         private void OnDestroy()
@@ -50,23 +136,6 @@ namespace Game.AIKit.Adapters
                 SearchlightTargets.Remove(_body);
             if (_glow != null)
                 SearchlightTargets.Remove(_glow.transform);
-        }
-
-        private IEnumerator Start()
-        {
-            _player.Refresh();
-            Transform player = _player.Transform;
-            if (player == null || !TryStart(player.position, out Vector3 head))
-            {
-                Destroy(gameObject);
-                yield break;
-            }
-
-            yield return Crack(head, h => head = h);
-            yield return Burst(head);
-            yield return Idle();
-            yield return Dive();
-            Destroy(gameObject);
         }
 
         // A random side, inside the map, over ground.

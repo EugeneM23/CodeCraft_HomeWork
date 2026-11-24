@@ -91,6 +91,31 @@ namespace Game.Horde
         private NativeArray<int> _slotOwner;
         /// <summary>This step's copy of <see cref="HordeObstacles"/>.</summary>
         private NativeArray<float4> _obstacles;
+
+        // The melee monsters' crowd rules (AI Kit): the table its owner compiled from a Crowd Rules graph, and empty ones
+        // for the job when there is none. Off — the chain in the steering job (A/B).
+        private NativeArray<AIKit.Crowd.CrowdRule> _rules;
+        private NativeArray<AIKit.Crowd.CrowdCondition> _ruleConditions;
+        private NativeArray<AIKit.Crowd.CrowdRule> _noRules;
+        private NativeArray<AIKit.Crowd.CrowdCondition> _noConditions;
+        private byte _ruleFallback;
+        private bool _useRules = true;
+
+        /// <summary>The melee monsters decide by their crowd rules (when a table is set); off — by the chain in the code.</summary>
+        public bool UseRules
+        {
+            get => _useRules;
+            set => _useRules = value;
+        }
+
+        /// <summary>The crowd rules table (its owner keeps and disposes it); between frames only.</summary>
+        public void SetRules(AIKit.Crowd.CrowdRuleTable table)
+        {
+            ThrowIfRunning();
+            _rules = table != null ? table.Rules : default;
+            _ruleConditions = table != null ? table.Conditions : default;
+            _ruleFallback = table != null ? table.Fallback : (byte)0;
+        }
         private int _ringSlots;
         private NativeArray<HordeKind> _kinds;
         private NativeArray<int> _free;
@@ -190,6 +215,8 @@ namespace Game.Horde
                 _slot[i] = -1;
             _slotOwner = new NativeArray<int>(HordeHullRing.MAX_SLOTS, Allocator.Persistent);
             _obstacles = new NativeArray<float4>(HordeObstacles.CAPACITY, Allocator.Persistent);
+            _noRules = new NativeArray<AIKit.Crowd.CrowdRule>(1, Allocator.Persistent);
+            _noConditions = new NativeArray<AIKit.Crowd.CrowdCondition>(1, Allocator.Persistent);
             _kinds = new NativeArray<HordeKind>(MAX_KINDS, Allocator.Persistent);
             _free = new NativeArray<int>(capacity, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
             _cellStart = new NativeArray<int>(hashCells + 1, Allocator.Persistent);
@@ -680,7 +707,11 @@ namespace Game.Horde
                     Tank = tank,
                     DeltaTime = dt,
                     Clock = _clock += dt,
-                    Marker = SteerMarker
+                    Marker = SteerMarker,
+                    UseRules = _useRules && _rules.IsCreated && _rules.Length > 0,
+                    Rules = _rules.IsCreated && _rules.Length > 0 ? _rules : _noRules,
+                    RuleConditions = _rules.IsCreated && _rules.Length > 0 ? _ruleConditions : _noConditions,
+                    RuleFallback = _ruleFallback
                 }.ScheduleBatch(Capacity, BATCH, JobHandle.CombineDependencies(hash, slots));
 
                 JobHandle contact = new HordeContactJob
@@ -816,6 +847,8 @@ namespace Game.Horde
             _handle.Complete();
             _running = false;
             if (_position.IsCreated) _position.Dispose();
+            if (_noRules.IsCreated) _noRules.Dispose();
+            if (_noConditions.IsCreated) _noConditions.Dispose();
             if (_nextPosition.IsCreated) _nextPosition.Dispose();
             if (_velocity.IsCreated) _velocity.Dispose();
             if (_heading.IsCreated) _heading.Dispose();
