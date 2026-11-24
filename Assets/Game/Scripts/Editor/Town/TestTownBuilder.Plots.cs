@@ -209,7 +209,8 @@ namespace Game.EditorTools
             Prop(TownPropKind.WashingLine, W(3.1f, d - 3.6f), baseYaw);
             if (w - 6f > 10f || !p.Garage)
                 Tree(W(p.Garage ? w - 6.2f : w - 2.4f, d - 2.2f), pine: p.X0 < 0f);
-            if (p.Kennel)
+            // A kennel by the back door, if the house leaves room before the washing line.
+            if (p.Kennel && d - 4.1f - (hBack + 0.7f) > 1.1f)
                 Prop(TownPropKind.Kennel, W(hu0 + 0.6f, hBack + 1.2f), baseYaw + 180f);
         }
 

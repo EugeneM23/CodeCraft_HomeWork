@@ -37,15 +37,16 @@ namespace Game.EditorTools
             BackFence(-47.8f, -13.4f, 19.25f, 0f);
 
             // North of Main Street, east of the park: the church on its lawn, the police and their lot.
-            // Set back a metre, less if the church is deep (the PolygonApocalypse one is 12 m long).
-            string churchName = Fit("PA Church 01|Church", 9.8f, 19.2f - SHOP_FRONT);
+            // Set back a metre, less if the church is deep; a church too long for that stands right on the pavement.
+            string churchName = Fit("PA Church 01|Church", 9.8f, 19.2f - MAIN_EDGE);
             Vector2 church = BuildingSize(churchName);
-            float setback = Mathf.Clamp(19.2f - SHOP_FRONT - church.y, 0f, 1f);
-            Building(churchName, new Vector3(29.5f, 0f, SHOP_FRONT + setback + church.y * 0.5f), 0f);
-            Paved(VoxelTerrain.PAVED_PATH, 28.8f, MAIN_EDGE, 30.2f, SHOP_FRONT + setback);
+            float churchFront = Mathf.Min(SHOP_FRONT, 19.2f - church.y);
+            float setback = Mathf.Clamp(19.2f - churchFront - church.y, 0f, 1f);
+            Building(churchName, new Vector3(29.5f, 0f, churchFront + setback + church.y * 0.5f), 0f);
+            Paved(VoxelTerrain.PAVED_PATH, 28.8f, MAIN_EDGE, 30.2f, churchFront + setback);
             Paved(VoxelTerrain.PAVED_LAWN, 24.4f, MAIN_EDGE, 34.8f, 19.2f);
             // A dead tree and a bush in the churchyard behind it, when the church leaves room.
-            if (19.2f - (SHOP_FRONT + setback + church.y) > 4.6f)
+            if (19.2f - (churchFront + setback + church.y) > 4.6f)
             {
                 Prop(TownPropKind.DeadTree, new Vector3(32.4f, 0f, 16.6f), 0f);
                 Prop(TownPropKind.Bush, new Vector3(26f, 0f, 17.6f), 0f);
@@ -102,7 +103,7 @@ namespace Game.EditorTools
         private const float LOT_WIDTH = 7.6f;
 
         /// <summary>The deepest a shop may be: the rest of the block behind it is its yard.</summary>
-        private const float SHOP_DEPTH = 9f;
+        private const float SHOP_DEPTH = 9.3f;
 
         /// <summary>
         /// Shops side by side along Main Street from <paramref name="x0"/>, a metre apart, each the first of its options
