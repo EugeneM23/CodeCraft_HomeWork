@@ -49,6 +49,10 @@ namespace Game
             TownPropBlueprint blueprint = TownPropCatalog.Make(_kind, (uint)math.max(1, _seed), _length);
             int3 size = blueprint.Size;
 
+            // Small things go on the Flimsy layer: the tank's hull passes through them, TownPropCrusher breaks them.
+            bool flimsy = TownPropCatalog.Flimsy(_kind) && FlimsyLayer >= 0;
+            if (flimsy)
+                gameObject.layer = FlimsyLayer;
             var go = new GameObject("Voxels") { layer = gameObject.layer };
             go.transform.SetParent(transform, false);
 
@@ -65,7 +69,16 @@ namespace Game
 
             _body = go.AddComponent<VoxelBody>();
             _body.Init(size, blueprint.ToVoxels(Allocator.Persistent), blueprint.ToPalette(Allocator.Persistent), settings);
+            if (flimsy)
+                TownPropCrusher.Add(this);
         }
+
+        private static int s_flimsyLayer = -2;
+
+        /// <summary>The Flimsy layer (ProjectSettings: it does not collide with the tank's layers), or -1 if the project has none.</summary>
+        private static int FlimsyLayer => s_flimsyLayer != -2 ? s_flimsyLayer : s_flimsyLayer = LayerMask.NameToLayer("Flimsy");
+
+        private void OnDestroy() => TownPropCrusher.Remove(this);
 
         private void OnDrawGizmosSelected()
         {

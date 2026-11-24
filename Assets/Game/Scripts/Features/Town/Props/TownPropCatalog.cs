@@ -83,6 +83,15 @@ namespace Game
             _ => System.Array.Empty<Vector3>()
         };
 
+        /// <summary>
+        /// Smaller than a car (fences, hedges, bushes, poles, signs, bins, benches...): the tank drives straight through it
+        /// (the user, 2026-11-24): it stands on the Flimsy layer, which the tank's hull does not collide with, and
+        /// TownPropCrusher breaks it where the hull passes. Wrecks, garages, sheds, the fountain, concrete blocks and
+        /// rubble heaps still stop the tank until it rams them apart.
+        /// </summary>
+        public static bool Flimsy(TownPropKind kind) => kind is not (TownPropKind.CarWreck or TownPropKind.SuvWreck or TownPropKind.VanWreck
+            or TownPropKind.Garage or TownPropKind.Shed or TownPropKind.Fountain or TownPropKind.ConcreteBarrier or TownPropKind.Rubble);
+
         /// <summary>Faded car paints: beige, blue-grey, oxblood, olive, the white gone grey.</summary>
         private static readonly Color[] CarPaints =
         {

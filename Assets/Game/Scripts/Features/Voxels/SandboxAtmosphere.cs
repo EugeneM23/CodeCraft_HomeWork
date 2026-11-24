@@ -49,6 +49,12 @@ namespace Game
         private static readonly Color SODIUM = new(1f, 0.72f, 0.42f);
         private const float LAMP_INTENSITY = 6f;
         private const float LAMP_RANGE = 10f;
+
+        // The town's own lamps (TownProp): street lamps on 4.5 m posts, park lamps on 3.3 m ones.
+        private const float TOWN_LAMP_INTENSITY = 45f;
+        private const float TOWN_LAMP_RANGE = 28f;
+        private const float TOWN_PARK_LAMP_INTENSITY = 20f;
+        private const float TOWN_PARK_LAMP_RANGE = 18f;
         private const float FLICKER_SHARE = 0.25f;
 
         /// <summary>On at the start; O toggles.</summary>
@@ -375,8 +381,11 @@ namespace Game
                 light.transform.position = prop.transform.TransformPoint(head + Vector3.down * 0.3f);
                 light.type = LightType.Point;
                 light.color = SODIUM;
-                light.intensity = LAMP_INTENSITY * (heads.Length > 1 ? 1f : 0.7f);
-                light.range = heads.Length > 1 ? LAMP_RANGE : LAMP_RANGE * 0.7f;
+                // The user: much stronger and much further — pools of light that meet between neighbouring lamps (street
+                // lamps stand 24-26 m apart). Forward+ lights them in clusters, no per-object limit; no shadows.
+                bool street = heads.Length > 1;
+                light.intensity = street ? TOWN_LAMP_INTENSITY : TOWN_PARK_LAMP_INTENSITY;
+                light.range = street ? TOWN_LAMP_RANGE : TOWN_PARK_LAMP_RANGE;
                 light.shadows = LightShadows.None;
                 light.gameObject.AddComponent<TownLampLight>().Init(light, prop);
             }
