@@ -2,6 +2,7 @@
     "name": "Game.Horde",
     "rootNamespace": "Game.Horde",
     "references": [
+        "AIKit.Crowd",
         "Unity.Burst",
         "Unity.Collections",
         "Unity.Mathematics"
