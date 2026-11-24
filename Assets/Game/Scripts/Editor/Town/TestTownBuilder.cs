@@ -89,6 +89,7 @@ namespace Game.EditorTools
             s_report.Clear();
             s_seed = 100;
             s_lamps.Clear();
+            s_usedHeavy.Clear();
 
             // Places first (they cut driveways and keep their gates clear), the street furniture by rule after them.
             PlaceCommerce();
@@ -248,6 +249,8 @@ namespace Game.EditorTools
                 seed = ++s_seed;
             name = Resolve(name);
             VoxelStructure.Shape shape = VoxelStructure.Shape.Town;
+            if (Heavy.Contains(name))
+                s_usedHeavy.Add(name);
             Vector3Int size;
             int blueprint = 0;
             if (name.StartsWith("Victorian"))
@@ -345,6 +348,12 @@ namespace Game.EditorTools
             {
                 if (!options[i].StartsWith("Victorian") && Blueprint(options[i]) < 0)
                     continue;
+                if (Heavy.Contains(options[i]) && s_usedHeavy.Contains(options[i]) && i < options.Length - 1)
+                {
+                    s_report.Add($"  {options[i]} is a landmark already on the map: the next option");
+                    continue;
+                }
+
                 Vector2 s = BuildingSize(options[i]);
                 if (s.x <= maxWidth + 0.01f && s.y <= maxDepth + 0.01f)
                     return options[i];
@@ -353,6 +362,18 @@ namespace Game.EditorTools
 
             return options[^1];
         }
+
+        /// <summary>
+        /// The heaviest PolygonApocalypse blueprints at true scale (200k-600k voxels each, the houses team): each stands at
+        /// most once on a map, as a landmark.
+        /// </summary>
+        private static readonly HashSet<string> Heavy = new()
+        {
+            "PA Factory 01", "PA Office Tower 01", "PA HighRise Large 01", "PA Office Block 01", "PA Supermarket 01",
+            "PA Industrial Block 01", "PA HighRise Medium 01", "PA HighRise Medium Ruin 01", "PA Corner Shop 01", "PA Motel 01"
+        };
+
+        private static readonly HashSet<string> s_usedHeavy = new();
 
         private static int Blueprint(string name)
         {

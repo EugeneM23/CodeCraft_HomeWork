@@ -69,13 +69,20 @@ namespace Game.EditorTools
                 Prop(TownPropKind.Bush, new Vector3(25f, 0f, back - 1.2f), 0f);
             }
 
-            string office = Fit("PA Office Block 01|Offices", 25.6f, back - SHOP_FRONT - 6f);
+            // Not the PA Office Block on Main Street: its load solve drops most of it after a few hits (houses team).
+            string office = Fit("PA Office Small 01|Offices", 25.6f, back - SHOP_FRONT - 4f);
             Vector2 os = BuildingSize(office);
             Building(office, new Vector3(37f + os.x * 0.5f, 0f, SHOP_FRONT + os.y * 0.5f), 0f);
             Paved(VoxelTerrain.PAVED_DRIVEWAY, 37f, MAIN_EDGE, 37f + os.x, SHOP_FRONT);
-            Paved(VoxelTerrain.PAVED_LOT, 37f, SHOP_FRONT + os.y + 0.5f, 62.6f, back);
-            CutZ(47f, 52f, OAK, -1);
-            Prop(TownPropKind.SuvWreck, new Vector3(41f, 0f, back - 2.6f), 180f);
+            // Its car park behind, off Oak Street, where the office leaves room for a row of bays.
+            if (back - (SHOP_FRONT + os.y + 0.5f) >= 5f)
+            {
+                Paved(VoxelTerrain.PAVED_LOT, 37f, SHOP_FRONT + os.y + 0.5f, 62.6f, back);
+                CutZ(47f, 52f, OAK, -1);
+                Prop(TownPropKind.SuvWreck, new Vector3(41f, 0f, back - 2.6f), 180f);
+            }
+            else
+                Paved(VoxelTerrain.PAVED_LAWN, 37f, SHOP_FRONT + os.y + 0.3f, 62.6f, back);
             Building("Police Station", new Vector3(66.2f, 0f, SHOP_FRONT + 3f), 0f);
             Paved(VoxelTerrain.PAVED_LOT, 63f, SHOP_FRONT + 6.5f, HALF_MAP - 0.3f, back);
             CutZ(64f, 69f, OAK, -1);
