@@ -88,10 +88,11 @@ namespace Game.EditorTools
             }
 
             // The house, centred in what the driveway leaves, its front 4 m back from the fence.
-            Vector2 hs = BuildingSize(p.House);
+            string house = Fit(p.House, w - 5.3f, 11f);
+            Vector2 hs = BuildingSize(house);
             float hu0 = 0.8f + Mathf.Max(0f, (w - 4.5f - 0.8f - hs.x) * 0.5f), hv0 = 4f;
             float hc = hu0 + hs.x * 0.5f, hBack = hv0 + hs.y;
-            Building(p.House, W(hc, hv0 + hs.y * 0.5f), baseYaw);
+            Building(house, W(hc, hv0 + hs.y * 0.5f), baseYaw);
 
             // The driveway: from the road through the dropped kerb to the garage at the back, or to beside the house.
             float du0 = w - 3.5f, du1 = w - 0.5f;

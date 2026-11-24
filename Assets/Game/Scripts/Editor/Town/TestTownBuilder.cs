@@ -333,6 +333,27 @@ namespace Game.EditorTools
             return options[^1];
         }
 
+        /// <summary>
+        /// Like Resolve, but the first option that also fits its lot: no wider than <paramref name="maxWidth"/>, no deeper
+        /// than <paramref name="maxDepth"/> (m). The houses team re-makes blueprints and their footprints change; a building
+        /// that outgrew its lot gives way to the next option (the last one is taken in any case).
+        /// </summary>
+        private static string Fit(string names, float maxWidth, float maxDepth)
+        {
+            string[] options = names.Split('|');
+            for (int i = 0; i < options.Length; i++)
+            {
+                if (!options[i].StartsWith("Victorian") && Blueprint(options[i]) < 0)
+                    continue;
+                Vector2 s = BuildingSize(options[i]);
+                if (s.x <= maxWidth + 0.01f && s.y <= maxDepth + 0.01f)
+                    return options[i];
+                s_report.Add($"  {options[i]} ({s.x:F1} x {s.y:F1} m) does not fit its lot ({maxWidth:F1} x {maxDepth:F1}): the next option");
+            }
+
+            return options[^1];
+        }
+
         private static int Blueprint(string name)
         {
             for (int i = 0; i < VoxelStructure.TownCount; i++)
