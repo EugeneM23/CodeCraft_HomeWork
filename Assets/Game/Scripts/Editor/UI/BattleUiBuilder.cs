@@ -20,15 +20,18 @@ namespace Game.EditorTools
     {
         private const string PREFAB_NAME = "BattleUi";
         private const int SORTING_ORDER = 10;
-        private const float BAR_WIDTH = 240f;
-        private const float BAR_HEIGHT = 18f;
-        private const float ROW_HEIGHT = 28f;
-        private const float LABEL_WIDTH = 140f;
-        private const float VALUE_WIDTH = 110f;
+        private const float BAR_WIDTH = 220f;
+        private const float BAR_HEIGHT = 16f;
+        private const float BAR_FRAME_X = 14f;
+        private const float ROW_HEIGHT = 30f;
+        private const float ICON_SIZE = 24f;
+        private const float LABEL_WIDTH = 96f;
+        private const float VALUE_WIDTH = 96f;
+        private const float ROW_WIDTH = ICON_SIZE + LABEL_WIDTH + BAR_WIDTH + 2 * BAR_FRAME_X + VALUE_WIDTH + 2 * UiStyle.SPACING;
+        private const float PLATE_PAD = 12f;
         private const int SKILL_PLACES = SkillOfferUseCase.MAX_WEAPONS + SkillOfferUseCase.MAX_UPGRADES;
-        private const float SKILL_ICON = 48f;
-        private const float SPECIAL_SIZE = 72f;
-        private const string KNOB_SPRITE = "UI/Skin/Knob.psd";
+        private const float SKILL_ICON = 54f;
+        private const float SPECIAL_SIZE = 80f;
 
         // The icon set given to every skill icon view of this build
         private static UiIconSetConfig s_icons;
@@ -70,34 +73,42 @@ namespace Game.EditorTools
 
         // ---------- HUD ----------
 
+        // The pack's HUD screens group their parts in six corner groups under "ScreenSpace": AC_Screen_HUD slides
+        // them in from off screen with a bounce. Each group is a nested canvas of its own, so a changing number
+        // rebuilds only its corner. The crosshair and the gate pointer stay still in "Center".
+        private static readonly string[] Corners = { "Top Left", "Top", "Top Right", "Bottom Left", "Bottom", "Bottom Right" };
+
         private static HudScreen CreateHud(Transform parent)
         {
-            HudScreen hud = UiFactory.Screen<HudScreen>("Hud", parent, overlay: false, canGoBack: false);
+            HudScreen hud = UiFactory.Screen<HudScreen>("Hud", parent, overlay: false, canGoBack: false,
+                controller: UiPackSprites.ANIM_SCREEN_HUD);
             RectTransform screen = (RectTransform)hud.transform;
 
-            // Static part: the hints panel, on the screen's own canvas.
-            CanvasGroup hints = CreateHints(screen, out TMP_Text hintsText);
-            CanvasGroup arenaHint = CreateArenaHint(screen, out TMP_Text arenaHintText);
+            RectTransform space = UiFactory.Stretch(UiFactory.Rect("ScreenSpace", screen));
+            var corner = new System.Collections.Generic.Dictionary<string, RectTransform>();
+            foreach (string name in Corners)
+                corner[name] = NestedCanvas(name, space);
+            RectTransform center = NestedCanvas("Center", screen);
 
-            // Often-changing part: bars, crosshair, counters, pointer.
-            RectTransform dynamic = NestedCanvas("Dynamic", screen);
-            TankHudView tank = dynamic.gameObject.AddComponent<TankHudView>();
-            CreateHullBars(dynamic, tank);
-            CreateWeaponBars(dynamic, tank);
-            CreateCrosshair(dynamic, tank);
+            TankHudView tank = space.gameObject.AddComponent<TankHudView>();
+            RunHudView run = space.gameObject.AddComponent<RunHudView>();
 
-            RunHudView run = dynamic.gameObject.AddComponent<RunHudView>();
-            CreateRunCounters(dynamic, run);
-            CreateSkillIcons(dynamic, run);
-            CreateSpecial(dynamic, run);
-            CreateEliteBar(dynamic, run);
-            CreateCrush(dynamic, run);
-            CreateGatePointer(dynamic, run);
+            CanvasGroup hints = CreateHints(corner["Bottom Left"], out TMP_Text hintsText);
+            CreateHullBars(corner["Bottom Left"], tank);
+            CreateWeaponBars(corner["Bottom Right"], tank);
+            CreateSpecial(corner["Bottom Right"], run);
+            CreateSkillIcons(corner["Bottom"], run);
+            CreateRunCounters(corner["Top Left"], run);
+            CreateEliteBar(corner["Top"], run);
+            CreateCrush(corner["Top"], run);
+            CanvasGroup arenaHint = CreateArenaHint(corner["Top"], out TMP_Text arenaHintText);
+            CreateCrosshair(center, tank);
+            CreateGatePointer(center, run);
             UiFactory.SetField(run, "_arenaHintGroup", arenaHint);
             UiFactory.SetField(run, "_arenaHintText", arenaHintText);
 
             // Debug block (F3), hidden by default, on a canvas of its own: it changes 4 times a second.
-            RectTransform debug = NestedCanvas("Debug", screen);
+            RectTransform debug = NestedCanvas("Debug", corner["Top Right"]);
             TMP_Text[] lines = CreateDebug(debug);
             debug.gameObject.SetActive(false);
 
@@ -121,11 +132,29 @@ namespace Game.EditorTools
             return rect;
         }
 
+        /// <summary>A black grungy HUD plate (the pack's event-log chip), not a raycast target.</summary>
+        private static Image Plate(string name, Transform parent)
+        {
+            Image plate = UiFactory.Frame(name, parent, UiPackSprites.Panel, UiStyle.Panel);
+            plate.raycastTarget = false;
+            return plate;
+        }
+
+        /// <summary>A white pack icon (status, map) as a fixed-size layout child.</summary>
+        private static Image StatusIcon(Transform parent, string iconPath, float size, Color color)
+        {
+            Image icon = UiFactory.Panel("Icon", parent, color);
+            icon.sprite = UiPackSprites.Icon(iconPath);
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            UiFactory.Size(icon, size, size);
+            return icon;
+        }
+
         private static CanvasGroup CreateHints(RectTransform parent, out TMP_Text text)
         {
-            Image panel = UiFactory.Frame("Hints", parent, UiPackSprites.Panel);
-            panel.raycastTarget = false;
-            UiFactory.Place(panel.rectTransform, Vector2.zero, new Vector2(UiStyle.PADDING, UiStyle.PADDING + 110f),
+            Image panel = Plate("Hints", parent);
+            UiFactory.Place(panel.rectTransform, Vector2.zero, new Vector2(UiStyle.PADDING, UiStyle.PADDING + 84f),
                 new Vector2(360, 170));
             CanvasGroup group = panel.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
@@ -133,19 +162,20 @@ namespace Game.EditorTools
 
             text = UiFactory.Text("Text", panel.transform, "-", UiStyle.FONT_SMALL, color: UiStyle.TextMuted); // HudScreen writes it
             text.textWrappingMode = TextWrappingModes.NoWrap;
-            UiFactory.Stretch(text.rectTransform, 14, 14, 10, 10);
+            UiFactory.Stretch(text.rectTransform, 16, 16, 12, 12);
             return group;
         }
 
         private static void CreateHullBars(RectTransform parent, TankHudView tank)
         {
-            RectTransform group = UiFactory.Rect("Hull", parent);
-            UiFactory.Place(group, Vector2.zero, new Vector2(UiStyle.PADDING, UiStyle.PADDING),
-                new Vector2(LABEL_WIDTH + BAR_WIDTH + VALUE_WIDTH + 2 * UiStyle.SPACING, ROW_HEIGHT));
-            UiFactory.Vertical(group, 6);
+            Image plate = Plate("Hull", parent);
+            UiFactory.Place(plate.rectTransform, Vector2.zero, new Vector2(UiStyle.PADDING, UiStyle.PADDING),
+                new Vector2(ROW_WIDTH + 2 * PLATE_PAD, ROW_HEIGHT + 2 * PLATE_PAD));
+            UiFactory.Vertical(plate.rectTransform, 6, (int)PLATE_PAD);
 
             // GDD HUD: health only, no armour stat
-            Row(group, "Health", "run.hud_health", UiStyle.Health, out Image healthFill, out TMP_Text healthText);
+            Row(plate.transform, "Health", "run.hud_health", "Icons_Status/ICON_Status_Health01.png", UiStyle.Health,
+                out Image healthFill, out TMP_Text healthText);
 
             UiFactory.SetField(tank, "_healthFill", healthFill);
             UiFactory.SetField(tank, "_healthText", healthText);
@@ -153,23 +183,30 @@ namespace Game.EditorTools
 
         private static void CreateWeaponBars(RectTransform parent, TankHudView tank)
         {
-            RectTransform group = UiFactory.Rect("Weapons", parent);
-            UiFactory.Place(group, new Vector2(1, 0), new Vector2(-UiStyle.PADDING, UiStyle.PADDING),
-                new Vector2(LABEL_WIDTH + BAR_WIDTH + VALUE_WIDTH + 2 * UiStyle.SPACING, 3 * ROW_HEIGHT + 12));
-            UiFactory.Vertical(group, 6, 0, TextAnchor.LowerRight);
+            Image plate = Plate("Weapons", parent);
+            UiFactory.Place(plate.rectTransform, new Vector2(1, 0), new Vector2(-UiStyle.PADDING, UiStyle.PADDING),
+                new Vector2(ROW_WIDTH + 2 * PLATE_PAD, 3 * ROW_HEIGHT + 12 + 2 * PLATE_PAD));
+            UiFactory.Vertical(plate.rectTransform, 6, (int)PLATE_PAD, TextAnchor.LowerRight);
+            Transform group = plate.transform;
 
-            RectTransform gun = Row(group, "Gun", "hud.gun", UiStyle.Accent, out Image gunFill, out TMP_Text gunText);
-            RectTransform mg = Row(group, "MachineGun", "hud.machine_gun", UiStyle.Text, out Image mgFill, out TMP_Text mgText);
+            RectTransform gun = Row(group, "Gun", "hud.gun", "Icons_Ammo/ICON_SM_Item_Bullet_Large_01.png", UiStyle.Accent,
+                out Image gunFill, out TMP_Text gunText);
+            RectTransform mg = Row(group, "MachineGun", "hud.machine_gun", "Icons_Map/ICON_Map_Ammo.png", UiStyle.Text,
+                out Image mgFill, out TMP_Text mgText);
 
             RectTransform boost = UiFactory.Rect("Boost", group);
-            UiFactory.Horizontal(boost, UiStyle.SPACING, 0, TextAnchor.MiddleLeft, expandHeight: false);
+            UiFactory.Horizontal(boost, UiStyle.SPACING / 2, 0, TextAnchor.MiddleLeft, expandHeight: false);
             UiFactory.Size(boost, ROW_HEIGHT);
+            StatusIcon(boost, "Icons_Map/ICON_Map_Lightning.png", ICON_SIZE, UiStyle.Text);
             TextMeshProUGUI boostLabel = UiFactory.LocalizedText("Label", boost, "hud.boost", UiStyle.FONT_SMALL, bold: true,
                 color: UiStyle.TextMuted);
             UiFactory.Size(boostLabel, ROW_HEIGHT, LABEL_WIDTH);
-            Image lamp = UiFactory.Frame("Lamp", boost, UiPackSprites.BarFill, UiStyle.Disabled); // TankHudView tints it
+            // A round lamp: TankHudView tints it yellow when the boost is on
+            Image lamp = UiFactory.Frame("Lamp", boost, UiPackSprites.DialFill, UiStyle.Disabled);
+            lamp.type = Image.Type.Simple;
+            lamp.preserveAspect = true;
             lamp.raycastTarget = false;
-            UiFactory.Size(lamp, BAR_HEIGHT, 48);
+            UiFactory.Size(lamp, BAR_HEIGHT + 4, BAR_HEIGHT + 4);
 
             UiFactory.SetField(tank, "_gunGroup", gun.gameObject);
             UiFactory.SetField(tank, "_gunFill", gunFill);
@@ -181,22 +218,34 @@ namespace Game.EditorTools
             UiFactory.SetField(tank, "_boostLamp", lamp);
         }
 
-        /// <summary>A HUD row: label (by key), bar, value. Returns the row.</summary>
-        private static RectTransform Row(Transform parent, string name, string labelKey, Color color, out Image fill,
-            out TMP_Text value)
+        /// <summary>
+        /// A HUD row in the pack's status-bar look: white status icon, label (by key, the row's first localized
+        /// text), the bar under the pack's rusty metal frame, value. Returns the row.
+        /// </summary>
+        private static RectTransform Row(Transform parent, string name, string labelKey, string iconPath, Color color,
+            out Image fill, out TMP_Text value)
         {
             RectTransform row = UiFactory.Rect(name, parent);
-            UiFactory.Horizontal(row, UiStyle.SPACING, 0, TextAnchor.MiddleLeft, expandHeight: false);
+            UiFactory.Horizontal(row, UiStyle.SPACING / 2, 0, TextAnchor.MiddleLeft, expandHeight: false);
             UiFactory.Size(row, ROW_HEIGHT);
 
+            StatusIcon(row, iconPath, ICON_SIZE, UiStyle.Text);
             TextMeshProUGUI title = UiFactory.LocalizedText("Label", row, labelKey, UiStyle.FONT_SMALL, bold: true,
                 color: UiStyle.TextMuted);
+            title.fontStyle = FontStyles.UpperCase;
+            title.textWrappingMode = TextWrappingModes.NoWrap;
+            title.enableAutoSizing = true;
+            title.fontSizeMin = UiStyle.FONT_SMALL - 4f;
+            title.fontSizeMax = UiStyle.FONT_SMALL;
             UiFactory.Size(title, ROW_HEIGHT, LABEL_WIDTH);
 
-            fill = UiFactory.Bar("Bar", row, color, new Vector2(BAR_WIDTH, BAR_HEIGHT));
-            UiFactory.Size(fill.transform.parent.GetComponent<Image>(), BAR_HEIGHT, BAR_WIDTH);
+            RectTransform holder = UiFactory.Rect("BarHolder", row);
+            UiFactory.Size(holder, ROW_HEIGHT, BAR_WIDTH + 2 * BAR_FRAME_X);
+            fill = UiFactory.Bar("Bar", holder, color, new Vector2(BAR_WIDTH, BAR_HEIGHT), UiPackSprites.BarFrame);
+            UiFactory.Place((RectTransform)fill.transform.parent, new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(BAR_WIDTH, BAR_HEIGHT));
 
-            TextMeshProUGUI text = UiFactory.Text("Value", row, "0/0", UiStyle.FONT_SMALL);
+            TextMeshProUGUI text = UiFactory.Text("Value", row, "0/0", UiStyle.FONT_SMALL, TextAlignmentOptions.Right, bold: true);
             text.textWrappingMode = TextWrappingModes.NoWrap;
             UiFactory.Size(text, ROW_HEIGHT, VALUE_WIDTH);
             value = text;
@@ -208,9 +257,10 @@ namespace Game.EditorTools
             RectTransform cross = UiFactory.Rect("Crosshair", parent);
             UiFactory.Place(cross, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(72, 72));
 
-            Image arc = UiFactory.Panel("ReloadArc", cross, new Color(UiStyle.Accent.r, UiStyle.Accent.g, UiStyle.Accent.b, 0.35f));
+            // The pack's ring, filled round as the gun reloads
+            Image arc = UiFactory.Frame("ReloadArc", cross, UiPackSprites.DialRing,
+                new Color(UiStyle.Accent.r, UiStyle.Accent.g, UiStyle.Accent.b, 0.85f));
             UiFactory.Stretch(arc.rectTransform);
-            arc.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>(KNOB_SPRITE);
             arc.type = Image.Type.Filled;
             arc.fillMethod = Image.FillMethod.Radial360;
             arc.fillOrigin = (int)Image.Origin360.Top;
@@ -220,7 +270,7 @@ namespace Game.EditorTools
             arc.enabled = false;
 
             const float length = 14f;
-            const float thickness = 2f;
+            const float thickness = 3f;
             const float gap = 6f;
             Graphic[] lines =
             {
@@ -245,11 +295,10 @@ namespace Game.EditorTools
 
         private static TMP_Text[] CreateDebug(RectTransform parent)
         {
-            Image panel = UiFactory.Frame("Panel", parent, UiPackSprites.Panel);
-            panel.raycastTarget = false;
+            Image panel = Plate("Panel", parent);
             UiFactory.Place(panel.rectTransform, Vector2.one, new Vector2(-UiStyle.PADDING, -UiStyle.PADDING),
-                new Vector2(560, 5 * 24 + 24));
-            UiFactory.Vertical(panel.rectTransform, 2, 12);
+                new Vector2(560, 5 * 24 + 32));
+            UiFactory.Vertical(panel.rectTransform, 2, 16);
 
             string[] names = { "Fps", "Voxels", "Debris", "Remesh", "Smoke" };
             TMP_Text[] lines = new TMP_Text[names.Length];
@@ -265,46 +314,70 @@ namespace Game.EditorTools
 
         // ---------- HUD: the run ----------
 
-        /// <summary>The arena's hints other than the keys (crush, destroy cover), top centre under the elite bar.</summary>
+        /// <summary>
+        /// The arena's hints other than the keys (crush, destroy cover), top centre under the elite bar: the pack's
+        /// "press to…" prompt, a yellow box with the warning sign and the text on a black plate.
+        /// </summary>
         private static CanvasGroup CreateArenaHint(RectTransform parent, out TMP_Text text)
         {
-            Image panel = UiFactory.Frame("ArenaHint", parent, UiPackSprites.Panel);
-            panel.raycastTarget = false;
-            UiFactory.Place(panel.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(760, 84));
+            Image panel = Plate("ArenaHint", parent);
+            UiFactory.Place(panel.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(760, 72));
             CanvasGroup group = panel.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             group.interactable = false;
 
+            Image sign = UiFactory.Frame("Sign", panel.transform, UiPackSprites.CoinPlate, UiStyle.Accent);
+            sign.raycastTarget = false;
+            UiFactory.Span(sign.rectTransform, Vector2.zero, new Vector2(0f, 1f), 0f, -72f, 0f, 0f);
+            Image mark = UiFactory.Panel("Mark", sign.transform, UiStyle.AccentText);
+            mark.sprite = UiPackSprites.Icon("Icons_Map/ICON_Map_Quest.png");
+            mark.preserveAspect = true;
+            mark.raycastTarget = false;
+            UiFactory.Stretch(mark.rectTransform, 14, 14, 14, 14);
+
             text = UiFactory.Text("Text", panel.transform, "-", UiStyle.FONT_BODY, TextAlignmentOptions.Center,
-                bold: true, color: UiStyle.Accent); // RunHudView writes it
-            UiFactory.Stretch(text.rectTransform, 16, 16, 8, 8);
+                bold: true, color: UiStyle.Text); // RunHudView writes it
+            UiFactory.Stretch(text.rectTransform, 88, 16, 8, 8);
             panel.gameObject.SetActive(false);
             return group;
         }
 
         private static void CreateRunCounters(RectTransform parent, RunHudView run)
         {
-            Image panel = UiFactory.Frame("Run", parent, UiPackSprites.Panel);
-            panel.raycastTarget = false;
+            Image panel = Plate("Run", parent);
             UiFactory.Place(panel.rectTransform, new Vector2(0, 1), new Vector2(UiStyle.PADDING, -UiStyle.PADDING),
-                new Vector2(480, 140));
-            UiFactory.Vertical(panel.rectTransform, 6, 12);
+                new Vector2(500, 150));
+            UiFactory.Vertical(panel.rectTransform, 8, 16);
 
-            // RunHudView writes every value
-            RectTransform top = HudRow("Arena", panel.transform, 36);
-            TMP_Text arena = HudText("Arena", top, UiStyle.FONT_HEADER, 240, true, UiStyle.Text);
-            TMP_Text time = HudText("Time", top, UiStyle.FONT_HEADER, 140, false, UiStyle.TextMuted);
+            // RunHudView writes every value. The arena line in the pack's objective-header look: yellow sign, yellow title.
+            RectTransform top = HudRow("Arena", panel.transform, 38);
+            StatusIcon(top, "Icons_Map/ICON_Map_HUD_Objective_Sml_Grunge.png", 34, UiStyle.Accent);
+            TMP_Text arena = HudText("Arena", top, UiStyle.FONT_HEADER, 250, true, UiStyle.Accent);
+            arena.fontStyle = FontStyles.UpperCase;
+            TMP_Text time = HudText("Time", top, UiStyle.FONT_HEADER, 120, true, UiStyle.Text);
+            time.alignment = TextAlignmentOptions.Right;
 
-            RectTransform xp = HudRow("Experience", panel.transform, 26);
-            TMP_Text level = HudText("Level", xp, UiStyle.FONT_BODY, 90, true, UiStyle.Accent);
-            Image xpFill = UiFactory.Bar("XpBar", xp, UiStyle.Accent, new Vector2(250, 14), UiPackSprites.ProgressBack,
-                UiPackSprites.ProgressFill, UiStyle.FrameTint); // the pack's progress bar, orange fill on graphite
-            UiFactory.Size(xpFill.transform.parent.GetComponent<Image>(), 14, 250);
-            TMP_Text xpText = HudText("XpValue", xp, UiStyle.FONT_SMALL, 90, false, UiStyle.TextMuted);
+            // Level on a yellow grungy plate, experience in the pack's glass vial
+            RectTransform xp = HudRow("Experience", panel.transform, 30);
+            Image flag = UiFactory.Frame("LevelPlate", xp, UiPackSprites.CoinPlate, UiStyle.Accent);
+            flag.type = Image.Type.Sliced;
+            flag.raycastTarget = false;
+            UiFactory.Size(flag, 30, 84);
+            TextMeshProUGUI level = UiFactory.Text("Level", flag.transform, "-", UiStyle.FONT_BODY, TextAlignmentOptions.Center,
+                true, UiStyle.AccentText);
+            level.textWrappingMode = TextWrappingModes.NoWrap;
+            UiFactory.Stretch(level.rectTransform, 2, 2, 0, 4);
+            RectTransform vial = UiFactory.Rect("XpHolder", xp);
+            UiFactory.Size(vial, 30, 270);
+            Image xpFill = UiFactory.Bar("XpBar", vial, UiStyle.Accent, new Vector2(240, 12), UiPackSprites.ProgressFrame);
+            UiFactory.Place((RectTransform)xpFill.transform.parent, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(240, 12));
+            TMP_Text xpText = HudText("XpValue", xp, UiStyle.FONT_SMALL, 90, true, UiStyle.TextMuted);
 
-            RectTransform currency = HudRow("Currency", panel.transform, 28);
-            TMP_Text marks = HudText("Marks", currency, UiStyle.FONT_BODY, 200, true, UiStyle.Accent);
-            TMP_Text samples = HudText("Samples", currency, UiStyle.FONT_BODY, 200, true, UiStyle.Armor);
+            RectTransform currency = HudRow("Currency", panel.transform, 30);
+            StatusIcon(currency, "Icons_Resources/ICON_SM_Prop_Money_Strapped_04.png", 30, Color.white);
+            TMP_Text marks = HudText("Marks", currency, UiStyle.FONT_BODY, 180, true, UiStyle.Accent);
+            StatusIcon(currency, "Icons_Map/ICON_Map_Biohazard.png", 26, UiStyle.Armor);
+            TMP_Text samples = HudText("Samples", currency, UiStyle.FONT_BODY, 180, true, UiStyle.Armor);
 
             UiFactory.SetField(run, "_arenaText", arena);
             UiFactory.SetField(run, "_timeText", time);
@@ -333,6 +406,7 @@ namespace Game.EditorTools
 
         private static void CreateSkillIcons(RectTransform parent, RunHudView run)
         {
+            // The pack's action bar: a row of rusty boxes (only the taken skills show)
             const float spacing = 6f;
             RectTransform row = UiFactory.Rect("Skills", parent);
             UiFactory.Place(row, new Vector2(0.5f, 0), new Vector2(0, UiStyle.PADDING),
@@ -356,22 +430,23 @@ namespace Game.EditorTools
         }
 
         /// <summary>
-        /// A skill icon: the pack's icon frame with the icon set's sprite in it (the glyph when it has none), the
-        /// level on the pack's small plate in the corner.
+        /// A skill icon: the pack's rusty box with the icon set's sprite in it (the glyph when it has none), the
+        /// level on the pack's small yellow flag in the corner.
         /// </summary>
         private static Image SkillIcon(string name, Transform parent, float size, out Image symbol, out TMP_Text glyphText,
             out TMP_Text levelText)
         {
             Image frame = UiFactory.IconFrame(name, parent, size, false, out symbol, out TextMeshProUGUI glyph);
 
-            Image levelBack = UiFactory.Frame("Level", frame.transform, UiPackSprites.LevelPlate);
+            Image levelBack = UiFactory.Frame("Level", frame.transform, UiPackSprites.LevelPlate, UiStyle.Accent);
+            levelBack.type = Image.Type.Simple;
             levelBack.raycastTarget = false;
             float plate = Mathf.Round(size * 0.42f);
             UiFactory.Place(levelBack.rectTransform, new Vector2(1, 0), new Vector2(4f, -4f), new Vector2(plate, plate));
-            TextMeshProUGUI level = UiFactory.Text("Value", levelBack.transform, "1", Mathf.Round(size * 0.28f),
-                TextAlignmentOptions.Center, bold: true);
+            TextMeshProUGUI level = UiFactory.Text("Value", levelBack.transform, "1", Mathf.Round(size * 0.3f),
+                TextAlignmentOptions.Center, bold: true, color: UiStyle.AccentText);
             level.textWrappingMode = TextWrappingModes.NoWrap;
-            UiFactory.Stretch(level.rectTransform);
+            UiFactory.Stretch(level.rectTransform, 0, 0, 0, plate * 0.12f);
 
             glyphText = glyph;
             levelText = level;
@@ -380,50 +455,63 @@ namespace Game.EditorTools
 
         private static void CreateSpecial(RectTransform parent, RunHudView run)
         {
-            // Above the weapon bars, bottom-right: the pack's round skill frame (RunHudView tints it by readiness)
-            // and a round charge fill in it.
-            Image frame = UiFactory.Frame("Special", parent, UiPackSprites.SpecialFrame, UiStyle.Panel);
-            frame.preserveAspect = true;
-            frame.raycastTarget = false;
-            UiFactory.Place(frame.rectTransform, new Vector2(1, 0),
-                new Vector2(-UiStyle.PADDING, UiStyle.PADDING + 3 * ROW_HEIGHT + 12 + UiStyle.SPACING),
+            // Above the weapon bars, bottom-right: the pack's rusty round dial, a ring in it (RunHudView tints it
+            // by readiness) and the charge filling it round.
+            RectTransform group = UiFactory.Rect("Special", parent);
+            UiFactory.Place(group, new Vector2(1, 0),
+                new Vector2(-UiStyle.PADDING - 10f, UiStyle.PADDING + 3 * ROW_HEIGHT + 12 + 2 * PLATE_PAD + UiStyle.SPACING + 10f),
                 new Vector2(SPECIAL_SIZE, SPECIAL_SIZE));
 
-            Image fill = UiFactory.Panel("Fill", frame.transform, UiStyle.Accent);
-            UiFactory.Stretch(fill.rectTransform, 10, 10, 10, 10);
-            fill.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>(KNOB_SPRITE);
+            Image dial = UiFactory.Frame("Dial", group, UiPackSprites.SpecialFrame, Color.white);
+            dial.type = Image.Type.Simple;
+            dial.preserveAspect = true;
+            dial.raycastTarget = false;
+            UiFactory.Stretch(dial.rectTransform, -10, -10, -10, -10);
+
+            Image fill = UiFactory.Frame("Fill", group, UiPackSprites.DialFill, UiStyle.Accent);
             fill.type = Image.Type.Filled;
             fill.fillMethod = Image.FillMethod.Radial360;
             fill.fillOrigin = (int)Image.Origin360.Top;
             fill.fillClockwise = true;
+            fill.preserveAspect = true;
             fill.raycastTarget = false;
+            UiFactory.Stretch(fill.rectTransform, 14, 14, 14, 14);
 
-            TextMeshProUGUI key = UiFactory.LocalizedText("Key", frame.transform, "run.hud_special_key", UiStyle.FONT_HEADER,
+            Image ring = UiFactory.Frame("Ring", group, UiPackSprites.DialRing, UiStyle.Panel);
+            ring.type = Image.Type.Simple;
+            ring.raycastTarget = false;
+            UiFactory.Stretch(ring.rectTransform, 8, 8, 8, 8);
+
+            TextMeshProUGUI key = UiFactory.LocalizedText("Key", group, "run.hud_special_key", UiStyle.FONT_HEADER,
                 TextAlignmentOptions.Center, bold: true, color: UiStyle.Text);
             UiFactory.Stretch(key.rectTransform);
 
-            TextMeshProUGUI label = UiFactory.LocalizedText("Label", frame.transform, "run.hud_special", UiStyle.FONT_SMALL,
+            TextMeshProUGUI label = UiFactory.LocalizedText("Label", group, "run.hud_special", UiStyle.FONT_SMALL,
                 TextAlignmentOptions.Right, bold: true, color: UiStyle.TextMuted);
             label.textWrappingMode = TextWrappingModes.NoWrap;
             UiFactory.Place(label.rectTransform, new Vector2(0, 0.5f), new Vector2(-UiStyle.SPACING - 100f, 0), new Vector2(100, 24));
 
-            UiFactory.SetField(run, "_specialGroup", frame.gameObject);
+            UiFactory.SetField(run, "_specialGroup", group.gameObject);
             UiFactory.SetField(run, "_specialFill", fill);
-            UiFactory.SetField(run, "_specialFrame", frame);
+            UiFactory.SetField(run, "_specialFrame", ring);
         }
 
         private static void CreateEliteBar(RectTransform parent, RunHudView run)
         {
-            const float width = 640f;
+            // The pack's boss bar: the name over the rounded metal bar, red fill
+            const float width = 600f;
+            const float height = 22f;
             RectTransform group = UiFactory.Rect("Elite", parent);
-            UiFactory.Place(group, new Vector2(0.5f, 1), new Vector2(0, -UiStyle.PADDING), new Vector2(width, 56));
-            UiFactory.Vertical(group, 4, 0, TextAnchor.UpperCenter);
+            UiFactory.Place(group, new Vector2(0.5f, 1), new Vector2(0, -UiStyle.PADDING), new Vector2(width + 80f, 76));
 
-            TextMeshProUGUI label = UiFactory.LocalizedText("Label", group, "run.hud_elite", UiStyle.FONT_SMALL,
-                TextAlignmentOptions.Center, bold: true, color: UiStyle.Bad);
-            UiFactory.Size(label, 24);
-            Image fill = UiFactory.Bar("Bar", group, UiStyle.Bad, new Vector2(width, BAR_HEIGHT));
-            UiFactory.Size(fill.transform.parent.GetComponent<Image>(), BAR_HEIGHT, width);
+            TextMeshProUGUI label = UiFactory.LocalizedText("Label", group, "run.hud_elite", UiStyle.FONT_BODY,
+                TextAlignmentOptions.Center, bold: true, color: UiStyle.Text);
+            label.fontStyle = FontStyles.UpperCase;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            UiFactory.Span(label.rectTransform, new Vector2(0f, 1f), Vector2.one, 0f, 0f, 0f, -34f);
+            Image fill = UiFactory.Bar("Bar", group, UiStyle.Bad, new Vector2(width, height), UiPackSprites.BossBarFrame);
+            UiFactory.Place((RectTransform)fill.transform.parent, new Vector2(0.5f, 0f), new Vector2(0f, 14f),
+                new Vector2(width, height));
 
             UiFactory.SetField(run, "_eliteGroup", group.gameObject);
             UiFactory.SetField(run, "_eliteFill", fill);
@@ -431,15 +519,17 @@ namespace Game.EditorTools
 
         private static void CreateCrush(RectTransform parent, RunHudView run)
         {
+            // The pack's big event title: yellow condensed capitals
             RectTransform group = UiFactory.Rect("Crush", parent);
-            UiFactory.Place(group, new Vector2(0.5f, 1), new Vector2(0, -100), new Vector2(480, 60));
+            UiFactory.Place(group, new Vector2(0.5f, 1), new Vector2(0, -100), new Vector2(560, 66));
             CanvasGroup canvasGroup = group.gameObject.AddComponent<CanvasGroup>();
             canvasGroup.alpha = 0f;
             canvasGroup.blocksRaycasts = false;
             canvasGroup.interactable = false;
 
-            TextMeshProUGUI text = UiFactory.Text("Text", group, "-", UiStyle.FONT_TITLE, TextAlignmentOptions.Center,
+            TextMeshProUGUI text = UiFactory.Text("Text", group, "-", UiStyle.FONT_TITLE + 6f, TextAlignmentOptions.Center,
                 bold: true, color: UiStyle.Accent); // RunHudView writes it
+            text.fontStyle = FontStyles.UpperCase;
             text.textWrappingMode = TextWrappingModes.NoWrap;
             UiFactory.Stretch(text.rectTransform);
 
@@ -452,17 +542,18 @@ namespace Game.EditorTools
             RectTransform pointer = UiFactory.Rect("GatePointer", parent);
             UiFactory.Place(pointer, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(96, 96));
 
-            // The pack's cyan chevron, pointing down like the built-in arrow the pointer's rotation expects
-            Image arrow = UiFactory.Frame("Arrow", pointer, UiPackSprites.GateArrow);
+            // The pack's waypoint triangle, pointing down like the built-in arrow the pointer's rotation expects
+            Image arrow = UiFactory.Frame("Arrow", pointer, UiPackSprites.GateArrow, UiStyle.Accent);
             arrow.type = Image.Type.Simple;
             arrow.preserveAspect = true;
             arrow.raycastTarget = false;
-            UiFactory.Place(arrow.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(56, 56));
+            UiFactory.Place(arrow.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(52, 52));
 
-            TextMeshProUGUI label = UiFactory.LocalizedText("Label", pointer, "run.hud_gate", UiStyle.FONT_SMALL,
+            TextMeshProUGUI label = UiFactory.LocalizedText("Label", pointer, "run.hud_gate", UiStyle.FONT_BODY,
                 TextAlignmentOptions.Center, bold: true, color: UiStyle.Accent);
+            label.fontStyle = FontStyles.UpperCase;
             label.textWrappingMode = TextWrappingModes.NoWrap;
-            UiFactory.Place(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -44), new Vector2(140, 24));
+            UiFactory.Place(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -46), new Vector2(160, 28));
             pointer.gameObject.SetActive(false);
 
             UiFactory.SetField(run, "_pointerArea", parent);
@@ -538,6 +629,11 @@ namespace Game.EditorTools
 
         // ---------- Skill choice ----------
 
+        /// <summary>
+        /// The level-up skill choice, animated by the pack's level-up event (AC_HUD_Event_LevelUp): the dark
+        /// "Background" band opens, the yellow "LevelBox" flag pops with its "LevelBox_Glow", then the "Content"
+        /// (title, hint, cards) fades in.
+        /// </summary>
         private static SkillChoiceScreen CreateSkillChoice(Transform parent)
         {
             const float cardWidth = 360f;
@@ -545,19 +641,29 @@ namespace Game.EditorTools
             const float gap = 24f;
 
             SkillChoiceScreen choice = UiFactory.Screen<SkillChoiceScreen>("SkillChoice", parent, overlay: true,
-                canGoBack: false, dim: true);
+                canGoBack: false, controller: UiPackSprites.ANIM_LEVEL_UP);
+            Transform screen = choice.transform;
 
-            TextMeshProUGUI title = UiFactory.LocalizedText("Title", choice.transform, "run.choice_title", UiStyle.FONT_TITLE,
-                TextAlignmentOptions.Center, bold: true, color: UiStyle.Accent);
+            Image background = UiFactory.Panel("Background", screen, UiStyle.Dim);
+            UiFactory.Stretch(background.rectTransform);
+            UiFactory.HazardStripes("Stripes", background.transform, new Color(1f, 1f, 1f, 0.008f),
+                new Vector2(UiStyle.REFERENCE_WIDTH, UiStyle.REFERENCE_HEIGHT), 128f);
+
+            RectTransform content = UiFactory.Stretch(UiFactory.Rect("Content", screen));
+            content.gameObject.AddComponent<CanvasGroup>();
+
+            TextMeshProUGUI title = UiFactory.LocalizedText("Title", content, "run.choice_title", UiStyle.FONT_TITLE + 16f,
+                TextAlignmentOptions.Center, bold: true, color: UiStyle.Text);
+            title.fontStyle = FontStyles.UpperCase;
             title.textWrappingMode = TextWrappingModes.NoWrap;
-            UiFactory.Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, cardHeight / 2 + 110), new Vector2(1000, 64));
-            UiFactory.TitleLines(title.rectTransform, 240f); // the pack's lines either side of the title
-            TextMeshProUGUI hint = UiFactory.LocalizedText("Hint", choice.transform, "run.choice_hint", UiStyle.FONT_BODY,
+            UiFactory.Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, cardHeight / 2 + 104), new Vector2(1000, 90));
+            UiFactory.TitleLines(title.rectTransform, 260f); // the pack's scratched lines either side of the title
+            TextMeshProUGUI hint = UiFactory.LocalizedText("Hint", content, "run.choice_hint", UiStyle.FONT_BODY,
                 TextAlignmentOptions.Center, color: UiStyle.TextMuted);
-            UiFactory.Place(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, cardHeight / 2 + 56), new Vector2(1000, 36));
+            UiFactory.Place(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, cardHeight / 2 + 50), new Vector2(1000, 36));
 
-            RectTransform row = UiFactory.Rect("Cards", choice.transform);
-            UiFactory.Place(row, new Vector2(0.5f, 0.5f), new Vector2(0, -20),
+            RectTransform row = UiFactory.Rect("Cards", content);
+            UiFactory.Place(row, new Vector2(0.5f, 0.5f), new Vector2(0, -30),
                 new Vector2(SkillOfferUseCase.OFFER_COUNT * cardWidth + (SkillOfferUseCase.OFFER_COUNT - 1) * gap, cardHeight));
             UiFactory.Horizontal(row, gap, 0, TextAnchor.MiddleCenter, expandHeight: false);
 
@@ -569,46 +675,76 @@ namespace Game.EditorTools
                 cards[i] = card;
             }
 
+            // The pack's level-up flag over the title: yellow grungy flag, a black up arrow, the glow behind it
+            RectTransform levelBox = UiFactory.Rect("LevelBox", screen);
+            UiFactory.Place(levelBox, new Vector2(0.5f, 0.5f), new Vector2(0, cardHeight / 2 + 216), new Vector2(116, 116));
+            levelBox.pivot = new Vector2(0.5f, 0.5f);
+            levelBox.gameObject.AddComponent<CanvasGroup>();
+            Image glow = UiFactory.Frame("LevelBox_Glow", levelBox, UiPackSprites.Glow,
+                new Color(UiStyle.Accent.r, UiStyle.Accent.g, UiStyle.Accent.b, 0.9f));
+            glow.type = Image.Type.Simple;
+            glow.raycastTarget = false;
+            UiFactory.Stretch(glow.rectTransform, -90, -90, -90, -90);
+            glow.gameObject.AddComponent<CanvasGroup>();
+            Image flag = UiFactory.Frame("Flag", levelBox, UiPackSprites.LevelPlate, UiStyle.Accent);
+            flag.type = Image.Type.Simple;
+            flag.raycastTarget = false;
+            UiFactory.Stretch(flag.rectTransform);
+            Image arrow = UiFactory.Frame("Arrow", flag.transform, UiPackSprites.GateArrow, UiStyle.AccentText);
+            arrow.type = Image.Type.Simple;
+            arrow.preserveAspect = true;
+            arrow.raycastTarget = false;
+            arrow.rectTransform.localEulerAngles = new Vector3(0f, 0f, 180f); // the pack's down triangle, pointing up
+            UiFactory.Stretch(arrow.rectTransform, 30, 30, 26, 38);
+
             UiFactory.SetArray(choice, "_cards", cards);
             return choice;
         }
 
+        /// <summary>
+        /// A skill card: a large grungy plate (yellow grunge border on hover and selection); the icon in the pack's
+        /// bolted rusty box is the card's "ICON" and pops with the pack's icon-button animation.
+        /// </summary>
         private static SkillCardView SkillCard(string name, Transform parent)
         {
-            const float iconSize = 104f;
-            // The pack's item button (its pressed sprite on hover and selection)
-            Image image = UiFactory.Panel(name, parent, Color.white);
-            Button button = image.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            UiFactory.ApplyButtonSkin(button, UiPackSprites.SkillCard);
-            image.gameObject.AddComponent<SelectOnPointerEnter>();
-            VerticalLayoutGroup layout = UiFactory.Vertical(image.rectTransform, 8, (int)UiStyle.PADDING, TextAnchor.UpperCenter);
-            layout.padding = new RectOffset(32, 32, 30, 30);
+            const float iconSize = 112f;
+            UiPackButton button = UiFactory.PackButton(name, parent, UiPackSprites.SkillCard, out RectTransform iconGroup);
+            Image image = (Image)button.GetComponent<Image>();
             SkillCardView card = image.gameObject.AddComponent<SkillCardView>();
 
+            // The body: texts around a gap where the "ICON" group (the icon) sits
+            RectTransform body = UiFactory.Stretch(UiFactory.Rect("Body", image.transform));
+            UiFactory.IgnoreLayout(body);
+            VerticalLayoutGroup layout = UiFactory.Vertical(body, 8, (int)UiStyle.PADDING, TextAnchor.UpperCenter);
+            layout.padding = new RectOffset(32, 32, 30, 30);
+
             // SkillCardView.Setup writes every text
-            TextMeshProUGUI key = UiFactory.Text("Key", image.transform, "-", UiStyle.FONT_SMALL, TextAlignmentOptions.Right,
-                bold: true, color: UiStyle.TextMuted);
+            TextMeshProUGUI key = UiFactory.Text("Key", body, "-", UiStyle.FONT_SMALL, TextAlignmentOptions.Right,
+                bold: true, color: UiStyle.Accent);
             UiFactory.Size(key, 22);
-
-            RectTransform iconRow = UiFactory.Rect("IconRow", image.transform);
-            UiFactory.Horizontal(iconRow, 0, 0, TextAnchor.MiddleCenter, expandHeight: false);
-            UiFactory.Size(iconRow, iconSize);
-            Image icon = UiFactory.IconFrame("Icon", iconRow, iconSize, true, out Image symbol, out TextMeshProUGUI glyph);
-            UiFactory.Size(icon, iconSize, iconSize);
-
-            TextMeshProUGUI skillName = UiFactory.Text("Name", image.transform, "-", UiStyle.FONT_HEADER,
+            RectTransform iconSpace = UiFactory.Rect("IconSpace", body);
+            UiFactory.Size(iconSpace, iconSize);
+            TextMeshProUGUI skillName = UiFactory.Text("Name", body, "-", UiStyle.FONT_HEADER,
                 TextAlignmentOptions.Center, bold: true);
+            skillName.fontStyle = FontStyles.UpperCase;
             UiFactory.Size(skillName, 72);
-            TextMeshProUGUI kind = UiFactory.Text("Kind", image.transform, "-", UiStyle.FONT_SMALL,
+            TextMeshProUGUI kind = UiFactory.Text("Kind", body, "-", UiStyle.FONT_SMALL,
                 TextAlignmentOptions.Center, color: UiStyle.TextMuted);
             UiFactory.Size(kind, 22);
-            TextMeshProUGUI level = UiFactory.Text("Level", image.transform, "-", UiStyle.FONT_HEADER,
+            TextMeshProUGUI level = UiFactory.Text("Level", body, "-", UiStyle.FONT_HEADER,
                 TextAlignmentOptions.Center, bold: true, color: UiStyle.Accent);
             UiFactory.Size(level, 36);
-            TextMeshProUGUI description = UiFactory.Text("Description", image.transform, "-", UiStyle.FONT_BODY,
+            TextMeshProUGUI description = UiFactory.Text("Description", body, "-", UiStyle.FONT_BODY,
                 TextAlignmentOptions.Top);
             UiFactory.Size(description, 100, -1, -1, 1);
+
+            // The "ICON" group (scaled by the pack's pop) holds the icon over the gap: 30 top + 22 key + 8 spacing
+            UiFactory.Place(iconGroup, new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(iconSize, iconSize));
+            iconGroup.pivot = new Vector2(0.5f, 0.5f);
+            iconGroup.anchoredPosition = new Vector2(0f, -60f - iconSize / 2f);
+            iconGroup.SetAsLastSibling();
+            Image icon = UiFactory.IconFrame("Icon", iconGroup, iconSize, true, out Image symbol, out TextMeshProUGUI glyph);
+            UiFactory.Stretch(icon.rectTransform);
 
             UiFactory.SetField(card, "_button", button);
             UiFactory.SetField(card, "_symbol", symbol);
@@ -637,6 +773,7 @@ namespace Game.EditorTools
             // RunResultsScreen.Setup writes the values; labels and buttons are static.
             TextMeshProUGUI title = UiFactory.Text("Title", box.transform, "-", UiStyle.FONT_TITLE + 12,
                 TextAlignmentOptions.Center, bold: true);
+            title.fontStyle = FontStyles.UpperCase;
             UiFactory.Size(title, 72);
             TextMeshProUGUI arena = UiFactory.Text("Arena", box.transform, "-", UiStyle.FONT_HEADER,
                 TextAlignmentOptions.Center);

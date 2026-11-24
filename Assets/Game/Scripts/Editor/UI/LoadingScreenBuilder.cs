@@ -6,9 +6,9 @@ using UnityEngine.UI;
 namespace Game.EditorTools
 {
     /// <summary>
-    /// Rebuilds the core's loading screen (App prefab → LoadingScreen) in the menus' look: the dark graphite background,
-    /// a «ЗАГРУЗКА» title between the pack's title lines, the pack's progress bar (a filled image the screen drives)
-    /// and a muted hint. Only the screen's children change; its CanvasGroup and the LoadingScreen component stay.
+    /// Rebuilds the core's loading screen (App prefab → LoadingScreen) in the Interface Apocalypse HUD look: a dark background with
+    /// the pack's warning stripes and vignette, a black band with the pack's loading ring, a yellow «LOADING» and the
+    /// progress bar under the pack's rusty frame (a filled image the screen drives), a muted hint. Only the screen's children change; its CanvasGroup and the LoadingScreen component stay.
     /// </summary>
     public static class LoadingScreenBuilder
     {
@@ -41,33 +41,37 @@ namespace Game.EditorTools
                 UiFactory.Stretch(background.rectTransform);
                 background.raycastTarget = true;
 
-                Image vignette = UiFactory.Frame("Frame", t, UiPackSprites.Panel, new Color(UiStyle.FrameTint.r, UiStyle.FrameTint.g, UiStyle.FrameTint.b, 0.35f));
-                UiFactory.Stretch(vignette.rectTransform, 60f, 60f, 60f, 60f);
+                // The pack's look: faint warning stripes, its screen vignette, a black band with the title in yellow
+                UiFactory.HazardStripes("Stripes", t, new Color(1f, 1f, 1f, 0.008f),
+                    new Vector2(UiStyle.REFERENCE_WIDTH, UiStyle.REFERENCE_HEIGHT), 128f);
+                Image vignette = UiFactory.Frame("Vignette", t, UiPackSprites.Vignette, new Color(0f, 0f, 0f, 0.85f));
+                vignette.type = Image.Type.Simple;
                 vignette.raycastTarget = false;
+                UiFactory.Stretch(vignette.rectTransform);
 
-                TextMeshProUGUI title = UiFactory.Text("Title", t, "ЗАГРУЗКА", UiStyle.FONT_TITLE + 8f,
+                Image band = UiFactory.Frame("Band", t, UiPackSprites.LargeTitle, new Color(0f, 0f, 0f, 0.86f));
+                band.raycastTarget = false;
+                UiFactory.Place(band.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(1000f, 230f));
+
+                Image ring = UiFactory.Frame("Ring", band.transform, UiPackSprites.LoadingRing, UiStyle.Accent);
+                ring.type = Image.Type.Simple;
+                ring.preserveAspect = true;
+                ring.raycastTarget = false;
+                UiFactory.Place(ring.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-250f, 30f), new Vector2(64f, 64f));
+                TextMeshProUGUI title = UiFactory.Text("Title", band.transform, "LOADING", UiStyle.FONT_TITLE + 12f,
                     TextAlignmentOptions.Center, true, UiStyle.Accent);
-                title.characterSpacing = 12f;
-                UiFactory.Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 70f), new Vector2(700f, 80f));
+                title.characterSpacing = 8f;
+                UiFactory.Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(30f, 30f), new Vector2(560f, 84f));
 
-                Image lineLeft = UiFactory.Frame("LineLeft", t, UiPackSprites.TitleLineLeft, UiStyle.Accent);
-                UiFactory.Place(lineLeft.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-430f, 70f), new Vector2(220f, 18f));
-                Image lineRight = UiFactory.Frame("LineRight", t, UiPackSprites.TitleLineRight, UiStyle.Accent);
-                UiFactory.Place(lineRight.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(430f, 70f), new Vector2(220f, 18f));
-
-                Image back = UiFactory.Frame("BarBack", t, UiPackSprites.ProgressBack);
-                UiFactory.Place(back.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -10f), new Vector2(760f, 30f));
-                Image fill = UiFactory.Frame("BarFill", back.transform, UiPackSprites.ProgressFill, UiStyle.Accent);
-                UiFactory.Stretch(fill.rectTransform, 4f, 4f, 4f, 4f);
-                fill.type = Image.Type.Filled;
-                fill.fillMethod = Image.FillMethod.Horizontal;
+                Image fill = UiFactory.Bar("Bar", band.transform, UiStyle.Accent, new Vector2(720f, 18f), UiPackSprites.BarFrame);
+                UiFactory.Place((RectTransform)fill.transform.parent, new Vector2(0.5f, 0.5f), new Vector2(0f, -44f),
+                    new Vector2(720f, 18f));
                 fill.fillOrigin = (int)Image.OriginHorizontal.Left;
                 fill.fillAmount = 0f;
-                fill.raycastTarget = false;
 
-                TextMeshProUGUI hint = UiFactory.Text("Hint", t, "Подготовка поля боя…", UiStyle.FONT_BODY,
+                TextMeshProUGUI hint = UiFactory.Text("Hint", t, "Preparing the battlefield…", UiStyle.FONT_BODY,
                     TextAlignmentOptions.Center, false, UiStyle.TextMuted);
-                UiFactory.Place(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -60f), new Vector2(760f, 40f));
+                UiFactory.Place(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -110f), new Vector2(760f, 40f));
 
                 var so = new SerializedObject(screen);
                 so.FindProperty("_barFill").objectReferenceValue = fill;

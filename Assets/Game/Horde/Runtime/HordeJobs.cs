@@ -909,6 +909,12 @@ namespace Game.Horde
         public float Clock;
         public ProfilerMarker Marker;
 
+        /// <summary>On — a melee monster's intent comes from its crowd rules (AI Kit); off — from the chain in the code (A/B).</summary>
+        public bool UseRules;
+        [ReadOnly] public NativeArray<AIKit.Crowd.CrowdRule> Rules;
+        [ReadOnly] public NativeArray<AIKit.Crowd.CrowdCondition> RuleConditions;
+        public byte RuleFallback;
+
         /// <summary>Within this far round the ring it heads straight for its place; further, it walks round the ring, m.</summary>
         private const float RING_DIRECT = 1f;
         /// <summary>It stands this close to its place, m.</summary>
@@ -978,14 +984,48 @@ namespace Game.Horde
                         float hull = HordeHull.Distance(Tank, local);
                         int slot = Slot[i];
                         bool ringed = Ring.Active && kind.Radius <= Ring.MaxRadius;
-                        if (kind.ClimbSpeed > 0f && slot < 0 && state != HordeState.Attack && Overruns(i, kind, p, cell, toTank, hull))
-                            wish = math.normalizesafe(toTank) * speed; // no place at the hull: straight at it, over the houses
-                        else if (ringed && slot >= 0 && state == HordeState.Attack)
-                            wish = float2.zero;   // at the hull: it stands and bites, the hull may turn under it
+                        bool attacking = state == HordeState.Attack;
+                        bool freeClimber = kind.ClimbSpeed > 0f && slot < 0 && !attacking;
+                        byte choice;
+                        if (UseRules)
+                        {
+                            // AI Kit: the crowd rules decide (Docs/AI/AIKit_AllMonsters.md §2); the default rules are
+                            // the chain below, word for word.
+                            var facts = new HordeMeleeFacts
+                            {
+                                Climber = kind.ClimbSpeed > 0f,
+                                HasPlace = slot >= 0,
+                                Attacking = attacking,
+                                Ringed = ringed,
+                                Hull = hull,
+                                NearPlace = hull < DIRECT_RANGE + Ring.Standoff,
+                                NearWaitRow = hull < Ring.WaitStandoff + Settings.SlowRadius,
+                                Overruns = freeClimber && Overruns(i, kind, p, cell, toTank, hull)
+                            };
+                            choice = AIKit.Crowd.CrowdRules.Evaluate(Rules, RuleConditions, ref facts, RuleFallback);
+                        }
+                        else if (freeClimber && Overruns(i, kind, p, cell, toTank, hull))
+                            choice = HordeIntents.OVERRUN;
+                        else if (ringed && slot >= 0 && attacking)
+                            choice = HordeIntents.STAND;
                         else if (ringed && slot >= 0 && hull < DIRECT_RANGE + Ring.Standoff)
+                            choice = HordeIntents.TO_PLACE;
+                        else if (ringed && slot < 0 && hull < Ring.WaitStandoff + Settings.SlowRadius)
+                            choice = HordeIntents.WAIT_ROW;
+                        else
+                            choice = HordeIntents.CHASE;
+
+                        if (choice == HordeIntents.TO_PLACE && slot < 0)
+                            choice = HordeIntents.WAIT_ROW;   // no place of its own to go to
+
+                        if (choice == HordeIntents.OVERRUN)
+                            wish = math.normalizesafe(toTank) * speed; // no place at the hull: straight at it, over the houses
+                        else if (choice == HordeIntents.STAND)
+                            wish = float2.zero;   // at the hull: it stands and bites, the hull may turn under it
+                        else if (choice == HordeIntents.TO_PLACE)
                             wish = ToRing(local.xz, HordeHullRing.SlotParam(slot, Ring.Count, Ring.Length), Ring.Standoff,
                                 Ring.WaitStandoff, speed);
-                        else if (ringed && slot < 0 && hull < Ring.WaitStandoff + Settings.SlowRadius)
+                        else if (choice == HordeIntents.WAIT_ROW)
                         {
                             // No free place on the ring: it waits a body further out, where it stands now round the hull.
                             float waitAt = HordeHullRing.Param(local.xz, Ring.Half, Ring.WaitStandoff);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Atomic.Elements;
 using Atomic.Entities;
 using UnityEngine;
+using Unity.Profiling;
 
 namespace AIKit.Entities
 {
@@ -25,6 +26,9 @@ namespace AIKit.Entities
     /// </summary>
     public sealed class AIAgentBehaviour : IEntityInit, IEntityFixedTick, IEntityDispose, IAIAgent
     {
+        /// <summary>The time of all agent steps in a frame (Docs/AI/AIKit_AllMonsters.md §6: AI.Agents).</summary>
+        private static readonly ProfilerMarker StepMarker = new("AI.Agents");
+
         private readonly AICharacter _character;
         private readonly List<IVariableBinding> _bindings = new(4);
 
@@ -109,9 +113,12 @@ namespace AIKit.Entities
             if (!_bound)
                 return;
 
-            PushInputs();
-            _character.Step(dt);
-            PullOutputs();
+            using (StepMarker.Auto())
+            {
+                PushInputs();
+                _character.Step(dt);
+                PullOutputs();
+            }
         }
 
         /// <summary>The inputs of a step: bound variables, "think now", a hit. Called by <see cref="Step"/>.</summary>

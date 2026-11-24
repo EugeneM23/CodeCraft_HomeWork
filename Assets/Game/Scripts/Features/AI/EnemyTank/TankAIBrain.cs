@@ -1,3 +1,5 @@
+using AIKit;
+using AIKit.Entities;
 using Atomic.Elements;
 using Atomic.Entities;
 using UnityEngine;
@@ -5,13 +7,17 @@ using UnityEngine;
 namespace Game.AIKit.Adapters
 {
     /// <summary>
-    /// Prototype (the user): a copy of the player's tank driven by the AI. It writes the same keys the player's
-    /// controllers write — Driver, DriveInput, DriveBoost, RotateDirection — and pulls FireAction, so the tank drives,
-    /// aims and shoots with all its own physics, recoil and effects. The steering, the aim, the shot and the way out of
-    /// being stuck live here; what to drive to and what to shoot at is the subclass's (<see cref="Think"/>).
+    /// Prototype (the user): a copy of the player's tank driven by an AI Kit agent (Docs/AI/AIKit_AllMonsters.md §3).
+    /// This is the tank's body for the agent — its gamepad: it writes the same keys the player's controllers write —
+    /// Driver, DriveInput, DriveBoost, RotateDirection — and pulls FireAction, so the tank drives, aims and shoots with all
+    /// its own physics, recoil and effects. The steering, the aim, the shot and the way out of being stuck live here; what
+    /// to drive to and what to shoot at is the agent's graph (<see cref="BuildGraph"/>), stepped by its entity.
     /// </summary>
-    public abstract class TankAIBrain : MonoBehaviour
+    public abstract class TankAIBrain : MonoBehaviour, IAgentActuator, IVehicleActuator, IAimActuator, IFireActuator
     {
+        public const int CANNON = 0;
+        public const int MACHINE_GUN = 1;
+
         protected const float FIRE_ANGLE = 4f;    // the turret is this close to the aim, degrees
         private const float FULL_TURN = 35f;      // hull angle off that gives a full stick, degrees
         private const float STUCK_SPEED = 0.6f;   // under this while throttling it is stuck, m/s
@@ -19,38 +25,42 @@ namespace Game.AIKit.Adapters
         private const float BACKUP_TIME = 1.6f;
         private const float AIM_HEIGHT = 1.2f;
         private const float CRANK_TIME = 3f;      // the engine cranks two seconds after it gets its driver
+        private const float RADIUS = 2.2f;
+        private const float HEIGHT = 2.4f;
 
         private static readonly RaycastHit[] s_hits = new RaycastHit[8];
 
         protected MonoEntity Entity { get; private set; }
-        protected Rigidbody Body { get; private set; }
+        protected Rigidbody Hull { get; private set; }
         protected Transform Pivot { get; private set; }
         protected readonly PlayerTank Player = new();
+
+        /// <summary>The agent that drives this tank (its graph, blackboard).</summary>
+        public AICharacter Agent { get; private set; }
 
         private IReactiveVariable<Vector2> _drive;
         private IReactiveVariable<bool> _boost;
         private IReactiveVariable<Vector3> _aim;
+        private Health _health;
 
         private float _stuck;
         private float _backup;
         private float _backupTurn;
-        private float _nextShot;
         private float _startedAt;
         private bool _counted;
+        private bool _dead;
 
-        protected enum LineOfFire { Clear, ThroughVoxels, Blocked }
-
-        /// <summary>Its own pause between shots on top of the reload, s.</summary>
-        protected virtual Vector2 FirePause => new(1.2f, 3f);
+        public enum LineOfFire { Clear, ThroughVoxels, Blocked }
 
         protected virtual void Start()
         {
             Entity = GetComponent<MonoEntity>();
-            Body = GetComponent<Rigidbody>();
+            Hull = GetComponent<Rigidbody>();
             _drive = Entity.GetDriveInput();
             Entity.TryGetDriveBoost(out _boost);
             _aim = Entity.GetRotateDirection();
             Pivot = Entity.GetTurretPivot();
+            Entity.TryGetHealth(out _health);
 
             // It is the AI's to drive; the player's controllers never see it (it is not the player's character).
             Entity.GetDriver().Value = Entity;
@@ -62,14 +72,17 @@ namespace Game.AIKit.Adapters
             Count(+1);
             _counted = true;
             _startedAt = Time.time;
-            _nextShot = Time.time + CRANK_TIME;
+
+            AIAgentBehaviour agent = AIAgentInstaller.AddTo(Entity, this, BuildGraph());
+            Agent = agent.Character;
+            Agent.ThinkInterval = 0.1f;
         }
 
         /// <summary>The sandbox's counter of this kind of tank.</summary>
         protected abstract void Count(int delta);
 
-        /// <summary>A frame of the AI: drive (<see cref="DriveTo"/>, <see cref="Hold"/>), aim and shoot.</summary>
-        protected abstract void Think();
+        /// <summary>What the tank does: its AI Kit graph (sensors, Brain, decisions, chains).</summary>
+        protected abstract BehaviorGraph BuildGraph();
 
         private void OnDestroy() => Uncount();
 
@@ -85,37 +98,63 @@ namespace Game.AIKit.Adapters
 
         private void Update()
         {
-            if (Entity == null || !Entity.TryGetHealth(out Health health) || health.IsEmpty())
+            if (_dead || Entity == null)
+                return;
+            if (_health == null || !_health.IsEmpty())
             {
-                if (_drive != null)
-                    _drive.Value = Vector2.zero;
-                enabled = false;
+                BodyTick();
                 return;
             }
 
-            Player.Refresh();
-            Think();
+            // Dead: the agent stops thinking, the tank lets go of the sticks.
+            _dead = true;
+            if (Agent != null)
+                Agent.IsThinking = false;
+            _drive.Value = Vector2.zero;
+            SetBoost(false);
+            enabled = false;                              // the ally's target search skips a disabled one
         }
 
-        protected Vector3 GunPosition => Pivot != null ? Pivot.position : transform.position + Vector3.up * AIM_HEIGHT;
-
-        protected void AimAt(Vector3 point)
+        /// <summary>A frame of the body while alive (the ally's crush); nothing by default. Decisions are the graph's.</summary>
+        protected virtual void BodyTick()
         {
+        }
+
+        /// <summary>Alive and driven by its agent.</summary>
+        protected bool IsAlive => !_dead && Entity != null;
+
+        public Vector3 GunPosition => Pivot != null ? Pivot.position : transform.position + Vector3.up * AIM_HEIGHT;
+
+        // ---------- IAimActuator ----------
+
+        public void AimAt(Vector3 point)
+        {
+            if (!IsAlive)
+                return;
             Vector3 dir = point - GunPosition;
             if (dir.sqrMagnitude > 0.01f)
                 _aim.Value = dir.normalized;
         }
 
-        protected void AimAlong(Vector3 direction)
+        public void AimAlong(Vector3 direction)
         {
-            if (direction.sqrMagnitude > 0.01f)
+            if (IsAlive && direction.sqrMagnitude > 0.01f)
                 _aim.Value = direction.normalized;
         }
 
-        /// <summary>Stands still, the hull turned to <paramref name="face"/> (flat); zero — just stands.</summary>
-        protected void Hold(Vector3 face)
+        public virtual Vector3 AimPointOf(Transform target)
         {
-            if (Backing())
+            Player.Refresh();
+            return target != null && target == Player.Transform ? Player.AimPoint
+                : target != null ? target.position : Vector3.zero;
+        }
+
+        // ---------- IVehicleActuator ----------
+
+        /// <summary>Stands still, the hull turned to <paramref name="face"/> (flat); zero — just stands.</summary>
+        public void Hold(Vector3 face)
+        {
+            if (!IsAlive || Backing())
                 return;
             face.y = 0f;
             float turn = face.sqrMagnitude > 0.01f ? Turn(face) : 0f;
@@ -129,9 +168,9 @@ namespace Game.AIKit.Adapters
         /// Drives along <paramref name="flat"/> (an offset on the ground) with <paramref name="throttle"/> (−1 back … 1
         /// ahead). Ahead it turns first when the goal is well off the nose; boost — Shift held.
         /// </summary>
-        protected void DriveTo(Vector3 flat, float throttle, bool boost = false)
+        public void Drive(Vector3 flat, float throttle, bool boost = false)
         {
-            if (Backing())
+            if (!IsAlive || Backing())
                 return;
 
             flat.y = 0f;
@@ -144,7 +183,7 @@ namespace Game.AIKit.Adapters
             SetBoost(boost && Mathf.Abs(angle) < 30f);
 
             // Throttling and not moving: up against a wall or a house. Back off turning away, then try again.
-            float speed = Vector3.Dot(Body.linearVelocity, Forward);
+            float speed = Vector3.Dot(Hull.linearVelocity, Forward);
             if (Time.time > _startedAt + CRANK_TIME && Mathf.Abs(throttle) > 0.5f && Mathf.Abs(speed) < STUCK_SPEED)
             {
                 _stuck += Time.deltaTime;
@@ -159,13 +198,19 @@ namespace Game.AIKit.Adapters
                 _stuck = 0f;
         }
 
+        // ---------- IFireActuator ----------
+
         /// <summary>
-        /// Fires at <paramref name="target"/> when the turret is on it, the line is not <see cref="LineOfFire.Blocked"/>
-        /// and its own pause is over. True — fired.
+        /// The cannon at <paramref name="target"/> when the engine has cranked, the turret is on it and the gun is loaded.
+        /// True — fired. Other weapons are the subclass's (<see cref="FireOther"/>).
         /// </summary>
-        protected bool TryFire(Vector3 target, LineOfFire line)
+        public bool Fire(int weapon, Vector3 target)
         {
-            if (Time.time < _nextShot || Pivot == null || line == LineOfFire.Blocked)
+            if (!IsAlive || Time.time < _startedAt + CRANK_TIME)
+                return false;
+            if (weapon != CANNON)
+                return FireOther(weapon, target);
+            if (Pivot == null)
                 return false;
 
             Vector3 barrel = Pivot.forward;
@@ -179,17 +224,68 @@ namespace Game.AIKit.Adapters
                 return false;
 
             Entity.GetFireAction().Invoke();
-            Vector2 pause = FirePause;
-            _nextShot = Time.time + Random.Range(pause.x, pause.y);
             return true;
         }
+
+        /// <summary>A weapon other than the cannon (the ally's machine gun); none by default.</summary>
+        protected virtual bool FireOther(int weapon, Vector3 target) => false;
+
+        // ---------- IAgentActuator: a walk is a drive ahead ----------
+
+        AgentBodyInfo IAgentActuator.Body => new()
+        {
+            Position = transform.position,
+            Velocity = Hull != null ? Hull.linearVelocity : Vector3.zero,
+            Up = transform.up,
+            IsGrounded = true,
+            Forward = Forward,
+            Radius = RADIUS,
+            Height = HEIGHT,
+            MaxSpeed = 10f
+        };
+
+        public void Move(Vector3 direction, float speedScale = 1f)
+        {
+            if (direction.sqrMagnitude < 1e-4f)
+                Hold(Vector3.zero);
+            else
+                Drive(direction, Mathf.Clamp01(speedScale));
+        }
+
+        public void Face(Vector3 direction) => Hold(direction);
+
+        public void Stop() => Hold(Vector3.zero);
+
+        public void SetVertical(float axis)
+        {
+        }
+
+        public void Jump(float holdTime)
+        {
+        }
+
+        public float HoldTimeForHeight(float rise) => 0f;
+
+        public void Crouch(bool crouch)
+        {
+        }
+
+        public void DropThrough()
+        {
+        }
+
+        public void Apply(float dt)
+        {
+        }
+
+        // ---------- what the sensors ask ----------
 
         /// <summary>
         /// What lies between the gun and <paramref name="to"/>, past this tank, loose debris and <paramref name="through"/>
         /// (the target's own body). Voxel walls are no cover — a shell goes through them or blows them open; anything
         /// else solid blocks, <paramref name="block"/> (a friend in the way) too.
         /// </summary>
-        protected LineOfFire Line(Vector3 to, Transform through, Transform block = null)
+        public LineOfFire Line(Vector3 to, Transform through, Transform block = null)
         {
             Vector3 from = GunPosition;
             Vector3 dir = to - from;
@@ -219,7 +315,7 @@ namespace Game.AIKit.Adapters
             return line;
         }
 
-        protected Vector3 Forward
+        public Vector3 Forward
         {
             get
             {

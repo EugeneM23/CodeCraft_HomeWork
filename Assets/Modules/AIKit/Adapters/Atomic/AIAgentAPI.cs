@@ -29,6 +29,18 @@ namespace AIKit.Entities
         /// <summary>Where the agent faces this step (flat unit vector; zero — no turn). Written by its actuator.</summary>
         public static readonly ValueKey<IEntity, IReactiveVariable<Vector3>> AgentFace = new(nameof(AgentFace));
 
+        /// <summary>
+        /// Where a body that finds its own way (a boss walking over walls and roofs) goes now, world. Written by
+        /// <see cref="EntityGoalActuator"/>; the body reads it.
+        /// </summary>
+        public static readonly ValueKey<IEntity, IReactiveVariable<Vector3>> AgentGoal = new(nameof(AgentGoal));
+
+        /// <summary>The body stands where it is (no walking, no turning) instead of going to <see cref="AgentGoal"/>.</summary>
+        public static readonly ValueKey<IEntity, IReactiveVariable<bool>> AgentHalted = new(nameof(AgentHalted));
+
+        /// <summary>The body's up (a wall's normal on a wall); optional — world up by its transform when missing.</summary>
+        public static readonly ValueKey<IEntity, IValue<Vector3>> AgentUp = new(nameof(AgentUp));
+
         /// <summary>The walking speed the agent plans with, metres per second (optional; a game shares its own).</summary>
         public static readonly ValueKey<IEntity, IValue<float>> AgentSpeed = new(nameof(AgentSpeed));
 

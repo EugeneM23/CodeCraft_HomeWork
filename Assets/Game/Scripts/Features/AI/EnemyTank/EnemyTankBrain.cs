@@ -1,22 +1,23 @@
+using AIKit;
 using Atomic.Elements;
 using Atomic.Entities;
-using UnityEngine;
 
 namespace Game.AIKit.Adapters
 {
     /// <summary>
-    /// Prototype (the user): an enemy copy of the player's tank. It closes to a fighting range, holds there turning its
-    /// hull to us, backs off when we come too close, and shoots armour-piercing once the turret is on us. Something solid
-    /// (not voxels) in the way: it comes on in till there is a line.
+    /// Prototype (the user): an enemy copy of the player's tank, driven by an AI Kit graph (<see cref="Graph"/>). It
+    /// closes to a fighting range, holds there turning its hull to us, backs off when we come too close, and shoots
+    /// armour-piercing once the turret is on us. No shot (off screen, something solid — not voxels — in the way): it
+    /// comes on in till there is one.
     /// </summary>
     public sealed class EnemyTankBrain : TankAIBrain
     {
+        public const string TARGET = "Target";
+        public const string HAS_SHOT = "Has Shot";
+
         private const float FAR = 14f;          // drives up while further than this, m
         private const float NEAR = 7f;          // backs off while nearer than this, m
         private const float FIRE_RANGE = 18f;   // shoots inside this, m (the user: not from far off)
-        private const float VIEW_MARGIN = 0.05f; // and only once it is this far inside the screen
-
-        private LineOfFire _line = LineOfFire.Clear;
 
         /// <summary>Spawned and alive enemy tanks (for the sandbox's counter).</summary>
         public static int Alive { get; private set; }
@@ -45,47 +46,61 @@ namespace Game.AIKit.Adapters
                 AmmoUseCase.GetOrAdd(cannon.Value).Value = ShellKind.ArmourPiercing;
         }
 
-        protected override void Think()
+        protected override BehaviorGraph BuildGraph() => Graph();
+
+        /// <summary>
+        /// The enemy tank's graph:
+        /// <code>
+        /// Player Tank ─► [Target] ─► Brain         Tank Shot ─► [Has Shot]
+        /// Brain ─► Approach (1)     farther than 14          → Drive To Target (1)     On Tick → Aim And Fire
+        ///       ─► Find A Shot (2)  farther than 7, no shot  → Drive To Target (1)     On Tick → Aim And Fire
+        ///       ─► Back Off (3)     nearer than 7            → Drive To Target (−0.7)  On Tick → Aim And Fire
+        ///       ─► Hold Range (4)   seen                     → Hold Facing             On Tick → Aim And Fire
+        ///       ─► No Target (5)                             → Hold Facing
+        /// </code>
+        /// Aim And Fire: the cannon, within 18 m, only with a shot, 1.2–3 s of its own between shots.
+        /// </summary>
+        public static BehaviorGraph Graph()
         {
-            if (!Player.IsPresent)
+            var g = new BrainGraphBuilder();
+            g.Variable(TARGET, VariableType.Transform);
+            g.Variable(HAS_SHOT, VariableType.Bool);
+            g.Sensor(new PlayerTankSensorTask { StoreIn = TARGET });
+            g.Sensor(new TankShotSensorTask { StoreFlag = HAS_SHOT, Target = TARGET });
+            g.BrainTask.Target = TARGET;
+
+            AgentState fire = g.Block(new AimAndFireTask
             {
-                Hold(Vector3.zero);
-                return;
-            }
+                Weapon = CANNON,
+                Range = FIRE_RANGE,
+                OnlyIf = HAS_SHOT,
+                PauseMin = 1.2f,
+                PauseMax = 3f
+            }, "Aim And Fire");
 
-            Vector3 target = Player.AimPoint;
-            Vector3 flat = Flat(target - transform.position);
-            float distance = flat.magnitude;
+            AgentState approach = g.Decision(new DistanceReasoner { FartherThan = FAR }, 1, "Approach");
+            g.Chain(approach, new DriveToTargetTask { Throttle = 1f });
+            g.OnTick(approach, fire);
 
-            AimAt(target);
-            if (Time.frameCount % 6 == 0)
-                _line = Line(target, Player.Transform);
+            AgentState findShot = g.Decision(new DistanceReasoner
+            {
+                FartherThan = NEAR,
+                Condition = new CompareCondition(HAS_SHOT, VariableType.Bool, false)
+            }, 2, "Find A Shot");
+            g.Chain(findShot, new DriveToTargetTask { Throttle = 1f });
+            g.OnTick(findShot, fire);
 
-            // Off screen it comes on in too: it may only shoot from where the player sees it.
-            bool seen = OnScreen();
-            if (distance > FAR || ((_line == LineOfFire.Blocked || !seen) && distance > NEAR))
-                DriveTo(flat, 1f);
-            else if (distance < NEAR)
-                DriveTo(flat, -0.7f);
-            else
-                Hold(flat);
+            AgentState backOff = g.Decision(new DistanceReasoner { NearerThan = NEAR }, 3, "Back Off");
+            g.Chain(backOff, new DriveToTargetTask { Throttle = -0.7f });
+            g.OnTick(backOff, fire);
 
-            // Only from where the player can see it: a tank off screen does not shoot.
-            if (distance <= FIRE_RANGE && seen)
-                TryFire(target, _line);
-        }
+            AgentState hold = g.Decision(new DistanceReasoner(), 4, "Hold Range");
+            g.Chain(hold, new HoldFacingTask());
+            g.OnTick(hold, fire);
 
-        private static Camera s_camera;
-
-        private bool OnScreen()
-        {
-            if (s_camera == null)
-                s_camera = Camera.main; // perf-ok: looked up again only once the cached camera is gone
-            if (s_camera == null)
-                return true;
-            Vector3 view = s_camera.WorldToViewportPoint(transform.position);
-            return view.z > 0f && view.x > VIEW_MARGIN && view.x < 1f - VIEW_MARGIN
-                   && view.y > VIEW_MARGIN && view.y < 1f - VIEW_MARGIN;
+            AgentState idle = g.Decision(new DailyRoutineReasoner(), 5, "No Target");
+            g.Chain(idle, new HoldFacingTask());
+            return g.Build();
         }
     }
 }

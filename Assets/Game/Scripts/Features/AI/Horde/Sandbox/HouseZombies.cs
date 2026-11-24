@@ -280,20 +280,29 @@ namespace Game.AIKit.Adapters
             for (int i = 0; i < _rooms.Count; i++)
             {
                 Room room = _rooms[i];
-                if (room.Stock <= 0 || room.House == null)
+                if (room.House == null)
+                    continue;
+                if (room.Stock <= 0 && !HordeCrowdRules.Enabled)
                     continue;
                 Vector3 local = room.House.InverseTransformPoint(point);
-                if (!TryWall(room, local, radius, out Vector3 normal, out Vector3 onWall))
+                // The wall is read only for a stocked room, as before (a costly test for an empty one).
+                Vector3 normal = default, onWall = default;
+                bool through = room.Stock > 0 && TryWall(room, local, radius, out normal, out onWall);
+                if (!through && !HordeCrowdRules.Enabled)
                     continue;
 
                 // Born in the opening on its storey's floor: it steps out of the hole and drops.
                 onWall.y = room.Inside.min.y;
-                Vector3 outWorld = room.House.TransformPoint(onWall + normal * OUTSIDE);
+                Vector3 outWorld = through ? room.House.TransformPoint(onWall + normal * OUTSIDE) : Vector3.zero;
                 bool known = false;
-                for (int h = 0; h < _holes.Count; h++)
+                for (int h = 0; through && h < _holes.Count; h++)
                     if (_holes[h].Room == room && (_holes[h].Out - outWorld).sqrMagnitude < SAME_HOLE * SAME_HOLE)
                         known = true;
-                if (!known)
+                // AI Kit: whether a stream opens is the house's group rules' (HordeHouseRules.Stream); off — the old checks.
+                bool open = HordeCrowdRules.Enabled
+                    ? HordeHouseRules.Stream(room.Stock, through, known) == HordeHouseRules.OPEN_STREAM
+                    : !known;
+                if (open)
                     _holes.Add(new Hole
                     {
                         Room = room,

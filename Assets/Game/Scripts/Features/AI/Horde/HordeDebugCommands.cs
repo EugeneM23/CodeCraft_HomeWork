@@ -31,6 +31,9 @@ namespace Game.AIKit.Adapters
             info.Visible = () => TryGetHorde(out _);
             DebugEntry buttons = DebugPanelRegistry.AddButtons(WorldDebugCommands.ENEMIES, null, Buttons, Press, 1);
             buttons.Visible = () => TryGetHorde(out _);
+            DebugEntry rules = DebugPanelRegistry.AddToggle(WorldDebugCommands.ENEMIES, "Орда: решения через AI Kit",
+                () => HordeCrowdRules.Enabled, v => HordeCrowdRules.Enabled = v);
+            rules.Visible = () => TryGetHorde(out _);
         }
 
         private static void Press(int button)

@@ -62,6 +62,7 @@ namespace Game.AIKit.Adapters
         private HordeNavGrid _grid;
         private HordeFlowField _flow;
         private HordeSimulation _simulation;
+        private global::AIKit.Crowd.CrowdRuleTable _crowdRules;   // its melee monsters' crowd rules (AI Kit), compiled once
         private HordeRenderer _acid;
         /// <summary>Monsters on the tank (HordeRiders.cs).</summary>
         private HordeRiders _riders;
@@ -283,6 +284,8 @@ namespace Game.AIKit.Adapters
             _level = null;
             _targets.Simulation = null;
             _simulation?.Dispose();
+            _crowdRules?.Dispose();
+            _crowdRules = null;
             _flow?.Dispose();
             for (int k = 0; k < _renderers.Length; k++)
             {
@@ -414,6 +417,7 @@ namespace Game.AIKit.Adapters
                     _simulation.SetCullingPlanes(null);
                 }
 
+                _simulation.UseRules = HordeCrowdRules.Enabled;
                 _simulation.Schedule(deltaTime, tank);
             }
         }
@@ -566,6 +570,8 @@ namespace Game.AIKit.Adapters
             settings.AttackReach *= reach;
             settings.SeparationRadius = math.min(settings.SeparationRadius * reach, HordeSimulation.HASH_CELL);
             _simulation = new HordeSimulation(_options.capacity, _grid, _flow, settings, 1, versionBase);
+            _crowdRules ??= HordeCrowdRules.Compile();
+            _simulation.SetRules(_crowdRules);
             for (int row = 0; row < HordeKinds.COUNT; row++)
             {
                 HordeKind kind = _options.Kind(row);

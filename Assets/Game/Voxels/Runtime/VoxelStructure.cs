@@ -98,7 +98,13 @@ namespace Game.Voxels
             Iron,
             Carpet,
             CobbleWarm,
-            CobbleDark
+            CobbleDark,
+            // The PolygonApocalypse buildings' paints, toned down (the user: their colour scheme recognisable).
+            PaintLight,
+            PaintOchre,
+            PaintTeal,
+            Plank,
+            PaintRed
         }
 
         [SerializeField] private Shape _shape = Shape.House;
@@ -230,6 +236,18 @@ namespace Game.Voxels
         [Tooltip("Cobbles of a dark stone, in other stretches.")]
         [SerializeField] private Color _cobbleDark = new(0.26f, 0.26f, 0.26f);
 
+        [Header("PolygonApocalypse paints")]
+        [Tooltip("A light warm paint or render: the pack's cream and tan walls.")]
+        [SerializeField] private Color _paintLight = new(0.64f, 0.58f, 0.48f);
+        [Tooltip("A faded ochre: the pack's yellow brick and paint.")]
+        [SerializeField] private Color _paintOchre = new(0.56f, 0.46f, 0.29f);
+        [Tooltip("A faded teal: the trailers', the garage's and the store's trim.")]
+        [SerializeField] private Color _paintTeal = new(0.25f, 0.37f, 0.35f);
+        [Tooltip("Weathered grey-brown boards: the pack's clapboard.")]
+        [SerializeField] private Color _plank = new(0.46f, 0.41f, 0.34f);
+        [Tooltip("A faded red: signs, the diner's roof, the lighthouse's bands.")]
+        [SerializeField] private Color _paintRed = new(0.47f, 0.2f, 0.16f);
+
         [Header("Trees")]
         [SerializeField] private Color _bark = new(0.33f, 0.23f, 0.14f);
         [SerializeField] private Color _leaves = new(0.25f, 0.45f, 0.15f);
@@ -353,7 +371,8 @@ namespace Game.Voxels
             Color[] colors = { _brick, _mortar, _concrete, _roof, _wood, _mudDry, _mudWet, _grass, _dryGrass, _dirt, _rock, _grassLush, _grassPale, _bark, _leaves, _leavesDark, _needles, _muddyGrass,
                 _brickRed, _brickYellow, _stucco, _stone, _trim, _glass, _frame, _door, _slate, _floorWood, _pot,
                 _cobble, _joint, _flagstone, _kerb,
-                _wallpaper1, _wallpaper2, _wallpaper3, _panel, _furniture, _fabric, _linen, _iron, _carpet, _cobbleWarm, _cobbleDark };
+                _wallpaper1, _wallpaper2, _wallpaper3, _panel, _furniture, _fabric, _linen, _iron, _carpet, _cobbleWarm, _cobbleDark,
+                _paintLight, _paintOchre, _paintTeal, _plank, _paintRed };
             for (int i = 0; i < colors.Length; i++)
             {
                 // Grass varies more from blade to blade than brick from brick.
@@ -361,7 +380,8 @@ namespace Game.Voxels
                 bool grass = material is Material.Grass or Material.GrassLush or Material.GrassPale or Material.DryGrass
                     or Material.Leaves or Material.LeavesDark or Material.Needles;
                 bool plain = material is Material.Glass or Material.Frame or Material.Door;
-                bool weathered = material is Material.BrickRed or Material.BrickYellow or Material.Stucco or Material.Trim or Material.Stone;
+                bool weathered = material is Material.BrickRed or Material.BrickYellow or Material.Stucco or Material.Trim or Material.Stone
+                    or Material.PaintLight or Material.PaintOchre or Material.Plank;
                 MeshVoxelizer.FillShades(palette, 1 + i * MeshVoxelizer.VARIANTS, colors[i],
                     grass ? 0.14f : plain ? 0.02f : weathered ? 0.13f : 0.07f, Wetness(material));
             }
@@ -491,7 +511,7 @@ namespace Game.Voxels
         private const int BEARING_MATERIALS = 14;
 
         /// <summary>The first palette slot of the load-bearing copies: after every material's shades.</summary>
-        private const int BEARING_FIRST = 1 + ((int)Material.CobbleDark + 1) * MeshVoxelizer.VARIANTS;
+        private const int BEARING_FIRST = 1 + ((int)Material.PaintRed + 1) * MeshVoxelizer.VARIANTS;
 
         /// <summary>A load-bearing voxel's material carries this flag out of the shape functions (see Pick).</summary>
         private const int BEARING = 1 << 16;
@@ -574,7 +594,7 @@ namespace Game.Voxels
             Material.Brick or Material.BrickRed or Material.BrickYellow or Material.Mortar => new float3(1000f, 15f, 2f),
             Material.Stucco or Material.Trim or Material.Wallpaper1 or Material.Wallpaper2 or Material.Wallpaper3
                 or Material.Panel => new float3(600f, 20f, 3f),
-            Material.Wood or Material.FloorWood or Material.Frame or Material.Door or Material.Carpet => new float3(600f, 400f, 4f),
+            Material.Wood or Material.FloorWood or Material.Frame or Material.Door or Material.Carpet or Material.Plank => new float3(600f, 400f, 4f),
             // Slates lie on light rafters: a roof spans its own gable (the design pass sees to that), not a corner over nothing.
             Material.Roof or Material.Slate => new float3(300f, 60f, 5f),
             Material.Pot => new float3(300f, 5f, 5f),
