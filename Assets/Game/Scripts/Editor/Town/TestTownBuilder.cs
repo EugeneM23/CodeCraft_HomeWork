@@ -246,6 +246,7 @@ namespace Game.EditorTools
         {
             if (seed == 0)
                 seed = ++s_seed;
+            name = Resolve(name);
             VoxelStructure.Shape shape = VoxelStructure.Shape.Town;
             Vector3Int size;
             int blueprint = 0;
@@ -284,6 +285,7 @@ namespace Game.EditorTools
         /// <summary>A building's footprint (width along its X, depth along its Z), before it is placed.</summary>
         private static Vector2 BuildingSize(string name)
         {
+            name = Resolve(name);
             if (name.StartsWith("Victorian"))
                 return new Vector2(6.4f, 5.4f);
             int blueprint = Blueprint(name);
@@ -315,6 +317,20 @@ namespace Game.EditorTools
             if (turned)
                 (w, d) = (d, w);
             s_footprints.Add((name, new Rect(at.x - w * 0.5f, at.z - d * 0.5f, w, d), kind));
+        }
+
+        /// <summary>
+        /// "A|B|..": the first of these that is a blueprint on this branch (or a Victorian). The PolygonApocalypse buildings
+        /// of the houses team ("PA ...") come first, today's blueprints after them, so the town takes the new ones as
+        /// soon as they are merged and builds with the old ones until then.
+        /// </summary>
+        private static string Resolve(string names)
+        {
+            string[] options = names.Split('|');
+            foreach (string option in options)
+                if (option.StartsWith("Victorian") || Blueprint(option) >= 0)
+                    return option;
+            return options[^1];
         }
 
         private static int Blueprint(string name)

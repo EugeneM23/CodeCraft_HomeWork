@@ -45,7 +45,7 @@ namespace Game.EditorTools
             Row(new[] { new PlotDef(-3f, 14.6f, "House 04", true, false), new PlotDef(14.6f, 30.3f, "House 01", false, true, hedge: true),
                     new PlotDef(30.3f, 48f, "Victorian2", true, true, kennel: true) },
                 north, true, apron);
-            Row(new[] { new PlotDef(-48f, -30f, "Villa", true, true), new PlotDef(-30f, -13f, "House 03", false, false, kennel: true) },
+            Row(new[] { new PlotDef(-48f, -30f, "Villa", true, true), new PlotDef(-30f, -13f, "PA House 02|House 03", false, false, kennel: true) },
                 south, false, apron);
             Row(new[] { new PlotDef(-3f, 18f, "Burnt House", false, true, burnt: true), new PlotDef(18f, 33f, "Cottage", true, true, hedge: true),
                     new PlotDef(33f, 48f, "Victorian3", false, false) },

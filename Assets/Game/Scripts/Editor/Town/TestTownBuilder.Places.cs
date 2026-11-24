@@ -21,8 +21,8 @@ namespace Game.EditorTools
         {
             // North of Main Street, west of Mill Road: a general store, a pizzeria, a chicken shop, their lot on the corner.
             Shop("General Store", -47.5f, true);
-            Shop("Pizza", -38.9f, true);
-            Shop("Chicken Shop", -28.5f, true);
+            Shop("PA Shop Medium 02|Pizza", -38.9f, true);
+            Shop("PA Brick Shop 02|Chicken Shop", -28.5f, true);
             Lot(-21f, 6.25f, -13.3f, 19.2f, -19.6f, -14.6f, true);
             Prop(TownPropKind.SuvWreck, new Vector3(-18.4f, 0f, 10f), 90f);
             Prop(TownPropKind.CarWreck, new Vector3(-18.4f, 0f, 15f), 270f);
@@ -37,8 +37,11 @@ namespace Game.EditorTools
             BackFence(-47.8f, -13.4f, 19.25f, 0f);
 
             // North of Main Street, east of the park: the church on its lawn, the police and their lot.
-            Building("Church", new Vector3(29.5f, 0f, SHOP_FRONT + 1f + 2.9f), 0f);
-            Paved(VoxelTerrain.PAVED_PATH, 28.8f, MAIN_EDGE, 30.2f, SHOP_FRONT + 1f);
+            // Set back a metre, less if the church is deep (the PolygonApocalypse one is 12 m long).
+            Vector2 church = BuildingSize("PA Church 01|Church");
+            float setback = Mathf.Clamp(19.2f - SHOP_FRONT - church.y, 0f, 1f);
+            Building("PA Church 01|Church", new Vector3(29.5f, 0f, SHOP_FRONT + setback + church.y * 0.5f), 0f);
+            Paved(VoxelTerrain.PAVED_PATH, 28.8f, MAIN_EDGE, 30.2f, SHOP_FRONT + setback);
             Paved(VoxelTerrain.PAVED_LAWN, 24.4f, MAIN_EDGE, 34.8f, 19.2f);
             Prop(TownPropKind.DeadTree, new Vector3(32.4f, 0f, 16.6f), 0f);
             Prop(TownPropKind.Bush, new Vector3(26f, 0f, 17.6f), 0f);
@@ -47,10 +50,10 @@ namespace Game.EditorTools
             Prop(TownPropKind.SuvWreck, new Vector3(45.2f, 0f, 13f), 0f);
 
             // South of Main Street, west of Mill Road: a diner and a coffee shop, their lot between them.
-            Shop("Diner", -47.5f, false);
+            Shop("PA Diner 01|Diner", -47.5f, false);
             Lot(-35f, -19.2f, -26.8f, -MAIN_EDGE, -33.4f, -28.4f, false);
             Prop(TownPropKind.CarWreck, new Vector3(-32.4f, 0f, -14f), 90f);
-            Shop("Coffee Shop", -26.2f, false);
+            Shop("PA Cafe 01|Coffee Shop", -26.2f, false);
             Prop(TownPropKind.Dumpster, new Vector3(-42f, 0f, -17.9f), 0f);
             Prop(TownPropKind.TrashBags, new Vector3(-38.2f, 0f, -18.2f), 0f);
             Prop(TownPropKind.WheelieBin, new Vector3(-22f, 0f, -18.4f), 180f);
