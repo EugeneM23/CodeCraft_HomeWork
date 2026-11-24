@@ -451,17 +451,39 @@ namespace Game.AIKit.Adapters
                 HordeState state = simulation.GetState(i);
                 if (state != HordeState.Walk && state != HordeState.Attack)
                     continue;
-                if (!_options.Leaps(simulation.GetKindOf(i)))
-                    continue;
                 float3 p = simulation.GetTargetPosition(i);
-                Vector3 local = inverse * ((Vector3)p - centre);
-                if (local.y > _hullHalf.y || local.y < -_hullHalf.y - 1.5f)
-                    continue;
-                float2 q = math.max(math.abs(new float2(local.x, local.z)) - new float2(_hullHalf.x, _hullHalf.z), 0f);
-                if (math.length(q) > s.LeapRange)
-                    continue;
-                if (_random.NextFloat() >= chance || FellRecently(i, simulation.Version(i), time, s.RejumpDelay))
-                    continue;
+                if (HordeCrowdRules.Enabled)
+                {
+                    // AI Kit: the leap rules decide (HordeCrowdRules.LeapGraph); the facts are the same checks, the roll
+                    // made only when the first three hold, as before.
+                    var facts = new HordeLeapFacts { Leaps = _options.Leaps(simulation.GetKindOf(i)) };
+                    if (facts.Leaps)
+                    {
+                        Vector3 at = inverse * ((Vector3)p - centre);
+                        facts.HeightOk = at.y <= _hullHalf.y && at.y >= -_hullHalf.y - 1.5f;
+                        float2 off = math.max(math.abs(new float2(at.x, at.z)) - new float2(_hullHalf.x, _hullHalf.z), 0f);
+                        facts.InReach = facts.HeightOk && math.length(off) <= s.LeapRange;
+                        facts.Lucky = facts.InReach && _random.NextFloat() < chance;
+                        facts.FellRecently = facts.Lucky && FellRecently(i, simulation.Version(i), time, s.RejumpDelay);
+                    }
+                    global::AIKit.Crowd.CrowdRuleTable rules = HordeCrowdRules.LeapRules;
+                    if (global::AIKit.Crowd.CrowdRules.Evaluate(rules.RuleArray, rules.ConditionArray, ref facts, rules.Fallback)
+                        != HordeLeapFacts.LEAP)
+                        continue;
+                }
+                else
+                {
+                    if (!_options.Leaps(simulation.GetKindOf(i)))
+                        continue;
+                    Vector3 local = inverse * ((Vector3)p - centre);
+                    if (local.y > _hullHalf.y || local.y < -_hullHalf.y - 1.5f)
+                        continue;
+                    float2 q = math.max(math.abs(new float2(local.x, local.z)) - new float2(_hullHalf.x, _hullHalf.z), 0f);
+                    if (math.length(q) > s.LeapRange)
+                        continue;
+                    if (_random.NextFloat() >= chance || FellRecently(i, simulation.Version(i), time, s.RejumpDelay))
+                        continue;
+                }
                 int point = seatFree ? NearestFreePoint(p) : -1;
                 bool scurrier = point < 0;
                 if (scurrier && loose >= _scurriers)

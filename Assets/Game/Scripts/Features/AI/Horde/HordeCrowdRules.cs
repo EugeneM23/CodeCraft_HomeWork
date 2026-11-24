@@ -44,6 +44,41 @@ namespace Game.AIKit.Adapters
         public static CrowdRuleTable Compile() =>
             CrowdRulesCompiler.Compile(Graph(), Vocabulary, HordeIntents.Names[HordeIntents.CHASE]);
 
+        public static readonly CrowdVocabulary LeapVocabulary = new(HordeLeapFacts.Facts, HordeLeapFacts.Intents);
+
+        private static CrowdRuleTable s_leap;
+
+        /// <summary>
+        /// The riders' leap rules: <c>Brain ─► Leap (1) Leaps, Height OK, In Reach, Lucky, not Fell Recently → Leap</c>;
+        /// otherwise it stays. The same checks HordeRiders made in its code, in the same order.
+        /// </summary>
+        public static BehaviorGraph LeapGraph()
+        {
+            var g = new BrainGraphBuilder();
+            var leap = new CrowdRuleReasoner { Intent = HordeLeapFacts.Intents[HordeLeapFacts.LEAP] };
+            leap.Conditions.Add(new CrowdConditionDef(HordeLeapFacts.Facts[HordeLeapFacts.LEAPS], CrowdCompare.Equal, 1f));
+            leap.Conditions.Add(new CrowdConditionDef(HordeLeapFacts.Facts[HordeLeapFacts.HEIGHT_OK], CrowdCompare.Equal, 1f));
+            leap.Conditions.Add(new CrowdConditionDef(HordeLeapFacts.Facts[HordeLeapFacts.IN_REACH], CrowdCompare.Equal, 1f));
+            leap.Conditions.Add(new CrowdConditionDef(HordeLeapFacts.Facts[HordeLeapFacts.LUCKY], CrowdCompare.Equal, 1f));
+            leap.Conditions.Add(new CrowdConditionDef(HordeLeapFacts.Facts[HordeLeapFacts.FELL_RECENTLY], CrowdCompare.Equal, 0f));
+            g.Decision(leap, 1, "Leap");
+            return g.Build();
+        }
+
+        /// <summary>The leap rules compiled once (plain arrays: the riders decide on the main thread).</summary>
+        public static CrowdRuleTable LeapRules
+        {
+            get
+            {
+                if (s_leap == null)
+                {
+                    s_leap = CrowdRulesCompiler.Compile(LeapGraph(), LeapVocabulary, HordeLeapFacts.Intents[HordeLeapFacts.STAY]);
+                    s_leap.Dispose();             // its plain arrays stay; nothing native to leak
+                }
+                return s_leap;
+            }
+        }
+
         private static void Rule(BrainGraphBuilder g, int priority, byte intent, params CrowdConditionDef[] conditions)
         {
             var rule = new CrowdRuleReasoner { Intent = HordeIntents.Names[intent] };
