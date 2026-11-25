@@ -169,6 +169,7 @@ namespace Game.Horde
 
         /// <summary>Per slot: 1 — this monster crawls on the ground instead of running (<see cref="HordeSettings.CrawlShare"/>).</summary>
         private NativeArray<byte> _crawl;
+        private NativeArray<byte> _straight;
         /// <summary>Per slot: a climber's body pitch, rad (+ nose up a wall, - nose down one), eased; 0 level.</summary>
         private NativeArray<float> _pitch;
 
@@ -198,6 +199,7 @@ namespace Game.Horde
             _health = new NativeArray<float>(capacity, Allocator.Persistent);
             _torn = new NativeArray<byte>(capacity, Allocator.Persistent);
             _crawl = new NativeArray<byte>(capacity, Allocator.Persistent);
+            _straight = new NativeArray<byte>(capacity, Allocator.Persistent);
             _pitch = new NativeArray<float>(capacity, Allocator.Persistent);
             _tornDirection = new NativeArray<float3>(capacity, Allocator.Persistent);
             _tornPower = new NativeArray<float>(capacity, Allocator.Persistent);
@@ -689,6 +691,7 @@ namespace Game.Horde
                     State = _state,
                     SpeedScale = _speedScale,
                     Crawling = _crawl,
+                    Straight = _straight,
                     Pitch = _pitch,
                     Kind = _kind,
                     Kinds = _kinds,
@@ -719,7 +722,8 @@ namespace Game.Horde
                     PileOn = _pileRan,
                     PilePhase = _pilePhase,
                     PileLayerGap = _pileSettings.LayerGap,
-                    PileWish = _pileWish
+                    PileWish = _pileWish,
+                    PileBlocked = _pileBlocked
                 }.ScheduleBatch(Capacity, BATCH, JobHandle.CombineDependencies(hash, slots));
                 steer = SchedulePileStep(steer, heap, dt, grid, tank);
 
@@ -868,6 +872,7 @@ namespace Game.Horde
             if (_health.IsCreated) _health.Dispose();
             if (_torn.IsCreated) _torn.Dispose();
             if (_crawl.IsCreated) _crawl.Dispose();
+            if (_straight.IsCreated) _straight.Dispose();
             if (_pitch.IsCreated) _pitch.Dispose();
             if (_tornDirection.IsCreated) _tornDirection.Dispose();
             if (_tornPower.IsCreated) _tornPower.Dispose();

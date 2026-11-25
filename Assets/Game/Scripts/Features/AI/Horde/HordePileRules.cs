@@ -23,7 +23,7 @@ namespace Game.AIKit.Adapters
     ///       ─► Hold (5)         Phase Pin, Calm &lt; release                                 → Pin
     ///       ─► Get Up (6)         Phase Pin                                                  → Climb
     ///       ─► Up Onto The Heap   Phase ≤ Climb, Under Heap > 0.35 (its feet in the heap's foot) → Climb
-    ///       ─► Lie Round The Target Phase ≤ Climb, Goal Heap 1, Blocked ≥ delay, Ramp Room ≤ 0 (no crowd behind needed) → Pin
+    ///       ─► Lie Round The Target Phase ≤ Climb, Goal Heap 1, Blocked ≥ 0.15, Ramp Room ≤ 0 (no crowd behind needed) → Pin
     ///       ─► Lie Down (7)      Crossable, Blocked ≥ delay, Pressure ≥ min, Ramp Room ≤ 0 (under the ramp line) → Pin
     ///       ─► Stack At The Wall  Phase ≤ Climb, Crossable, at the wall, Top Gap > reach, Blocked, Along Wall ≤ 2.5 → Pin
     ///       ─► Onto The Backs (8) Pile Ahead ≥ onto                                          → Climb
@@ -38,6 +38,9 @@ namespace Game.AIKit.Adapters
 
         /// <summary>Its feet this far under the heap's surface where it stands, m, and it climbs up onto it before it may lie down.</summary>
         public const float UNDER_HEAP_MAX = 0.35f;
+
+        /// <summary>Held up this long (s) at the heap round the target, it lies down (a row at its foot every 0.35 s took 70 a second in, 100 came).</summary>
+        public const float GOAL_LIE = 0.15f;
 
         public static readonly CrowdVocabulary Vocabulary = new(HordePileFacts.Names, HordePileIntents.Names);
 
@@ -121,7 +124,7 @@ namespace Game.AIKit.Adapters
                 // has room, it lies down - the crowd there never goes on, so no crowd behind is needed.
                 Is(HordePileFacts.PHASE, CrowdCompare.LessOrEqual, HordePilePhases.CLIMB),
                 Is(HordePileFacts.GOAL_HEAP, CrowdCompare.Equal, 1f),
-                Is(HordePileFacts.BLOCKED, CrowdCompare.GreaterOrEqual, s.PinDelay),
+                Is(HordePileFacts.BLOCKED, CrowdCompare.GreaterOrEqual, GOAL_LIE),
                 Is(HordePileFacts.RAMP_ROOM, CrowdCompare.LessOrEqual, 0f));
             Rule(g, 16, "Lie Down", HordePileIntents.PIN,
                 Is(HordePileFacts.CROSSABLE, CrowdCompare.Equal, 1f),

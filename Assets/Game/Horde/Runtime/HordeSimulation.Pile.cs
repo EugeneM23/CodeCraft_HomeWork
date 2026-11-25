@@ -78,9 +78,8 @@ namespace Game.Horde
             float perBody = settings.LayerHeight / math.max(settings.BodiesPerSquareMetre * settings.CellSize * settings.CellSize, 0.05f);
             _pileLayer?.Dispose();
             _pileLayer = new CrowdStackLayer(CrowdStackSettings.Cover(min, max, settings.CellSize, perBody), Capacity);
-            if (!_pileBlocked.IsCreated)
+            if (!_pileCalm.IsCreated)
             {
-                _pileBlocked = new NativeArray<float>(Capacity, Allocator.Persistent);
                 _pileCalm = new NativeArray<float>(Capacity, Allocator.Persistent);
                 _pileStall = new NativeArray<float>(Capacity, Allocator.Persistent);
                 _pileTry = new NativeArray<float>(Capacity, Allocator.Persistent);
@@ -103,6 +102,7 @@ namespace Game.Horde
             _pilePhaseNext = new NativeArray<byte>(capacity, Allocator.Persistent);
             _pilePose = new NativeArray<byte>(capacity, Allocator.Persistent);
             _pileWish = new NativeArray<float2>(capacity, Allocator.Persistent);
+            _pileBlocked = new NativeArray<float>(capacity, Allocator.Persistent); // the steering reads it too (who is held up)
             _pileTally = new NativeArray<byte>(capacity, Allocator.Persistent);
             _pileTotals = new NativeArray<int>(2, Allocator.Persistent);
         }
@@ -113,9 +113,9 @@ namespace Game.Horde
             _pilePhaseNext[i] = 0;
             _pilePose[i] = 0;
             _pileWish[i] = float2.zero;
-            if (_pileBlocked.IsCreated)
+            _pileBlocked[i] = 0f;
+            if (_pileCalm.IsCreated)
             {
-                _pileBlocked[i] = 0f;
                 _pileCalm[i] = 0f;
                 _pileStall[i] = 0f;
                 _pileTry[i] = 0f;

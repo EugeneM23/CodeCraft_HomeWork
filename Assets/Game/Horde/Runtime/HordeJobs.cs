@@ -928,6 +928,18 @@ namespace Game.Horde
         [ReadOnly] public NativeArray<float2> PileWish;
         /// <summary>With the pile-up on, one on the ground touching a body ahead (within this share of their radii added) queues behind it.</summary>
         private const float QUEUE_TOUCH = 1.1f;
+        /// <summary>Per slot: seconds it has hardly got on toward the target (the pile step's, last step), read for the ones it touches.</summary>
+        [ReadOnly] public NativeArray<float> PileBlocked;
+        /// <summary>A body held up this long (s) is queued behind; one that runs on is not.</summary>
+        private const float QUEUE_HELD = 0.5f;
+        /// <summary>
+        /// Per slot (<see cref="HordeSettings.StraightWhenClear"/>): 1 while the straight way at the tank was clear when last looked
+        /// at (every <see cref="STRAIGHT_EVERY"/> steps, each on its own step).
+        /// </summary>
+        public NativeArray<byte> Straight;
+        private const int STRAIGHT_EVERY = 8;
+        /// <summary>The flow field's way may turn this far off the straight one (cos 50°) and it still runs straight.</summary>
+        private const float STRAIGHT_COS = 0.643f;
 
         /// <summary>Within this far round the ring it heads straight for its place; further, it walks round the ring, m.</summary>
         private const float RING_DIRECT = 1f;
@@ -1060,6 +1072,8 @@ namespace Game.Horde
                             float2 dir = Grid.FlowOf(cell);
                             if (math.lengthsq(dir) < 0.25f || hull < DIRECT_RANGE)
                                 dir = math.normalizesafe(toTank);
+                            else if (Settings.StraightWhenClear && StraightClear(i, xz, dir, toTank))
+                                dir = math.normalizesafe(toTank); // nothing in the way: straight at it, not the flow's eight ways
                             atHull = hull < Settings.AttackReach;
                             float slow = math.saturate((hull - Settings.AttackReach) / math.max(Settings.SlowRadius, 0.01f));
                             speed *= math.lerp(0.3f, 1f, slow);
@@ -1089,7 +1103,9 @@ namespace Game.Horde
                 int touching = 0;
                 // In a crush (the crowd at its target, on a tower's top) the ones behind pressed on into the ones ahead for good and
                 // the contacts threw them about every step (the user: strong jitter at the cylinder). With the pile-up on, one on
-                // the ground queues: no wish into a body it touches ahead, only past it.
+                // the ground queues: no wish into a body it touches ahead, only past it - a body held up there (biting the target, or
+                // hardly getting on for a while: the pile step's Blocked). Behind one that runs on it runs on: queued behind every
+                // body it touched, a running crowd stopped and went (the user: the ones over the wall pooled behind it).
                 bool queue = PileOn && pilePhase == HordePilePhases.GROUND;
                 var ahead = new FixedList128Bytes<float2>();
                 int2 hashCell = math.clamp((int2)math.floor((xz - HashOrigin) / HashCell), 0, HashSize - 1);
@@ -1133,7 +1149,8 @@ namespace Game.Horde
                             contact += away * ((touch - dist) * 0.5f);
                             touching++;
                         }
-                        if (queue && dist < touch * QUEUE_TOUCH && ahead.Length < ahead.Capacity)
+                        if (queue && dist < touch * QUEUE_TOUCH && ahead.Length < ahead.Capacity
+                            && (State[j] == HordeState.Attack || PileBlocked[j] >= QUEUE_HELD))
                             ahead.Add(-away);
 
                         seen++;
@@ -1308,6 +1325,41 @@ namespace Game.Horde
                 return float2.zero;
             float2 world = math.rotate(Tank.Rotation, new float3(to.x, 0f, to.y)).xz;
             return math.normalizesafe(world) * (speed * math.saturate(d / RING_SLOW));
+        }
+
+        /// <summary>
+        /// The straight way at the tank is clear (<see cref="HordeSettings.StraightWhenClear"/>): within 50° of the flow field's way
+        /// <paramref name="flow"/>, and walkable by the grid's step rule for <see cref="HordeSettings.StraightLook"/> m. Looked at
+        /// every <see cref="STRAIGHT_EVERY"/> steps (each on its own step), kept in <see cref="Straight"/> between.
+        /// </summary>
+        private bool StraightClear(int i, float2 xz, float2 flow, float2 toTank)
+        {
+            if (((i + (int)(Clock * 60f)) % STRAIGHT_EVERY) != 0)
+                return Straight[i] != 0;
+            float dist = math.length(toTank);
+            float2 way = toTank / math.max(dist, 1e-4f);
+            bool clear = math.dot(way, flow) >= STRAIGHT_COS && WalkLine(xz, xz + way * math.min(Settings.StraightLook, dist));
+            Straight[i] = clear ? (byte)1 : (byte)0;
+            return clear;
+        }
+
+        /// <summary>Every cell on the straight line from <paramref name="from"/> to <paramref name="to"/> is entered from the one before by the grid's step rule.</summary>
+        private bool WalkLine(float2 from, float2 to)
+        {
+            float2 d = to - from;
+            int steps = (int)math.ceil(math.length(d) / (Grid.CellSize * 0.5f));
+            int2 cell = Grid.CellOf(from);
+            for (int s = 1; s <= steps; s++)
+            {
+                int2 next = Grid.CellOf(from + d * ((float)s / steps));
+                if (math.all(next == cell))
+                    continue;
+                if (!Grid.CanEnter(cell, next))
+                    return false;
+                cell = next;
+            }
+
+            return true;
         }
 
         // ---- Climbers (the cockroaches, the user): with no place at the hull they run straight over the houses ----

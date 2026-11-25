@@ -159,6 +159,7 @@ namespace Game.AIKit.Adapters
                 s.AttackReach *= reach;
                 s.CrushSpeed = 1e6f;
                 s.MaxNeighbours = 12;
+                s.StraightWhenClear = true; // behind the wall they run straight at the target (the flow field ran them into one file)
 
                 HordePileSettings pile = HordePileSettings.Default;
                 if (wave.layerHeight > 0f)
