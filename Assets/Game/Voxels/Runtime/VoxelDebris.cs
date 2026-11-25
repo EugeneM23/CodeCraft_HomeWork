@@ -349,7 +349,7 @@ namespace Game.Voxels
         public static float MistDrag = 2.5f;
 
         /// <summary>Gravity on a mist drop, a share of the usual: with the drag it sinks at about g × this / drag.</summary>
-        public static float MistGravity = 0.2f;
+        public static float MistGravity = 0.1f;
 
         /// <summary>A drop of blood mist: like <see cref="Drop"/>, but the air holds it, so it hangs and sinks slowly. -1 when full.</summary>
         public int MistDrop(Vector3 position, Vector3 velocity, Color32 color, float size)

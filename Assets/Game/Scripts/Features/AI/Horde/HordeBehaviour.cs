@@ -960,7 +960,9 @@ namespace Game.AIKit.Adapters
                     bool torn = _simulation.IsTorn(death.Index);
                     if (torn)
                         TearApart(death.Position, row, shot, power); // a shell's direct hit: big chunks, no whole corpse
-                    else if (death.Cause != HordeDeathCause.Crushed)
+                    // A corpse lies where it died; a torn one too while the chunks are off (VoxelSpray.TornChunks, the user
+                    // 2026-11-25: «оставь труп зомби после смерти»), or nothing of it would be left.
+                    if (death.Cause != HordeDeathCause.Crushed && (!torn || !VoxelSpray.TornChunks))
                         _corpses[row].Add(death.Position, death.Heading, time);
                     Vector3 at = (Vector3)death.Position + Vector3.up * 0.6f;
                     if (!torn && death.Cause == HordeDeathCause.Crushed)

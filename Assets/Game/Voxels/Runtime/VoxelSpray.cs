@@ -36,10 +36,10 @@ namespace Game.Voxels
         public static bool MistOn = true;
 
         /// <summary>Drops in a puff of amount 1.</summary>
-        public static int MistDrops = 90;
+        public static int MistDrops = 160;
 
         /// <summary>Edge (m) of a mist drop, about; each is 0.6..1.4 of it.</summary>
-        public static float MistSize = 0.03f;
+        public static float MistSize = 0.04f;
 
         /// <summary>Fastest a mist drop leaves at (m/s); each takes 0.25..1 of it.</summary>
         public static float MistSpeed = 3f;
@@ -55,11 +55,11 @@ namespace Game.Voxels
         public static float ShotCarry = 0.45f;
 
         /// <summary>A death's mist round the body, in <see cref="MistDrops"/>.</summary>
-        public static float DeathMist = 1.5f;
+        public static float DeathMist = 2f;
 
         /// <summary>A death's pool: drops let fall right where the body stood, and how far round (m) they land.</summary>
-        public static int PoolDrops = 16;
-        public static float PoolRadius = 0.45f;
+        public static int PoolDrops = 36;
+        public static float PoolRadius = 0.675f;
         public static float PoolDropSize = 0.07f;
 
         /// <summary>
