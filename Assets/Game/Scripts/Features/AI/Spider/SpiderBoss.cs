@@ -447,7 +447,8 @@ namespace Game.AIKit.Adapters
 
             if (ahead > PROBE_FORWARD)
             {
-                Vector3 front = p + _forward * PROBE_FORWARD;
+                // Ahead the way it goes: backing up, behind it (the user: backing off a roof it went over the edge blind).
+                Vector3 front = p + _forward * (PROBE_FORWARD * Heading);
                 if (Cast(front + _up * 0.5f, -_up, SpiderTuning.BodyHeight * 2.5f, out hit))
                 {
                     normals += hit.normal * 0.7f;
@@ -472,7 +473,7 @@ namespace Game.AIKit.Adapters
                 }
                 // Nothing under the front: an outer edge (the top of a wall, a roof's eave). Under the edge and back:
                 // the face round the corner.
-                else if (Cast(front - _up * (SpiderTuning.BodyHeight + 0.6f), -_forward, PROBE_FORWARD * 2f, out hit))
+                else if (Cast(front - _up * (SpiderTuning.BodyHeight + 0.6f), -_forward * Heading, PROBE_FORWARD * 2f, out hit))
                 {
                     normals += hit.normal * 1.5f;
                     if (!hasSurface)
@@ -538,13 +539,11 @@ namespace Game.AIKit.Adapters
                     p += _forward * (Heading * SpiderTuning.Speed * _pace * PilotPace * dt);
                 // The height: over the surface, and over its feet - only up and down by them (their middle is always
                 // behind a walking body: taken whole it held the body back).
-                // Over a low thing ahead (Low): its top counts as the surface, so the body rises over it.
-                if (_stepUpFor > 0f)
-                {
-                    float lift = Vector3.Dot(_stepUp - surface, _up);
-                    if (lift > 0f)
-                        surface += _up * lift;
-                }
+                // Over a low thing ahead (Low): the body rises to clear its top - eased up and down at STEP_UP_RATE, as
+                // it flickered in and out of sight the body jerked (the user).
+                float wantLift = _stepUpFor > 0f ? Mathf.Max(0f, Vector3.Dot(_stepUp - surface, _up)) : 0f;
+                _lift = Mathf.MoveTowards(_lift, wantLift, STEP_UP_RATE * dt);
+                surface += _up * _lift;
                 Vector3 move = surface + _up * Height - p;
                 if (planted >= 4)
                 {
@@ -556,7 +555,7 @@ namespace Game.AIKit.Adapters
                 // body into it (the user: it ran its body into the house and its feet had nowhere to go).
                 float standOff = SpiderTuning.BodyHeight * STAND_OFF;
                 if (_wallDistance < standOff && Vector3.Dot(_up, _wallNormal) < 0.5f) // not once it is turning up onto it: that held it stuck
-                    p += _wallNormal * ((standOff - _wallDistance) * (1f - Mathf.Exp(-SpiderTuning.HeightRate * dt)));
+                    p += _wallNormal * ((standOff - _wallDistance) * (1f - Mathf.Exp(-STAND_OFF_RATE * dt))); // gently: at the height's rate it jerked
             }
             else if (planted >= 3)
             {
@@ -1118,6 +1117,8 @@ namespace Game.AIKit.Adapters
 
         private const float LOW_TOP = 1f;        // m over its body's height above its middle: a wall that ends below that is low
         private const float STEP_UP_HOLD = 0.5f; // s the body keeps over a low thing's top after it last saw it
+        private const float STEP_UP_RATE = 2.5f; // m/s the body rises or sinks over a low thing at most
+        private float _lift;                     // m it is held up over a low thing now, eased
         private Vector3 _stepUp;
         private float _stepUpFor;
 
@@ -1144,6 +1145,7 @@ namespace Game.AIKit.Adapters
         // ---- A wall ahead (Update finds it, the legs use it) ----
 
         private const float STAND_OFF = 1.1f;     // its body's height, times this: as near as its body comes to a wall in front
+        private const float STAND_OFF_RATE = 3f;  // 1/s it is eased back off a wall in front
         private Vector3 _wallNormal, _wallPoint;
         private float _wallDistance = float.MaxValue;
 
