@@ -1980,6 +1980,8 @@ namespace Game.Horde
     [BurstCompile(CompileSynchronously = true)]
     internal struct HordeRenderJob : IJobParallelForBatch
     {
+        /// <summary>A pitched body is culled by a sphere at least this big, m (its length off its feet).</summary>
+        private const float PITCHED_CULL_RADIUS = 2f;
         private const float IDLE_SPEED_SQ = 0.3f * 0.3f;
 
         [ReadOnly] public NativeArray<float3> Position;
@@ -2030,6 +2032,10 @@ namespace Game.Horde
                 {
                     float3 c = p + new float3(0f, CullSphere.x * kind.RenderScale * BodyScale, 0f);
                     float radius = CullSphere.y * kind.RenderScale * BodyScale;
+                    // A pitched body (up a wall, tilted in a heap) reaches its length off its feet: a long low one (the cockroach,
+                    // its sphere a third of a metre) vanished at the screen's edge while still in view (the user).
+                    if (Pitch[i] != 0f)
+                        radius = math.max(radius, PITCHED_CULL_RADIUS);
                     bool visible = true;
                     for (int k = 0; k < Planes.Length; k++)
                     {

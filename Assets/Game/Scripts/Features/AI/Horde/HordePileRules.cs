@@ -15,7 +15,7 @@ namespace Game.AIKit.Adapters
     ///       ─► Step Onto The Top (4) Phase ≤ Pin, Crossable, Top Gap ≤ 1.5, Wall Distance ≤ 3 → Vault
     ///       ─► Grab The Top (4)   Phase Ground, Climb or Pin, Crossable, Wall Distance ≤ base row, Top Gap ≤ reach        → Scale
     ///       ─► Hold (5)           Phase Pin, Calm &lt; release                                 → Pin
-    ///       ─► Last Ones Up The Wall  Phase ≤ Pin, Crossable, Wall Distance ≤ 2, Calm ≥ release + 1, Along Wall ≤ half width → Scale
+    ///       ─► Last Ones Off The Heap  Phase ≤ Pin, Crossable, Wall Distance ≤ 2, Calm ≥ release, Along Wall ≤ 2.5, Pile Here ≥ 2, Top Gap ≤ 6 → Scale
     ///       ─► Get Up (6)         Phase Pin                                                  → Climb
     ///       ─► Lie Down (7)       Crossable, Blocked ≥ delay, Pressure ≥ min, Ramp Room ≤ 0 (under the ramp line), Along Wall ≤ half width → Pin
     ///       ─► Stack At The Wall  Phase ≤ Climb, Crossable, at the wall, Top Gap > reach, Blocked, Along Wall ≤ 2.5 → Pin
@@ -53,15 +53,17 @@ namespace Game.AIKit.Adapters
                 Is(HordePileFacts.CROSSABLE, CrowdCompare.Equal, 1f),
                 Is(HordePileFacts.WALL_DIST, CrowdCompare.LessOrEqual, s.BaseRow),
                 Is(HordePileFacts.TOP_GAP, CrowdCompare.LessOrEqual, s.ScaleReach));
-            Rule(g, 6, "Last Ones Up The Wall", HordePileIntents.SCALE,
-                // No crowd behind for a while (the end of a wave, the heap short of the top): the ones at the wall by the heap's
-                // middle go up the face by themselves, each at its own time (its patience in the Calm fact); some slip and try again
-                // (the user: the last ones lay at the wall and never got over).
+            Rule(g, 6, "Last Ones Off The Heap", HordePileIntents.SCALE,
+                // No crowd behind for a while (the end of a wave): the ones up on the heap by its middle go up the wall from the
+                // heap's top, each at its own time (its patience in the Calm fact); the ones lower down get up and climb the heap
+                // first. Never off the bare ground (the user: going up the bare wall was not climbing in a heap).
                 Is(HordePileFacts.PHASE, CrowdCompare.LessOrEqual, HordePilePhases.PIN),
                 Is(HordePileFacts.CROSSABLE, CrowdCompare.Equal, 1f),
                 Is(HordePileFacts.WALL_DIST, CrowdCompare.LessOrEqual, 2f),
-                Is(HordePileFacts.CALM, CrowdCompare.GreaterOrEqual, s.ReleaseCalm + 1f),
-                Is(HordePileFacts.ALONG_WALL, CrowdCompare.LessOrEqual, s.HeapHalfWidth));
+                Is(HordePileFacts.CALM, CrowdCompare.GreaterOrEqual, s.ReleaseCalm),
+                Is(HordePileFacts.ALONG_WALL, CrowdCompare.LessOrEqual, 2.5f),
+                Is(HordePileFacts.PILE_HERE, CrowdCompare.GreaterOrEqual, 2f),
+                Is(HordePileFacts.TOP_GAP, CrowdCompare.LessOrEqual, 6f));
             Rule(g, 7, "Hold", HordePileIntents.PIN,
                 Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.PIN),
                 Is(HordePileFacts.CALM, CrowdCompare.Less, s.ReleaseCalm));

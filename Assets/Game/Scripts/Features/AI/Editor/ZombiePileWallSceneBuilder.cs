@@ -98,7 +98,7 @@ namespace Game.AIKit.Adapters.EditorTools
             View(views.transform, "View Over Wall", new Vector3(11f, 14f, 12f), new Vector3(0f, 5f, -2f));
             View(views.transform, "View Tower", new Vector3(TOWER_AT.x - 13f, 10f, TOWER_AT.y - 13f), new Vector3(TOWER_AT.x, 3f, TOWER_AT.y));
             View(views.transform, "View Tower Back", new Vector3(TOWER_AT.x + 9f, 11f, TOWER_AT.y + 12f), new Vector3(TOWER_AT.x, 3f, TOWER_AT.y));
-            View(views.transform, "View Roaches", new Vector3(ROACH_X - 17f, 9f, -17f), new Vector3(ROACH_X, 5f, -3f));
+            View(views.transform, "View Roaches", new Vector3(ROACH_X - 24f, 28f, -24f), new Vector3(ROACH_X, 2f, 10f)); // high enough to see over the wall
 
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             Camera cam = camGo.AddComponent<Camera>();
