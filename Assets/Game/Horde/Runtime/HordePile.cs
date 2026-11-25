@@ -130,6 +130,12 @@ namespace Game.Horde
         public float ReleaseCalm, ReleaseJitter;
         /// <summary>Share of the climbers that scramble on all fours (the crawl) rather than run (and of the heap's bodies that squirm in it rather than claw).</summary>
         public float CrawlShare;
+        /// <summary>
+        /// A swarm (the cockroaches, the user: another archetype, no more clips, a heap of its own): the bodies in the heap lie
+        /// every which way, tilted with the heap and turned each its own way, their legs twitching (the run), never upright
+        /// clawing; the ones on it run nose up the slope.
+        /// </summary>
+        public bool Swarm;
         /// <summary>Share of the heap's bodies that lie sprawled (the fall's last frame) rather than squirm.</summary>
         public float SprawlShare;
 

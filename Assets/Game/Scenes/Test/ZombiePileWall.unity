@@ -705,6 +705,7 @@ MonoBehaviour:
     health: 0
     layerHeight: 0
     bodiesPerSquareMetre: 0
+    swarm: 0
   - name: Tower horde
     count: 600
     spawnRate: 220
@@ -718,6 +719,7 @@ MonoBehaviour:
     health: 0
     layerHeight: 0
     bodiesPerSquareMetre: 0
+    swarm: 0
   - name: Roach horde
     count: 1500
     spawnRate: 700
@@ -731,6 +733,7 @@ MonoBehaviour:
     health: 12
     layerHeight: 0.7
     bodiesPerSquareMetre: 3.2
+    swarm: 1
   speedScale: 1.15
   mapMin: {x: -30, y: -42}
   mapMax: {x: 30, y: 42}

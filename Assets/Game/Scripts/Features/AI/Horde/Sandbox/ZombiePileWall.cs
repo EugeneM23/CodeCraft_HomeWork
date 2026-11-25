@@ -39,6 +39,8 @@ namespace Game.AIKit.Adapters
             public float renderScale, speed, radius, health;
             [Tooltip("A body's share of the heap: a layer's thickness, m, and bodies in a layer over a square metre (0: the default, the zombie's).")]
             public float layerHeight, bodiesPerSquareMetre;
+            [Tooltip("A swarm (the cockroaches): its bodies lie every which way in the heap, tilted, legs going; its climbers run nose up the slope.")]
+            public bool swarm;
 
             [NonSerialized] public HordeFlowField Flow;
             [NonSerialized] public HordeSimulation Sim;
@@ -142,6 +144,7 @@ namespace Game.AIKit.Adapters
                     pile.LayerHeight = wave.layerHeight;
                 if (wave.bodiesPerSquareMetre > 0f)
                     pile.BodiesPerSquareMetre = wave.bodiesPerSquareMetre;
+                pile.Swarm = wave.swarm;
 
                 wave.Flow = new HordeFlowField(_grid);
                 wave.Flow.Schedule(TargetOf(wave), 2f);

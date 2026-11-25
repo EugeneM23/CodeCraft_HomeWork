@@ -44,6 +44,8 @@ namespace Game.Horde
         private const float CREST_BODY = 1f;
         /// <summary>Up a step too steep a climber still gets on at this share of its pace.</summary>
         private const float STEEP_SCRAMBLE = 0.3f;
+        /// <summary>A swarm's bodies in the heap: tilt spread (rad), turn spread (rad), and their legs' pace (share of the run).</summary>
+        private const float SWARM_TILT = 1.6f, SWARM_TURN = 2.4f, SWARM_TWITCH = 0.6f;
         /// <summary>The crawl plays this many times its own pace up the wall and over the top.</summary>
         private const float CRAWL_PACE = 2.4f;
         /// <summary>Up the wall, higher than this over the ground, a climber slips off at this chance a second.</summary>
@@ -301,6 +303,8 @@ namespace Game.Horde
                     // Its pose stays as it lay down (switching it as the heap grows made it twitch); the clawing ones claw on.
                     if (Pose[i] == HordePilePoses.CLAW)
                         AnimTime[i] += dt * (Pitch[i] == 0f ? 1f : SQUIRM);
+                    else if (Pose[i] == HordePilePoses.RUN)
+                        AnimTime[i] += dt * SWARM_TWITCH;
                     else if (Pose[i] == HordePilePoses.CRAWL)
                         AnimTime[i] += dt * SQUIRM;
                     continue;
@@ -326,7 +330,15 @@ namespace Game.Horde
                     NextPosition[i] = new float3(xz.x, y, xz.y);
                     PhaseOut[i] = HordePilePhases.CLIMB;
                     Wish[i] = goalUp ? Surround(i, p.xz, wall, wallDist) : Gather(p.xz, wall, wallDist, normal);
-                    if (atWall && blocked > (Pose[i] == HordePilePoses.CLAW ? 0.05f : 0.3f))
+                    if (Pile.Swarm)
+                    {
+                        // A cockroach runs nose up the heap (no clawing, no lean).
+                        Pose[i] = HordePilePoses.RUN;
+                        Pitch[i] = math.clamp(Slope(p.xz, dir) * 1.2f, -0.6f, 1.3f);
+                        float swarmPace = math.length(Velocity[i]) / math.max(wishSpeed, 0.1f);
+                        AnimTime[i] += dt * math.max(0f, MIN_STRIDE - swarmPace);
+                    }
+                    else if (atWall && blocked > (Pose[i] == HordePilePoses.CLAW ? 0.05f : 0.3f))
                     {
                         Pose[i] = HordePilePoses.CLAW;
                         Pitch[i] = 0f;
@@ -361,7 +373,7 @@ namespace Game.Horde
                         below = ground;
                     NextPosition[i] = new float3(n.x, math.max(below, p.y - 6f * dt), n.z);
                 }
-                Pose[i] = atWall && blocked > (Pose[i] == HordePilePoses.CLAW ? 0.05f : 0.3f) ? HordePilePoses.CLAW : HordePilePoses.NONE;
+                Pose[i] = !Pile.Swarm && atWall && blocked > (Pose[i] == HordePilePoses.CLAW ? 0.05f : 0.3f) ? HordePilePoses.CLAW : HordePilePoses.NONE;
             }
 
             Marker.End();
@@ -371,6 +383,15 @@ namespace Game.Horde
         private void LieDown(int i, float2 xz, float2 dir, float faceDir, bool bottomRow)
         {
             float seed = math.frac(i * 0.6180339f + 0.123f);
+            if (Pile.Swarm)
+            {
+                // Every which way: tilted with the heap and well off it, turned its own way, legs going.
+                Pose[i] = HordePilePoses.RUN;
+                Pitch[i] = math.clamp(Slope(xz, dir) + (seed - 0.35f) * SWARM_TILT, -0.7f, 1.45f);
+                Heading[i] = faceDir + (math.frac(i * 0.3090170f + 0.71f) - 0.5f) * SWARM_TURN;
+                return;
+            }
+
             if (bottomRow)
             {
                 // The bottom row against the wall: standing, clawing at it.

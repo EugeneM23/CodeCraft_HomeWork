@@ -128,6 +128,7 @@ namespace Game.AIKit.Adapters.EditorTools
             roaches.FindPropertyRelative("health").floatValue = 12f;
             roaches.FindPropertyRelative("layerHeight").floatValue = 0.7f;
             roaches.FindPropertyRelative("bodiesPerSquareMetre").floatValue = 3.2f;
+            roaches.FindPropertyRelative("swarm").boolValue = true;
             so.FindProperty("viewCamera").objectReferenceValue = cam;
             so.FindProperty("mapMin").vector2Value = new Vector2(-MAP_HALF_X, -MAP_HALF_Z);
             so.FindProperty("mapMax").vector2Value = new Vector2(MAP_HALF_X, MAP_HALF_Z);
