@@ -403,10 +403,18 @@ namespace Game.AIKit.Adapters
             Vector3 surface = default;
             float ahead = float.MaxValue;
 
+            _bridge -= dt;
             if (Cast(p + _up * 0.5f, -_up, SpiderTuning.BodyHeight * 2.5f, out RaycastHit hit))
             {
                 normals += hit.normal;
                 surface = hit.point;
+                hasSurface = true;
+            }
+            else if (_bridge > 0f)
+            {
+                // Over a gap between two roofs (Bridge): nothing under it - it holds its height and keeps level.
+                normals += _up;
+                surface = p - _up * Height;
                 hasSurface = true;
             }
 
@@ -435,6 +443,19 @@ namespace Game.AIKit.Adapters
                     if (!hasSurface)
                     {
                         surface = hit.point;
+                        hasSurface = true;
+                    }
+                }
+                // Nothing under the front, but a roof (or any flat top) across a narrow gap at about its own height
+                // (the user: between two houses it climbed down into the alley though its legs reach across): it goes
+                // over the gap level, its feet on both edges, and does not wrap down the wall.
+                else if (Bridge(p, out Vector3 across))
+                {
+                    normals += _up * 1.5f;
+                    _bridge = BRIDGE_HOLD;
+                    if (!hasSurface)
+                    {
+                        surface = p - _up * Height;
                         hasSurface = true;
                     }
                 }
@@ -1050,6 +1071,30 @@ namespace Game.AIKit.Adapters
 
 
 
+
+        // ---- Across a narrow gap (the user: between two houses its legs reach across - it can walk the roofs) ----
+
+        private const float BRIDGE_FROM = 2.5f, BRIDGE_REACH = 5f;   // m ahead of the body a roof across a gap is looked for
+        private const float BRIDGE_HOLD = 0.4f;   // s the body holds level over the gap after it last saw the far roof
+        private float _bridge;
+
+        // A flat top (a roof) 2.5-5 m ahead at about its own height, upright as it is: it can go over to it level.
+        private bool Bridge(Vector3 p, out Vector3 across)
+        {
+            across = default;
+            if (_up.y < 0.5f)
+                return false;
+            for (float d = BRIDGE_FROM; d <= BRIDGE_REACH; d += 0.5f)
+            {
+                Vector3 at = p + _forward * (d * Heading);
+                if (Cast(at + _up, -_up, Height + 2.5f, out RaycastHit hit) && Vector3.Dot(hit.normal, _up) > 0.6f)
+                {
+                    across = hit.point;
+                    return true;
+                }
+            }
+            return false;
+        }
         // ---- A wall ahead (Update finds it, the legs use it) ----
 
         private const float STAND_OFF = 1.1f;     // its body's height, times this: as near as its body comes to a wall in front
