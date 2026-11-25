@@ -39,13 +39,15 @@ namespace Game.Horde
         /// <summary>On the heap the run plays at least this share of its pace.</summary>
         private const float MIN_STRIDE = 0.8f;
         /// <summary>Up the wall the body's pivot (its feet, the crawl turned nose up) is this far off the face, m.</summary>
-        private const float WALL_HUG = 0.12f;
+        private const float WALL_HUG = 0.05f;
         /// <summary>The crawling body's middle lies this far ahead of its pivot (the feet), m.</summary>
         private const float CREST_BODY = 1f;
         /// <summary>Up a step too steep a climber still gets on at this share of its pace.</summary>
         private const float STEEP_SCRAMBLE = 0.3f;
         /// <summary>A body in the heap with nothing under it comes down this fast, m/s; one off a too steep stack slides at this pace.</summary>
         private const float FALL_RATE = 5f, SLIDE_SPEED = 1.2f;
+        /// <summary>Up the wall it starts only this close to its hold on the face, m.</summary>
+        private const float FACE_REACHED = 0.15f;
         /// <summary>Over the edge its body tips nose down by up to this, rad.</summary>
         private const float TIP = 1.3f;
         /// <summary>Over the wall's corners its body turns at this rate, 1/s (up the face to flat on the top, flat to over the edge).</summary>
@@ -394,6 +396,27 @@ namespace Game.Horde
                     // Against the face (it grabbed the top from up to a body away), then up it: crawling up it, belly to the wall
                     // (the crawl turned nose up; the user: the crawl we baked, for climbing the wall).
                     float hug = WALL_HUG;
+                    if (wallDist > hug + FACE_REACHED)
+                    {
+                        // Not at the face yet: it goes to it over the heap first, on the bodies, and only there starts up (it went up in
+                        // the air a body or two off the wall, the user).
+                        float2 step = p.xz + dir * math.min(kind.Speed * 0.7f * dt, wallDist - hug);
+                        float under = Grid.HeightAt(step);
+                        if (math.isnan(under))
+                            under = ground;
+                        float onHeap = under + Heap.Sample(step);
+                        float walkY = onHeap < p.y ? math.max(onHeap, p.y - FALL_RATE * dt) : math.min(onHeap, p.y + Pile.ClimbRate * dt);
+                        NextPosition[i] = new float3(step.x, walkY, step.y);
+                        Pose[i] = Pile.Swarm ? HordePilePoses.RUN : HordePilePoses.NONE;
+                        Pitch[i] += (0f - Pitch[i]) * math.min(1f, CORNER_EASE * dt);
+                        Heading[i] = faceDir;
+                        Velocity[i] = float2.zero;
+                        AnimTime[i] += dt;
+                        if (Try[i] < 0f)
+                            Try[i] += dt; // the try's moment starts at the face
+                        continue;
+                    }
+
                     float2 at = p.xz + dir * math.min(Pile.ScaleSpeed * dt, math.max(0f, wallDist - hug));
                     at = OffFace(at, p.xz, dir, wall, wallDist, hug);
                     NextPosition[i] = new float3(at.x, math.min(p.y + Pile.ScaleSpeed * dt, Top[i]), at.y);

@@ -166,7 +166,7 @@ namespace Game.Horde
             GatherRange = 8f,
             Gather = 2f,
             HeapHalfWidth = 6f,
-            FaceGap = 0.15f,
+            FaceGap = -0.1f, // the grid's wall cell starts up to half a cell before the face: a body a little inside its radius stands at the face
             BaseRow = 1.0f,
             RampRun = 0.9f,
             MaxSlope = 1.25f,
