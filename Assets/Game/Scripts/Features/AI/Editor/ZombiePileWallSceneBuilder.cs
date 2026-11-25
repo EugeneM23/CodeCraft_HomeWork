@@ -20,6 +20,8 @@ namespace Game.AIKit.Adapters.EditorTools
         private const string ART = "Assets/Game/Horde/Art/ZombieHordeArtConfig.asset";
 
         public const float WALL_HEIGHT = 10f;
+        /// <summary>Far past the map both ways, so its ends are out of sight (the user: a wider wall).</summary>
+        private const float WALL_LENGTH = 200f;
         private const float TOWER_HEIGHT = 6f;
         private const float TOWER_DIAMETER = 6f;
         private static readonly Vector2 TOWER_AT = new(20f, -16f);
@@ -52,12 +54,12 @@ namespace Game.AIKit.Adapters.EditorTools
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = new Color(0.62f, 0.66f, 0.7f);
-            RenderSettings.fogStartDistance = 60f;
-            RenderSettings.fogEndDistance = 160f;
+            RenderSettings.fogStartDistance = 50f;
+            RenderSettings.fogEndDistance = 115f; // the wall's far ends fade out
 
-            Box("Ground", new Vector3(0f, -0.5f, 0f), new Vector3(MAP_HALF_X * 2f + 40f, 1f, MAP_HALF_Z * 2f + 40f), ground);
+            Box("Ground", new Vector3(0f, -0.5f, 0f), new Vector3(WALL_LENGTH + 40f, 1f, MAP_HALF_Z * 2f + 60f), ground);
             // The wall runs past both edges of the map: no way round it.
-            Box("Wall", new Vector3(0f, WALL_HEIGHT * 0.5f, 0f), new Vector3(MAP_HALF_X * 2f + 20f, WALL_HEIGHT, WALL_THICKNESS), wall);
+            Box("Wall", new Vector3(0f, WALL_HEIGHT * 0.5f, 0f), new Vector3(WALL_LENGTH, WALL_HEIGHT, WALL_THICKNESS), wall);
 
             var target = new GameObject("Target");
             target.transform.position = new Vector3(0f, 0f, 30f);

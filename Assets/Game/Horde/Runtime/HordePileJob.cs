@@ -38,6 +38,12 @@ namespace Game.Horde
         private const float SURROUND_REACH = 1.6f;
         /// <summary>On the heap the run plays at least this share of its pace.</summary>
         private const float MIN_STRIDE = 0.8f;
+        /// <summary>Up the wall the body's pivot (its feet, the crawl turned nose up) is this far off the face, m.</summary>
+        private const float WALL_HUG = 0.12f;
+        /// <summary>The crawl plays this many times its own pace up the wall and over the top.</summary>
+        private const float CRAWL_PACE = 2.4f;
+        /// <summary>Up the wall, higher than this over the ground, a climber slips off at this chance a second.</summary>
+        private const float SLIP_ABOVE = 2f, SLIP_PER_SECOND = 0.12f;
         /// <summary>Up the face the body's middle is this share of its radius off the wall.</summary>
         private const float SCALE_HUG = 0.65f;
 
@@ -216,11 +222,12 @@ namespace Game.Horde
                         NextPosition[i] = new float3(xz.x, top, xz.y);
                     }
 
-                    Pose[i] = HordePilePoses.RUN;
-                    Pitch[i] = -0.3f;
+                    // Over the top on all fours.
+                    Pose[i] = HordePilePoses.CRAWL;
+                    Pitch[i] = 0f;
                     Heading[i] = faceDir;
                     Velocity[i] = float2.zero;
-                    AnimTime[i] += dt * MIN_STRIDE;
+                    AnimTime[i] += dt * CRAWL_PACE;
                     continue;
                 }
 
@@ -229,17 +236,32 @@ namespace Game.Horde
                     if (phase != HordePilePhases.SCALE)
                         Top[i] = top;
                     PhaseOut[i] = HordePilePhases.SCALE;
-                    // Against the face (it grabbed the top from up to a body away), then up it: hugging the wall, its belly
-                    // a hand off it (the full standoff left it hanging in the air).
-                    float hug = kind.Radius * SCALE_HUG;
+                    // Some slip off the wall and fall back onto the heap (the user: they climb the wall and fall off it).
+                    float slip = (math.hash(new float2(AnimTime[i], i)) & 0xFFFF) / 65535f;
+                    if (phase == HordePilePhases.SCALE && p.y > ground + SLIP_ABOVE && slip < SLIP_PER_SECOND * dt)
+                    {
+                        State[i] = HordeState.Dropping;
+                        Velocity[i] = -dir * 1.6f;
+                        StateTime[i] = 0.5f;
+                        AnimTime[i] = 0f;
+                        Pose[i] = HordePilePoses.FALL;
+                        Pitch[i] = 0f;
+                        PhaseOut[i] = HordePilePhases.GROUND;
+                        NextPosition[i] = p;
+                        continue;
+                    }
+
+                    // Against the face (it grabbed the top from up to a body away), then up it: crawling up it, belly to the wall
+                    // (the crawl turned nose up; the user: the crawl we baked, for climbing the wall).
+                    float hug = WALL_HUG;
                     float2 at = p.xz + dir * math.min(Pile.ScaleSpeed * dt, math.max(0f, wallDist - hug));
                     at = OffFace(at, p.xz, dir, wall, wallDist, hug);
                     NextPosition[i] = new float3(at.x, math.min(p.y + Pile.ScaleSpeed * dt, Top[i]), at.y);
-                    Pose[i] = HordePilePoses.CLAW;
-                    Pitch[i] = 0f;
+                    Pose[i] = HordePilePoses.CRAWL;
+                    Pitch[i] = HALF_PI;
                     Heading[i] = faceDir;
                     Velocity[i] = float2.zero;
-                    AnimTime[i] += dt * 1.4f;
+                    AnimTime[i] += dt * CRAWL_PACE;
                     continue;
                 }
 
