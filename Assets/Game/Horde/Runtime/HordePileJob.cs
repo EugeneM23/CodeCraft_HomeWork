@@ -36,6 +36,8 @@ namespace Game.Horde
         private const float GOAL_LIFT = 1f;
         /// <summary>Round a tower the horde starts to spread round it this many times the gather range out.</summary>
         private const float SURROUND_REACH = 1.6f;
+        /// <summary>On the heap the run plays at least this share of its pace.</summary>
+        private const float MIN_STRIDE = 0.8f;
         /// <summary>Up the face the body's middle is this share of its radius off the wall.</summary>
         private const float SCALE_HUG = 0.65f;
 
@@ -214,11 +216,11 @@ namespace Game.Horde
                         NextPosition[i] = new float3(xz.x, top, xz.y);
                     }
 
-                    Pose[i] = HordePilePoses.NONE;
+                    Pose[i] = HordePilePoses.RUN;
                     Pitch[i] = -0.3f;
                     Heading[i] = faceDir;
                     Velocity[i] = float2.zero;
-                    AnimTime[i] += dt;
+                    AnimTime[i] += dt * MIN_STRIDE;
                     continue;
                 }
 
@@ -303,8 +305,11 @@ namespace Game.Horde
                     }
                     else
                     {
-                        Pose[i] = HordePilePoses.NONE;
+                        Pose[i] = HordePilePoses.RUN;
                         Pitch[i] = -0.2f; // leaning into the scramble
+                        // Its legs keep going while the crowd holds it back (the steering plays the run at its speed).
+                        float pace = math.length(Velocity[i]) / math.max(wishSpeed, 0.1f);
+                        AnimTime[i] += dt * math.max(0f, MIN_STRIDE - pace);
                     }
 
                     continue;

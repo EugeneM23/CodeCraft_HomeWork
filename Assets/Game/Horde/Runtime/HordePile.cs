@@ -178,5 +178,6 @@ namespace Game.Horde
         public const byte CLAW = 2;     // the attack: clawing at the wall
         public const byte SPRAWL = 3;   // the fall's last frame: lying
         public const byte FALL = 4;     // the fall from its start: dropping off the wall
+        public const byte RUN = 5;      // the run, never the idle: scrambling up the heap, along the top (slowed by the crowd they idled, the user)
     }
 }

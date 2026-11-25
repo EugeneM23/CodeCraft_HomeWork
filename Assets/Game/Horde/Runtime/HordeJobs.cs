@@ -2053,6 +2053,7 @@ namespace Game.Horde
                 HordeClip clip = pose == HordePilePoses.CRAWL ? Crawl
                     : pose == HordePilePoses.CLAW ? Attack
                     : pose == HordePilePoses.SPRAWL || pose == HordePilePoses.FALL ? Fall
+                    : pose == HordePilePoses.RUN ? Run
                     : state == HordeState.Knocked ? Fall
                     : state == HordeState.Attack ? Attack
                     : Crawling[i] != 0 && state != HordeState.Emerging ? Crawl
