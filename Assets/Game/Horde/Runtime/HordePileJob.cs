@@ -30,6 +30,8 @@ namespace Game.Horde
         private const float HEAP_DEPTH_MIN = 0.08f, HEAP_DEPTH_MAX = 0.93f;
         /// <summary>It follows its depth at most this fast, m/s.</summary>
         private const float SINK_RATE = 1.5f;
+        /// <summary>This share of the heap's bodies lies in its top quarter.</summary>
+        private const float SKIN_SHARE = 0.3f;
         /// <summary>Up the face the body's middle is this share of its radius off the wall.</summary>
         private const float SCALE_HUG = 0.65f;
 
@@ -218,7 +220,12 @@ namespace Game.Horde
                     // Lies where it is, at its own depth in the heap: a share of the heap's height of its own, kept as the heap grows
                     // and slumps, so the heap is bodies from the ground up (resting where each lay down left its foot hollow: the
                     // user saw a thin row standing under a mass of bodies, like acrobats).
-                    float depth = HEAP_DEPTH_MIN + (HEAP_DEPTH_MAX - HEAP_DEPTH_MIN) * math.frac(i * 0.7071068f + 0.11f);
+                    // More of them low down (the user: the heap was thin at its foot), but a skin of them near the top, so the first
+                    // over climb bodies, not air (the user: the first went over apart from the heap).
+                    float share = math.frac(i * 0.7071068f + 0.11f);
+                    float depth = share < SKIN_SHARE
+                        ? math.lerp(0.72f, HEAP_DEPTH_MAX, share / SKIN_SHARE)
+                        : HEAP_DEPTH_MIN + (0.72f - HEAP_DEPTH_MIN) * math.pow((share - SKIN_SHARE) / (1f - SKIN_SHARE), 1.4f);
                     float rest = ground + math.max(0f, pileHere - OWN_SHARE) * depth;
                     float y = math.abs(rest - p.y) > SETTLE * 0.5f
                         ? p.y + math.clamp(rest - p.y, -SINK_RATE * dt, SINK_RATE * dt)

@@ -1072,7 +1072,8 @@ namespace Game.Horde
                 {
                     float pace = math.length(wish);
                     float2 turned = wish + PileWish[i];
-                    wish = pace > 0.1f ? math.normalizesafe(turned) * pace : turned * 0.3f;
+                    // One standing at the wall still edges in toward the middle (at 0.3 the crowd's shoves left it out at the side).
+                    wish = pace > 0.1f ? math.normalizesafe(turned) * pace : turned * 0.8f;
                 }
 
                 // Separation (a soft push within the separation radius) and contact (bodies closer than their radii
