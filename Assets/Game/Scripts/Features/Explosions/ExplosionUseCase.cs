@@ -41,6 +41,12 @@ namespace Game
         /// </summary>
         public static bool SmokeOnlyOnGround = true;
 
+        /// <summary>
+        /// Share of a shell's blast area in which creatures (the horde, enemies) are hit: 0.5 — half the area, the radius
+        /// × 0.71 (the user, 2026-11-25). The tank, the crater and the push keep the whole blast. The «Враги» tab (F2).
+        /// </summary>
+        public static float CreatureArea = 0.5f;
+
         /// <summary>How much a struck surface must face up (y of its normal) to count as ground.</summary>
         public static float GroundNormalY = 0.6f;
 
@@ -86,17 +92,20 @@ namespace Game
             Vector3 normal = default, bool flesh = false)
         {
             float radius = projectile.GetExplosionRadius();
+            // The creatures are hit over a share of the blast's area (the user, 2026-11-25: half); the crater, the push and
+            // the flash keep the whole radius.
+            float creatures = radius * Mathf.Sqrt(Mathf.Max(0f, CreatureArea));
 
             if (AreaDamage)
             {
                 DamageInRadius(projectile, point, radius, false);
-                DamageEnemiesWithoutColliders(projectile, point, radius);
+                DamageEnemiesWithoutColliders(projectile, point, creatures);
             }
             else if (HitsArea(projectile))
             {
                 // An HE shell with the general switch off: the blast takes down the monsters round it, not the tank.
-                DamageInRadius(projectile, point, radius, true);
-                DamageEnemiesWithoutColliders(projectile, point, radius);
+                DamageInRadius(projectile, point, creatures, true);
+                DamageEnemiesWithoutColliders(projectile, point, creatures);
             }
             // The shell's own blast sound (weapons.shell_hit); the generic one for this Exploded is skipped then.
             GameSignals.RaiseShellExploded(point);

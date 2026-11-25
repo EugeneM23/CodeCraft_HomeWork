@@ -76,6 +76,8 @@ namespace Game
                 v => VoxelSpray.SideLift = v, 62);
             DebugPanelRegistry.AddSlider(TAB, "Кровь от фугаса: подъём веера (было 0.35)", 0f, 3f, () => ShellHitSparksUseCase.FleshUp,
                 v => ShellHitSparksUseCase.FleshUp = v, 63);
+            DebugPanelRegistry.AddSlider(TAB, "Снаряд: площадь поражения существ (1 — вся)", 0.1f, 1f, () => ExplosionUseCase.CreatureArea,
+                v => ExplosionUseCase.CreatureArea = v, 64);
         }
     }
 }
