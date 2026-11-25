@@ -15,15 +15,24 @@ namespace Game
 
         private static GameControls.TankActions Tank => AppServices.Input.Controls.Tank;
 
-        public Vector2 Drive => Tank.Drive.ReadValue<Vector2>();
-        public bool Boost => Tank.Boost.IsPressed();
-        public bool FireMain => Tank.FireMain.IsPressed();
-        public bool FireSecondary => Tank.FireSecondary.IsPressed();
+        /// <summary>
+        /// Prototype: the keys are taken by something else (the spider driven from the debug panel, SpiderPilot) — the
+        /// tank gets no drive, boost, fire, special or look until it is handed back.
+        /// </summary>
+        public static bool TankHandedOff { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => TankHandedOff = false;
+
+        public Vector2 Drive => TankHandedOff ? Vector2.zero : Tank.Drive.ReadValue<Vector2>();
+        public bool Boost => !TankHandedOff && Tank.Boost.IsPressed();
+        public bool FireMain => !TankHandedOff && Tank.FireMain.IsPressed();
+        public bool FireSecondary => !TankHandedOff && Tank.FireSecondary.IsPressed();
         public Vector2 Pointer => Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
-        public Vector2 Look => Tank.Look.ReadValue<Vector2>() * (LEGACY_AXIS_SCALE * AppServices.Input.LookSensitivity);
+        public Vector2 Look => TankHandedOff ? Vector2.zero : Tank.Look.ReadValue<Vector2>() * (LEGACY_AXIS_SCALE * AppServices.Input.LookSensitivity);
         public bool ResetLookPressed => Tank.ResetCamera.WasPressedThisFrame();
         public bool FreeCursorPressed => Tank.Pause.WasPressedThisFrame();
         public bool HoldCursorPressed => Tank.FireMain.WasPressedThisFrame() || Tank.FireSecondary.WasPressedThisFrame();
-        public bool SpecialPressed => Tank.Special.WasPressedThisFrame();
+        public bool SpecialPressed => !TankHandedOff && Tank.Special.WasPressedThisFrame();
     }
 }

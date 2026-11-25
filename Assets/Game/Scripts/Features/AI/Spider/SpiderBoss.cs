@@ -16,15 +16,6 @@ namespace Game.AIKit.Adapters
     /// </summary>
     public sealed class SpiderBoss : MonoBehaviour
     {
-        private const float BODY_HEIGHT = 1.45f;    // m, body centre above the surface it walks on (long legs, high knees)
-        private const float SPEED = 6.8f;           // m/s (the user: twice as fast, was 3.4)
-        private const float TURN_SPEED = 80f;       // deg/s, x2 with SPEED (was 40) (at 110 its 9 m span swept the feet faster than they could step)
-        private const float TURN_ACCEL = 180f;      // deg/s² it speeds its turning up or down
-        private const float TILT_PACE = 0.8f;       // share of SPEED left while tilting fast onto a wall or over a ridge (0.35 stalled it)
-        private const float WALL_PACE = 0.85f;      // share of SPEED up a wall (at full speed the feet lagged into their neighbours' way)
-        private const float TURN_PACE = 0.35f;      // share of SPEED left turning hard
-        private const float UP_RATE = 4f;           // how fast the body's up follows the surface, 1/s
-        private const float HEIGHT_RATE = 8f;       // how fast it keeps its height over the surface, 1/s
         private const float PROBE_AHEAD = 2.2f;     // m, the ray that finds a wall in front
         private const float PROBE_FORWARD = 1.5f;   // m, how far ahead the down-ahead and wrap rays start
         private const float GRAVITY = 18f;
@@ -32,15 +23,10 @@ namespace Game.AIKit.Adapters
         // ---- The gait: each leg on its own (LateUpdate): a planted foot holds on until strained, then lifts and lands
         // well ahead where its rest spot is going, a little off it each time ----
         private const float STRIDE = 1.9f;          // m, how far ahead a landing spot is foreseen, a share of it
-        private const float STEP_MIN = 0.12f;       // s, the quickest step (x0.55 with the doubled SPEED, was 0.22) (quicker ones snapped: the twitching)
-        private const float STEP_MAX = 0.25f;       // s, the slowest (was 0.5)
-        private const float STEP_HEIGHT = 0.7f;     // m, the arc of a full stride (shorter steps lower)
-        private const float SIDE_ARC = 0.4f;        // m the swing bows out to the side (the user: an arc, not only up)
         private const float JITTER_ALONG = 0.3f;    // m a foot lands off its rest spot along the leg, at most (the user: not always the same spot)
         private const float JITTER_ACROSS = 0.12f;  // m across the leg, towards a neighbour: kept small
         private const float SECTOR = 6f;            // deg a landing spot may lie off its rest bearing from the hip
         private const float RETARGET_SPEED = 6f;    // m/s a flying foot's aim may move (the body turned meanwhile)
-        private const float ASTRAY = 20f;           // deg off its rest bearing (behind it) a planted foot holds at most
         private const float HIT_SECTOR = 12f;       // deg more a found spot may lie off the rest bearing than SECTOR
         private const float MIN_SPAN = 0.5f;       // share of a leg's reach a foot stands off its hip at least
         private const float REST_SETTLE = 0.3f;     // m, standing still it tidies feet further off than this
@@ -70,7 +56,7 @@ namespace Game.AIKit.Adapters
         private Vector3 _forward = Vector3.forward;
         private Vector3 _velocity;
         private Vector3 _spin;          // rad/s about its axis: the body's turning
-        private float _pace = 1f;       // share of SPEED (it slows down turning hard)
+        private float _pace = 1f;       // share of SpiderTuning.Speed (it slows down turning hard)
         private float _turnRate;        // deg/s about its up, now
         private float _tilting;         // deg/s its up turned last frame (onto a wall, over an edge)
         private Vector3 _fall;
@@ -92,7 +78,7 @@ namespace Game.AIKit.Adapters
         public static SpiderBoss Spawn(Vector3 at, Vector3 facing)
         {
             facing.y = 0f;
-            Atomic.Entities.MonoEntity entity = BossAgent.Create("[SpiderBoss]", at + Vector3.up * BODY_HEIGHT,
+            Atomic.Entities.MonoEntity entity = BossAgent.Create("[SpiderBoss]", at + Vector3.up * SpiderTuning.BodyHeight,
                 Quaternion.LookRotation(facing.sqrMagnitude > 0.01f ? facing.normalized : Vector3.forward));
             var spider = entity.gameObject.AddComponent<SpiderBoss>();
             BossAgent.Attach(entity, spider.UpValue, Graph(), 2f,
@@ -118,7 +104,7 @@ namespace Game.AIKit.Adapters
             s_alive.Add(this);
             _forward = transform.forward;
             _up = Vector3.up;
-            _groundY = transform.position.y - BODY_HEIGHT;
+            _groundY = transform.position.y - SpiderTuning.BodyHeight;
             Build();
             _goal = transform.position;
             PlantAll();
@@ -181,7 +167,7 @@ namespace Game.AIKit.Adapters
 
             var legs = new GameObject("Legs").transform;
             legs.SetParent(transform, false);
-            float h = BODY_HEIGHT;
+            float h = SpiderTuning.BodyHeight;
             // Eight legs from the cephalothorax's sides, long (the user: much longer): the first and the last pairs the
             // longest, as a widow's. The rest spots fan out round the body ~30-50 deg apart as seen from the hips, so the
             // feet's sweeps never meet. A wave gait (the user: on a house it stood on 1-2 feet): one leg lifts every eighth
@@ -212,8 +198,6 @@ namespace Game.AIKit.Adapters
             new(parent, new Vector3(side * (THORAX_R.x - 0.05f), THORAX_AT.y, z), new Vector3(rest.x * REST_OUT, rest.y, rest.z * REST_OUT),
                 phase, skin, claws, femur, tibia, 0.5f);
 
-        private const float FEET_LEAN = 1.2f;    // how much the plane of the planted feet tilts the body, against the rays' 1
-        private const float FEET_HEIGHT = 0.35f; // share of its height the body takes from its feet (the rest from the surface under it)
 
         // The legs round the body in order (L1 L2 L3 L4 R4 R3 R2 R1).
         private static readonly int[] RING = { 0, 2, 4, 6, 7, 5, 3, 1 };
@@ -403,13 +387,13 @@ namespace Game.AIKit.Adapters
             if (Mathf.Abs(signed) > 150f && Mathf.Abs(_turnRate) > 1f)
                 signed = Mathf.Abs(signed) * Mathf.Sign(_turnRate);
             float off = Mathf.Abs(signed);
-            _turnRate = Mathf.MoveTowards(_turnRate, Mathf.Clamp(signed * 3f, -TURN_SPEED, TURN_SPEED), TURN_ACCEL * dt);
+            _turnRate = Mathf.MoveTowards(_turnRate, Mathf.Clamp(signed * 3f, -SpiderTuning.TurnSpeed, SpiderTuning.TurnSpeed), SpiderTuning.TurnAccel * dt);
             _forward = Quaternion.AngleAxis(_turnRate * dt, _up) * _forward;
             _forward = Vector3.ProjectOnPlane(_forward, _up).normalized;
             // Turning hard it slows down (its long legs can only sweep so fast), easing into and out of it.
             // And going over onto a wall or a roof (its body tilting) too: the feet keep up with the tilt.
-            float pace = Mathf.Lerp(1f, TURN_PACE, Mathf.Clamp01(off / 60f)) * Mathf.Lerp(1f, TILT_PACE, Mathf.Clamp01(_tilting / 60f))
-                         * Mathf.Lerp(WALL_PACE, 1f, Mathf.Clamp01((_up.y - 0.3f) / 0.5f)); // a little slower up a wall: the feet keep up
+            float pace = Mathf.Lerp(1f, SpiderTuning.TurnPace, Mathf.Clamp01(off / 60f)) * Mathf.Lerp(1f, SpiderTuning.TiltPace, Mathf.Clamp01(_tilting / 60f))
+                         * Mathf.Lerp(SpiderTuning.WallPace, 1f, Mathf.Clamp01((_up.y - 0.3f) / 0.5f)); // a little slower up a wall: the feet keep up
             _pace = Mathf.MoveTowards(_pace, pace, dt * 1.5f);
             Vector3 upBefore = _up;
 
@@ -419,7 +403,7 @@ namespace Game.AIKit.Adapters
             Vector3 surface = default;
             float ahead = float.MaxValue;
 
-            if (Cast(p + _up * 0.5f, -_up, BODY_HEIGHT * 2.5f, out RaycastHit hit))
+            if (Cast(p + _up * 0.5f, -_up, SpiderTuning.BodyHeight * 2.5f, out RaycastHit hit))
             {
                 normals += hit.normal;
                 surface = hit.point;
@@ -437,7 +421,7 @@ namespace Game.AIKit.Adapters
             if (ahead > PROBE_FORWARD)
             {
                 Vector3 front = p + _forward * PROBE_FORWARD;
-                if (Cast(front + _up * 0.5f, -_up, BODY_HEIGHT * 2.5f, out hit))
+                if (Cast(front + _up * 0.5f, -_up, SpiderTuning.BodyHeight * 2.5f, out hit))
                 {
                     normals += hit.normal * 0.7f;
                     if (!hasSurface)
@@ -448,7 +432,7 @@ namespace Game.AIKit.Adapters
                 }
                 // Nothing under the front: an outer edge (the top of a wall, a roof's eave). Under the edge and back:
                 // the face round the corner.
-                else if (Cast(front - _up * (BODY_HEIGHT + 0.6f), -_forward, PROBE_FORWARD * 2f, out hit))
+                else if (Cast(front - _up * (SpiderTuning.BodyHeight + 0.6f), -_forward, PROBE_FORWARD * 2f, out hit))
                 {
                     normals += hit.normal * 1.5f;
                     if (!hasSurface)
@@ -500,36 +484,36 @@ namespace Game.AIKit.Adapters
                 {
                     feetUp.Normalize();
                     // Less so right at a wall it is turning up onto: there the wall leads.
-                    normals += feetUp * (FEET_LEAN * Mathf.Clamp01(ahead / PROBE_AHEAD));
+                    normals += feetUp * (SpiderTuning.FeetLean * Mathf.Clamp01(ahead / PROBE_AHEAD));
                 }
             }
-            Vector3 onFeet = centre + (feetUp.sqrMagnitude > 0f ? feetUp : _up) * BODY_HEIGHT;
+            Vector3 onFeet = centre + (feetUp.sqrMagnitude > 0f ? feetUp : _up) * Height;
 
             if (hasSurface && normals.sqrMagnitude > 1e-4f)
             {
                 _fall = Vector3.zero;
-                Turn(normals.normalized, 1f - Mathf.Exp(-UP_RATE * dt));
+                Turn(normals.normalized, 1f - Mathf.Exp(-SpiderTuning.UpRate * dt));
                 // Along the forward, unless jammed against a wall it is still turning up onto.
-                if (!stop && ahead > BODY_HEIGHT * 0.55f)
-                    p += _forward * (SPEED * _pace * dt);
+                if (!stop && ahead > SpiderTuning.BodyHeight * 0.55f)
+                    p += _forward * (SpiderTuning.Speed * _pace * PilotPace * dt);
                 // The height: over the surface, and over its feet - only up and down by them (their middle is always
                 // behind a walking body: taken whole it held the body back).
-                Vector3 move = surface + _up * BODY_HEIGHT - p;
+                Vector3 move = surface + _up * Height - p;
                 if (planted >= 4)
                 {
-                    float rise = Mathf.Lerp(Vector3.Dot(move, _up), Vector3.Dot(onFeet - p, _up), FEET_HEIGHT * Mathf.Clamp01(ahead / PROBE_AHEAD));
+                    float rise = Mathf.Lerp(Vector3.Dot(move, _up), Vector3.Dot(onFeet - p, _up), SpiderTuning.FeetHeight * Mathf.Clamp01(ahead / PROBE_AHEAD));
                     move += _up * (rise - Vector3.Dot(move, _up));
                 }
-                p += move * (1f - Mathf.Exp(-HEIGHT_RATE * dt));
+                p += move * (1f - Mathf.Exp(-SpiderTuning.HeightRate * dt));
             }
             else if (planted >= 3)
             {
                 // Clinging on by the feet alone (an edge, an odd corner): it goes on slowly, held up by its feet.
                 if (normals.sqrMagnitude > 1e-4f)
-                    Turn(normals.normalized, 1f - Mathf.Exp(-UP_RATE * dt));
+                    Turn(normals.normalized, 1f - Mathf.Exp(-SpiderTuning.UpRate * dt));
                 if (!stop)
-                    p += _forward * (SPEED * _pace * 0.5f * dt);
-                p += _up * (Vector3.Dot(onFeet - p, _up) * (1f - Mathf.Exp(-HEIGHT_RATE * 0.5f * dt)));
+                    p += _forward * (SpiderTuning.Speed * _pace * PilotPace * 0.5f * dt);
+                p += _up * (Vector3.Dot(onFeet - p, _up) * (1f - Mathf.Exp(-SpiderTuning.HeightRate * 0.5f * dt)));
             }
             else
             {
@@ -539,6 +523,7 @@ namespace Game.AIKit.Adapters
                 Turn(Vector3.up, 1f - Mathf.Exp(-3f * dt));
             }
 
+            GapNow = hasSurface ? Vector3.Dot(p - surface, _up) : -1f;
             _tilting = Vector3.Angle(upBefore, _up) / dt;
             Quaternion rotation = Quaternion.LookRotation(_forward, _up);
             (rotation * Quaternion.Inverse(transform.rotation)).ToAngleAxis(out float angle, out Vector3 axis);
@@ -606,7 +591,7 @@ namespace Game.AIKit.Adapters
                 if (urgent)
                     strain += 10f;
                 bool neighbourUp = (leg.Ahead != null && leg.Ahead.Stepping) || (leg.Behind != null && leg.Behind.Stepping);
-                if (strain >= worstStrain && (urgent || (off < MAX_OFF && !neighbourUp)))
+                if (strain >= worstStrain && (urgent || (off < SpiderTuning.MaxOff && !neighbourUp)))
                 {
                     worst = i;
                     worstStrain = strain;
@@ -620,12 +605,12 @@ namespace Game.AIKit.Adapters
             {
                 _fidget = Random.Range(1.2f, 3f);
                 SpiderLeg leg = _legs[Random.Range(0, _legs.Length)];
-                if (leg.Planted && off < MAX_OFF)
+                if (leg.Planted && off < SpiderTuning.MaxOff)
                     Lift(leg);
             }
 
             for (int i = 0; i < _legs.Length; i++)
-                if (_legs[i].Advance(dt, STEP_HEIGHT, SIDE_ARC, _up))
+                if (_legs[i].Advance(dt, SpiderTuning.StepHeight, SpiderTuning.SideArc, _up))
                     Crumbs(_legs[i]);
 
             Bob(dt);
@@ -634,11 +619,7 @@ namespace Game.AIKit.Adapters
                 _legs[i].Pose(_look, _up, dt);
         }
 
-        private const int MAX_OFF = 3;            // feet off the surface at most, as a rule (five or more stand)
-        private const float HOLD = 1.9f;          // m a planted foot may fall behind its rest spot before it lifts (lift late)
-        private const float LAND_AHEAD = 1.4f;    // m ahead of its rest spot a foot lands (reach far)
         private const float LEAD_SECTOR = 16f;    // deg ahead of its rest bearing a foot may land, the most
-        private const float FOOT_SPEED = 14f;     // m/s a foot swings (x2 with SPEED, was 7)
         private float _stillFor;                  // s the body has stood still
         private float _fidget;                    // s to the next idle shift of a foot
 
@@ -650,21 +631,21 @@ namespace Game.AIKit.Adapters
             local.y = 0f;
             float bearing = local.sqrMagnitude > 1e-4f ? Vector3.Angle(local, leg.RestDir) : 0f;
             float behind = Vector3.ProjectOnPlane(transform.TransformPoint(leg.RestLocal + leg.Jitter) - leg.Foot, _up).magnitude;
-            float strain = Mathf.Max(behind / HOLD, bearing / ASTRAY, Vector3.Distance(hip, leg.Foot) / (leg.Reach + 0.1f));
+            float strain = Mathf.Max(behind / SpiderTuning.Hold, bearing / SpiderTuning.Astray, Vector3.Distance(hip, leg.Foot) / (leg.Reach + 0.1f));
             // Standing still a while: feet far off their spots are tidied in.
             if (still && _stillFor > 0.6f && !_halted && behind > REST_SETTLE * 2f)
                 strain = Mathf.Max(strain, 1f);
             return strain;
         }
 
-        // Seconds ahead to aim a foot: it lands LAND_AHEAD before its rest spot, the swing's time on top.
+        // Seconds ahead to aim a foot: it lands SpiderTuning.LandAhead before its rest spot, the swing's time on top.
         private float Lead(SpiderLeg leg, float swing)
         {
             float speed = RestVelocity(leg).magnitude;
-            return swing + (speed > 0.3f ? Mathf.Min(LAND_AHEAD / speed, 1.2f) : 0f);
+            return swing + (speed > 0.3f ? Mathf.Min(SpiderTuning.LandAhead / speed, 1.2f) : 0f);
         }
 
-        private static float Duration(Vector3 from, Vector3 to) => Mathf.Clamp(Vector3.Distance(from, to) / FOOT_SPEED, STEP_MIN, STEP_MAX);
+        private static float Duration(Vector3 from, Vector3 to) => Mathf.Clamp(Vector3.Distance(from, to) / SpiderTuning.FootSpeed, SpiderTuning.StepMin, SpiderTuning.StepMax);
 
         // Lifts a foot to land well ahead, a little off its rest spot (the user: not always the same spot): along the
         // leg mostly, hardly towards the neighbours; never further ahead round the body than LEAD_SECTOR.
@@ -672,7 +653,7 @@ namespace Game.AIKit.Adapters
         {
             leg.Jitter = leg.RestDir * Random.Range(-JITTER_ALONG, JITTER_ALONG)
                          + Vector3.Cross(Vector3.up, leg.RestDir) * Random.Range(-JITTER_ACROSS, JITTER_ACROSS);
-            float swing = STEP_MAX * 0.6f;
+            float swing = SpiderTuning.StepMax * 0.6f;
             float ahead = Lead(leg, swing);
             Vector3 at = default, normal = default;
             bool found = false;
@@ -741,7 +722,7 @@ namespace Game.AIKit.Adapters
                 return true;
             Vector3 local = transform.InverseTransformPoint(leg.Foot) - leg.HipLocal;
             local.y = 0f;
-            return local.sqrMagnitude > 1e-4f && Vector3.Angle(local, leg.RestDir) > ASTRAY;
+            return local.sqrMagnitude > 1e-4f && Vector3.Angle(local, leg.RestDir) > SpiderTuning.Astray;
         }
 
         private void PlantAll()
@@ -818,10 +799,10 @@ namespace Game.AIKit.Adapters
             for (int k = 0; k < SPOTS_OUT.Length; k++)
             {
                 Vector3 spot = hip + (rest - hip) * SPOTS_OUT[k] + up * (y * (1f - SPOTS_OUT[k]));
-                if (Cast(spot + up * (BODY_HEIGHT * 1.2f), -up, BODY_HEIGHT * 4.5f, out RaycastHit down))
+                if (Cast(spot + up * (SpiderTuning.BodyHeight * 1.2f), -up, SpiderTuning.BodyHeight * 4.5f, out RaycastHit down))
                     Consider(leg, hip, rotation, rest, down);
             }
-            if (Cast(rest - up * (BODY_HEIGHT * 0.8f), (position - up * BODY_HEIGHT - rest).normalized, 3f, out RaycastHit edge))
+            if (Cast(rest - up * (SpiderTuning.BodyHeight * 0.8f), (position - up * SpiderTuning.BodyHeight - rest).normalized, 3f, out RaycastHit edge))
                 Consider(leg, hip, rotation, rest, edge);
 
             if (Pick(leg, hip, legOut, up, out at, out normal))
@@ -1008,6 +989,81 @@ namespace Game.AIKit.Adapters
             _look.localRotation = Quaternion.Euler(_pitch + swayPitch, 0f, _roll + swayRoll);
         }
 
+
+        // ---- Piloted (the user tunes the walk by driving it himself: SpiderPilot) - the same body, legs, climbing and
+        // tilt; only where it goes comes from the keys instead of its agent ----
+
+        /// <summary>The player drives it (SpiderPilot); its agent still runs but the body does not read it.</summary>
+        public bool Piloted { get; private set; }
+
+        /// <summary>Where the player pushes it: flat, in the world, length up to 1 (0 — it stands).</summary>
+        public Vector3 PilotMove { get; set; }
+
+        /// <summary>Shift: at a run (full Speed); else it walks (WalkPace).</summary>
+        public bool PilotRun { get; set; }
+
+        /// <summary>Ctrl: the body held low.</summary>
+        public bool PilotCrouch { get; set; }
+
+        private float _crouch;   // 0..1, eased
+
+        public void SetPiloted(bool on)
+        {
+            Piloted = on;
+            PilotMove = Vector3.zero;
+            PilotRun = false;
+            PilotCrouch = false;
+        }
+
+        // Share of Speed the keys give: walking or running, as far as the stick is pushed.
+        private float PilotPace => Piloted ? (PilotRun ? 1f : SpiderTuning.WalkPace) * Mathf.Clamp01(PilotMove.magnitude) : 1f;
+
+        // Its height over the surface: lower crouching.
+        private float Height
+        {
+            get
+            {
+                _crouch = Mathf.MoveTowards(_crouch, Piloted && PilotCrouch ? 1f : 0f, Time.deltaTime * 2f);
+                return SpiderTuning.BodyHeight * Mathf.Lerp(1f, CROUCH, _crouch);
+            }
+        }
+
+        private const float CROUCH = 0.6f;   // share of its height crouching
+
+        // The keys' way on the plane it stands on: the flat push turned from world up to the body's up, so pushing
+        // towards a wall it is on goes up the wall and pushing away goes down.
+        private Vector3 PilotWay()
+        {
+            Vector3 way = Quaternion.FromToRotation(Vector3.up, _up) * PilotMove;
+            way = Vector3.ProjectOnPlane(way, _up);
+            return way.sqrMagnitude > 1e-4f ? way.normalized : Vector3.zero;
+        }
+
+        // ---- What the readout shows (SpiderPilot) ----
+
+        public float SpeedNow => Vector3.ProjectOnPlane(_velocity, _up).magnitude;
+
+        public float TiltNow => Vector3.Angle(_up, Vector3.up);
+
+        public float GapNow { get; private set; }
+
+        public void CountLegs(out int planted, out int stepping, out int hanging)
+        {
+            planted = stepping = hanging = 0;
+            if (_legs == null)
+                return;
+            foreach (SpiderLeg leg in _legs)
+                if (leg.Planted)
+                    planted++;
+                else if (leg.Stepping)
+                    stepping++;
+                else
+                    hanging++;
+        }
+
+        public float TurnRateNow => _turnRate;
+
+        public bool OnWall => _up.y < 0.6f;
         // ---- What it does is its AI Kit graph's (Graph): wander over the map, and on a house (the user) now and then
         // stop up there and stand a while (shifting its weight, moving a foot, its fangs working), then turn round or crawl
         // over to another side, at most twice a house. The body only walks to the goal its agent sets, or stands ----
@@ -1032,6 +1088,15 @@ namespace Game.AIKit.Adapters
         {
             if (_upValue.Value != _up)
                 _upValue.Value = _up;
+            if (Piloted)
+            {
+                // Driven by the player (SpiderPilot): its agent's goal is not read; no push on the keys — it stands.
+                bool still = PilotMove.sqrMagnitude < 0.01f;
+                if (still && !_halted)
+                    _fidget = 0.8f;
+                _halted = still;
+                return;
+            }
             if (_goalValue != null)
                 _goal = _goalValue.Value;
             bool halted = _haltedValue != null && _haltedValue.Value;
@@ -1084,6 +1149,8 @@ namespace Game.AIKit.Adapters
             if (_up.y < 0.6f && Vector3.Dot(Flat(to), Flat(_up)) < 0f)
                 along = Vector3.ProjectOnPlane(Vector3.up, _up).normalized * 3f + along.normalized;
             // Off the map (it climbed out over an edge house): back in.
+            if (Piloted)
+                return PilotWay();
             if (p.x < MapMin.x || p.x > MapMax.x || p.z < MapMin.y || p.z > MapMax.y)
                 along = Vector3.ProjectOnPlane(Clamp(p) - p, _up) + along.normalized * 0.1f;
             return along.sqrMagnitude > 1e-4f ? along.normalized : Vector3.zero;
