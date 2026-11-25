@@ -1037,12 +1037,17 @@ namespace Game.AIKit.Adapters
 
         private const float CROUCH = 0.6f;   // share of its height crouching
 
-        // The keys' way on the plane it stands on: the flat push turned from world up to the body's up, so pushing
-        // towards a wall it is on goes up the wall and pushing away goes down.
+        // The keys' way on the plane it stands on. On the ground, a roof, a slope: the push taken straight down onto that
+        // plane, so it keeps its heading as seen from above however the body tilts (the user: on a house it turned by
+        // itself while one key was held - the stepped voxel roofs, chimneys and walls near by keep swinging its up, and
+        // the turn from world up to it swung the way). Up a wall, where that leaves nothing: the push turned from world
+        // up to the wall's normal, so pushing towards the wall goes up it and away goes down. Blended between the two.
         private Vector3 PilotWay()
         {
-            Vector3 way = Quaternion.FromToRotation(Vector3.up, _up) * PilotMove;
-            way = Vector3.ProjectOnPlane(way, _up);
+            Vector3 flat = Vector3.ProjectOnPlane(PilotMove, _up);
+            Vector3 turned = Vector3.ProjectOnPlane(Quaternion.FromToRotation(Vector3.up, _up) * PilotMove, _up);
+            float level = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.2f, 0.55f, _up.y));
+            Vector3 way = Vector3.Lerp(turned.normalized, flat.normalized, level);
             return way.sqrMagnitude > 1e-4f ? way.normalized : Vector3.zero;
         }
 
