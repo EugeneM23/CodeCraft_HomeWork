@@ -12,7 +12,7 @@ namespace Game.AIKit.Adapters
     /// Brain ─► Over The Top (1)   Phase Scale, Top Gap ≤ 0.35                                → Vault
     ///       ─► Across (2)         Phase Crest                                                → Vault
     ///       ─► Up The Face (3)    Phase Scale                                                → Scale
-    ///       ─► Grab The Top (4)   Phase Ground or Climb, Crossable, Wall Distance ≤ base row, Top Gap ≤ reach        → Scale
+    ///       ─► Grab The Top (4)   Phase Ground, Climb or Pin, Crossable, Wall Distance ≤ base row, Top Gap ≤ reach        → Scale
     ///       ─► Hold (5)           Phase Pin, Calm &lt; release                                 → Pin
     ///       ─► Get Up (6)         Phase Pin                                                  → Climb
     ///       ─► Lie Down (7)       Crossable, Blocked ≥ delay, Pressure ≥ min, Ramp Room ≤ 0 (under the ramp line), Along Wall ≤ half width → Pin
@@ -37,8 +37,9 @@ namespace Game.AIKit.Adapters
             Rule(g, 3, "Up The Face", HordePileIntents.SCALE,
                 Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.SCALE));
             Rule(g, 4, "Grab The Top", HordePileIntents.SCALE,
-                // Not from inside the heap: the heap's own bodies peeling off over the top hollowed its middle out (the user: it split in two).
-                Is(HordePileFacts.PHASE, CrowdCompare.LessOrEqual, HordePilePhases.CLIMB),
+                // Whoever is up at the top goes over first, a body lying in the heap too (the user: the ones on top stood and waited
+                // while ones from below went over). Each body keeps its own depth in the heap, so only the top skin is in reach.
+                Is(HordePileFacts.PHASE, CrowdCompare.LessOrEqual, HordePilePhases.PIN),
                 Is(HordePileFacts.CROSSABLE, CrowdCompare.Equal, 1f),
                 Is(HordePileFacts.WALL_DIST, CrowdCompare.LessOrEqual, s.BaseRow),
                 Is(HordePileFacts.TOP_GAP, CrowdCompare.LessOrEqual, s.ScaleReach));
