@@ -42,6 +42,8 @@ namespace Game.Horde
         private const float WALL_HUG = 0.12f;
         /// <summary>The crawling body's middle lies this far ahead of its pivot (the feet), m.</summary>
         private const float CREST_BODY = 1f;
+        /// <summary>Up a step too steep a climber still gets on at this share of its pace.</summary>
+        private const float STEEP_SCRAMBLE = 0.3f;
         /// <summary>The crawl plays this many times its own pace up the wall and over the top.</summary>
         private const float CRAWL_PACE = 2.4f;
         /// <summary>Up the wall, higher than this over the ground, a climber slips off at this chance a second.</summary>
@@ -309,8 +311,10 @@ namespace Game.Horde
                     // On the heap: no step up it steeper than it takes (it stops there, and the heap grows there).
                     float2 move = n.xz - p.xz;
                     float forward = math.dot(move, dir);
+                    // Up a step steeper than it takes it only scrambles, slowly: stopped dead, a heap already over the ramp's line (no
+                    // room to lie down and ease it) held the whole crowd under it for good (the cockroaches stalled so).
                     if (forward > 0f && Heap.Sample(p.xz + dir * 0.5f) - pileHere > Pile.MaxSlope * 0.5f)
-                        move -= dir * forward;
+                        move -= dir * (forward * (1f - STEEP_SCRAMBLE));
                     float2 xz = OffFace(p.xz + move, p.xz, dir, wall, wallDist, standoff);
                     float groundNext = Grid.HeightAt(xz);
                     if (math.isnan(groundNext))

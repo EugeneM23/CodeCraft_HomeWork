@@ -14,7 +14,7 @@ namespace Game.AIKit.Adapters
     /// read from the scene's colliders — as <see cref="waves"/>, each its own simulation with its pile-up on
     /// (HordeSimulation.EnablePile, the rules of <see cref="HordePileRules"/>), its flow field to its target, and its count of
     /// zombies poured in from its spawn rect.
-    /// <para>Keys: R — the waves again; 1..5 — the views; H — the counters.</para>
+    /// <para>Keys: R — the waves again; 1..6 — the views; H — the counters.</para>
     /// No managed allocations per frame (the counters' text, when shown, is rebuilt twice a second).
     /// </summary>
     public sealed class ZombiePileWall : MonoBehaviour
@@ -33,6 +33,12 @@ namespace Game.AIKit.Adapters
             public Vector2 spawnSize = new(18f, 22f);
             [Tooltip("Where they run: behind a wall, or up on top of a tower.")]
             public Transform target;
+            [Tooltip("Their look (null: the scene's horde art, the zombie).")]
+            public HordeArtConfig art;
+            [Tooltip("Body: model scale, speed m/s, radius m, health (0: the zombie's).")]
+            public float renderScale, speed, radius, health;
+            [Tooltip("A body's share of the heap: a layer's thickness, m, and bodies in a layer over a square metre (0: the default, the zombie's).")]
+            public float layerHeight, bodiesPerSquareMetre;
 
             [NonSerialized] public HordeFlowField Flow;
             [NonSerialized] public HordeSimulation Sim;
@@ -99,42 +105,57 @@ namespace Game.AIKit.Adapters
             _grid.BuildAll();
             _pileRules = HordePileRules.Compile();
 
-            HordeKind kind = HordeKind.Crawler;
-            float reach = art.reachScale > 0f ? art.reachScale : 1f;
-            kind.Radius *= reach;
-            if (art.runClipSpeed > 0f)
-                kind.Speed = art.runClipSpeed * kind.RenderScale * speedScale;
-
-            HordeSettings s = HordeSettings.Default;
-            s.Speed = kind.Speed;
-            s.Radius = kind.Radius;
-            s.Health = kind.Health;
-            s.HullSlots = false;
-            s.SeparationRadius = math.min(0.9f * reach, HordeSimulation.HASH_CELL);
-            s.BodyScale = art.bodyScale > 0f ? art.bodyScale : 1f;
-            s.RunClipSpeed = art.runClipSpeed > 0f ? art.runClipSpeed : s.RunClipSpeed;
-            s.CrawlClipSpeed = art.crawlClipSpeed > 0f ? art.crawlClipSpeed : s.RunClipSpeed;
-            s.CrawlShare = 0f;
-            s.AttackReach *= reach;
-            s.CrushSpeed = 1e6f;
-            s.MaxNeighbours = 12;
-
             for (int w = 0; w < waves.Length; w++)
             {
                 Wave wave = waves[w];
+                HordeArtConfig look = wave.art != null ? wave.art : art;
+                HordeKind kind = HordeKind.Crawler;
+                float reach = look.reachScale > 0f ? look.reachScale : 1f;
+                if (wave.renderScale > 0f)
+                    kind.RenderScale = wave.renderScale;
+                kind.Radius = (wave.radius > 0f ? wave.radius : kind.Radius) * reach;
+                if (wave.health > 0f)
+                    kind.Health = wave.health;
+                if (wave.speed > 0f)
+                    kind.Speed = wave.speed;
+                else if (look.runClipSpeed > 0f)
+                    kind.Speed = look.runClipSpeed * kind.RenderScale * speedScale;
+                // The heap is theirs to climb: no wall climbing of their own (the cockroaches climb walls in the game).
+                kind.ClimbSpeed = 0f;
+
+                HordeSettings s = HordeSettings.Default;
+                s.Speed = kind.Speed;
+                s.Radius = kind.Radius;
+                s.Health = kind.Health;
+                s.HullSlots = false;
+                s.SeparationRadius = math.min(kind.Radius * 2.6f, HordeSimulation.HASH_CELL);
+                s.BodyScale = look.bodyScale > 0f ? look.bodyScale : 1f;
+                s.RunClipSpeed = look.runClipSpeed > 0f ? look.runClipSpeed : s.RunClipSpeed;
+                s.CrawlClipSpeed = look.crawlClipSpeed > 0f ? look.crawlClipSpeed : s.RunClipSpeed;
+                s.CrawlShare = 0f;
+                s.AttackReach *= reach;
+                s.CrushSpeed = 1e6f;
+                s.MaxNeighbours = 12;
+
+                HordePileSettings pile = HordePileSettings.Default;
+                if (wave.layerHeight > 0f)
+                    pile.LayerHeight = wave.layerHeight;
+                if (wave.bodiesPerSquareMetre > 0f)
+                    pile.BodiesPerSquareMetre = wave.bodiesPerSquareMetre;
+
                 wave.Flow = new HordeFlowField(_grid);
                 wave.Flow.Schedule(TargetOf(wave), 2f);
                 wave.Flow.Complete();
                 wave.Sim = new HordeSimulation(math.max(wave.count, 16) + 64, _grid, wave.Flow, s, (uint)(w + 1));
                 wave.Sim.SetKind(0, kind);
-                wave.Sim.SetClips(art.run, art.attack, art.idle);
-                if (art.crawl.count > 0)
-                    wave.Sim.SetCrawlClip(art.crawl);
-                if (art.fall.count > 0)
-                    wave.Sim.SetFallClip(art.fall);
-                wave.Sim.EnablePile(HordePileSettings.Default, _pileRules);
-                wave.Renderer = new HordeRenderer(art.mesh, art.material, wave.Sim.Capacity) { CastShadows = false, ReceiveShadows = true };
-                wave.Renderer.SetLook(kind.RenderScale, art.TintOf(0), art.EmissionOf(0));
+                wave.Sim.SetClips(look.run, look.attack, look.idle);
+                // No crawl baked (the cockroach): it runs up the wall and over the top, nose up, as a cockroach does.
+                wave.Sim.SetCrawlClip(look.crawl.count > 0 ? look.crawl : look.run);
+                if (look.fall.count > 0)
+                    wave.Sim.SetFallClip(look.fall);
+                wave.Sim.EnablePile(pile, _pileRules);
+                wave.Renderer = new HordeRenderer(look.mesh, look.material, wave.Sim.Capacity) { CastShadows = false, ReceiveShadows = true };
+                wave.Renderer.SetLook(kind.RenderScale, look.TintOf(0), look.EmissionOf(0));
             }
 
             var min = new Vector3(mapMin.x, -5f, mapMin.y);
@@ -254,6 +275,7 @@ namespace Game.AIKit.Adapters
             if (k.digit3Key.wasPressedThisFrame) View(2);
             if (k.digit4Key.wasPressedThisFrame) View(3);
             if (k.digit5Key.wasPressedThisFrame) View(4);
+            if (k.digit6Key.wasPressedThisFrame) View(5);
         }
 
         /// <summary>Puts the camera at view <paramref name="index"/> of <see cref="cameraViews"/>.</summary>
@@ -324,7 +346,7 @@ namespace Game.AIKit.Adapters
                         $"in heap {pinned}   up wall {scale}   over {over}   done {done}\n";
             }
 
-            _counterText = text + "R waves again   1-5 views   H hide";
+            _counterText = text + "R waves again   1-6 views   H hide";
         }
 
         private void OnGUI()

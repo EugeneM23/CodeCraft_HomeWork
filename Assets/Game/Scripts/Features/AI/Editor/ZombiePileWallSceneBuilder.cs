@@ -22,6 +22,8 @@ namespace Game.AIKit.Adapters.EditorTools
         public const float WALL_HEIGHT = 10f;
         /// <summary>Far past the map both ways, so its ends are out of sight (the user: a wider wall).</summary>
         private const float WALL_LENGTH = 200f;
+        private const string ROACH_ART = "Assets/Game/Horde/Art/RoachHordeArtConfig.asset";
+        private const float ROACH_X = -20f;
         private const float TOWER_HEIGHT = 6f;
         private const float TOWER_DIAMETER = 6f;
         private static readonly Vector2 TOWER_AT = new(20f, -16f);
@@ -83,12 +85,20 @@ namespace Game.AIKit.Adapters.EditorTools
             Object.DestroyImmediate(towerPole.GetComponent<Collider>());
             towerPole.transform.SetParent(towerTarget.transform, true);
 
+            // The cockroaches' target behind the wall, left of the zombies' (the user: a roach horde next to them, over the wall the same way).
+            var roachTarget = new GameObject("Roach Target");
+            roachTarget.transform.position = new Vector3(ROACH_X, 0f, 30f);
+            GameObject roachPole = Box("Roach Beacon", new Vector3(ROACH_X, 1.5f, 30f), new Vector3(0.4f, 3f, 0.4f), beacon);
+            Object.DestroyImmediate(roachPole.GetComponent<Collider>());
+            roachPole.transform.SetParent(roachTarget.transform, true);
+
             var views = new GameObject("Views");
             Transform side = View(views.transform, "View Side", new Vector3(-19f, 9f, -15f), new Vector3(0f, 5f, 0f));
             View(views.transform, "View Behind Horde", new Vector3(2f, 11f, -28f), new Vector3(0f, 5f, 0f));
             View(views.transform, "View Over Wall", new Vector3(11f, 14f, 12f), new Vector3(0f, 5f, -2f));
             View(views.transform, "View Tower", new Vector3(TOWER_AT.x - 13f, 10f, TOWER_AT.y - 13f), new Vector3(TOWER_AT.x, 3f, TOWER_AT.y));
             View(views.transform, "View Tower Back", new Vector3(TOWER_AT.x + 9f, 11f, TOWER_AT.y + 12f), new Vector3(TOWER_AT.x, 3f, TOWER_AT.y));
+            View(views.transform, "View Roaches", new Vector3(ROACH_X - 17f, 9f, -17f), new Vector3(ROACH_X, 5f, -3f));
 
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             Camera cam = camGo.AddComponent<Camera>();
@@ -104,10 +114,20 @@ namespace Game.AIKit.Adapters.EditorTools
             var so = new SerializedObject(driver);
             so.FindProperty("art").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Object>(ART);
             SerializedProperty waves = so.FindProperty("waves");
-            waves.arraySize = 2;
+            waves.arraySize = 3;
             Wave(waves.GetArrayElementAtIndex(0), "Wall horde", 1200, 350f, new Vector3(0f, 0f, -30f), new Vector2(18f, 22f), target.transform);
             Wave(waves.GetArrayElementAtIndex(1), "Tower horde", 600, 220f, new Vector3(TOWER_AT.x, 0f, -37f), new Vector2(12f, 8f),
                 towerTarget.transform);
+            SerializedProperty roaches = waves.GetArrayElementAtIndex(2);
+            Wave(roaches, "Roach horde", 1500, 400f, new Vector3(ROACH_X, 0f, -30f), new Vector2(14f, 18f), roachTarget.transform);
+            // SandboxRoaches' cockroach (0.7 of its size, quick, light), its body a smaller share of the heap than a zombie's.
+            roaches.FindPropertyRelative("art").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Object>(ROACH_ART);
+            roaches.FindPropertyRelative("renderScale").floatValue = 0.7f;
+            roaches.FindPropertyRelative("speed").floatValue = 6f;
+            roaches.FindPropertyRelative("radius").floatValue = 0.28f;
+            roaches.FindPropertyRelative("health").floatValue = 12f;
+            roaches.FindPropertyRelative("layerHeight").floatValue = 0.7f;
+            roaches.FindPropertyRelative("bodiesPerSquareMetre").floatValue = 3.2f;
             so.FindProperty("viewCamera").objectReferenceValue = cam;
             so.FindProperty("mapMin").vector2Value = new Vector2(-MAP_HALF_X, -MAP_HALF_Z);
             so.FindProperty("mapMax").vector2Value = new Vector2(MAP_HALF_X, MAP_HALF_Z);
