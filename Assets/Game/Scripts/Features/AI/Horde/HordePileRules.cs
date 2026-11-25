@@ -12,6 +12,7 @@ namespace Game.AIKit.Adapters
     /// Brain ─► Over The Top (1)   Phase Scale, Top Gap ≤ 0.35                                → Vault
     ///       ─► Across (2)         Phase Crest                                                → Vault
     ///       ─► Up The Face (3)    Phase Scale                                                → Scale
+    ///       ─► Step Onto The Top (4) Phase ≤ Pin, Crossable, Top Gap ≤ 1, Wall Distance ≤ 3 → Vault
     ///       ─► Grab The Top (4)   Phase Ground, Climb or Pin, Crossable, Wall Distance ≤ base row, Top Gap ≤ reach        → Scale
     ///       ─► Hold (5)           Phase Pin, Calm &lt; release                                 → Pin
     ///       ─► Get Up (6)         Phase Pin                                                  → Climb
@@ -36,27 +37,34 @@ namespace Game.AIKit.Adapters
                 Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.CREST));
             Rule(g, 3, "Up The Face", HordePileIntents.SCALE,
                 Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.SCALE));
-            Rule(g, 4, "Grab The Top", HordePileIntents.SCALE,
+            Rule(g, 4, "Step Onto The Top", HordePileIntents.VAULT,
+                // Already up at the top a little way off the wall (the heap grew under it): it just steps onto the top and over (the
+                // user: one stood up there and did nothing).
+                Is(HordePileFacts.PHASE, CrowdCompare.LessOrEqual, HordePilePhases.PIN),
+                Is(HordePileFacts.CROSSABLE, CrowdCompare.Equal, 1f),
+                Is(HordePileFacts.TOP_GAP, CrowdCompare.LessOrEqual, 1f),
+                Is(HordePileFacts.WALL_DIST, CrowdCompare.LessOrEqual, 3f));
+            Rule(g, 5, "Grab The Top", HordePileIntents.SCALE,
                 // Whoever is up at the top goes over first, a body lying in the heap too (the user: the ones on top stood and waited
                 // while ones from below went over). Each body keeps its own depth in the heap, so only the top skin is in reach.
                 Is(HordePileFacts.PHASE, CrowdCompare.LessOrEqual, HordePilePhases.PIN),
                 Is(HordePileFacts.CROSSABLE, CrowdCompare.Equal, 1f),
                 Is(HordePileFacts.WALL_DIST, CrowdCompare.LessOrEqual, s.BaseRow),
                 Is(HordePileFacts.TOP_GAP, CrowdCompare.LessOrEqual, s.ScaleReach));
-            Rule(g, 5, "Hold", HordePileIntents.PIN,
+            Rule(g, 6, "Hold", HordePileIntents.PIN,
                 Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.PIN),
                 Is(HordePileFacts.CALM, CrowdCompare.Less, s.ReleaseCalm));
-            Rule(g, 6, "Get Up", HordePileIntents.CLIMB,
+            Rule(g, 7, "Get Up", HordePileIntents.CLIMB,
                 Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.PIN));
-            Rule(g, 7, "Lie Down", HordePileIntents.PIN,
+            Rule(g, 8, "Lie Down", HordePileIntents.PIN,
                 Is(HordePileFacts.CROSSABLE, CrowdCompare.Equal, 1f),
                 Is(HordePileFacts.BLOCKED, CrowdCompare.GreaterOrEqual, s.PinDelay),
                 Is(HordePileFacts.PRESSURE, CrowdCompare.GreaterOrEqual, s.MinPressure),
                 Is(HordePileFacts.RAMP_ROOM, CrowdCompare.LessOrEqual, 0f),
                 Is(HordePileFacts.ALONG_WALL, CrowdCompare.LessOrEqual, s.HeapHalfWidth));
-            Rule(g, 8, "Onto The Backs", HordePileIntents.CLIMB,
+            Rule(g, 9, "Onto The Backs", HordePileIntents.CLIMB,
                 Is(HordePileFacts.PILE_AHEAD, CrowdCompare.GreaterOrEqual, s.ClimbOnto));
-            Rule(g, 9, "On The Heap", HordePileIntents.CLIMB,
+            Rule(g, 10, "On The Heap", HordePileIntents.CLIMB,
                 Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.CLIMB),
                 Is(HordePileFacts.PILE_HERE, CrowdCompare.GreaterOrEqual, 0.12f));
             return g.Build();

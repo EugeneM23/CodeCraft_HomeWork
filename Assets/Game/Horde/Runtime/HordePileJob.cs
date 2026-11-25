@@ -176,7 +176,8 @@ namespace Game.Horde
                         // Over the top: up onto it where it stands.
                         Top[i] = top;
                         PhaseOut[i] = HordePilePhases.CREST;
-                        float2 edge = wall ? p.xz + dir * wallDist : p.xz;
+                        // At the face it is on the top's edge; a step off it (the heap grew under it) walks on over the heap.
+                        float2 edge = wall && wallDist < 0.6f ? p.xz + dir * wallDist : p.xz;
                         NextPosition[i] = new float3(edge.x, top, edge.y);
                     }
                     else
@@ -252,6 +253,8 @@ namespace Game.Horde
                         ? math.lerp(0.72f, HEAP_DEPTH_MAX, share / SKIN_SHARE)
                         : HEAP_DEPTH_MIN + (0.72f - HEAP_DEPTH_MIN) * math.pow((share - SKIN_SHARE) / (1f - SKIN_SHARE), 1.4f);
                     float rest = ground + math.max(0f, pileHere - OWN_SHARE) * depth;
+                    if (wall)
+                        rest = math.min(rest, top - 0.4f); // never over the top (it stood up there, higher than the wall)
                     float y = math.abs(rest - p.y) > SETTLE * 0.5f
                         ? p.y + math.clamp(rest - p.y, -SINK_RATE * dt, SINK_RATE * dt)
                         : p.y;
@@ -282,6 +285,8 @@ namespace Game.Horde
                     if (math.isnan(groundNext))
                         groundNext = ground;
                     float surface = groundNext + Heap.Sample(xz);
+                    if (wall)
+                        surface = math.min(surface, top);
                     float y = surface > p.y ? math.min(p.y + Pile.ClimbRate * dt, surface) : math.max(surface, p.y - 6f * dt);
                     NextPosition[i] = new float3(xz.x, y, xz.y);
                     PhaseOut[i] = HordePilePhases.CLIMB;
