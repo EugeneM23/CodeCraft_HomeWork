@@ -35,6 +35,25 @@ namespace Game.Voxels
         /// </summary>
         public static bool MistOn = true;
 
+        /// <summary>
+        /// The mist's cloud (position, way, amount): set by the game (BloodMistCloud, see-through cubes like the cannon's
+        /// smoke). The drops below are the older mist, off by default since the cloud.
+        /// </summary>
+        public static System.Action<Vector3, Vector3, float> MistCloud;
+
+        /// <summary>The older mist of fine voxel drops, besides the cloud.</summary>
+        public static bool MistDropsOn = false;
+
+        /// <summary>How the spray along a shot (<see cref="ShotGoo"/>) rises: its slope (was 0.47, about 25°; the user,
+        /// 2026-11-25: the far splashes go more up than to the sides).</summary>
+        public static float ShotElevation = 1.3f;
+
+        /// <summary>How the side splashes of a shot's spray rise (was 0.8).</summary>
+        public static float SideLift = 1.8f;
+
+        /// <summary>The side splashes' share of the spray (was SHOT_SIDES 0.15): fewer go to the sides.</summary>
+        public static float SideShare = 0.06f;
+
         /// <summary>Drops in a puff of amount 1.</summary>
         public static int MistDrops = 160;
 
@@ -101,6 +120,10 @@ namespace Game.Voxels
         public static int Mist(Vector3 at, Vector3 direction, float amount = 1f)
         {
             if (!MistOn)
+                return 0;
+            // The mist as a cloud like the cannon's smoke (Game's BloodMistCloud), the user 2026-11-25.
+            MistCloud?.Invoke(at, direction, amount);
+            if (!MistDropsOn)
                 return 0;
             VoxelWorld world = VoxelWorld.Instance;
             VoxelDebris debris = world != null ? world.Debris : null;
@@ -342,7 +365,7 @@ namespace Game.Voxels
             float carry = ShotCarry;
             Vector3 side = Vector3.Cross(Vector3.up, flat);
             int main = Mathf.RoundToInt(drops * SHOT_MAIN);
-            int sides = Mathf.RoundToInt(drops * SHOT_SIDES);
+            int sides = Mathf.RoundToInt(drops * SideShare);
             int up = Mathf.Max(1, drops - main - sides);
             // The middle of the spray as a liquid sheet (the user's splash): round it stay half the upward drops.
             VoxelWorld world = sheet > 0f ? VoxelWorld.Instance : null;
@@ -353,11 +376,11 @@ namespace Game.Voxels
 
             // The upward share hangs in the air before it falls: its drops are half the size (the same count and spread).
             int spawned = up > 0 ? Goo(at, Vector3.up, up, speed * splash, spread, colors, size * UP_DROP_SIZE, inherit, radius) : 0;
-            spawned += Goo(at, flat + Vector3.up * SHOT_ELEVATION, main, speed * SHOT_REACH * carry, SHOT_CONE, colors, size, inherit, radius);
+            spawned += Goo(at, flat + Vector3.up * ShotElevation, main, speed * SHOT_REACH * carry, SHOT_CONE, colors, size, inherit, radius);
             if (left > 0)
-                spawned += Goo(at, side + Vector3.up * 0.8f, left, speed * 0.55f * splash, 0.35f, colors, size, inherit, radius);
+                spawned += Goo(at, side + Vector3.up * SideLift, left, speed * 0.55f * splash, 0.35f, colors, size, inherit, radius);
             if (sides - left > 0)
-                spawned += Goo(at, -side + Vector3.up * 0.8f, sides - left, speed * 0.55f * splash, 0.35f, colors, size, inherit, radius);
+                spawned += Goo(at, -side + Vector3.up * SideLift, sides - left, speed * 0.55f * splash, 0.35f, colors, size, inherit, radius);
             return spawned;
         }
 

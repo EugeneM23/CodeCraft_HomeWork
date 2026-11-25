@@ -57,6 +57,25 @@ namespace Game
                 v => VoxelDebris.SheetLean = v, 50);
             DebugPanelRegistry.AddToggle(TAB, "Дым снаряда только при попадании в землю", () => ExplosionUseCase.SmokeOnlyOnGround,
                 v => ExplosionUseCase.SmokeOnlyOnGround = v, 51);
+
+            DebugPanelRegistry.AddToggle(TAB, "Туман-облако (как дым выстрела)", () => BloodMistCloud.On, v => BloodMistCloud.On = v, 52);
+            DebugPanelRegistry.AddToggle(TAB, "Туман: старые мелкие капли", () => VoxelSpray.MistDropsOn, v => VoxelSpray.MistDropsOn = v, 53);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: кубиков", 0f, 200f, () => BloodMistCloud.Cubes,
+                v => BloodMistCloud.Cubes = Mathf.RoundToInt(v), 54);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: размер кубика, м", 0.05f, 1f, () => BloodMistCloud.Size, v => BloodMistCloud.Size = v, 55);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: живёт, с", 0.5f, 12f, () => BloodMistCloud.Life, v => BloodMistCloud.Life = v, 56);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: плотность", 0.02f, 1f, () => BloodMistCloud.Opacity, v => BloodMistCloud.Opacity = v, 57);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: скорость, м/с", 0f, 8f, () => BloodMistCloud.Speed, v => BloodMistCloud.Speed = v, 58);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: оседает (м/с², меньше 0 — вниз)", -2f, 1f, () => BloodMistCloud.Settle,
+                v => BloodMistCloud.Settle = v, 59);
+            DebugPanelRegistry.AddSlider(TAB, "Брызги: подъём струи по выстрелу (было 0.47)", 0f, 3f, () => VoxelSpray.ShotElevation,
+                v => VoxelSpray.ShotElevation = v, 60);
+            DebugPanelRegistry.AddSlider(TAB, "Брызги: доля в стороны (было 0.15)", 0f, 0.4f, () => VoxelSpray.SideShare,
+                v => VoxelSpray.SideShare = v, 61);
+            DebugPanelRegistry.AddSlider(TAB, "Брызги: подъём боковых (было 0.8)", 0f, 3f, () => VoxelSpray.SideLift,
+                v => VoxelSpray.SideLift = v, 62);
+            DebugPanelRegistry.AddSlider(TAB, "Кровь от фугаса: подъём веера (было 0.35)", 0f, 3f, () => ShellHitSparksUseCase.FleshUp,
+                v => ShellHitSparksUseCase.FleshUp = v, 63);
         }
     }
 }

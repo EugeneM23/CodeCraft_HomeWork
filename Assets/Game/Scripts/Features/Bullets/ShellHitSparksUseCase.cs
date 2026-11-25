@@ -51,6 +51,9 @@ namespace Game
         /// <summary>How wide that fan opens (0 — a jet, 1 — wide; it was 0.9 back at the tank).</summary>
         public static float FleshAwaySpread = 0.6f;
 
+        /// <summary>How much the HE hit's blood fan rises: its way is (out + up × this); was 0.35 (the user, 2026-11-25: more up than to the sides).</summary>
+        public static float FleshUp = 1.4f;
+
         /// <summary>The blood haze of an HE hit on a monster, in VoxelSpray.MistDrops.</summary>
         private const float MIST_AMOUNT = 1.5f;
 
@@ -76,7 +79,7 @@ namespace Game
             // tank. The user (2026-11-25): it goes the other way, on along the shot, in a narrower fan.
             if (FleshAway)
                 n = -n;
-            Vector3 fan = (n + Vector3.up * 0.35f).normalized;
+            Vector3 fan = (n + Vector3.up * FleshUp).normalized;
             float speed = FLESH_SPEED * power;
             Voxels.VoxelSpray.Goo(point, fan, FLESH_BLOOD, speed, FleshAway ? FleshAwaySpread : 0.9f, Blood, FLESH_BLOOD_SIZE, default, 0.2f);
             // A haze of fine blood round the hit that settles fast (VoxelSpray.Mist).
