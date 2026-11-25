@@ -72,6 +72,8 @@ namespace Game.Horde
         private const float PRESSURE_BEHIND = 0.5f;
         /// <summary>A swarm's bodies in the heap: tilt spread (rad), turn spread (rad), and their legs' pace (share of the run).</summary>
         private const float SWARM_TILT = 1.6f, SWARM_TURN = 2.4f, SWARM_TWITCH = 0.6f;
+        /// <summary>A swarm's body on top of the heap twitches its legs this share of the time, in bursts at this beat (Hz); one under others lies still.</summary>
+        private const float SKIN_TWITCH_TIME = 0.3f, SKIN_TWITCH_BEAT = 0.45f;
         /// <summary>A swarm's body in the heap follows the surface's tilt at this rate, 1/s.</summary>
         private const float SWARM_EASE = 3f;
         /// <summary>Up the wall and over the top a cockroach's run plays at this pace (the sandbox's climb: its speed over the clip's).</summary>
@@ -570,11 +572,15 @@ namespace Game.Horde
                         // A cockroach lies along the heap's surface: up its slope, tilted as it is, all alike (the user: a smooth
                         // heap, not every which way), following it smoothly as the heap grows and slumps.
                         Pose[i] = HordePilePoses.RUN;
-                        float2 g = Gradient(p.xz);
-                        float slopeHere = math.length(g);
                         // By the wall they face it, nose tilted up it (the user: the ones pressed to the wall lay flat).
                         // (Round the target nobody leans: there is no face to lean up, the heap rings it.)
                         float byWall = wall && !goal ? math.saturate(1f - (wallDist - Pile.BaseRow) / WALL_LEAN_RANGE) : 0f;
+                        float2 g = Gradient(p.xz);
+                        // The heap's slope by the wall is read past its face too, where no body lies: a cliff away from the wall that
+                        // stood every body there up on end (the user: a column of them by the wall). Only its rise toward the wall counts.
+                        if (byWall > 0f)
+                            g -= normal * math.max(0f, math.dot(g, normal));
+                        float slopeHere = math.length(g);
                         // ...or toward the heap's mass (its middle), half of them each way (the user: up, or toward the mass of the heap).
                         float2 toMass = MoundUp(p.xz, normal, wallDist);
                         // Against the wall itself all face it, near upright on it (the user: the ones going up the wall lay across it).
@@ -584,9 +590,14 @@ namespace Game.Horde
                         turn -= math.floor((turn + math.PI) / (2f * math.PI)) * (2f * math.PI);
                         float ease = math.min(1f, SWARM_EASE * dt);
                         Heading[i] += fresh ? turn : turn * ease;
-                        float tilt = math.max(math.clamp(math.atan(slopeHere), 0f, 1.3f), byWall * WALL_LEAN);
+                        // As with the zombies only the heap's skin moves (the user: by the wall they crawled and crawled in place, the
+                        // whole column of them): one under others lies still along the heap, not up the wall; one on top leans up
+                        // it and its legs go now and then, each on its own beat.
+                        bool skin = facts.Buried < 1f;
+                        float tilt = math.max(math.clamp(math.atan(slopeHere), 0f, 1.3f), skin ? byWall * WALL_LEAN : 0f);
                         Pitch[i] = fresh ? tilt : Pitch[i] + (tilt - Pitch[i]) * ease;
-                        AnimTime[i] += dt * SWARM_TWITCH;
+                        if (skin && math.frac(Clock * SKIN_TWITCH_BEAT + math.frac(i * 0.3819660f + 0.47f) * 5.3f) < SKIN_TWITCH_TIME)
+                            AnimTime[i] += dt * SWARM_TWITCH;
                         continue;
                     }
 
