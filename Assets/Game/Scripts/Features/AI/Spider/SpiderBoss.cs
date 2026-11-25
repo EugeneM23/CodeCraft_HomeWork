@@ -423,15 +423,26 @@ namespace Game.AIKit.Adapters
             // body turns up onto it - more steeply as it nears. Backing up, behind it.
             float probe = Probe;
             _wallDistance = float.MaxValue;
+            _stepUpFor -= dt;
             if (Cast(p, _forward * Heading, probe, out hit)
                 && (hit.distance <= PROBE_AHEAD || Broad(p, _forward * Heading, Vector3.Cross(_forward, _up).normalized, hit.distance))) // far off: a house's face, not a lamp post
             {
-                ahead = hit.distance;
-                float w = 1f - hit.distance / probe;
-                normals += hit.normal * (w * 3f + w * w * 3f);
-                _wallNormal = hit.normal;
-                _wallPoint = hit.point;
-                _wallDistance = hit.distance;
+                if (Low(p, hit, out Vector3 top))
+                {
+                    // A low thing (a chimney, a parapet, a car - the user: it got stuck trying to climb a chimney): it is
+                    // not climbed like a wall; the body rises over its top and walks on over it.
+                    _stepUp = top;
+                    _stepUpFor = STEP_UP_HOLD;
+                }
+                else
+                {
+                    ahead = hit.distance;
+                    float w = 1f - hit.distance / probe;
+                    normals += hit.normal * (w * 3f + w * w * 3f);
+                    _wallNormal = hit.normal;
+                    _wallPoint = hit.point;
+                    _wallDistance = hit.distance;
+                }
             }
 
             if (ahead > PROBE_FORWARD)
@@ -527,6 +538,13 @@ namespace Game.AIKit.Adapters
                     p += _forward * (Heading * SpiderTuning.Speed * _pace * PilotPace * dt);
                 // The height: over the surface, and over its feet - only up and down by them (their middle is always
                 // behind a walking body: taken whole it held the body back).
+                // Over a low thing ahead (Low): its top counts as the surface, so the body rises over it.
+                if (_stepUpFor > 0f)
+                {
+                    float lift = Vector3.Dot(_stepUp - surface, _up);
+                    if (lift > 0f)
+                        surface += _up * lift;
+                }
                 Vector3 move = surface + _up * Height - p;
                 if (planted >= 4)
                 {
@@ -537,7 +555,7 @@ namespace Game.AIKit.Adapters
                 // Kept off the wall in front: pushed back along its normal, so it turns up onto it instead of pressing its
                 // body into it (the user: it ran its body into the house and its feet had nowhere to go).
                 float standOff = SpiderTuning.BodyHeight * STAND_OFF;
-                if (_wallDistance < standOff)
+                if (_wallDistance < standOff && Vector3.Dot(_up, _wallNormal) < 0.5f) // not once it is turning up onto it: that held it stuck
                     p += _wallNormal * ((standOff - _wallDistance) * (1f - Mathf.Exp(-SpiderTuning.HeightRate * dt)));
             }
             else if (planted >= 3)
@@ -1094,6 +1112,34 @@ namespace Game.AIKit.Adapters
                 }
             }
             return false;
+        }
+
+        // ---- Low things in the way: stepped over, not climbed ----
+
+        private const float LOW_TOP = 1f;        // m over its body's height above its middle: a wall that ends below that is low
+        private const float STEP_UP_HOLD = 0.5f; // s the body keeps over a low thing's top after it last saw it
+        private Vector3 _stepUp;
+        private float _stepUpFor;
+
+        // The face it is heading into ends low (a chimney, a parapet, a car): nothing there a little over its body's
+        // height above its middle. Its top, straight down just past the face. Upright only.
+        private bool Low(Vector3 p, RaycastHit wall, out Vector3 top)
+        {
+            top = default;
+            if (_up.y < 0.6f)
+                return false;
+            float over = Height + LOW_TOP;
+            Vector3 dir = _forward * Heading;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 1e-4f)
+                return false;
+            dir.Normalize();
+            if (Cast(p + Vector3.up * over, dir, wall.distance + 1.5f, out _))
+                return false; // the face goes on up: a house's wall, climbed
+            if (!Cast(wall.point + dir * 0.4f + Vector3.up * (over + 0.5f), Vector3.down, over + 3f, out RaycastHit hit))
+                return false;
+            top = hit.point;
+            return true;
         }
         // ---- A wall ahead (Update finds it, the legs use it) ----
 
