@@ -770,8 +770,8 @@ MonoBehaviour:
     scaleReach: 0
     heapCell: 0
   - name: Roach horde
-    count: 1500
-    spawnRate: 350
+    count: 2500
+    spawnRate: 550
     spawnCenter: {x: -20, y: 0, z: -60}
     spawnSize: {x: 18, y: 22}
     target: {fileID: 1320298051}

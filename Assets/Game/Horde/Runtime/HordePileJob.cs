@@ -46,6 +46,12 @@ namespace Game.Horde
         private const float STEEP_SCRAMBLE = 0.3f;
         /// <summary>Over the edge its body tips nose down by up to this, rad.</summary>
         private const float TIP = 1.3f;
+        /// <summary>Over the wall's corners its body turns at this rate, 1/s (up the face to flat on the top, flat to over the edge).</summary>
+        private const float CORNER_EASE = 5f;
+        /// <summary>A swarm's bodies within this of the wall's base row lean up it (or toward the heap's mass) by up to this, rad.</summary>
+        private const float WALL_LEAN_RANGE = 2f, WALL_LEAN = 0.75f;
+        /// <summary>A swarm's bodies lie from this share of the heap's height up to its top: its skin, no hollow look.</summary>
+        private const float SWARM_SKIN = 0.55f;
         /// <summary>The share of a swarm that runs round its mound's foot, and the share of the time they do.</summary>
         private const float FOOT_SHARE = 0.2f, FOOT_TIME = 0.35f;
         /// <summary>Up the wall a climber falls when the heap under it is further down than its reach and this, m.</summary>
@@ -268,10 +274,10 @@ namespace Game.Horde
                         // Over the top: up onto it where it stands.
                         Top[i] = top;
                         PhaseOut[i] = HordePilePhases.CREST;
-                        // At the face it is on the top's edge; a step off it (the heap grew under it) walks on over the heap.
-                        float2 edge = wall && wallDist < 0.6f ? p.xz + dir * wallDist : p.xz;
-                        NextPosition[i] = new float3(edge.x, top, edge.y);
-                        Pitch[i] = 0f;
+                        // From where it is on the face: it rises the last bit and its body turns over the corner (no pop, the user).
+                        float2 edge = p.xz;
+                        NextPosition[i] = new float3(edge.x, math.min(p.y + Pile.ScaleSpeed * dt, top), edge.y);
+                        Pitch[i] += (0f - Pitch[i]) * math.min(1f, CORNER_EASE * dt);
                     }
                     else
                     {
@@ -281,7 +287,7 @@ namespace Game.Horde
                         {
                             // Up on the top where the target is: it stays up there and walks on.
                             PhaseOut[i] = HordePilePhases.GROUND;
-                            NextPosition[i] = new float3(xz.x, top, xz.y);
+                            NextPosition[i] = new float3(xz.x, math.min(p.y + Pile.ScaleSpeed * dt, top), xz.y);
                             Pose[i] = HordePilePoses.NONE;
                             Pitch[i] = 0f;
                             Velocity[i] = float2.zero;
@@ -310,13 +316,13 @@ namespace Game.Horde
                             Pose[i] = HordePilePoses.FALL;
                             Pitch[i] = 0f;
                             PhaseOut[i] = HordePilePhases.GROUND;
-                            NextPosition[i] = new float3(xz.x, top, xz.y);
+                            NextPosition[i] = new float3(xz.x, math.min(p.y + Pile.ScaleSpeed * dt, top), xz.y);
                             continue;
                         }
 
                         PhaseOut[i] = HordePilePhases.CREST;
-                        NextPosition[i] = new float3(xz.x, top, xz.y);
-                        Pitch[i] = -TIP * past;
+                        NextPosition[i] = new float3(xz.x, math.min(p.y + Pile.ScaleSpeed * dt, top), xz.y);
+                        Pitch[i] += (-TIP * past - Pitch[i]) * math.min(1f, CORNER_EASE * dt); // over the corners smoothly
                     }
 
                     // Over the top on all fours.
@@ -376,6 +382,8 @@ namespace Game.Horde
                     float depth = share < SKIN_SHARE
                         ? math.lerp(0.72f, HEAP_DEPTH_MAX, share / SKIN_SHARE)
                         : HEAP_DEPTH_MIN + (0.72f - HEAP_DEPTH_MIN) * math.pow((share - SKIN_SHARE) / (1f - SKIN_SHARE), 1.4f);
+                    if (Pile.Swarm)
+                        depth = SWARM_SKIN + (HEAP_DEPTH_MAX - SWARM_SKIN) * share; // a swarm lies in its mound's skin: no hollow look (the user)
                     float rest = ground + math.max(0f, pileHere - OWN_SHARE) * depth;
                     if (wall)
                         rest = math.min(rest, top - 0.4f); // never over the top (it stood up there, higher than the wall)
@@ -396,12 +404,17 @@ namespace Game.Horde
                         Pose[i] = HordePilePoses.RUN;
                         float2 g = mound && moundTop > ground + 0.3f ? MoundSlope(p.xz, normal, wallDist, top - ground) : Gradient(p.xz);
                         float slopeHere = math.length(g);
-                        float uphill = slopeHere > 0.15f ? math.atan2(g.x, g.y) : faceDir;
+                        // By the wall they face it, nose tilted up it (the user: the ones pressed to the wall lay flat).
+                        float byWall = wall ? math.saturate(1f - (wallDist - Pile.BaseRow) / WALL_LEAN_RANGE) : 0f;
+                        // ...or toward the heap's mass (its middle), half of them each way (the user: up, or toward the mass of the heap).
+                        float2 toMass = MoundUp(p.xz, normal, wallDist);
+                        float wallWay = math.frac(i * 0.4142135f + 0.29f) < 0.5f ? faceDir : math.atan2(toMass.x, toMass.y);
+                        float uphill = byWall > 0.5f ? wallWay : slopeHere <= 0.15f ? faceDir : math.atan2(g.x, g.y);
                         float turn = uphill - Heading[i];
                         turn -= math.floor((turn + math.PI) / (2f * math.PI)) * (2f * math.PI);
                         float ease = math.min(1f, SWARM_EASE * dt);
                         Heading[i] += fresh ? turn : turn * ease;
-                        float tilt = math.clamp(math.atan(slopeHere), 0f, 1.3f);
+                        float tilt = math.max(math.clamp(math.atan(slopeHere), 0f, 1.3f), byWall * WALL_LEAN);
                         Pitch[i] = fresh ? tilt : Pitch[i] + (tilt - Pitch[i]) * ease;
                         // Where the heap stands over the mound's line it settles outward, down the slope, so the bodies fill the mound's
                         // round shape instead of towering at its middle (the user: round from every side).
@@ -460,6 +473,8 @@ namespace Game.Horde
                         math.sincos(Heading[i], out float hs, out float hc);
                         float2 slopeAt = mound && moundTop > ground + 0.3f ? MoundSlope(p.xz, normal, wallDist, top - ground) : Gradient(p.xz);
                         float tiltTo = math.clamp(math.atan(math.dot(slopeAt, new float2(hs, hc))), -0.8f, 1.3f);
+                        if (wall)
+                            tiltTo = math.max(tiltTo, math.saturate(1f - (wallDist - Pile.BaseRow) / WALL_LEAN_RANGE) * WALL_LEAN);
                         Pitch[i] += (tiltTo - Pitch[i]) * math.min(1f, SWARM_EASE * 2f * dt);
                         float swarmPace = math.length(Velocity[i]) / math.max(wishSpeed, 0.1f);
                         AnimTime[i] += dt * math.max(0f, MIN_STRIDE - swarmPace);
