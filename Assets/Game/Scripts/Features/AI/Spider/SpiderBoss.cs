@@ -554,7 +554,13 @@ namespace Game.AIKit.Adapters
                     float rise = Mathf.Lerp(Vector3.Dot(move, _up), Vector3.Dot(onFeet - p, _up), SpiderTuning.FeetHeight * Mathf.Clamp01(ahead / PROBE_AHEAD));
                     move += _up * (rise - Vector3.Dot(move, _up));
                 }
-                p += move * (1f - Mathf.Exp(-SpiderTuning.HeightRate * dt));
+                // Eased, and no faster than HEIGHT_SPEED along its up: a ray down that slips onto another face of a house
+                // moved the body half a metre in a frame (the user: jerks).
+                Vector3 heightStep = move * (1f - Mathf.Exp(-SpiderTuning.HeightRate * dt));
+                float along = Vector3.Dot(heightStep, _up), most = HEIGHT_SPEED * dt;
+                if (Mathf.Abs(along) > most)
+                    heightStep += _up * (Mathf.Sign(along) * most - along);
+                p += heightStep;
                 // Kept off the wall in front: pushed back along its normal, so it turns up onto it instead of pressing its
                 // body into it (the user: it ran its body into the house and its feet had nowhere to go).
                 float standOff = SpiderTuning.BodyHeight * STAND_OFF;
@@ -650,7 +656,11 @@ namespace Game.AIKit.Adapters
                 }
                 leg.PlantedFor += dt;
                 float strain = Strain(leg, still);
-                bool urgent = Torn(leg) || leg.Blocked > 0.25f;
+                // Crowding a neighbour (its foot on the neighbour's, its bones against the neighbour's, or its foot swept
+                // under the body to the other side) is as urgent as a torn foot: held by the rule of three up at a run, a
+                // lagging foot ran into its neighbour and the legs crossed (the user).
+                bool urgent = Torn(leg) || leg.Blocked > 0.25f
+                              || (leg.PlantedFor >= MIN_STANCE && leg.Crowded(Vector3.Cross(_up, transform.forward).normalized));
                 if (urgent)
                     strain += 10f;
                 bool neighbourUp = (leg.Ahead != null && leg.Ahead.Stepping) || (leg.Behind != null && leg.Behind.Stepping);
@@ -943,6 +953,8 @@ namespace Game.AIKit.Adapters
         private const int WIDE_STEP = 10;
         private const float LOOSE_SECTOR = 55f;   // deg off its rest bearing a hold found so may lie
         private const float LOOSE_SPAN = 0.45f;   // share of its reach a hold found so may be off the hip, at least
+        private const float RISE = 50f, FRONT_RISE = 70f;   // deg above its hip a foot may stand at most (front legs higher)
+        private const float OWN_SIDE = 0.3f;   // m off the body's middle on its own side a foot stands at least
         private static bool s_loose;              // Consider: the wide search's looser bounds
         private static bool s_lastLoose;          // the last Target found its spot only by the wide search
         private static bool s_wallPrefer;         // Consider: a front foot with a wall ahead prefers spots on that wall
@@ -992,11 +1004,12 @@ namespace Game.AIKit.Adapters
             s_found.Add(new Found { Point = hit.point, Normal = hit.normal, Score = score });
         }
 
-        // The leg from hip to a foot at foot (its plain bend) would come near a neighbour's bones on its side.
+        // The leg from hip to a foot at foot (its plain bend) would come near a neighbour's bones on its side - or the
+        // foot onto a neighbour's foot (the user: feet ran together and the legs crossed).
         private static bool Tangles(SpiderLeg leg, Vector3 hip, Vector3 ankle, Vector3 legOut, Vector3 up)
         {
             Vector3 end = leg.PlainKnee(hip, ankle, legOut, up, out Vector3 knee);
-            return leg.NearNeighbours(hip, knee, end);
+            return leg.NearNeighbours(hip, knee, end) || leg.NearNeighbourFeet(ankle);
         }
 
         // The face a ray hit spans a metre and more across it: the rays either side hit it about as far off.
@@ -1016,6 +1029,14 @@ namespace Game.AIKit.Adapters
             if (span > leg.Reach + 0.3f || span < leg.Reach * (s_loose ? LOOSE_SPAN : MIN_SPAN))
                 return false;
             Vector3 local = Quaternion.Inverse(body) * (hit.point - hip);
+            // Not steeply above its hip: from a foot nearly over the hip the knee folds over the body to the other side
+            // (the user: the legs crossed). A front leg may reach higher, up a wall ahead.
+            float rise = Mathf.Asin(Mathf.Clamp(local.y / Mathf.Max(span, 1e-3f), -1f, 1f)) * Mathf.Rad2Deg;
+            // On its own side of the body (the wide search let a front foot land across the middle, ahead).
+            if ((leg.HipLocal.x + local.x) * Mathf.Sign(leg.HipLocal.x) < OWN_SIDE)
+                return false;
+            if (rise > (leg.RestLocal.z > 1f ? FRONT_RISE : RISE))
+                return false;
             local.y = 0f;
             return local.sqrMagnitude < 0.25f || Vector3.Angle(local, leg.RestDir) <= (s_loose ? LOOSE_SECTOR : SECTOR + HIT_SECTOR);
         }
@@ -1205,11 +1226,13 @@ namespace Game.AIKit.Adapters
         {
             _sideFor = 0f;
             _sidePush = Vector3.zero;
+            if (_up.y < 0.6f)
+                return; // up a wall: what is beside it is the ground or a corner, not a wall to keep off
             Vector3 right = Vector3.Cross(_up, _forward).normalized;
             for (int s = -1; s <= 1; s += 2)
             {
-                if (!Cast(p, right * s, SIDE_PROBE, out RaycastHit hit) || Vector3.Dot(hit.normal, _up) > 0.5f)
-                    continue; // nothing, or a floor-like face
+                if (!Cast(p, right * s, SIDE_PROBE, out RaycastHit hit) || Mathf.Abs(hit.normal.y) > 0.5f)
+                    continue; // nothing, or not a house's wall (the ground beside a spider up a wall pushed it off: a jerk)
                 float w = 1f - hit.distance / SIDE_PROBE;
                 normals += hit.normal * (w * SIDE_LEAN);
                 if (hit.distance < SIDE_ROOM)
@@ -1279,6 +1302,7 @@ namespace Game.AIKit.Adapters
         }
 
         private const float CROUCH = 0.6f;   // share of its height crouching
+        private const float HEIGHT_SPEED = 4f;   // m/s the body moves up or down to its height at most
 
         // The keys' way on the plane it stands on. On the ground, a roof, a slope: the push taken straight down onto that
         // plane, so it keeps its heading as seen from above however the body tilts (the user: on a house it turned by

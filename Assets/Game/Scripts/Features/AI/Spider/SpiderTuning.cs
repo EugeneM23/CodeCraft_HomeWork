@@ -23,7 +23,7 @@ namespace Game.AIKit.Adapters
         public static float FeetHeight = 0.35f;  // share of its height the body takes from its feet
 
         // ---- The legs ----
-        public static float StepMin = 0.12f;     // s, the quickest step
+        public static float StepMin = 0.15f;     // s, the quickest step (0.12 snapped at a run)
         public static float StepMax = 0.25f;     // s, the slowest
         public static float StepHeight = 0.7f;   // m, the arc of a full stride (shorter steps lower)
         public static float SideArc = 0.4f;      // m the swing bows out to the side

@@ -200,6 +200,21 @@ namespace Game.AIKit.Adapters
             float want = ClearBend(hip, ankle, legOut, bodyUp, _bendWant);
             _shy = false;
             _bendWant = want;
+            // Never the knee over on the other side of the body (a foot high up a wall, a swing over the top: the user saw
+            // the legs cross): then it bends outward instead, turned to smoothly like any other bend.
+            Solve(hip, ankle, legOut, bodyUp, want, out Vector3 kneeWant);
+            Vector3 bodyRight = Vector3.Cross(bodyUp, _bodyForward);
+            if (bodyRight.sqrMagnitude > 1e-4f && Vector3.Dot(kneeWant - hip, bodyRight.normalized) * _sideSign < -KNEE_OVER)
+            {
+                Vector3 span = ankle - hip;
+                Vector3 plain = Vector3.ProjectOnPlane(Vector3.Cross(Vector3.Cross(legOut, bodyUp), span), span);
+                Vector3 outward = Vector3.ProjectOnPlane(bodyRight.normalized * _sideSign + bodyUp * 0.3f, span);
+                if (plain.sqrMagnitude > 1e-6f && outward.sqrMagnitude > 1e-6f)
+                {
+                    want = Vector3.SignedAngle(plain, outward, span);
+                    _bendWant = want;
+                }
+            }
             _bend = Mathf.SmoothDampAngle(_bend, want, ref _bendSpeed, BEND_TIME, float.PositiveInfinity, dt);
             Vector3 tibiaEnd = Solve(hip, ankle, legOut, bodyUp, _bend, out Vector3 knee);
 
@@ -303,6 +318,25 @@ namespace Game.AIKit.Adapters
         public SpiderLeg Ahead, Behind;
 
         private const float KEEP_OFF = 0.3f;   // m a leg keeps off its neighbours' bones
+
+        private const float CROWD = 0.9f;   // m a foot keeps off its neighbours' feet
+
+        /// <summary>A foot (or ankle) at <paramref name="at"/> would stand within <see cref="CROWD"/> of a neighbour's foot.</summary>
+        public bool NearNeighbourFeet(Vector3 at) =>
+            (Ahead != null && (Ahead.Foot - at).sqrMagnitude < CROWD * CROWD) || (Behind != null && (Behind.Foot - at).sqrMagnitude < CROWD * CROWD);
+
+        /// <summary>
+        /// Standing in a neighbour's way: its foot on a neighbour's, its bones against a neighbour's, or its foot swept under
+        /// the body over to the other side (<paramref name="bodyRight"/>: the body's right).
+        /// </summary>
+        public bool Crowded(Vector3 bodyRight)
+        {
+            if (!Planted)
+                return false;
+            if (Vector3.Dot(Foot - HipAt, bodyRight) * _sideSign < -0.2f)
+                return true;
+            return NearNeighbourFeet(Foot) || NearNeighbours(HipAt, KneeAt, AnkleAt);
+        }
 
         // The bones hip (its first 0.4 m aside: the hips sit close) → knee → end come within KEEP_OFF of a neighbour's
         // bones as they were last put.
