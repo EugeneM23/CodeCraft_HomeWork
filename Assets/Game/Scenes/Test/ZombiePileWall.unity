@@ -720,9 +720,9 @@ MonoBehaviour:
     bodiesPerSquareMetre: 0
   - name: Roach horde
     count: 1500
-    spawnRate: 400
-    spawnCenter: {x: -20, y: 0, z: -30}
-    spawnSize: {x: 14, y: 18}
+    spawnRate: 700
+    spawnCenter: {x: -20, y: 0, z: -37}
+    spawnSize: {x: 16, y: 8}
     target: {fileID: 1320298051}
     art: {fileID: 11400000, guid: 41f4783cbe2a27644885ca6cc9aacdae, type: 2}
     renderScale: 0.7

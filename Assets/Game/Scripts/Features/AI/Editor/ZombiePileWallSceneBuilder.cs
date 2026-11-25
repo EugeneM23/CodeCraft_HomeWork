@@ -119,7 +119,7 @@ namespace Game.AIKit.Adapters.EditorTools
             Wave(waves.GetArrayElementAtIndex(1), "Tower horde", 600, 220f, new Vector3(TOWER_AT.x, 0f, -37f), new Vector2(12f, 8f),
                 towerTarget.transform);
             SerializedProperty roaches = waves.GetArrayElementAtIndex(2);
-            Wave(roaches, "Roach horde", 1500, 400f, new Vector3(ROACH_X, 0f, -30f), new Vector2(14f, 18f), roachTarget.transform);
+            Wave(roaches, "Roach horde", 1500, 700f, new Vector3(ROACH_X, 0f, -37f), new Vector2(16f, 8f), roachTarget.transform); // far back: they run to the wall (the user saw them appear by it)
             // SandboxRoaches' cockroach (0.7 of its size, quick, light), its body a smaller share of the heap than a zombie's.
             roaches.FindPropertyRelative("art").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Object>(ROACH_ART);
             roaches.FindPropertyRelative("renderScale").floatValue = 0.7f;
