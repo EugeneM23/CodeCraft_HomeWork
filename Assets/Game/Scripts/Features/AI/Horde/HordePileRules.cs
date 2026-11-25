@@ -14,7 +14,7 @@ namespace Game.AIKit.Adapters
     ///       ─► Up The Face (3)    Phase Scale                                                → Scale
     ///       ─► Scurry Over The Heap Phase Climb, Scurry                                  → Climb
     ///       ─► Scurry Round The Heap Phase Ground, Scurry                               → Walk
-    ///       ─► Step Onto The Top (4) Phase ≤ Pin, Crossable, Top Gap ≤ 1.5, Wall Distance ≤ 3 → Vault
+    ///       ─► Step Onto The Top (4) Phase ≤ Pin, Crossable, Top Gap ≤ 1.5, Wall Distance ≤ 3 → Scale (up the last of it, no jump)
     ///       ─► Grab The Top (4)   Phase Ground, Climb or Pin, Crossable, Wall Distance ≤ base row, Reach Gap ≤ 0        → Scale
     ///       ─► Give Up            Phase ≤ Pin, Heap Reaches 0, Stalled ≥ 6 s                 → Walk
     ///       ─► Hold (5)           Phase Pin, Calm &lt; release                                 → Pin
@@ -52,7 +52,7 @@ namespace Game.AIKit.Adapters
                 // A swarm's scattered ones on the ground run round the mound's foot for a while (then onto it).
                 Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.GROUND),
                 Is(HordePileFacts.SCURRY, CrowdCompare.Equal, 1f));
-            Rule(g, 6, "Step Onto The Top", HordePileIntents.VAULT,
+            Rule(g, 6, "Step Onto The Top", HordePileIntents.SCALE,
                 // Already up at the top a little way off the wall (the heap grew under it): it just steps onto the top and over (the
                 // user: one stood up there and did nothing).
                 Is(HordePileFacts.PHASE, CrowdCompare.LessOrEqual, HordePilePhases.PIN),

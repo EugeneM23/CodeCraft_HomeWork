@@ -44,6 +44,10 @@ namespace Game.Horde
         private const float CREST_BODY = 1f;
         /// <summary>Up a step too steep a climber still gets on at this share of its pace.</summary>
         private const float STEEP_SCRAMBLE = 0.3f;
+        /// <summary>Over the edge its body tips nose down by up to this, rad.</summary>
+        private const float TIP = 1.3f;
+        /// <summary>The share of a swarm that runs round its mound's foot, and the share of the time they do.</summary>
+        private const float FOOT_SHARE = 0.2f, FOOT_TIME = 0.35f;
         /// <summary>Up the wall a climber falls when the heap under it is further down than its reach and this, m.</summary>
         private const float SUPPORT_SLACK = 0.4f;
         /// <summary>A body presses on another only from this far behind it (toward where the crowd comes from), m.</summary>
@@ -267,6 +271,7 @@ namespace Game.Horde
                         // At the face it is on the top's edge; a step off it (the heap grew under it) walks on over the heap.
                         float2 edge = wall && wallDist < 0.6f ? p.xz + dir * wallDist : p.xz;
                         NextPosition[i] = new float3(edge.x, top, edge.y);
+                        Pitch[i] = 0f;
                     }
                     else
                     {
@@ -283,15 +288,21 @@ namespace Game.Horde
                             continue;
                         }
 
-                        // It tips over once the middle of its body is past the edge: the crawl's pivot is at its feet and the body lies
-                        // a metre and more ahead of them (dropping only when the feet were past left it hanging over the drop, the user).
-                        bool onTop = CellHeight(p.xz) >= top - Pile.WallRise;
-                        float2 belly = xz + dir * CREST_BODY;
-                        float beyond = CellHeight(belly);
-                        if (onTop && !math.isnan(beyond) && beyond < top - Pile.WallRise)
+                        // It tips over the edge as its body goes past it (the crawl's pivot is at its feet, the body a metre ahead of them:
+                        // it hung level over the drop, the user), and drops once its feet are over it, from where it is (moving it to its
+                        // middle's place made it jump, the user).
+                        float past = 0f;
+                        for (int k = 1; k <= 4; k++)
                         {
-                            // Past the top: off it, down the far side, from where its middle is.
-                            xz = belly;
+                            float h = CellHeight(xz + dir * (CREST_BODY * k * 0.25f));
+                            if (!math.isnan(h) && h < top - Pile.WallRise)
+                                past += 0.25f;
+                        }
+
+                        float feet = CellHeight(xz);
+                        if (CellHeight(p.xz) >= top - Pile.WallRise && !math.isnan(feet) && feet < top - Pile.WallRise)
+                        {
+                            // Past the top: off it, down the far side.
                             State[i] = HordeState.Dropping;
                             Velocity[i] = dir * Pile.VaultOut;
                             StateTime[i] = Pile.VaultUp;
@@ -305,11 +316,11 @@ namespace Game.Horde
 
                         PhaseOut[i] = HordePilePhases.CREST;
                         NextPosition[i] = new float3(xz.x, top, xz.y);
+                        Pitch[i] = -TIP * past;
                     }
 
                     // Over the top on all fours.
                     Pose[i] = HordePilePoses.CRAWL;
-                    Pitch[i] = 0f;
                     Heading[i] = faceDir;
                     Velocity[i] = float2.zero;
                     AnimTime[i] += dt * (Pile.Swarm ? SWARM_WALL_PACE : CRAWL_PACE);
@@ -630,9 +641,15 @@ namespace Game.Horde
         {
             if (!Pile.Swarm || !mound || moundHeight < 1f || phase > HordePilePhases.CLIMB)
                 return false;
-            // On the ground only round the mound (the scattered ones run round it, the user), not from afar.
-            if (phase == HordePilePhases.GROUND && outRatio > 1.6f)
-                return false;
+            // On the ground: a few, now and then, close round the mound's foot (the scattered ones run round it, the user), not
+            // a ring of them far out that never gets to the wall (the user).
+            if (phase == HordePilePhases.GROUND)
+            {
+                if (outRatio > 1.25f)
+                    return false;
+                float seed = math.frac(i * 0.5497f + 0.13f);
+                return seed < FOOT_SHARE && math.frac(Clock * SCURRY_BEAT * 1.5f + seed * 7.1f) < FOOT_TIME;
+            }
             return Looping(i);
         }
 
@@ -663,7 +680,7 @@ namespace Game.Horde
             float2 tangent = new float2(-radial.y, radial.x) * way;
             float atFace = math.max(0f, wallHeight - Pile.ScaleReach + 0.3f);
             // Over the mound, or round its foot (the scattered ones on the ground).
-            float ring = DomeRim(atFace) * (round ? 0.95f + 0.35f * seed : 0.2f + 0.45f * seed);
+            float ring = DomeRim(atFace) * (round ? 0.85f + 0.15f * seed : 0.2f + 0.45f * seed);
             float speed = Kinds[Kind[i]].Speed;
             float2 v = tangent + radial * math.clamp((ring - r) * 0.8f, -1f, 1f);
             return math.normalizesafe(v) * (speed * SCURRY_PULL);
