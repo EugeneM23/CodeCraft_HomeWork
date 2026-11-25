@@ -25,7 +25,7 @@ namespace Game.AIKit.Adapters.EditorTools
         private const float TOWER_HEIGHT = 6f;
         private const float TOWER_DIAMETER = 6f;
         private static readonly Vector2 TOWER_AT = new(20f, -16f);
-        private const float WALL_THICKNESS = 1.2f;
+        private const float WALL_THICKNESS = 6.5f; // the user made it this thick
         private const float MAP_HALF_X = 30f;
         private const float MAP_HALF_Z = 42f;
 

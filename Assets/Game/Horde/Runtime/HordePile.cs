@@ -142,7 +142,7 @@ namespace Game.Horde
             HeapFall = 1.6f,
             Look = 13f,
             WallRise = 1.5f,
-            MaxWallThickness = 4f,
+            MaxWallThickness = 10f, // the user's wall is 6.5 m thick; a house is still more
             AheadProbe = 0.7f,
             ClimbOnto = 0.16f,
             GatherRange = 8f,
