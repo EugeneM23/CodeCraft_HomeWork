@@ -54,6 +54,8 @@ namespace Game.Horde
         private const float SWARM_WALL_PACE = 1.5f;
         /// <summary>A swarm's climbers run this far over the mound's line (on the bodies lying on it), m.</summary>
         private const float MOUND_SKIN = 0.25f;
+        /// <summary>The mound's line carries its climbers only where its bodies fill this share of its height.</summary>
+        private const float MOUND_FULL = 0.85f;
         /// <summary>A swarm's dome is this much wider than the ramp's cone of the same height.</summary>
         private const float DOME_WIDTH = 1.05f;
         /// <summary>A swarm's body in the heap settles outward where the heap stands this far over the mound's line, at this pace (m, m/s).</summary>
@@ -384,8 +386,9 @@ namespace Game.Horde
                     if (wall)
                         surface = math.min(surface, top);
                     if (mound)
-                        // On the mound's line wherever there are bodies enough under it (half its height); thinner, on the bodies there are.
-                        surface = Heap.Sample(xz) >= (moundTop - ground) * 0.5f ? moundTop + MOUND_SKIN : math.min(surface, moundTop + MOUND_SKIN);
+                        // On the mound's line only where the bodies under it nearly fill it; thinner, on the bodies there are (a few must
+                        // not be lifted within reach of the top by a mound that is not there, the user).
+                        surface = Heap.Sample(xz) >= (moundTop - ground) * MOUND_FULL ? moundTop + MOUND_SKIN : math.min(surface, moundTop + MOUND_SKIN);
                     float y = surface > p.y ? math.min(p.y + Pile.ClimbRate * dt, surface) : math.max(surface, p.y - 6f * dt);
                     NextPosition[i] = new float3(xz.x, y, xz.y);
                     PhaseOut[i] = HordePilePhases.CLIMB;
