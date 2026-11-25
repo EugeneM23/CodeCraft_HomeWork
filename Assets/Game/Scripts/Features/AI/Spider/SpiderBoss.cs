@@ -445,6 +445,10 @@ namespace Game.AIKit.Adapters
                 }
             }
 
+            // A wall beside it (the user: by a house its legs had nowhere to go and folded up): it rolls a little so its
+            // underside turns towards the wall - the legs on that side go up the wall, the others down - and keeps off it.
+            SideWalls(p, ref normals);
+
             if (ahead > PROBE_FORWARD)
             {
                 // Ahead the way it goes: backing up, behind it (the user: backing off a roof it went over the edge blind).
@@ -556,6 +560,9 @@ namespace Game.AIKit.Adapters
                 float standOff = SpiderTuning.BodyHeight * STAND_OFF;
                 if (_wallDistance < standOff && Vector3.Dot(_up, _wallNormal) < 0.5f) // not once it is turning up onto it: that held it stuck
                     p += _wallNormal * ((standOff - _wallDistance) * (1f - Mathf.Exp(-STAND_OFF_RATE * dt))); // gently: at the height's rate it jerked
+                // And off a wall beside it, to give the legs on that side room (SideWalls).
+                if (_sideFor > 0f)
+                    p += _sidePush * (1f - Mathf.Exp(-STAND_OFF_RATE * dt));
             }
             else if (planted >= 3)
             {
@@ -935,7 +942,7 @@ namespace Game.AIKit.Adapters
         private const int WIDE_YAW = 60;    // deg either side of its bearing a leg feels round for a hold
         private const int WIDE_STEP = 10;
         private const float LOOSE_SECTOR = 55f;   // deg off its rest bearing a hold found so may lie
-        private const float LOOSE_SPAN = 0.3f;    // share of its reach a hold found so may be off the hip, at least
+        private const float LOOSE_SPAN = 0.45f;   // share of its reach a hold found so may be off the hip, at least
         private static bool s_loose;              // Consider: the wide search's looser bounds
         private static bool s_lastLoose;          // the last Target found its spot only by the wide search
         private static bool s_wallPrefer;         // Consider: a front foot with a wall ahead prefers spots on that wall
@@ -1184,6 +1191,33 @@ namespace Game.AIKit.Adapters
                 move = Vector3.ProjectOnPlane(dir * (length - free), normal);
             }
             return start;
+        }
+
+        // ---- A wall beside it ----
+
+        private const float SIDE_PROBE = 2.8f;   // m to either side it looks for a wall
+        private const float SIDE_ROOM = 2.2f;    // m it keeps its middle off a wall beside it
+        private const float SIDE_LEAN = 1.2f;    // how much a wall beside it rolls its body, against the rays' 1
+        private Vector3 _sidePush;
+        private float _sideFor;
+
+        private void SideWalls(Vector3 p, ref Vector3 normals)
+        {
+            _sideFor = 0f;
+            _sidePush = Vector3.zero;
+            Vector3 right = Vector3.Cross(_up, _forward).normalized;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                if (!Cast(p, right * s, SIDE_PROBE, out RaycastHit hit) || Vector3.Dot(hit.normal, _up) > 0.5f)
+                    continue; // nothing, or a floor-like face
+                float w = 1f - hit.distance / SIDE_PROBE;
+                normals += hit.normal * (w * SIDE_LEAN);
+                if (hit.distance < SIDE_ROOM)
+                {
+                    _sidePush += Vector3.ProjectOnPlane(hit.normal, _up).normalized * (SIDE_ROOM - hit.distance);
+                    _sideFor = 1f;
+                }
+            }
         }
         // ---- A wall ahead (Update finds it, the legs use it) ----
 
