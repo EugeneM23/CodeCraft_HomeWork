@@ -65,9 +65,13 @@ namespace Game.Horde
         /// <summary>A body on the heap higher than this up it is no crowd coming (it goes over), m.</summary>
         private const float COMING_HEAP = 1.5f;
         /// <summary>The share of a swarm's runners that loop over the mound, the share of the time they do, and their loops' beat (Hz).</summary>
-        private const float SCURRY_SHARE = 0.18f, SCURRY_TIME = 0.7f, SCURRY_BEAT = 0.07f;
+        private const float SCURRY_SHARE = 0.4f, SCURRY_TIME = 0.7f, SCURRY_BEAT = 0.07f;
         /// <summary>A looping runner's pull, times its speed (it outweighs the way to the target).</summary>
         private const float SCURRY_PULL = 4f;
+        /// <summary>The heap reaches when its middle plus a body's reach comes within this of the wall's top, m; it grows when it rises this much, m.</summary>
+        private const float REACH_SLACK = -0.2f, HEAP_GROWS = 0.3f;
+        /// <summary>The heap's best height a body remembers fades at this rate, m/s.</summary>
+        private const float RECORD_FADE = 0.05f;
         /// <summary>The crawl plays this many times its own pace up the wall and over the top.</summary>
         private const float CRAWL_PACE = 2.4f;
         /// <summary>Up the wall, higher than this over the ground, a climber slips off at this chance a second.</summary>
@@ -92,6 +96,9 @@ namespace Game.Horde
         public NativeArray<float> Blocked;
         public NativeArray<float> Calm;
         public NativeArray<float> Top;
+        /// <summary>Per slot: seconds stood at the wall with the heap under it not growing, and the heap's height it last saw grow.</summary>
+        public NativeArray<float> Stall;
+        public NativeArray<float> LastHeap;
         /// <summary>Per slot: the pull toward the heap's middle the steering adds to its wish next step, m/s.</summary>
         public NativeArray<float2> Wish;
         [ReadOnly] public NativeArray<int> CellStart;
@@ -186,6 +193,38 @@ namespace Game.Horde
                 float pressure = wall || phase == HordePilePhases.PIN ? Pressure(i, p, dir) : 0f;
                 float calm = pressure < Pile.MinPressure ? Calm[i] + dt : 0f;
                 Calm[i] = calm;
+
+                // Does the heap reach? Its height at its middle by the wall, with a body's reach, against the wall's top. And has it
+                // stalled under this one: at the wall, held up, the heap here not growing (a swarm keeps its mound: never stalls).
+                bool heapReaches = true;
+                float middleHeap = 0f;
+                if (wall && crossable && !goalUp)
+                {
+                    float2 middle = p.xz + MoundUp(p.xz, normal, wallDist) * MoundRadius(wallDist, AlongWall(p.xz, normal));
+                    middleHeap = Heap.Sample(middle);
+                    heapReaches = ground + middleHeap + Pile.ScaleReach + REACH_SLACK >= top;
+                }
+
+                float stall = Stall[i];
+                if (Pile.Swarm || !wall || !crossable || goalUp || heapReaches || wallDist > Pile.GatherRange)
+                {
+                    stall = 0f;
+                    LastHeap[i] = middleHeap;
+                }
+                else if (middleHeap > LastHeap[i] + HEAP_GROWS)
+                {
+                    stall = 0f;
+                    LastHeap[i] = middleHeap;
+                }
+                else
+                {
+                    // Its best height fades slowly: the heap breathing under it (bodies getting up and lying down) is no growth; a new
+                    // wave building it past its old best is.
+                    LastHeap[i] = math.max(middleHeap, LastHeap[i] - RECORD_FADE * dt);
+                    stall = phase == HordePilePhases.PIN || blocked > 0.3f ? stall + dt : math.max(0f, stall - dt);
+                }
+
+                Stall[i] = stall;
                 float patience = math.frac(i * 0.7548777f + 0.31f) * Pile.ReleaseJitter;
 
                 var facts = new HordePileFactRow
@@ -197,7 +236,10 @@ namespace Game.Horde
                     WallDist = wall ? wallDist : Pile.Look,
                     TopGap = wall ? top - p.y : 0f,
                     ReachGap = wall ? top - p.y - Pile.ScaleReach : 0f,
-                    Scurry = Scurries(i, phase, mound, moundTop - ground) ? 1f : 0f,
+                    Scurry = Scurries(i, phase, mound, moundTop - ground,
+                        mound ? MoundRadius(wallDist, rampAlong) / DomeRim(moundTopAt(top - ground)) : 99f) ? 1f : 0f,
+                    HeapReaches = heapReaches ? 1f : 0f,
+                    Stalled = stall,
                     Crossable = crossable ? 1f : 0f,
                     Blocked = blocked,
                     Pressure = pressure,
@@ -392,7 +434,7 @@ namespace Game.Horde
                     float y = surface > p.y ? math.min(p.y + Pile.ClimbRate * dt, surface) : math.max(surface, p.y - 6f * dt);
                     NextPosition[i] = new float3(xz.x, y, xz.y);
                     PhaseOut[i] = HordePilePhases.CLIMB;
-                    Wish[i] = facts.Scurry > 0f ? ScurryWish(i, p.xz, normal, wallDist, top - ground)
+                    Wish[i] = facts.Scurry > 0f ? ScurryWish(i, p.xz, normal, wallDist, top - ground, false)
                         : goalUp ? Surround(i, p.xz, wall, wallDist) : Gather(p.xz, wall, wallDist, normal);
                     if (Pile.Swarm)
                     {
@@ -431,7 +473,8 @@ namespace Game.Horde
                 float2 walk = OffFace(n.xz, p.xz, dir, wall, wallDist, standoff);
                 NextPosition[i] = new float3(walk.x, n.y, walk.y);
                 n = NextPosition[i];
-                Wish[i] = goalUp ? Surround(i, p.xz, wall, wallDist) : Gather(p.xz, wall, wallDist, normal);
+                Wish[i] = facts.Scurry > 0f ? ScurryWish(i, p.xz, normal, wallDist, top - ground, true)
+                    : goalUp ? Surround(i, p.xz, wall, wallDist) : Gather(p.xz, wall, wallDist, normal);
                 PhaseOut[i] = HordePilePhases.GROUND;
                 if (p.y > ground + 0.3f)
                 {
@@ -577,9 +620,12 @@ namespace Game.Horde
         private float moundTopAt(float wallHeight) => math.max(0f, wallHeight - Pile.ScaleReach + 0.3f);
 
         /// <summary>A swarm's runner up on the mound in its time of looping over it (a share of them, each its own times).</summary>
-        private bool Scurries(int i, byte phase, bool mound, float moundHeight)
+        private bool Scurries(int i, byte phase, bool mound, float moundHeight, float outRatio)
         {
-            if (!Pile.Swarm || !mound || phase != HordePilePhases.CLIMB || moundHeight < 1f)
+            if (!Pile.Swarm || !mound || moundHeight < 1f || phase > HordePilePhases.CLIMB)
+                return false;
+            // On the ground only round the mound (the scattered ones run round it, the user), not from afar.
+            if (phase == HordePilePhases.GROUND && outRatio > 1.6f)
                 return false;
             return Looping(i);
         }
@@ -597,7 +643,7 @@ namespace Game.Horde
         /// A looping runner's way: round the mound's middle at its own radius, turning about now and then, held to its ring (the
         /// user: some run circles over the heap, like a real swarm of insects).
         /// </summary>
-        private float2 ScurryWish(int i, float2 xz, float2 normal, float wallDist, float wallHeight)
+        private float2 ScurryWish(int i, float2 xz, float2 normal, float wallDist, float wallHeight, bool round)
         {
             float2 to = Tank.Center.xz - xz;
             float2 toMiddle = to - normal * math.dot(to, normal);
@@ -610,7 +656,8 @@ namespace Game.Horde
             float way = math.sin(Clock * (0.5f + seed * 0.4f) + seed * 6.2832f) > 0f ? 1f : -1f;
             float2 tangent = new float2(-radial.y, radial.x) * way;
             float atFace = math.max(0f, wallHeight - Pile.ScaleReach + 0.3f);
-            float ring = DomeRim(atFace) * (0.2f + 0.4f * seed);
+            // Over the mound, or round its foot (the scattered ones on the ground).
+            float ring = DomeRim(atFace) * (round ? 0.95f + 0.35f * seed : 0.2f + 0.45f * seed);
             float speed = Kinds[Kind[i]].Speed;
             float2 v = tangent + radial * math.clamp((ring - r) * 0.8f, -1f, 1f);
             return math.normalizesafe(v) * (speed * SCURRY_PULL);
@@ -770,7 +817,7 @@ namespace Game.Horde
                     int j = Sorted[k];
                     if (j == i || PhaseIn[j] > HordePilePhases.CLIMB)
                         continue; // on the ground or running up the heap behind it: the crowd still coming
-                    if (PhaseIn[j] == HordePilePhases.CLIMB && Looping(j))
+                    if (Looping(j))
                         continue; // a swarm's runner looping over the mound is no crowd coming (it kept the heap pinned for good)
                     if (PhaseIn[j] == HordePilePhases.CLIMB && Heap.Sample(Position[j].xz) > COMING_HEAP)
                         continue; // up on the heap already: going over, not pressing on (the heap drains at the end of a wave)

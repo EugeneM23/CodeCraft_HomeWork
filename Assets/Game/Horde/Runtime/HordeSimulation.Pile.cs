@@ -25,6 +25,8 @@ namespace Game.Horde
         private NativeArray<byte> _pilePose;
         private NativeArray<float> _pileBlocked;
         private NativeArray<float> _pileCalm;
+        private NativeArray<float> _pileStall;
+        private NativeArray<float> _pileLastHeap;
         private NativeArray<float> _pileTop;
         private NativeArray<float2> _pileWish;
         private CrowdRuleTable _pileRules;
@@ -63,6 +65,8 @@ namespace Game.Horde
             {
                 _pileBlocked = new NativeArray<float>(Capacity, Allocator.Persistent);
                 _pileCalm = new NativeArray<float>(Capacity, Allocator.Persistent);
+                _pileStall = new NativeArray<float>(Capacity, Allocator.Persistent);
+                _pileLastHeap = new NativeArray<float>(Capacity, Allocator.Persistent);
                 _pileTop = new NativeArray<float>(Capacity, Allocator.Persistent);
             }
         }
@@ -92,6 +96,8 @@ namespace Game.Horde
             {
                 _pileBlocked[i] = 0f;
                 _pileCalm[i] = 0f;
+                _pileStall[i] = 0f;
+                _pileLastHeap[i] = 0f;
                 _pileTop[i] = 0f;
             }
         }
@@ -135,6 +141,8 @@ namespace Game.Horde
                 Pose = _pilePose,
                 Blocked = _pileBlocked,
                 Calm = _pileCalm,
+                Stall = _pileStall,
+                LastHeap = _pileLastHeap,
                 Top = _pileTop,
                 Wish = _pileWish,
                 CellStart = _cellStart,
@@ -173,6 +181,8 @@ namespace Game.Horde
             if (_pileWish.IsCreated) _pileWish.Dispose();
             if (_pileBlocked.IsCreated) _pileBlocked.Dispose();
             if (_pileCalm.IsCreated) _pileCalm.Dispose();
+            if (_pileStall.IsCreated) _pileStall.Dispose();
+            if (_pileLastHeap.IsCreated) _pileLastHeap.Dispose();
             if (_pileTop.IsCreated) _pileTop.Dispose();
         }
     }

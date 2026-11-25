@@ -138,7 +138,7 @@ namespace Game.AIKit.Adapters.EditorTools
             // A soft, wide mound (the user), lower: a cockroach runs the last 4 m up the wall from its top.
             roaches.FindPropertyRelative("rampRun").floatValue = 1.4f;
             roaches.FindPropertyRelative("scaleReach").floatValue = 4f;
-            roaches.FindPropertyRelative("heapCell").floatValue = 0.75f;
+            roaches.FindPropertyRelative("heapCell").floatValue = 1f;
             so.FindProperty("viewCamera").objectReferenceValue = cam;
             so.FindProperty("mapMin").vector2Value = new Vector2(-MAP_HALF_X, -MAP_SOUTH);
             so.FindProperty("mapMax").vector2Value = new Vector2(MAP_HALF_X, MAP_HALF_Z);
