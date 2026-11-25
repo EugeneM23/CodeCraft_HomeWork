@@ -18,15 +18,15 @@ namespace Game
 
         public static bool On = true;
         /// <summary>Cubes in a puff of amount 1.</summary>
-        public static int Cubes = 40;
+        public static int Cubes = 19; // the user's own tuning, 2026-11-25 (was 40)
         /// <summary>Edge (m) of a cube at its fullest.</summary>
-        public static float Size = 0.3f;
+        public static float Size = 1f; // the user (was 0.3)
         /// <summary>How long (s) a cube lives, about.</summary>
-        public static float Life = 4f;
+        public static float Life = 1.09f; // the user (was 4)
         /// <summary>How see-through: 0 — not seen, 1 — solid.</summary>
-        public static float Opacity = 0.22f;
+        public static float Opacity = 0.078f; // the user (was 0.22)
         /// <summary>Puff speed (m/s) out of the hit, and how far round (m) it starts.</summary>
-        public static float Speed = 2.2f;
+        public static float Speed = 3.5f; // the user (was 2.2)
         public static float Radius = 0.25f;
         /// <summary>Air brake (1/s) and the steady drift down (m/s², below 0 it settles).</summary>
         public static float Drag = 3f;
