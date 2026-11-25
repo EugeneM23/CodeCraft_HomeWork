@@ -33,20 +33,6 @@ namespace Game
 
         private MaterialPropertyBlock _block;
 
-        /// <summary>
-        /// Every shell's and bullet's glow and thickness (width and height, not length), times its own: set by the day
-        /// (SandboxDaylight), 1 at night. Read when a shell is fired (OnEnable): the ones in flight keep theirs.
-        /// </summary>
-        public static float Glow = 1f;
-        public static float Thickness = 1f;
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics()
-        {
-            Glow = 1f;
-            Thickness = 1f;
-        }
-
         private void OnEnable()
         {
             Apply();
@@ -67,18 +53,14 @@ namespace Game
 
         private void Apply()
         {
-            // The day's boost only in play: the prefab in the editor keeps its own numbers.
-            bool boosted = Application.isPlaying;
-            float thick = boosted ? Thickness : 1f;
-            float glow = boosted ? Glow : 1f;
             if (_box != null)
-                _box.localScale = new Vector3(_size.x * thick, _size.y * thick, _size.z);
+                _box.localScale = _size;
 
             if (_boxRenderer != null)
             {
                 _block ??= new MaterialPropertyBlock();
                 _boxRenderer.GetPropertyBlock(_block);
-                _block.SetColor(BaseColorId, _glowColor * (_glowIntensity * glow));
+                _block.SetColor(BaseColorId, _glowColor * _glowIntensity);
                 _boxRenderer.SetPropertyBlock(_block);
             }
 
