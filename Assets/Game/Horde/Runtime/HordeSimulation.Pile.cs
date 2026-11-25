@@ -149,6 +149,7 @@ namespace Game.Horde
                 Fallback = _pileRules.Fallback,
                 Tank = tank,
                 Pile = _pileSettings,
+                Clock = _clock,
                 DeltaTime = dt,
                 Marker = PileMarker
             }.ScheduleBatch(Capacity, BATCH, JobHandle.CombineDependencies(steer, heap));

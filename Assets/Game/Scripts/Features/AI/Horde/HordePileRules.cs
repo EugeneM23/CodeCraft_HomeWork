@@ -12,6 +12,7 @@ namespace Game.AIKit.Adapters
     /// Brain ─► Over The Top (1)   Phase Scale, Top Gap ≤ 0.35                                → Vault
     ///       ─► Across (2)         Phase Crest                                                → Vault
     ///       ─► Up The Face (3)    Phase Scale                                                → Scale
+    ///       ─► Scurry Over The Heap Phase Climb, Scurry                                  → Climb
     ///       ─► Step Onto The Top (4) Phase ≤ Pin, Crossable, Top Gap ≤ 1.5, Wall Distance ≤ 3 → Vault
     ///       ─► Grab The Top (4)   Phase Ground, Climb or Pin, Crossable, Wall Distance ≤ base row, Reach Gap ≤ 0        → Scale
     ///       ─► Hold (5)           Phase Pin, Calm &lt; release                                 → Pin
@@ -39,21 +40,25 @@ namespace Game.AIKit.Adapters
                 Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.CREST));
             Rule(g, 3, "Up The Face", HordePileIntents.SCALE,
                 Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.SCALE));
-            Rule(g, 4, "Step Onto The Top", HordePileIntents.VAULT,
+            Rule(g, 4, "Scurry Over The Heap", HordePileIntents.CLIMB,
+                // A share of a swarm runs loops over its mound for a while before it goes up (the user: like a real swarm of insects).
+                Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.CLIMB),
+                Is(HordePileFacts.SCURRY, CrowdCompare.Equal, 1f));
+            Rule(g, 5, "Step Onto The Top", HordePileIntents.VAULT,
                 // Already up at the top a little way off the wall (the heap grew under it): it just steps onto the top and over (the
                 // user: one stood up there and did nothing).
                 Is(HordePileFacts.PHASE, CrowdCompare.LessOrEqual, HordePilePhases.PIN),
                 Is(HordePileFacts.CROSSABLE, CrowdCompare.Equal, 1f),
                 Is(HordePileFacts.TOP_GAP, CrowdCompare.LessOrEqual, 1.5f),
                 Is(HordePileFacts.WALL_DIST, CrowdCompare.LessOrEqual, 3f));
-            Rule(g, 5, "Grab The Top", HordePileIntents.SCALE,
+            Rule(g, 6, "Grab The Top", HordePileIntents.SCALE,
                 // Whoever is up at the top goes over first, a body lying in the heap too (the user: the ones on top stood and waited
                 // while ones from below went over). Each body keeps its own depth in the heap, so only the top skin is in reach.
                 Is(HordePileFacts.PHASE, CrowdCompare.LessOrEqual, HordePilePhases.PIN),
                 Is(HordePileFacts.CROSSABLE, CrowdCompare.Equal, 1f),
                 Is(HordePileFacts.WALL_DIST, CrowdCompare.LessOrEqual, s.BaseRow),
                 Is(HordePileFacts.REACH_GAP, CrowdCompare.LessOrEqual, 0f));
-            Rule(g, 6, "Last Ones Off The Heap", HordePileIntents.SCALE,
+            Rule(g, 7, "Last Ones Off The Heap", HordePileIntents.SCALE,
                 // No crowd behind for a while (the end of a wave): the ones up on the heap by its middle go up the wall from the
                 // heap's top, each at its own time (its patience in the Calm fact); the ones lower down get up and climb the heap
                 // first. Never off the bare ground (the user: going up the bare wall was not climbing in a heap).
@@ -64,17 +69,17 @@ namespace Game.AIKit.Adapters
                 Is(HordePileFacts.ALONG_WALL, CrowdCompare.LessOrEqual, 2.5f),
                 Is(HordePileFacts.PILE_HERE, CrowdCompare.GreaterOrEqual, 2f),
                 Is(HordePileFacts.TOP_GAP, CrowdCompare.LessOrEqual, 6f));
-            Rule(g, 7, "Hold", HordePileIntents.PIN,
+            Rule(g, 8, "Hold", HordePileIntents.PIN,
                 Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.PIN),
                 Is(HordePileFacts.CALM, CrowdCompare.Less, s.ReleaseCalm));
-            Rule(g, 8, "Get Up", HordePileIntents.CLIMB,
+            Rule(g, 9, "Get Up", HordePileIntents.CLIMB,
                 Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.PIN));
-            Rule(g, 9, "Lie Down", HordePileIntents.PIN,
+            Rule(g, 10, "Lie Down", HordePileIntents.PIN,
                 Is(HordePileFacts.CROSSABLE, CrowdCompare.Equal, 1f),
                 Is(HordePileFacts.BLOCKED, CrowdCompare.GreaterOrEqual, s.PinDelay),
                 Is(HordePileFacts.PRESSURE, CrowdCompare.GreaterOrEqual, s.MinPressure),
                 Is(HordePileFacts.RAMP_ROOM, CrowdCompare.LessOrEqual, 0f));
-            Rule(g, 10, "Stack At The Wall", HordePileIntents.PIN,
+            Rule(g, 11, "Stack At The Wall", HordePileIntents.PIN,
                 // The last of a wave (no crowd behind any more, the heap slumped short of the top): at the wall, by the heap's
                 // middle, it lies down anyway, so the last ones stack a column of bodies up the wall and get over too (the user: the
                 // last cockroaches stood at the wall and never got over).
@@ -84,9 +89,9 @@ namespace Game.AIKit.Adapters
                 Is(HordePileFacts.REACH_GAP, CrowdCompare.Greater, 0f),
                 Is(HordePileFacts.BLOCKED, CrowdCompare.GreaterOrEqual, s.PinDelay * 2f),
                 Is(HordePileFacts.ALONG_WALL, CrowdCompare.LessOrEqual, 2.5f));
-            Rule(g, 11, "Onto The Backs", HordePileIntents.CLIMB,
+            Rule(g, 12, "Onto The Backs", HordePileIntents.CLIMB,
                 Is(HordePileFacts.PILE_AHEAD, CrowdCompare.GreaterOrEqual, s.ClimbOnto));
-            Rule(g, 12, "On The Heap", HordePileIntents.CLIMB,
+            Rule(g, 13, "On The Heap", HordePileIntents.CLIMB,
                 Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.CLIMB),
                 Is(HordePileFacts.PILE_HERE, CrowdCompare.GreaterOrEqual, 0.12f));
             return g.Build();

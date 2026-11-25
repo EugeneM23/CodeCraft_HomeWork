@@ -46,18 +46,19 @@ namespace Game.Horde
         public const int RAMP_ROOM = 10;     // how far the heap here stands over the ramp's line, m (≤ 0: room to lie down)
         public const int ALONG_WALL = 11;     // how far along the wall it stands from the point across from the target, m (the heap's middle)
         public const int REACH_GAP = 12;      // the wall's top over the reach of its arms (its kind's ScaleReach) from where it stands, m (≤ 0: it can grab it)
+        public const int SCURRY = 13;         // 1: a swarm's runner up on the mound, in its time of running loops over it (the swarm's look)
 
         public static readonly string[] Names =
         {
             "Phase", "Pile Here", "Pile Ahead", "Wall Ahead", "Wall Distance", "Top Gap", "Crossable", "Blocked",
-            "Pressure", "Calm", "Ramp Room", "Along Wall", "Reach Gap"
+            "Pressure", "Calm", "Ramp Room", "Along Wall", "Reach Gap", "Scurry"
         };
     }
 
     /// <summary>One monster's pile facts in the pile step.</summary>
     internal struct HordePileFactRow : ICrowdFacts
     {
-        public float Phase, PileHere, PileAhead, WallAhead, WallDist, TopGap, Crossable, Blocked, Pressure, Calm, RampRoom, AlongWall, ReachGap;
+        public float Phase, PileHere, PileAhead, WallAhead, WallDist, TopGap, Crossable, Blocked, Pressure, Calm, RampRoom, AlongWall, ReachGap, Scurry;
 
         public float Get(int fact) => fact switch
         {
@@ -74,6 +75,7 @@ namespace Game.Horde
             HordePileFacts.RAMP_ROOM => RampRoom,
             HordePileFacts.ALONG_WALL => AlongWall,
             HordePileFacts.REACH_GAP => ReachGap,
+            HordePileFacts.SCURRY => Scurry,
             _ => 0f
         };
     }
