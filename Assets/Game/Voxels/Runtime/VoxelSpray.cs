@@ -12,6 +12,12 @@ namespace Game.Voxels
         /// </summary>
         public const float LIFT = 1.0954451f;
 
+        /// <summary>
+        /// A torn body throws its parts as clumps of cubes (<see cref="Chunks"/>): off (the user, 2026-11-25: the blue
+        /// squares falling out of the zombie go); a shell's kill leaves its goo only. The debug panel's «Враги» tab.
+        /// </summary>
+        public static bool TornChunks = false;
+
         /// <summary>Body parts (<see cref="Chunks"/>) and the blobs of goo are this many times bigger (the user: 25 %).</summary>
         public const float PIECE_SCALE = 1.25f;
 
@@ -411,6 +417,8 @@ namespace Game.Voxels
         public static int Chunks(Vector3 at, float height, Vector3 away, IReadOnlyList<Color32> skin, IReadOnlyList<Color32> meat,
             IReadOnlyList<Color32>[] partSkin, float push = 0f)
         {
+            if (!TornChunks)
+                return 0;
             VoxelWorld world = VoxelWorld.Instance;
             VoxelDebris debris = world != null ? world.Debris : null;
             if (debris == null || skin == null || skin.Count == 0 || meat == null || meat.Count == 0 || height <= 0f)

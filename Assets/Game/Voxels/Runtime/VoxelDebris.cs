@@ -414,7 +414,7 @@ namespace Game.Voxels
         /// </summary>
         public void LayStain(in GroundStain stain)
         {
-            float size = math.clamp(stain.Radius / SPLAT_WIDTH * 2f, 0.04f, 0.12f);
+            float size = math.clamp(stain.Radius / SPLAT_WIDTH * 2f, 0.04f, 0.12f * math.max(1f, VoxelBlood.StainScale)); // grows with the stain
             int cluster = Drop((Vector3)(stain.Point + stain.Normal * (size * 0.6f)), (Vector3)(-stain.Normal * 0.5f),
                 VoxelBlood.Colour(stain.Shade, 0), size);
             if (cluster < 0)
