@@ -1,0 +1,170 @@
+using AIKit.Crowd;
+
+namespace Game.Horde
+{
+    /// <summary>
+    /// Where a melee monster is in a heap of bodies at a wall (the user: a crowd that climbs itself over a high wall, as in
+    /// «World War Z»): per slot, written by the pile step (<see cref="HordePileJob"/>).
+    /// </summary>
+    public static class HordePilePhases
+    {
+        public const byte GROUND = 0;   // on the ground, steered as usual
+        public const byte CLIMB = 1;    // on the heap: steered with the others on top, the feet on the heap's surface
+        public const byte PIN = 2;      // lies in the heap (its bodies make its height); others run over it
+        public const byte SCALE = 3;    // up the wall's face from the top of the heap
+        public const byte CREST = 4;    // across the wall's top; past it, it drops down the far side
+
+        /// <summary><see cref="AIKit.Crowd.CrowdPileLayer"/> counts these: the bodies lying in the heap.</summary>
+        public const uint HEAP_MASK = 1u << PIN;
+    }
+
+    /// <summary>What a monster at a heap decides to do this step (its pile rules, AI Kit), by intent number.</summary>
+    public static class HordePileIntents
+    {
+        public const byte WALK = 0;     // on the ground
+        public const byte CLIMB = 1;    // onto the backs ahead / on along the heap
+        public const byte PIN = 2;      // lie down in the heap (blocked, pressed, within the ramp)
+        public const byte SCALE = 3;    // the wall's top is within reach from here: up the face
+        public const byte VAULT = 4;    // at the top: over it and down the other side
+
+        public static readonly string[] Names = { "Walk", "Climb", "Pin", "Scale", "Vault" };
+    }
+
+    /// <summary>What a melee monster knows about the heap and the wall ahead, by fact number (the pile rules name them).</summary>
+    public static class HordePileFacts
+    {
+        public const int PHASE = 0;          // its HordePilePhases value
+        public const int PILE_HERE = 1;      // the heap under its feet, m
+        public const int PILE_AHEAD = 2;     // the heap a step ahead toward the target, m
+        public const int WALL_AHEAD = 3;     // 1: a wall it cannot step up stands ahead within the look
+        public const int WALL_DIST = 4;      // to the wall's face, m (the look's length when none)
+        public const int TOP_GAP = 5;        // the wall's top over its feet, m
+        public const int CROSSABLE = 6;      // 1: the wall has a far side within reach (not a house)
+        public const int BLOCKED = 7;        // seconds it has hardly got on toward the target
+        public const int PRESSURE = 8;       // the crowd still coming on the ground round it (bodies)
+        public const int CALM = 9;           // seconds without that pressure (less its own patience), for a body in the heap
+        public const int RAMP_ROOM = 10;     // how far it stands beyond the heap's foot, m (≤ 0: on the ramp's run)
+
+        public static readonly string[] Names =
+        {
+            "Phase", "Pile Here", "Pile Ahead", "Wall Ahead", "Wall Distance", "Top Gap", "Crossable", "Blocked",
+            "Pressure", "Calm", "Ramp Room"
+        };
+    }
+
+    /// <summary>One monster's pile facts in the pile step.</summary>
+    internal struct HordePileFactRow : ICrowdFacts
+    {
+        public float Phase, PileHere, PileAhead, WallAhead, WallDist, TopGap, Crossable, Blocked, Pressure, Calm, RampRoom;
+
+        public float Get(int fact) => fact switch
+        {
+            HordePileFacts.PHASE => Phase,
+            HordePileFacts.PILE_HERE => PileHere,
+            HordePileFacts.PILE_AHEAD => PileAhead,
+            HordePileFacts.WALL_AHEAD => WallAhead,
+            HordePileFacts.WALL_DIST => WallDist,
+            HordePileFacts.TOP_GAP => TopGap,
+            HordePileFacts.CROSSABLE => Crossable,
+            HordePileFacts.BLOCKED => Blocked,
+            HordePileFacts.PRESSURE => Pressure,
+            HordePileFacts.CALM => Calm,
+            HordePileFacts.RAMP_ROOM => RampRoom,
+            _ => 0f
+        };
+    }
+
+    /// <summary>The pile-up's look and pace (the heap's own shape is <see cref="CrowdPileSettings"/>). Metres, m/s, seconds.</summary>
+    public struct HordePileSettings
+    {
+        /// <summary>The heap layer's cell.</summary>
+        public float CellSize;
+        /// <summary>Thickness of a layer of bodies.</summary>
+        public float LayerHeight;
+        /// <summary>Bodies in one layer over a square metre.</summary>
+        public float BodiesPerSquareMetre;
+        /// <summary>How fast the heap grows and slumps.</summary>
+        public float HeapRise, HeapFall;
+
+        /// <summary>It looks this far toward the target for a wall.</summary>
+        public float Look;
+        /// <summary>A rise taller than this over the ground is a wall (not a curb or a pile of bodies).</summary>
+        public float WallRise;
+        /// <summary>A wall thicker than this is a house: nobody goes over it.</summary>
+        public float MaxWallThickness;
+        /// <summary>The heap is read this far ahead (onto the backs).</summary>
+        public float AheadProbe;
+        /// <summary>A heap at least this high ahead is climbed onto.</summary>
+        public float ClimbOnto;
+        /// <summary>Within this of the wall's face it stands at the wall.</summary>
+        public float BaseRow;
+        /// <summary>The ramp's run per metre of its height (the heap's foot moves out as it grows).</summary>
+        public float RampRun;
+        /// <summary>Steepest step up the heap it takes (rise per metre); steeper, it stops and the heap grows there.</summary>
+        public float MaxSlope;
+        /// <summary>From the heap's top the wall's top is grabbed within this (arms up).</summary>
+        public float ScaleReach;
+        /// <summary>Up the face, and across the top, m/s.</summary>
+        public float ScaleSpeed, CrestSpeed;
+        /// <summary>Over the top it jumps off at these (out, up), m/s.</summary>
+        public float VaultOut, VaultUp;
+        /// <summary>Up onto the heap's surface at most this fast; down it falls with this gravity.</summary>
+        public float ClimbRate, Gravity;
+        /// <summary>Two bodies on the heap push each other only this close in height.</summary>
+        public float LayerGap;
+        /// <summary>Seconds of hardly getting on before it lies down in the heap.</summary>
+        public float PinDelay;
+        /// <summary>The crowd coming is counted this far round.</summary>
+        public float PressureRadius;
+        /// <summary>Fewer coming bodies than this is calm: nobody lies down, the heap's bodies get up.</summary>
+        public float MinPressure;
+        /// <summary>Seconds of calm before a body in the heap gets up (each one up to <see cref="ReleaseJitter"/> later).</summary>
+        public float ReleaseCalm, ReleaseJitter;
+        /// <summary>Share of the climbers that scramble on all fours (the crawl) rather than run.</summary>
+        public float CrawlShare;
+        /// <summary>Share of the heap's bodies that lie sprawled (the fall's last frame) rather than squirm.</summary>
+        public float SprawlShare;
+
+        public static HordePileSettings Default => new()
+        {
+            CellSize = 0.5f,
+            LayerHeight = 0.8f,
+            BodiesPerSquareMetre = 1.1f,
+            HeapRise = 2.5f,
+            HeapFall = 1.6f,
+            Look = 9f,
+            WallRise = 1.5f,
+            MaxWallThickness = 4f,
+            AheadProbe = 0.7f,
+            ClimbOnto = 0.16f,
+            BaseRow = 1.0f,
+            RampRun = 1.3f,
+            MaxSlope = 1.0f,
+            ScaleReach = 3.0f,
+            ScaleSpeed = 1.7f,
+            CrestSpeed = 2.2f,
+            VaultOut = 2.2f,
+            VaultUp = 1.8f,
+            ClimbRate = 3f,
+            Gravity = 14f,
+            LayerGap = 0.55f,
+            PinDelay = 0.35f,
+            PressureRadius = 5f,
+            MinPressure = 6f,
+            ReleaseCalm = 1.2f,
+            ReleaseJitter = 1.6f,
+            CrawlShare = 0.55f,
+            SprawlShare = 0.3f
+        };
+    }
+
+    /// <summary>A clip a monster at the heap shows in place of its usual one (per slot, read by the render prep).</summary>
+    internal static class HordePilePoses
+    {
+        public const byte NONE = 0;
+        public const byte CRAWL = 1;
+        public const byte CLAW = 2;     // the attack: clawing at the wall
+        public const byte SPRAWL = 3;   // the fall's last frame: lying
+        public const byte FALL = 4;     // the fall from its start: dropping off the wall
+    }
+}

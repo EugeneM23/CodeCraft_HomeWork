@@ -1,0 +1,75 @@
+using AIKit;
+using AIKit.Crowd;
+using Game.Horde;
+
+namespace Game.AIKit.Adapters
+{
+    /// <summary>
+    /// The pile-up's rules (the user: a crowd that climbs itself over a high wall, «World War Z»): what a melee monster does
+    /// at a wall it cannot step up, as an AI Kit graph of Crowd Rule decisions compiled into the table the horde's pile step
+    /// runs for every monster (HordeSimulation.EnablePile). The values are <see cref="HordePileSettings.Default"/>'s.
+    /// <code>
+    /// Brain ─► Over The Top (1)   Phase Scale, Top Gap ≤ 0.35                                → Vault
+    ///       ─► Across (2)         Phase Crest                                                → Vault
+    ///       ─► Up The Face (3)    Phase Scale                                                → Scale
+    ///       ─► Grab The Top (4)   Crossable, Wall Distance ≤ base row, Top Gap ≤ reach        → Scale
+    ///       ─► Hold (5)           Phase Pin, Calm &lt; release                                 → Pin
+    ///       ─► Get Up (6)         Phase Pin                                                  → Climb
+    ///       ─► Lie Down (7)       Crossable, Blocked ≥ delay, Pressure ≥ min, Ramp Room ≤ 0  → Pin
+    ///       ─► Onto The Backs (8) Pile Ahead ≥ onto                                          → Climb
+    ///       ─► On The Heap (9)    Phase Climb, Pile Here ≥ 0.12                              → Climb
+    ///       (none)                                                                           → Walk
+    /// </code>
+    /// </summary>
+    public static class HordePileRules
+    {
+        public static readonly CrowdVocabulary Vocabulary = new(HordePileFacts.Names, HordePileIntents.Names);
+
+        public static BehaviorGraph Graph()
+        {
+            HordePileSettings s = HordePileSettings.Default;
+            var g = new BrainGraphBuilder();
+            Rule(g, 1, "Over The Top", HordePileIntents.VAULT,
+                Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.SCALE),
+                Is(HordePileFacts.TOP_GAP, CrowdCompare.LessOrEqual, 0.35f));
+            Rule(g, 2, "Across", HordePileIntents.VAULT,
+                Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.CREST));
+            Rule(g, 3, "Up The Face", HordePileIntents.SCALE,
+                Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.SCALE));
+            Rule(g, 4, "Grab The Top", HordePileIntents.SCALE,
+                Is(HordePileFacts.CROSSABLE, CrowdCompare.Equal, 1f),
+                Is(HordePileFacts.WALL_DIST, CrowdCompare.LessOrEqual, s.BaseRow),
+                Is(HordePileFacts.TOP_GAP, CrowdCompare.LessOrEqual, s.ScaleReach));
+            Rule(g, 5, "Hold", HordePileIntents.PIN,
+                Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.PIN),
+                Is(HordePileFacts.CALM, CrowdCompare.Less, s.ReleaseCalm));
+            Rule(g, 6, "Get Up", HordePileIntents.CLIMB,
+                Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.PIN));
+            Rule(g, 7, "Lie Down", HordePileIntents.PIN,
+                Is(HordePileFacts.CROSSABLE, CrowdCompare.Equal, 1f),
+                Is(HordePileFacts.BLOCKED, CrowdCompare.GreaterOrEqual, s.PinDelay),
+                Is(HordePileFacts.PRESSURE, CrowdCompare.GreaterOrEqual, s.MinPressure),
+                Is(HordePileFacts.RAMP_ROOM, CrowdCompare.LessOrEqual, 0f));
+            Rule(g, 8, "Onto The Backs", HordePileIntents.CLIMB,
+                Is(HordePileFacts.PILE_AHEAD, CrowdCompare.GreaterOrEqual, s.ClimbOnto));
+            Rule(g, 9, "On The Heap", HordePileIntents.CLIMB,
+                Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.CLIMB),
+                Is(HordePileFacts.PILE_HERE, CrowdCompare.GreaterOrEqual, 0.12f));
+            return g.Build();
+        }
+
+        /// <summary>The default graph compiled; its owner disposes it.</summary>
+        public static CrowdRuleTable Compile() =>
+            CrowdRulesCompiler.Compile(Graph(), Vocabulary, HordePileIntents.Names[HordePileIntents.WALK]);
+
+        private static void Rule(BrainGraphBuilder g, int priority, string name, byte intent, params CrowdConditionDef[] conditions)
+        {
+            var rule = new CrowdRuleReasoner { Intent = HordePileIntents.Names[intent] };
+            rule.Conditions.AddRange(conditions);
+            g.Decision(rule, priority, name);
+        }
+
+        private static CrowdConditionDef Is(int fact, CrowdCompare compare, float value) =>
+            new(HordePileFacts.Names[fact], compare, value);
+    }
+}

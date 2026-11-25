@@ -915,6 +915,14 @@ namespace Game.Horde
         [ReadOnly] public NativeArray<AIKit.Crowd.CrowdCondition> RuleConditions;
         public byte RuleFallback;
 
+        /// <summary>The pile-up is on (HordeSimulation.Pile): bodies in the heap, up the wall or over it are not steered
+        /// here (the pile step moves them), and bodies on different layers of the heap do not push each other.</summary>
+        public bool PileOn;
+        /// <summary>Per slot: the pile phase as of the last step (HordePilePhases).</summary>
+        [ReadOnly] public NativeArray<byte> PilePhase;
+        /// <summary>Two bodies on the heap push each other only this close in height, m.</summary>
+        public float PileLayerGap;
+
         /// <summary>Within this far round the ring it heads straight for its place; further, it walks round the ring, m.</summary>
         private const float RING_DIRECT = 1f;
         /// <summary>It stands this close to its place, m.</summary>
@@ -950,6 +958,15 @@ namespace Game.Horde
                         AnimTime[i] += DeltaTime;
                     }
 
+                    continue;
+                }
+
+                byte pilePhase = PileOn ? PilePhase[i] : HordePilePhases.GROUND;
+                if (pilePhase >= HordePilePhases.PIN)
+                {
+                    // Lying in the heap, up the wall or on its top: the pile step moves it.
+                    NextPosition[i] = p;
+                    Velocity[i] = float2.zero;
                     continue;
                 }
 
@@ -1067,6 +1084,8 @@ namespace Game.Horde
                     {
                         int j = Sorted[k];
                         if (j == i)
+                            continue;
+                        if (PileOn && !PileTouch(pilePhase, PilePhase[j], p.y, Position[j].y))
                             continue;
                         float2 d = xz - Position[j].xz;
                         float d2 = math.lengthsq(d);
@@ -1211,6 +1230,19 @@ namespace Game.Horde
             }
 
             Marker.End();
+        }
+
+        /// <summary>
+        /// Two bodies push each other in the pile-up: on the ground with the ground and with the heap's bottom row; on the
+        /// heap only with the others on it at about its height; never with one up the wall or over it.
+        /// </summary>
+        private bool PileTouch(byte self, byte other, float selfY, float otherY)
+        {
+            if (other >= HordePilePhases.SCALE)
+                return false;
+            if (self == HordePilePhases.GROUND)
+                return other == HordePilePhases.GROUND || (other == HordePilePhases.PIN && otherY < selfY + PileLayerGap);
+            return other == HordePilePhases.CLIMB && math.abs(selfY - otherY) < PileLayerGap;
         }
 
         /// <summary>
@@ -1954,6 +1986,8 @@ namespace Game.Horde
         [ReadOnly] public NativeArray<float> Pitch;
         /// <summary>The fall (not looped): a knocked-down monster plays it once and lies in its last frame.</summary>
         public HordeClip Fall;
+        /// <summary>Per slot: the clip the pile-up shows instead (HordePilePoses; 0: the usual one).</summary>
+        [ReadOnly] public NativeArray<byte> PilePose;
         public bool Cull;
         public float EmergeTime;
         /// <summary>Height of the bounding sphere centre over the feet, and its radius (at render scale 1).</summary>
@@ -1999,7 +2033,11 @@ namespace Game.Horde
                     p.y -= kind.EmergeDepth * BodyScale * math.saturate(StateTime[i] / math.max(EmergeTime, 0.01f));
 
                 // A crawler stays down: the crawl clip, frozen where it stopped (its time moves with its speed).
-                HordeClip clip = state == HordeState.Knocked ? Fall
+                byte pose = PilePose[i];
+                HordeClip clip = pose == HordePilePoses.CRAWL ? Crawl
+                    : pose == HordePilePoses.CLAW ? Attack
+                    : pose == HordePilePoses.SPRAWL || pose == HordePilePoses.FALL ? Fall
+                    : state == HordeState.Knocked ? Fall
                     : state == HordeState.Attack ? Attack
                     : Crawling[i] != 0 && state != HordeState.Emerging ? Crawl
                     : state == HordeState.Emerging || math.lengthsq(Velocity[i]) < IDLE_SPEED_SQ ? Idle : Run;

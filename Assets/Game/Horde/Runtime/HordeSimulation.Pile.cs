@@ -1,0 +1,173 @@
+using AIKit.Crowd;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
+using Unity.Profiling;
+
+namespace Game.Horde
+{
+    /// <summary>
+    /// The pile-up (the user: a crowd that climbs itself over a high wall, «World War Z»): melee monsters blocked at a wall
+    /// they cannot step up lie down in a heap of bodies (an AI Kit <see cref="CrowdPileLayer"/>: its height from how many
+    /// lie in each cell), the ones behind run up the heap, from its top they scale the face and drop down the far side; when
+    /// the crowd stops coming the heap's bodies get up and it slumps. Who does what is their pile rules (AI Kit), run for
+    /// every monster in <see cref="HordePileJob"/>. Off until <see cref="EnablePile"/>.
+    /// </summary>
+    public sealed partial class HordeSimulation
+    {
+        private static readonly ProfilerMarker PileMarker = new("Horde.Job.Pile");
+
+        private CrowdPileLayer _pileLayer;
+        private HordePileSettings _pileSettings;
+        // Per slot: the pile phase as of the last step (read by everyone) and the one this step writes (swapped at Complete).
+        private NativeArray<byte> _pilePhase;
+        private NativeArray<byte> _pilePhaseNext;
+        private NativeArray<byte> _pilePose;
+        private NativeArray<float> _pileBlocked;
+        private NativeArray<float> _pileCalm;
+        private NativeArray<float> _pileTop;
+        private CrowdRuleTable _pileRules;
+        private bool _pileRan;
+
+        /// <summary>The pile-up is on (<see cref="EnablePile"/>).</summary>
+        public bool PileEnabled => _pileLayer != null && _pileRules != null && _pileRules.IsCreated;
+
+        /// <summary>The heap's height layer (null while off): for debug views.</summary>
+        public CrowdPileLayer PileLayer => _pileLayer;
+
+        public HordePileSettings PileSettings => _pileSettings;
+
+        /// <summary>The pile phase of a slot after the last step (<see cref="HordePilePhases"/>).</summary>
+        public byte GetPilePhase(int index) => index >= 0 && index < Capacity ? _pilePhase[index] : (byte)0;
+
+        /// <summary>
+        /// Turns the pile-up on over the nav grid's area, deciding by <paramref name="rules"/> (its owner keeps and disposes
+        /// it; <c>HordePileRules.Compile</c> in the game). Between steps.
+        /// </summary>
+        public void EnablePile(in HordePileSettings settings, CrowdRuleTable rules)
+        {
+            ThrowIfRunning();
+            _pileSettings = settings;
+            _pileRules = rules;
+            float2 min = _grid.Settings.Origin;
+            float2 max = min + (float2)_grid.Size * _grid.CellSize;
+            CrowdPileSettings layer = CrowdPileSettings.Cover(min, max, settings.CellSize);
+            layer.LayerHeight = settings.LayerHeight;
+            layer.BodiesPerSquareMetre = settings.BodiesPerSquareMetre;
+            layer.RiseRate = settings.HeapRise;
+            layer.FallRate = settings.HeapFall;
+            _pileLayer?.Dispose();
+            _pileLayer = new CrowdPileLayer(layer);
+            if (!_pileBlocked.IsCreated)
+            {
+                _pileBlocked = new NativeArray<float>(Capacity, Allocator.Persistent);
+                _pileCalm = new NativeArray<float>(Capacity, Allocator.Persistent);
+                _pileTop = new NativeArray<float>(Capacity, Allocator.Persistent);
+            }
+        }
+
+        /// <summary>Pile tuning while on (the heap's own shape stays as it was enabled). Between steps.</summary>
+        public void SetPileSettings(in HordePileSettings settings)
+        {
+            ThrowIfRunning();
+            _pileSettings = settings;
+        }
+
+        private void AllocatePile(int capacity)
+        {
+            _pilePhase = new NativeArray<byte>(capacity, Allocator.Persistent);
+            _pilePhaseNext = new NativeArray<byte>(capacity, Allocator.Persistent);
+            _pilePose = new NativeArray<byte>(capacity, Allocator.Persistent);
+        }
+
+        private void ResetPile(int i)
+        {
+            _pilePhase[i] = 0;
+            _pilePhaseNext[i] = 0;
+            _pilePose[i] = 0;
+            if (_pileBlocked.IsCreated)
+            {
+                _pileBlocked[i] = 0f;
+                _pileCalm[i] = 0f;
+                _pileTop[i] = 0f;
+            }
+        }
+
+        private void ClearPile()
+        {
+            for (int i = 0; i < Capacity; i++)
+                ResetPile(i);
+            _pileLayer?.Clear();
+        }
+
+        /// <summary>The heap's height for this step (reads the slots' positions and last phases).</summary>
+        private JobHandle ScheduleHeap(float dt, JobHandle dependsOn)
+        {
+            _pileRan = PileEnabled;
+            if (!_pileRan)
+                return dependsOn;
+            return _pileLayer.Schedule(_position, _pilePhase, HordePilePhases.HEAP_MASK, _highWater, dt, dependsOn);
+        }
+
+        /// <summary>The pile rules and moves after the steering (<paramref name="steer"/>) and the heap (<paramref name="heap"/>).</summary>
+        private JobHandle SchedulePileStep(JobHandle steer, JobHandle heap, float dt, in HordeGridView grid, in HordeTank tank)
+        {
+            if (!_pileRan)
+                return steer;
+            return new HordePileJob
+            {
+                Position = _position,
+                NextPosition = _nextPosition,
+                State = _state,
+                Velocity = _velocity,
+                Heading = _heading,
+                AnimTime = _animTime,
+                StateTime = _stateTime,
+                Pitch = _pitch,
+                SpeedScale = _speedScale,
+                Kind = _kind,
+                Kinds = _kinds,
+                PhaseIn = _pilePhase,
+                PhaseOut = _pilePhaseNext,
+                Pose = _pilePose,
+                Blocked = _pileBlocked,
+                Calm = _pileCalm,
+                Top = _pileTop,
+                CellStart = _cellStart,
+                Sorted = _sorted,
+                HashSize = _hashSize,
+                HashOrigin = _hashOrigin,
+                HashCell = HASH_CELL,
+                Grid = grid,
+                Heap = _pileLayer.View,
+                Rules = _pileRules.Rules,
+                Conditions = _pileRules.Conditions,
+                Fallback = _pileRules.Fallback,
+                Tank = tank,
+                Pile = _pileSettings,
+                DeltaTime = dt,
+                Marker = PileMarker
+            }.ScheduleBatch(Capacity, BATCH, JobHandle.CombineDependencies(steer, heap));
+        }
+
+        private void SwapPile()
+        {
+            if (!_pileRan)
+                return;
+            (_pilePhase, _pilePhaseNext) = (_pilePhaseNext, _pilePhase);
+            _pileRan = false;
+        }
+
+        private void DisposePile()
+        {
+            _pileLayer?.Dispose();
+            _pileLayer = null;
+            if (_pilePhase.IsCreated) _pilePhase.Dispose();
+            if (_pilePhaseNext.IsCreated) _pilePhaseNext.Dispose();
+            if (_pilePose.IsCreated) _pilePose.Dispose();
+            if (_pileBlocked.IsCreated) _pileBlocked.Dispose();
+            if (_pileCalm.IsCreated) _pileCalm.Dispose();
+            if (_pileTop.IsCreated) _pileTop.Dispose();
+        }
+    }
+}

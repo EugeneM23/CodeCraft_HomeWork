@@ -1,0 +1,383 @@
+using AIKit.Crowd;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
+using Unity.Profiling;
+
+namespace Game.Horde
+{
+    /// <summary>
+    /// Per melee monster after the steering: what it knows of the wall ahead and the heap of bodies at it (the heap layer,
+    /// the grid, the crowd still coming round it), its pile rules' intent (AI Kit), and that intent done — on along the
+    /// heap's surface, lying in it, up the face, across the top and off. Writes its next phase, pose and the move.
+    /// </summary>
+    [BurstCompile(CompileSynchronously = true)]
+    internal struct HordePileJob : IJobParallelForBatch
+    {
+        private const float HALF_PI = math.PI * 0.5f;
+        /// <summary>Under this share of its speed toward the target it counts as blocked.</summary>
+        private const float BLOCKED_PROGRESS = 0.35f;
+        /// <summary>A body in the heap rests this far under its surface (its own share of the heap).</summary>
+        private const float OWN_SHARE = 0.25f;
+        /// <summary>Over the top it rises this much before it goes across.</summary>
+        private const float VAULT_GAP = 0.35f;
+        /// <summary>Lying bodies squirm at this share of the crawl's pace.</summary>
+        private const float SQUIRM = 0.35f;
+
+        [ReadOnly] public NativeArray<float3> Position;
+        public NativeArray<float3> NextPosition;
+        public NativeArray<HordeState> State;
+        public NativeArray<float2> Velocity;
+        public NativeArray<float> Heading;
+        public NativeArray<float> AnimTime;
+        public NativeArray<float> StateTime;
+        public NativeArray<float> Pitch;
+        [ReadOnly] public NativeArray<float> SpeedScale;
+        [ReadOnly] public NativeArray<byte> Kind;
+        [ReadOnly] public NativeArray<HordeKind> Kinds;
+        [ReadOnly] public NativeArray<byte> PhaseIn;
+        public NativeArray<byte> PhaseOut;
+        public NativeArray<byte> Pose;
+        public NativeArray<float> Blocked;
+        public NativeArray<float> Calm;
+        public NativeArray<float> Top;
+        [ReadOnly] public NativeArray<int> CellStart;
+        [ReadOnly] public NativeArray<int> Sorted;
+        public int2 HashSize;
+        public float2 HashOrigin;
+        public float HashCell;
+        public HordeGridView Grid;
+        public CrowdPileView Heap;
+        [ReadOnly] public NativeArray<CrowdRule> Rules;
+        [ReadOnly] public NativeArray<CrowdCondition> Conditions;
+        public byte Fallback;
+        public HordeTank Tank;
+        public HordePileSettings Pile;
+        public float DeltaTime;
+        public ProfilerMarker Marker;
+
+        public void Execute(int startIndex, int count)
+        {
+            Marker.Begin();
+            float dt = math.max(DeltaTime, 1e-4f);
+            for (int i = startIndex; i < startIndex + count; i++)
+            {
+                HordeState state = State[i];
+                byte phase = PhaseIn[i];
+                if (state != HordeState.Walk)
+                {
+                    // Dropping off the wall keeps its fall; anything else (biting, riding, down) is off the heap.
+                    PhaseOut[i] = HordePilePhases.GROUND;
+                    if (state != HordeState.Dropping)
+                        Pose[i] = HordePilePoses.NONE;
+                    continue;
+                }
+
+                HordeKind kind = Kinds[Kind[i]];
+                if (kind.Tactic != HordeTactic.Melee || kind.ClimbSpeed > 0f || !Tank.Present)
+                {
+                    PhaseOut[i] = HordePilePhases.GROUND;
+                    Pose[i] = HordePilePoses.NONE;
+                    continue;
+                }
+
+                float3 p = Position[i];
+                float3 n = NextPosition[i];
+                float2 dir = math.normalizesafe(Tank.Center.xz - p.xz, new float2(0f, 1f));
+                float ground = Grid.HeightAt(p.xz);
+                if (math.isnan(ground))
+                    ground = p.y;
+
+                // ---- what it knows
+                bool wall = Probe(p.xz, dir, ground, out float wallDist, out float top, out bool crossable);
+                if (phase == HordePilePhases.SCALE || phase == HordePilePhases.CREST)
+                {
+                    // Up the face or on the top: the wall it started on.
+                    if (!wall)
+                        wallDist = 0f;
+                    wall = true;
+                    top = Top[i];
+                    crossable = true;
+                }
+
+                float pileHere = Heap.Sample(p.xz);
+                float pileAhead = Heap.Sample(p.xz + dir * Pile.AheadProbe);
+                float progress = math.dot(n.xz - p.xz, dir) / dt;
+                float wishSpeed = kind.Speed * SpeedScale[i];
+                float blocked = Blocked[i];
+                blocked = progress < BLOCKED_PROGRESS * wishSpeed ? blocked + dt : math.max(0f, blocked - 2f * dt);
+                Blocked[i] = blocked;
+
+                float pressure = wall || phase == HordePilePhases.PIN ? Pressure(i, p) : 0f;
+                float calm = pressure < Pile.MinPressure ? Calm[i] + dt : 0f;
+                Calm[i] = calm;
+                float patience = math.frac(i * 0.7548777f + 0.31f) * Pile.ReleaseJitter;
+
+                var facts = new HordePileFactRow
+                {
+                    Phase = phase,
+                    PileHere = pileHere,
+                    PileAhead = pileAhead,
+                    WallAhead = wall ? 1f : 0f,
+                    WallDist = wall ? wallDist : Pile.Look,
+                    TopGap = wall ? top - p.y : 0f,
+                    Crossable = crossable ? 1f : 0f,
+                    Blocked = blocked,
+                    Pressure = pressure,
+                    Calm = calm - patience,
+                    RampRoom = wall ? wallDist - (Pile.BaseRow + pileHere * Pile.RampRun) : Pile.Look
+                };
+                byte intent = CrowdRules.Evaluate(Rules, Conditions, ref facts, Fallback);
+
+                // ---- and does it
+                float faceDir = math.atan2(dir.x, dir.y);
+                bool atWall = wall && wallDist < Pile.BaseRow;
+                if (intent == HordePileIntents.VAULT)
+                {
+                    if (phase != HordePilePhases.CREST)
+                    {
+                        // Over the top: up onto it where it stands.
+                        Top[i] = top;
+                        PhaseOut[i] = HordePilePhases.CREST;
+                        NextPosition[i] = new float3(p.x, top, p.z);
+                    }
+                    else
+                    {
+                        float2 xz = p.xz + dir * (Pile.CrestSpeed * dt);
+                        float under = CellHeight(xz);
+                        bool onTop = CellHeight(p.xz) >= top - Pile.WallRise;
+                        if (onTop && !math.isnan(under) && under < top - Pile.WallRise)
+                        {
+                            // Past the top: off it, down the far side.
+                            State[i] = HordeState.Dropping;
+                            Velocity[i] = dir * Pile.VaultOut;
+                            StateTime[i] = Pile.VaultUp;
+                            AnimTime[i] = 0f;
+                            Pose[i] = HordePilePoses.FALL;
+                            Pitch[i] = 0f;
+                            PhaseOut[i] = HordePilePhases.GROUND;
+                            NextPosition[i] = new float3(xz.x, top, xz.y);
+                            continue;
+                        }
+
+                        PhaseOut[i] = HordePilePhases.CREST;
+                        NextPosition[i] = new float3(xz.x, top, xz.y);
+                    }
+
+                    Pose[i] = HordePilePoses.CRAWL;
+                    Pitch[i] = 0f;
+                    Heading[i] = faceDir;
+                    Velocity[i] = float2.zero;
+                    AnimTime[i] += dt;
+                    continue;
+                }
+
+                if (intent == HordePileIntents.SCALE)
+                {
+                    if (phase != HordePilePhases.SCALE)
+                        Top[i] = top;
+                    PhaseOut[i] = HordePilePhases.SCALE;
+                    // Against the face (it grabbed the top from up to a body away), then up it.
+                    float2 at = p.xz + dir * math.min(Pile.ScaleSpeed * dt, math.max(0f, wallDist - 0.3f));
+                    NextPosition[i] = new float3(at.x, math.min(p.y + Pile.ScaleSpeed * dt, Top[i]), at.y);
+                    Pose[i] = HordePilePoses.CLAW;
+                    Pitch[i] = -0.15f;
+                    Heading[i] = faceDir;
+                    Velocity[i] = float2.zero;
+                    AnimTime[i] += dt * 1.4f;
+                    continue;
+                }
+
+                if (intent == HordePileIntents.PIN)
+                {
+                    // Lies where it is: it rests on the heap under it (without its own share) and falls when that goes.
+                    float support = ground + math.max(0f, pileHere - OWN_SHARE);
+                    float y = p.y > support ? math.max(support, p.y - 4f * dt) : p.y;
+                    NextPosition[i] = new float3(p.x, y, p.z);
+                    Velocity[i] = float2.zero;
+                    bool fresh = phase != HordePilePhases.PIN;
+                    PhaseOut[i] = HordePilePhases.PIN;
+                    float seed = math.frac(i * 0.6180339f + 0.123f);
+                    if (pileHere < 0.35f && atWall)
+                    {
+                        // The bottom row against the wall: standing, clawing at it.
+                        Pose[i] = HordePilePoses.CLAW;
+                        Pitch[i] = 0f;
+                        Heading[i] = faceDir;
+                        AnimTime[i] += dt;
+                    }
+                    else if (seed < Pile.SprawlShare)
+                    {
+                        Pose[i] = HordePilePoses.SPRAWL;
+                        if (fresh)
+                            AnimTime[i] = 100f; // the fall's last frame (not looped)
+                        Pitch[i] = Slope(p.xz, dir) + (seed - 0.15f) * 0.8f;
+                    }
+                    else
+                    {
+                        Pose[i] = HordePilePoses.CRAWL;
+                        Pitch[i] = math.clamp(Slope(p.xz, dir) + (seed - 0.6f) * 0.6f, -0.5f, 1.1f);
+                        AnimTime[i] += dt * SQUIRM;
+                    }
+
+                    continue;
+                }
+
+                if (intent == HordePileIntents.CLIMB)
+                {
+                    // On the heap: no step up it steeper than it takes (it stops there, and the heap grows there).
+                    float2 move = n.xz - p.xz;
+                    float forward = math.dot(move, dir);
+                    if (forward > 0f && Heap.Sample(p.xz + dir * 0.5f) - pileHere > Pile.MaxSlope * 0.5f)
+                        move -= dir * forward;
+                    float2 xz = p.xz + move;
+                    float groundNext = Grid.HeightAt(xz);
+                    if (math.isnan(groundNext))
+                        groundNext = ground;
+                    float surface = groundNext + Heap.Sample(xz);
+                    float y = surface > p.y ? math.min(p.y + Pile.ClimbRate * dt, surface) : math.max(surface, p.y - 6f * dt);
+                    NextPosition[i] = new float3(xz.x, y, xz.y);
+                    PhaseOut[i] = HordePilePhases.CLIMB;
+                    if (atWall && blocked > 0.3f)
+                    {
+                        Pose[i] = HordePilePoses.CLAW;
+                        Pitch[i] = 0f;
+                    }
+                    else if (math.frac(i * 0.3819660f + 0.57f) < Pile.CrawlShare)
+                    {
+                        Pose[i] = HordePilePoses.CRAWL;
+                        Pitch[i] = math.clamp(Slope(p.xz, dir), -0.5f, 1.1f);
+                    }
+                    else
+                    {
+                        Pose[i] = HordePilePoses.NONE;
+                        Pitch[i] = -0.2f; // leaning into the scramble
+                    }
+
+                    continue;
+                }
+
+                // Walk: the steering's move on the ground; off a heap that went from under it, it falls.
+                PhaseOut[i] = HordePilePhases.GROUND;
+                if (p.y > ground + 0.3f)
+                {
+                    float below = Grid.HeightAt(n.xz);
+                    if (math.isnan(below))
+                        below = ground;
+                    NextPosition[i] = new float3(n.x, math.max(below, p.y - 6f * dt), n.z);
+                }
+                Pose[i] = atWall && blocked > 0.3f ? HordePilePoses.CLAW : HordePilePoses.NONE;
+            }
+
+            Marker.End();
+        }
+
+        /// <summary>The grid's bare cell height at <paramref name="xz"/> (NaN off the grid or over a hole).</summary>
+        private float CellHeight(float2 xz)
+        {
+            int2 c = Grid.CellOf(xz);
+            return Grid.InBounds(c) ? Grid.HeightOf(c) : float.NaN;
+        }
+
+        /// <summary>The heap's slope along <paramref name="dir"/> as a pitch (+ nose up), rad.</summary>
+        private float Slope(float2 xz, float2 dir)
+        {
+            float rise = Heap.Sample(xz + dir * 0.5f) - Heap.Sample(xz - dir * 0.5f);
+            return math.atan(rise);
+        }
+
+        /// <summary>
+        /// A wall ahead along <paramref name="dir"/> within the look: a rise of more than <see cref="HordePileSettings.WallRise"/>
+        /// over <paramref name="ground"/>. Its face's distance, its top, and whether its far side comes within
+        /// <see cref="HordePileSettings.MaxWallThickness"/>.
+        /// </summary>
+        private bool Probe(float2 origin, float2 dir, float ground, out float dist, out float top, out bool crossable)
+        {
+            dist = Pile.Look;
+            top = ground;
+            crossable = false;
+            float step = Grid.CellSize * 0.5f;
+            bool wall = false;
+            float wallAt = 0f;
+            for (float s = step; s <= Pile.Look + Pile.MaxWallThickness; s += step)
+            {
+                int2 c = Grid.CellOf(origin + dir * s);
+                if (!Grid.InBounds(c))
+                    break;
+                float h = Grid.HeightOf(c);
+                if (math.isnan(h))
+                    continue;
+                if (!wall)
+                {
+                    if (s > Pile.Look)
+                        break;
+                    if (h > ground + Pile.WallRise)
+                    {
+                        wall = true;
+                        wallAt = s;
+                        top = h;
+                        dist = FaceDistance(origin, dir, c, s);
+                    }
+
+                    continue;
+                }
+
+                if (s - wallAt > Pile.MaxWallThickness)
+                    break;
+                if (h < top - Pile.WallRise)
+                {
+                    crossable = true;
+                    break;
+                }
+
+                top = math.max(top, h);
+            }
+
+            return wall;
+        }
+
+        /// <summary>Where the ray from <paramref name="origin"/> along <paramref name="dir"/> enters the cell's square.</summary>
+        private float FaceDistance(float2 origin, float2 dir, int2 cell, float fallback)
+        {
+            float2 min = Grid.Origin + (float2)cell * Grid.CellSize;
+            float2 max = min + Grid.CellSize;
+            float tx = math.abs(dir.x) > 1e-5f ? ((dir.x > 0f ? min.x : max.x) - origin.x) / dir.x : -1e9f;
+            float tz = math.abs(dir.y) > 1e-5f ? ((dir.y > 0f ? min.y : max.y) - origin.y) / dir.y : -1e9f;
+            float t = math.max(tx, tz);
+            return t > -1e8f ? math.max(0f, t) : fallback;
+        }
+
+        /// <summary>The crowd still coming round <paramref name="p"/>: bodies on the ground within the pressure radius (counted up to twice the calm limit).</summary>
+        private float Pressure(int i, float3 p)
+        {
+            float r = Pile.PressureRadius;
+            float r2 = r * r;
+            int limit = (int)(Pile.MinPressure * 2f) + 1;
+            int rings = (int)math.ceil(r / HashCell);
+            int2 own = math.clamp((int2)math.floor((p.xz - HashOrigin) / HashCell), 0, HashSize - 1);
+            int found = 0;
+            for (int dz = -rings; dz <= rings; dz++)
+            for (int dx = -rings; dx <= rings; dx++)
+            {
+                int2 c = own + new int2(dx, dz);
+                if (math.any(c < 0) || math.any(c >= HashSize))
+                    continue;
+                int ci = c.y * HashSize.x + c.x;
+                int end = CellStart[ci + 1];
+                for (int k = CellStart[ci]; k < end; k++)
+                {
+                    int j = Sorted[k];
+                    if (j == i || PhaseIn[j] != HordePilePhases.GROUND)
+                        continue;
+                    if (math.distancesq(Position[j].xz, p.xz) > r2)
+                        continue;
+                    if (++found >= limit)
+                        return found;
+                }
+            }
+
+            return found;
+        }
+    }
+}

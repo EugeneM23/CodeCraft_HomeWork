@@ -244,6 +244,7 @@ namespace Game.Horde
             _version = new NativeArray<int>(capacity, Allocator.Persistent);
             for (int i = 0; i < capacity; i++)
                 _version[i] = versionBase;
+            AllocatePile(capacity);
 
             // Slot 0 comes out first.
             for (int i = 0; i < capacity; i++)
@@ -439,6 +440,7 @@ namespace Game.Horde
             _pitch[i] = 0f;
             _attackDamage[i] = 0f;
             _slot[i] = -1;
+            ResetPile(i);
             _snapPosition[i] = position;
             _snapLive[i] = true;
             _highWater = math.max(_highWater, i + 1);
@@ -493,6 +495,7 @@ namespace Game.Horde
             _areaDamageCount = 0;
             _knockbackCount = 0;
             _deaths.Clear();
+            ClearPile();
         }
 
         /// <summary>
@@ -679,6 +682,7 @@ namespace Game.Horde
                     Marker = SlotsMarker
                 }.Schedule(dependsOn);
 
+                JobHandle heap = ScheduleHeap(dt, dependsOn);
                 JobHandle steer = new HordeSteerJob
                 {
                     Position = _position,
@@ -711,8 +715,12 @@ namespace Game.Horde
                     UseRules = _useRules && _rules.IsCreated && _rules.Length > 0,
                     Rules = _rules.IsCreated && _rules.Length > 0 ? _rules : _noRules,
                     RuleConditions = _rules.IsCreated && _rules.Length > 0 ? _ruleConditions : _noConditions,
-                    RuleFallback = _ruleFallback
+                    RuleFallback = _ruleFallback,
+                    PileOn = _pileRan,
+                    PilePhase = _pilePhase,
+                    PileLayerGap = _pileSettings.LayerGap
                 }.ScheduleBatch(Capacity, BATCH, JobHandle.CombineDependencies(hash, slots));
+                steer = SchedulePileStep(steer, heap, dt, grid, tank);
 
                 JobHandle contact = new HordeContactJob
                 {
@@ -783,6 +791,7 @@ namespace Game.Horde
                     Crawling = _crawl,
                     Pitch = _pitch,
                     Fall = _fallClip,
+                    PilePose = _pilePose,
                     Cull = _cull,
                     EmergeTime = settings.EmergeTime,
                     CullSphere = CullSphere,
@@ -816,6 +825,7 @@ namespace Game.Horde
                 _handle.Complete();
                 _running = false;
                 (_position, _nextPosition) = (_nextPosition, _position);
+                SwapPile();
                 _stepShotDamage = _totals[2];
                 _stepDamage = _totals[0] + _stepShotDamage;
                 _near = (int)_totals[1];
@@ -895,6 +905,7 @@ namespace Game.Horde
             if (_snapPosition.IsCreated) _snapPosition.Dispose();
             if (_snapLive.IsCreated) _snapLive.Dispose();
             if (_version.IsCreated) _version.Dispose();
+            DisposePile();
         }
 
         /// <summary>
