@@ -96,6 +96,8 @@ namespace Game.Horde
         public float AheadProbe;
         /// <summary>A heap at least this high ahead is climbed onto.</summary>
         public float ClimbOnto;
+        /// <summary>The body stays its radius plus this off the wall's face (its arms and the clawing reach forward).</summary>
+        public float FaceGap;
         /// <summary>Within this of the wall's face it stands at the wall.</summary>
         public float BaseRow;
         /// <summary>The ramp's run per metre of its height (the heap's foot moves out as it grows).</summary>
@@ -120,7 +122,7 @@ namespace Game.Horde
         public float MinPressure;
         /// <summary>Seconds of calm before a body in the heap gets up (each one up to <see cref="ReleaseJitter"/> later).</summary>
         public float ReleaseCalm, ReleaseJitter;
-        /// <summary>Share of the climbers that scramble on all fours (the crawl) rather than run.</summary>
+        /// <summary>Share of the climbers that scramble on all fours (the crawl) rather than run (and of the heap's bodies that squirm in it rather than claw).</summary>
         public float CrawlShare;
         /// <summary>Share of the heap's bodies that lie sprawled (the fall's last frame) rather than squirm.</summary>
         public float SprawlShare;
@@ -137,6 +139,7 @@ namespace Game.Horde
             MaxWallThickness = 4f,
             AheadProbe = 0.7f,
             ClimbOnto = 0.16f,
+            FaceGap = 0.35f,
             BaseRow = 1.0f,
             RampRun = 1.3f,
             MaxSlope = 1.0f,
@@ -153,8 +156,8 @@ namespace Game.Horde
             MinPressure = 6f,
             ReleaseCalm = 1.2f,
             ReleaseJitter = 1.6f,
-            CrawlShare = 0.55f,
-            SprawlShare = 0.3f
+            CrawlShare = 0f, // the user, 2026-11-25: no crawl for now
+            SprawlShare = 0.35f
         };
     }
 

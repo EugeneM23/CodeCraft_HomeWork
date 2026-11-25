@@ -133,6 +133,8 @@ namespace Game.Horde
                 // ---- and does it
                 float faceDir = math.atan2(dir.x, dir.y);
                 bool atWall = wall && wallDist < Pile.BaseRow;
+                // The body (and its arms) stays this far off the face: the feet at the cell edge put half of it in the wall.
+                float standoff = kind.Radius + Pile.FaceGap;
                 if (intent == HordePileIntents.VAULT)
                 {
                     if (phase != HordePilePhases.CREST)
@@ -140,7 +142,8 @@ namespace Game.Horde
                         // Over the top: up onto it where it stands.
                         Top[i] = top;
                         PhaseOut[i] = HordePilePhases.CREST;
-                        NextPosition[i] = new float3(p.x, top, p.z);
+                        float2 edge = wall ? p.xz + dir * wallDist : p.xz;
+                        NextPosition[i] = new float3(edge.x, top, edge.y);
                     }
                     else
                     {
@@ -165,8 +168,8 @@ namespace Game.Horde
                         NextPosition[i] = new float3(xz.x, top, xz.y);
                     }
 
-                    Pose[i] = HordePilePoses.CRAWL;
-                    Pitch[i] = 0f;
+                    Pose[i] = HordePilePoses.NONE;
+                    Pitch[i] = -0.3f;
                     Heading[i] = faceDir;
                     Velocity[i] = float2.zero;
                     AnimTime[i] += dt;
@@ -179,10 +182,11 @@ namespace Game.Horde
                         Top[i] = top;
                     PhaseOut[i] = HordePilePhases.SCALE;
                     // Against the face (it grabbed the top from up to a body away), then up it.
-                    float2 at = p.xz + dir * math.min(Pile.ScaleSpeed * dt, math.max(0f, wallDist - 0.3f));
+                    float2 at = p.xz + dir * math.min(Pile.ScaleSpeed * dt, math.max(0f, wallDist - standoff));
+                    at = OffFace(at, p.xz, dir, wall, wallDist, standoff);
                     NextPosition[i] = new float3(at.x, math.min(p.y + Pile.ScaleSpeed * dt, Top[i]), at.y);
                     Pose[i] = HordePilePoses.CLAW;
-                    Pitch[i] = -0.15f;
+                    Pitch[i] = 0f;
                     Heading[i] = faceDir;
                     Velocity[i] = float2.zero;
                     AnimTime[i] += dt * 1.4f;
@@ -194,7 +198,8 @@ namespace Game.Horde
                     // Lies where it is: it rests on the heap under it (without its own share) and falls when that goes.
                     float support = ground + math.max(0f, pileHere - OWN_SHARE);
                     float y = p.y > support ? math.max(support, p.y - 4f * dt) : p.y;
-                    NextPosition[i] = new float3(p.x, y, p.z);
+                    float2 rest = OffFace(p.xz, p.xz, dir, wall, wallDist, standoff);
+                    NextPosition[i] = new float3(rest.x, y, rest.y);
                     Velocity[i] = float2.zero;
                     bool fresh = phase != HordePilePhases.PIN;
                     PhaseOut[i] = HordePilePhases.PIN;
@@ -214,10 +219,17 @@ namespace Game.Horde
                             AnimTime[i] = 100f; // the fall's last frame (not looped)
                         Pitch[i] = Slope(p.xz, dir) + (seed - 0.15f) * 0.8f;
                     }
-                    else
+                    else if (math.frac(i * 0.4142135f + 0.29f) < Pile.CrawlShare)
                     {
                         Pose[i] = HordePilePoses.CRAWL;
                         Pitch[i] = math.clamp(Slope(p.xz, dir) + (seed - 0.6f) * 0.6f, -0.5f, 1.1f);
+                        AnimTime[i] += dt * SQUIRM;
+                    }
+                    else
+                    {
+                        // In the heap: clawing up at the ones above, leaning into the slope.
+                        Pose[i] = HordePilePoses.CLAW;
+                        Pitch[i] = math.clamp(-0.25f - Slope(p.xz, dir) * 0.3f + (seed - 0.6f) * 0.4f, -0.7f, 0.2f);
                         AnimTime[i] += dt * SQUIRM;
                     }
 
@@ -231,7 +243,7 @@ namespace Game.Horde
                     float forward = math.dot(move, dir);
                     if (forward > 0f && Heap.Sample(p.xz + dir * 0.5f) - pileHere > Pile.MaxSlope * 0.5f)
                         move -= dir * forward;
-                    float2 xz = p.xz + move;
+                    float2 xz = OffFace(p.xz + move, p.xz, dir, wall, wallDist, standoff);
                     float groundNext = Grid.HeightAt(xz);
                     if (math.isnan(groundNext))
                         groundNext = ground;
@@ -258,7 +270,10 @@ namespace Game.Horde
                     continue;
                 }
 
-                // Walk: the steering's move on the ground; off a heap that went from under it, it falls.
+                // Walk: the steering's move on the ground (kept off the face); off a heap that went from under it, it falls.
+                float2 walk = OffFace(n.xz, p.xz, dir, wall, wallDist, standoff);
+                NextPosition[i] = new float3(walk.x, n.y, walk.y);
+                n = NextPosition[i];
                 PhaseOut[i] = HordePilePhases.GROUND;
                 if (p.y > ground + 0.3f)
                 {
@@ -271,6 +286,15 @@ namespace Game.Horde
             }
 
             Marker.End();
+        }
+
+        /// <summary><paramref name="xz"/> pushed back from the wall face (<paramref name="wallDist"/> ahead of <paramref name="from"/>) to <paramref name="standoff"/>.</summary>
+        private static float2 OffFace(float2 xz, float2 from, float2 dir, bool wall, float wallDist, float standoff)
+        {
+            if (!wall)
+                return xz;
+            float d = wallDist - math.dot(xz - from, dir);
+            return d < standoff ? xz - dir * (standoff - d) : xz;
         }
 
         /// <summary>The grid's bare cell height at <paramref name="xz"/> (NaN off the grid or over a hole).</summary>
