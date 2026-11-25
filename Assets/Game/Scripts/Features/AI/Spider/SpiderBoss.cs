@@ -410,12 +410,20 @@ namespace Game.AIKit.Adapters
                 hasSurface = true;
             }
 
-            // A wall in front: the closer, the more the body turns up onto it (an inner corner).
-            if (Cast(p, _forward, PROBE_AHEAD, out hit))
+            // A wall in front, looked for further the faster it goes (the user: it should see the house coming, turn its
+            // body up onto it in time and set its front feet on it, not run its body into it): the closer, the more the
+            // body turns up onto it - more steeply as it nears. Backing up, behind it.
+            float probe = Probe;
+            _wallDistance = float.MaxValue;
+            if (Cast(p, _forward * Heading, probe, out hit)
+                && (hit.distance <= PROBE_AHEAD || Broad(p, _forward * Heading, Vector3.Cross(_forward, _up).normalized, hit.distance))) // far off: a house's face, not a lamp post
             {
                 ahead = hit.distance;
-                float w = 1f - hit.distance / PROBE_AHEAD;
-                normals += hit.normal * (w * 3f);
+                float w = 1f - hit.distance / probe;
+                normals += hit.normal * (w * 3f + w * w * 3f);
+                _wallNormal = hit.normal;
+                _wallPoint = hit.point;
+                _wallDistance = hit.distance;
             }
 
             if (ahead > PROBE_FORWARD)
@@ -505,6 +513,11 @@ namespace Game.AIKit.Adapters
                     move += _up * (rise - Vector3.Dot(move, _up));
                 }
                 p += move * (1f - Mathf.Exp(-SpiderTuning.HeightRate * dt));
+                // Kept off the wall in front: pushed back along its normal, so it turns up onto it instead of pressing its
+                // body into it (the user: it ran its body into the house and its feet had nowhere to go).
+                float standOff = SpiderTuning.BodyHeight * STAND_OFF;
+                if (_wallDistance < standOff)
+                    p += _wallNormal * ((standOff - _wallDistance) * (1f - Mathf.Exp(-SpiderTuning.HeightRate * dt)));
             }
             else if (planted >= 3)
             {
@@ -645,6 +658,13 @@ namespace Game.AIKit.Adapters
             float astray = leg.Loose ? LOOSE_SECTOR + 10f : SpiderTuning.Astray;
             float hold = leg.Loose ? SpiderTuning.Hold * 2f : SpiderTuning.Hold;
             float strain = Mathf.Max(behind / hold, bearing / astray, Vector3.Distance(hip, leg.Foot) / (leg.Reach + 0.1f));
+            // A wall ahead within its reach (the user: it should set its feet on the house before its body gets there): a
+            // front foot not on it yet goes up onto it now.
+            if (WallCalls(leg, hip))
+            {
+                leg.WallTry = Time.time;
+                strain = Mathf.Max(strain, 1f);
+            }
             // Standing still a while: feet far off their spots are tidied in.
             if (still && _stillFor > 0.6f && !_halted && !leg.Loose && behind > REST_SETTLE * 2f)
                 strain = Mathf.Max(strain, 1f);
@@ -779,6 +799,8 @@ namespace Game.AIKit.Adapters
         private bool Target(SpiderLeg leg, float ahead, out Vector3 at, out Vector3 normal, bool thorough = false)
         {
             s_lastLoose = false;
+            s_wallPrefer = _wallDistance < float.MaxValue && leg.RestLocal.z > 1f;
+            s_wallPreferNormal = _wallNormal;
             // Where the body will be.
             // Turning on about its up only: a tilt (onto a wall, over a ridge) comes and goes, foreseeing it threw feet
             // under the body.
@@ -876,6 +898,8 @@ namespace Game.AIKit.Adapters
         private const float LOOSE_SPAN = 0.3f;    // share of its reach a hold found so may be off the hip, at least
         private static bool s_loose;              // Consider: the wide search's looser bounds
         private static bool s_lastLoose;          // the last Target found its spot only by the wide search
+        private static bool s_wallPrefer;         // Consider: a front foot with a wall ahead prefers spots on that wall
+        private static Vector3 s_wallPreferNormal;
 
         // A spot the leg reaches with its plain bend first (a knee swung round a wall comes near its neighbours), then
         // any clear bend; one whose leg keeps off its neighbours' bones first (the user: the legs tangled), then any.
@@ -915,7 +939,10 @@ namespace Game.AIKit.Adapters
         {
             if (!Fits(leg, hip, body, hit))
                 return;
-            s_found.Add(new Found { Point = hit.point, Normal = hit.normal, Score = (hit.point - rest).sqrMagnitude });
+            float score = (hit.point - rest).sqrMagnitude;
+            if (s_wallPrefer && Vector3.Dot(hit.normal, s_wallPreferNormal) > 0.7f)
+                score *= 0.15f; // a front foot with a wall ahead: up onto the wall first
+            s_found.Add(new Found { Point = hit.point, Normal = hit.normal, Score = score });
         }
 
         // The leg from hip to a foot at foot (its plain bend) would come near a neighbour's bones on its side.
@@ -1021,6 +1048,20 @@ namespace Game.AIKit.Adapters
         }
 
 
+
+        // ---- A wall ahead (Update finds it, the legs use it) ----
+
+        private const float STAND_OFF = 1.1f;     // its body's height, times this: as near as its body comes to a wall in front
+        private Vector3 _wallNormal, _wallPoint;
+        private float _wallDistance = float.MaxValue;
+
+        // How far ahead it looks for a wall: further the faster it goes (it turns up onto it in time).
+        private float Probe => PROBE_AHEAD + Mathf.Min(SpeedNow * 0.45f, 3.5f);
+
+        // A front leg, a wall ahead within its reach and the foot not on that wall yet: it should go up onto it now.
+        private bool WallCalls(SpiderLeg leg, Vector3 hip) =>
+            _wallDistance < float.MaxValue && leg.RestLocal.z > 1f && Vector3.Dot(leg.Normal, _wallNormal) < 0.6f
+            && Vector3.Distance(hip, _wallPoint) < leg.Reach * 0.9f && Time.time - leg.WallTry > 1f;
         // ---- Piloted (the user tunes the walk by driving it himself: SpiderPilot) - the same body, legs, climbing and
         // tilt; only where it goes comes from the keys instead of its agent ----
 

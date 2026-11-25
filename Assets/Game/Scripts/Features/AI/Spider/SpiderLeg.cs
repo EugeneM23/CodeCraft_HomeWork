@@ -42,6 +42,9 @@ namespace Game.AIKit.Adapters
         /// <summary>Seconds the foot has stood since it last landed.</summary>
         public float PlantedFor;
 
+        /// <summary>When (Time.time) it was last called up onto a wall ahead: not again for a second.</summary>
+        public float WallTry = -10f;
+
         private Vector3 _from, _to, _fromNormal, _toNormal, _outward;
         private float _t, _duration = 0.3f;
         private bool _land = true;
