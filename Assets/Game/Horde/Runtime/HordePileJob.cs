@@ -52,6 +52,8 @@ namespace Game.Horde
         private const float WALL_LEAN_RANGE = 2f, WALL_LEAN = 0.75f;
         /// <summary>A swarm's bodies lie from this share of the heap's height up to its top: its skin, no hollow look.</summary>
         private const float SWARM_SKIN = 0.55f;
+        /// <summary>This share of a swarm's heap bodies lies in its skin; the rest fill it below.</summary>
+        private const float SWARM_SKIN_SHARE = 0.6f;
         /// <summary>The share of a swarm that runs round its mound's foot, and the share of the time they do.</summary>
         private const float FOOT_SHARE = 0.2f, FOOT_TIME = 0.35f;
         /// <summary>Up the wall a climber falls when the heap under it is further down than its reach and this, m.</summary>
@@ -383,7 +385,9 @@ namespace Game.Horde
                         ? math.lerp(0.72f, HEAP_DEPTH_MAX, share / SKIN_SHARE)
                         : HEAP_DEPTH_MIN + (0.72f - HEAP_DEPTH_MIN) * math.pow((share - SKIN_SHARE) / (1f - SKIN_SHARE), 1.4f);
                     if (Pile.Swarm)
-                        depth = SWARM_SKIN + (HEAP_DEPTH_MAX - SWARM_SKIN) * share; // a swarm lies in its mound's skin: no hollow look (the user)
+                        depth = share < SWARM_SKIN_SHARE // most in its skin (no hollow look), the rest filling it to the ground (its middle was empty, the user)
+                            ? SWARM_SKIN + (HEAP_DEPTH_MAX - SWARM_SKIN) * (share / SWARM_SKIN_SHARE)
+                            : HEAP_DEPTH_MIN + (SWARM_SKIN - HEAP_DEPTH_MIN) * ((share - SWARM_SKIN_SHARE) / (1f - SWARM_SKIN_SHARE));
                     float rest = ground + math.max(0f, pileHere - OWN_SHARE) * depth;
                     if (wall)
                         rest = math.min(rest, top - 0.4f); // never over the top (it stood up there, higher than the wall)
