@@ -40,6 +40,8 @@ namespace Game.Horde
         private const float MIN_STRIDE = 0.8f;
         /// <summary>Up the wall the body's pivot (its feet, the crawl turned nose up) is this far off the face, m.</summary>
         private const float WALL_HUG = 0.12f;
+        /// <summary>The crawling body's middle lies this far ahead of its pivot (the feet), m.</summary>
+        private const float CREST_BODY = 1f;
         /// <summary>The crawl plays this many times its own pace up the wall and over the top.</summary>
         private const float CRAWL_PACE = 2.4f;
         /// <summary>Up the wall, higher than this over the ground, a climber slips off at this chance a second.</summary>
@@ -203,10 +205,15 @@ namespace Game.Horde
                             continue;
                         }
 
+                        // It tips over once the middle of its body is past the edge: the crawl's pivot is at its feet and the body lies
+                        // a metre and more ahead of them (dropping only when the feet were past left it hanging over the drop, the user).
                         bool onTop = CellHeight(p.xz) >= top - Pile.WallRise;
-                        if (onTop && !math.isnan(under) && under < top - Pile.WallRise)
+                        float2 belly = xz + dir * CREST_BODY;
+                        float beyond = CellHeight(belly);
+                        if (onTop && !math.isnan(beyond) && beyond < top - Pile.WallRise)
                         {
-                            // Past the top: off it, down the far side.
+                            // Past the top: off it, down the far side, from where its middle is.
+                            xz = belly;
                             State[i] = HordeState.Dropping;
                             Velocity[i] = dir * Pile.VaultOut;
                             StateTime[i] = Pile.VaultUp;

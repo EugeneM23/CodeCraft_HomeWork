@@ -155,8 +155,8 @@ namespace Game.Horde
             ScaleReach = 3.0f,
             ScaleSpeed = 1.3f,
             CrestSpeed = 1.6f,
-            VaultOut = 2.2f,
-            VaultUp = 1.8f,
+            VaultOut = 1.5f,
+            VaultUp = 0.6f, // it tips over the edge rather than jumping
             ClimbRate = 3f,
             Gravity = 14f,
             LayerGap = 0.55f,
