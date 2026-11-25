@@ -26,6 +26,10 @@ namespace Game.Horde
         private const float SQUIRM = 0.35f;
         /// <summary>A body in the heap sinks only when its support has gone this far under it.</summary>
         private const float SETTLE = 0.15f;
+        /// <summary>A body in the heap keeps this share of its height under it (each its own, between these).</summary>
+        private const float HEAP_DEPTH_MIN = 0.08f, HEAP_DEPTH_MAX = 0.93f;
+        /// <summary>It follows its depth at most this fast, m/s.</summary>
+        private const float SINK_RATE = 1.5f;
         /// <summary>Up the face the body's middle is this share of its radius off the wall.</summary>
         private const float SCALE_HUG = 0.65f;
 
@@ -211,12 +215,16 @@ namespace Game.Horde
 
                 if (intent == HordePileIntents.PIN)
                 {
-                    // Lies where it is: it rests on the heap under it (without its own share) and falls when that goes.
-                    float support = ground + math.max(0f, pileHere - OWN_SHARE);
-                    // A little slack: the heap breathes as bodies come and go, the body does not twitch with it.
-                    float y = p.y > support + SETTLE ? math.max(support, p.y - 4f * dt) : p.y;
-                    float2 rest = OffFace(p.xz, p.xz, dir, wall, wallDist, standoff);
-                    NextPosition[i] = new float3(rest.x, y, rest.y);
+                    // Lies where it is, at its own depth in the heap: a share of the heap's height of its own, kept as the heap grows
+                    // and slumps, so the heap is bodies from the ground up (resting where each lay down left its foot hollow: the
+                    // user saw a thin row standing under a mass of bodies, like acrobats).
+                    float depth = HEAP_DEPTH_MIN + (HEAP_DEPTH_MAX - HEAP_DEPTH_MIN) * math.frac(i * 0.7071068f + 0.11f);
+                    float rest = ground + math.max(0f, pileHere - OWN_SHARE) * depth;
+                    float y = math.abs(rest - p.y) > SETTLE * 0.5f
+                        ? p.y + math.clamp(rest - p.y, -SINK_RATE * dt, SINK_RATE * dt)
+                        : p.y;
+                    float2 at = OffFace(p.xz, p.xz, dir, wall, wallDist, standoff);
+                    NextPosition[i] = new float3(at.x, y, at.y);
                     Velocity[i] = float2.zero;
                     bool fresh = phase != HordePilePhases.PIN;
                     PhaseOut[i] = HordePilePhases.PIN;

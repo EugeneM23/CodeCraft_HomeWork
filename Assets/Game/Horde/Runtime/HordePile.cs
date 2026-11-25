@@ -137,7 +137,7 @@ namespace Game.Horde
         {
             CellSize = 0.5f,
             LayerHeight = 0.8f,
-            BodiesPerSquareMetre = 1.1f,
+            BodiesPerSquareMetre = 1.4f,
             HeapRise = 2.5f,
             HeapFall = 1.6f,
             Look = 13f,
