@@ -153,7 +153,7 @@ namespace Game.Horde
 
         public static HordePileSettings Default => new()
         {
-            CellSize = 0.5f,
+            CellSize = 1f, // a stack's cell: about a lying body's footprint (a body adds a 0.57 m layer to it)
             LayerHeight = 0.8f,
             BodiesPerSquareMetre = 1.4f,
             HeapRise = 2.5f,

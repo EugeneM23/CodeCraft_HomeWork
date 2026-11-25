@@ -8,8 +8,8 @@ namespace Game.Horde
 {
     /// <summary>
     /// The pile-up (the user: a crowd that climbs itself over a high wall, «World War Z»): melee monsters blocked at a wall
-    /// they cannot step up lie down in a heap of bodies (an AI Kit <see cref="CrowdPileLayer"/>: its height from how many
-    /// lie in each cell), the ones behind run up the heap, from its top they scale the face and drop down the far side; when
+    /// they cannot step up lie down in a heap of bodies (an AI Kit <see cref="CrowdStackLayer"/>: stacks of the bodies lying
+    /// in each cell, each body on the ones under it), the ones behind run up the heap, from its top they scale the face and drop down the far side; when
     /// the crowd stops coming the heap's bodies get up and it slumps. Who does what is their pile rules (AI Kit), run for
     /// every monster in <see cref="HordePileJob"/>. Off until <see cref="EnablePile"/>.
     /// </summary>
@@ -17,7 +17,7 @@ namespace Game.Horde
     {
         private static readonly ProfilerMarker PileMarker = new("Horde.Job.Pile");
 
-        private CrowdPileLayer _pileLayer;
+        private CrowdStackLayer _pileLayer;
         private HordePileSettings _pileSettings;
         // Per slot: the pile phase as of the last step (read by everyone) and the one this step writes (swapped at Complete).
         private NativeArray<byte> _pilePhase;
@@ -37,7 +37,7 @@ namespace Game.Horde
         public bool PileEnabled => _pileLayer != null && _pileRules != null && _pileRules.IsCreated;
 
         /// <summary>The heap's height layer (null while off): for debug views.</summary>
-        public CrowdPileLayer PileLayer => _pileLayer;
+        public CrowdStackLayer PileLayer => _pileLayer;
 
         public HordePileSettings PileSettings => _pileSettings;
 
@@ -55,13 +55,10 @@ namespace Game.Horde
             _pileRules = rules;
             float2 min = _grid.Settings.Origin;
             float2 max = min + (float2)_grid.Size * _grid.CellSize;
-            CrowdPileSettings layer = CrowdPileSettings.Cover(min, max, settings.CellSize);
-            layer.LayerHeight = settings.LayerHeight;
-            layer.BodiesPerSquareMetre = settings.BodiesPerSquareMetre;
-            layer.RiseRate = settings.HeapRise;
-            layer.FallRate = settings.HeapFall;
+            // A body adds its share of a layer over a cell: a layer's thickness over the bodies one layer takes on the cell.
+            float perBody = settings.LayerHeight / math.max(settings.BodiesPerSquareMetre * settings.CellSize * settings.CellSize, 0.05f);
             _pileLayer?.Dispose();
-            _pileLayer = new CrowdPileLayer(layer);
+            _pileLayer = new CrowdStackLayer(CrowdStackSettings.Cover(min, max, settings.CellSize, perBody), Capacity);
             if (!_pileBlocked.IsCreated)
             {
                 _pileBlocked = new NativeArray<float>(Capacity, Allocator.Persistent);
@@ -118,7 +115,7 @@ namespace Game.Horde
             _pileRan = PileEnabled;
             if (!_pileRan)
                 return dependsOn;
-            return _pileLayer.Schedule(_position, _pilePhase, HordePilePhases.HEAP_MASK, _highWater, dt, dependsOn);
+            return _pileLayer.Schedule(_position, _pilePhase, HordePilePhases.HEAP_MASK, _highWater, dependsOn);
         }
 
         /// <summary>The pile rules and moves after the steering (<paramref name="steer"/>) and the heap (<paramref name="heap"/>).</summary>
@@ -156,6 +153,8 @@ namespace Game.Horde
                 HashCell = HASH_CELL,
                 Grid = grid,
                 Heap = _pileLayer.View,
+                Rank = _pileLayer.Ranks,
+                LayerStep = _pileLayer.Settings.LayerHeight,
                 Rules = _pileRules.Rules,
                 Conditions = _pileRules.Conditions,
                 Fallback = _pileRules.Fallback,

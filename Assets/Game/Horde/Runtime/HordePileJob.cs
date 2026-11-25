@@ -44,6 +44,8 @@ namespace Game.Horde
         private const float CREST_BODY = 1f;
         /// <summary>Up a step too steep a climber still gets on at this share of its pace.</summary>
         private const float STEEP_SCRAMBLE = 0.3f;
+        /// <summary>A body in the heap with nothing under it comes down this fast, m/s; one off a too steep stack slides at this pace.</summary>
+        private const float FALL_RATE = 5f, SLIDE_SPEED = 1.2f;
         /// <summary>Over the edge its body tips nose down by up to this, rad.</summary>
         private const float TIP = 1.3f;
         /// <summary>Over the wall's corners its body turns at this rate, 1/s (up the face to flat on the top, flat to over the edge).</summary>
@@ -116,6 +118,9 @@ namespace Game.Horde
         public NativeArray<float> Stall;
         /// <summary>Per slot: up the bare wall in a try, minus the seconds of it; else the seconds before the next try.</summary>
         public NativeArray<float> Try;
+        /// <summary>Per slot: its place in its cell's stack of the heap (0 at the bottom), -1 not in it; a body's layer, m.</summary>
+        [ReadOnly] public NativeArray<int> Rank;
+        public float LayerStep;
         public NativeArray<float> LastHeap;
         /// <summary>Per slot: the pull toward the heap's middle the steering adds to its wish next step, m/s.</summary>
         public NativeArray<float2> Wish;
@@ -402,28 +407,18 @@ namespace Game.Horde
 
                 if (intent == HordePileIntents.PIN)
                 {
-                    // Lies where it is, at its own depth in the heap: a share of the heap's height of its own, kept as the heap grows
-                    // and slumps, so the heap is bodies from the ground up (resting where each lay down left its foot hollow: the
-                    // user saw a thin row standing under a mass of bodies, like acrobats).
-                    // More of them low down (the user: the heap was thin at its foot), but a skin of them near the top, so the first
-                    // over climb bodies, not air (the user: the first went over apart from the heap).
-                    float share = math.frac(i * 0.7071068f + 0.11f);
-                    float depth = share < SKIN_SHARE
-                        ? math.lerp(0.72f, HEAP_DEPTH_MAX, share / SKIN_SHARE)
-                        : HEAP_DEPTH_MIN + (0.72f - HEAP_DEPTH_MIN) * math.pow((share - SKIN_SHARE) / (1f - SKIN_SHARE), 1.4f);
-                    if (Pile.Swarm)
-                        depth = share < SWARM_SKIN_SHARE // most in its skin (no hollow look), the rest filling it to the ground (its middle was empty, the user)
-                            ? SWARM_SKIN + (HEAP_DEPTH_MAX - SWARM_SKIN) * (share / SWARM_SKIN_SHARE)
-                            : HEAP_DEPTH_MIN + (SWARM_SKIN - HEAP_DEPTH_MIN) * ((share - SWARM_SKIN_SHARE) / (1f - SWARM_SKIN_SHARE));
-                    float rest = ground + math.max(0f, pileHere - OWN_SHARE) * depth;
+                    // It lies on the bodies under it in its stack (AI Kit CrowdStackLayer): its rank there × a body's layer. Nothing
+                    // under it - it comes down; a heap made so cannot hang in the air (the user).
+                    int rank = Rank[i];
+                    float rest = rank >= 0 ? ground + rank * LayerStep : p.y;
                     if (wall)
-                        rest = math.min(rest, top - 0.4f); // never over the top (it stood up there, higher than the wall)
-                    if (mound)
-                        rest = ground + math.min(math.max(0f, pileHere - OWN_SHARE), moundTop - ground) * depth; // through the mound's height
-                    float y = math.abs(rest - p.y) > SETTLE * 0.5f
-                        ? p.y + math.clamp(rest - p.y, -SINK_RATE * dt, SINK_RATE * dt)
-                        : p.y;
+                        rest = math.min(rest, top - 0.4f); // never over the top
+                    float y = rest < p.y ? math.max(rest, p.y - FALL_RATE * dt) : math.min(rest, p.y + SINK_RATE * dt);
                     float2 at = OffFace(p.xz, p.xz, dir, wall, wallDist, standoff);
+                    // A sand-pile: a body on a stack that stands over a lower neighbour by more than the heap's slope allows slides
+                    // off into it, so the heap's foot is always wider than its top (the user).
+                    if (rank >= 0)
+                        at = SlideDown(at, rank, ground, dt);
                     NextPosition[i] = new float3(at.x, y, at.y);
                     Velocity[i] = float2.zero;
                     bool fresh = phase != HordePilePhases.PIN;
@@ -433,7 +428,7 @@ namespace Game.Horde
                         // A cockroach lies along the heap's surface: up its slope, tilted as it is, all alike (the user: a smooth
                         // heap, not every which way), following it smoothly as the heap grows and slumps.
                         Pose[i] = HordePilePoses.RUN;
-                        float2 g = mound && moundTop > ground + 0.3f ? MoundSlope(p.xz, normal, wallDist, top - ground) : Gradient(p.xz);
+                        float2 g = Gradient(p.xz);
                         float slopeHere = math.length(g);
                         // By the wall they face it, nose tilted up it (the user: the ones pressed to the wall lay flat).
                         float byWall = wall ? math.saturate(1f - (wallDist - Pile.BaseRow) / WALL_LEAN_RANGE) : 0f;
@@ -448,15 +443,6 @@ namespace Game.Horde
                         Heading[i] += fresh ? turn : turn * ease;
                         float tilt = math.max(math.clamp(math.atan(slopeHere), 0f, 1.3f), byWall * WALL_LEAN);
                         Pitch[i] = fresh ? tilt : Pitch[i] + (tilt - Pitch[i]) * ease;
-                        // Where the heap stands over the mound's line it settles outward, down the slope, so the bodies fill the mound's
-                        // round shape instead of towering at its middle (the user: round from every side).
-                        if (mound && facts.RampRoom > SPREAD_OVER && MoundRadius(wallDist, rampAlong) > DomeRim(moundTopAt(top - ground)) * SPREAD_CORE)
-                        {
-                            float2 down = -MoundUp(p.xz, normal, wallDist);
-                            float2 spread = at + down * (SPREAD_SPEED * dt);
-                            NextPosition[i] = new float3(spread.x, y, spread.y);
-                        }
-
                         AnimTime[i] += dt * SWARM_TWITCH;
                         continue;
                     }
@@ -489,10 +475,6 @@ namespace Game.Horde
                     float surface = groundNext + Heap.Sample(xz);
                     if (wall)
                         surface = math.min(surface, top);
-                    if (mound)
-                        // On the mound's line only where the bodies under it nearly fill it; thinner, on the bodies there are (a few must
-                        // not be lifted within reach of the top by a mound that is not there, the user).
-                        surface = Heap.Sample(xz) >= (moundTop - ground) * MOUND_FULL ? moundTop + MOUND_SKIN : math.min(surface, moundTop + MOUND_SKIN);
                     float y = surface > p.y ? math.min(p.y + Pile.ClimbRate * dt, surface) : math.max(surface, p.y - 6f * dt);
                     NextPosition[i] = new float3(xz.x, y, xz.y);
                     PhaseOut[i] = HordePilePhases.CLIMB;
@@ -503,7 +485,7 @@ namespace Game.Horde
                         // A cockroach runs along the heap's surface, tilted with it the way it runs (no clawing, no lean).
                         Pose[i] = HordePilePoses.RUN;
                         math.sincos(Heading[i], out float hs, out float hc);
-                        float2 slopeAt = mound && moundTop > ground + 0.3f ? MoundSlope(p.xz, normal, wallDist, top - ground) : Gradient(p.xz);
+                        float2 slopeAt = Gradient(p.xz);
                         float tiltTo = math.clamp(math.atan(math.dot(slopeAt, new float2(hs, hc))), -0.8f, 1.3f);
                         if (wall)
                             tiltTo = math.max(tiltTo, math.saturate(1f - (wallDist - Pile.BaseRow) / WALL_LEAN_RANGE) * WALL_LEAN);
@@ -785,6 +767,42 @@ namespace Game.Horde
             return new float2(
                 Heap.Sample(xz + new float2(e, 0f)) - Heap.Sample(xz - new float2(e, 0f)),
                 Heap.Sample(xz + new float2(0f, e)) - Heap.Sample(xz - new float2(0f, e))) / (2f * e);
+        }
+
+        /// <summary>
+        /// A body at <paramref name="rank"/> in its stack at <paramref name="at"/>, moved toward the lowest neighbour stack when it stands
+        /// over it by more than the heap's slope (one cell out per <see cref="HordePileSettings.RampRun"/> of rise): the sand-pile rule.
+        /// </summary>
+        private float2 SlideDown(float2 at, int rank, float ground, float dt)
+        {
+            float cs = Heap.CellSize;
+            int2 cell = (int2)math.floor((at - Heap.Origin) / cs);
+            if (math.any(cell < 0) || math.any(cell >= Heap.Size))
+                return at;
+            float floor = rank * LayerStep;
+            float best = floor;
+            float2 to = at;
+            for (int k = 0; k < 8; k++)
+            {
+                int2 o = k == 0 ? new int2(1, 0) : k == 1 ? new int2(-1, 0) : k == 2 ? new int2(0, 1) : k == 3 ? new int2(0, -1)
+                    : k == 4 ? new int2(1, 1) : k == 5 ? new int2(-1, 1) : k == 6 ? new int2(1, -1) : new int2(-1, -1);
+                int2 c = cell + o;
+                if (math.any(c < 0) || math.any(c >= Heap.Size))
+                    continue;
+                float2 centre = Heap.Origin + ((float2)c + 0.5f) * cs;
+                float h = CellHeight(centre);
+                if (math.isnan(h) || h > ground + Pile.WallRise)
+                    continue; // the wall, or a hole
+                float allowed = cs * (k < 4 ? 1f : 1.4142f) / math.max(Pile.RampRun, 0.1f);
+                float top = Heap.Height[c.y * Heap.Size.x + c.x];
+                if (floor - top > allowed && top < best)
+                {
+                    best = top;
+                    to = centre;
+                }
+            }
+
+            return math.all(to == at) ? at : at + math.normalizesafe(to - at) * (SLIDE_SPEED * dt);
         }
 
         /// <summary>The grid's bare cell height at <paramref name="xz"/> (NaN off the grid or over a hole).</summary>
