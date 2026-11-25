@@ -78,6 +78,10 @@ namespace Game
                 v => ShellHitSparksUseCase.FleshUp = v, 63);
             DebugPanelRegistry.AddSlider(TAB, "Снаряд: площадь поражения существ (1 — вся)", 0.1f, 1f, () => ExplosionUseCase.CreatureArea,
                 v => ExplosionUseCase.CreatureArea = v, 64);
+            DebugPanelRegistry.AddToggle(TAB, "Рикошет: и для пулемёта", () => ShellBounceUseCase.MachineGun,
+                v => ShellBounceUseCase.MachineGun = v, 65);
+            DebugPanelRegistry.AddToggle(TAB, "Рикошет: без врага рядом — в случайную сторону", () => ShellBounceUseCase.RandomWhenAlone,
+                v => ShellBounceUseCase.RandomWhenAlone = v, 66);
         }
     }
 }

@@ -43,6 +43,10 @@ namespace Game
                 targets.Damage(target, damage, point);
                 Vector3 shot = bullet.TryGetMoveDirection(out var direction) ? direction.Value : Vector3.forward;
                 SprayThrough(point, shot);
+                // The ricochet skill: with bounces left the bullet turns off the monster to the next one (or a random side)
+                // instead of going on through; its step ends here (true), it is not spent.
+                if (ShellBounceUseCase.TryRedirect(bullet, point))
+                    return true;
                 return false;
             }
 

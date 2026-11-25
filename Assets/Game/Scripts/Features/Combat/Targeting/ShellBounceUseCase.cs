@@ -39,10 +39,14 @@ namespace Game
                 return;
 
             Vector3 start = point + Vector3.up * LIFT;
-            if (!enemyTargets.TryFindNearestBeyond(start, radius, Range, out _, out Vector3 aim))
+            Vector3 direction;
+            if (enemyTargets.TryFindNearestBeyond(start, radius, Range, out _, out Vector3 aim))
+                direction = aim - start;
+            else if (RandomWhenAlone)
+                direction = RandomWay(); // no enemy near: off to a random side (the user, 2026-11-25)
+            else
                 return;
 
-            Vector3 direction = aim - start;
             if (direction.sqrMagnitude < 0.0001f || !weapon.TryGetBulletPrefab(out MonoEntity prefab) || prefab == null)
                 return;
             direction.Normalize();
@@ -58,6 +62,73 @@ namespace Game
 
             SpawnUseCase.PassThroughShooter(next, weapon);
             BulletShotUseCase.Prepare(next, weapon, done + 1);
+        }
+
+        /// <summary>
+        /// With no enemy in <see cref="Range"/>, the bounce flies off to a random side anyway (the user, 2026-11-25); off: it
+        /// does not happen. The «Враги» tab (F2).
+        /// </summary>
+        public static bool RandomWhenAlone = true;
+
+        /// <summary>The ricochet skill works for the machine gun too (the user, 2026-11-25). The «Враги» tab (F2).</summary>
+        public static bool MachineGun = true;
+
+        /// <summary>How far round the struck monster (m) a machine-gun bullet's bounce looks past it for the next.</summary>
+        private const float BULLET_SKIP = 1.5f;
+
+        /// <summary>How far (m) out of the struck monster the bounced bullet starts, so it does not strike it again.</summary>
+        private const float BULLET_CLEAR = 0.8f;
+
+        /// <summary>A random way to bounce off to: round the horizon, a little up.</summary>
+        private static Vector3 RandomWay()
+        {
+            Vector2 flat = Random.insideUnitCircle.normalized;
+            if (flat.sqrMagnitude < 0.5f)
+                flat = Vector2.right;
+            return new Vector3(flat.x, Random.Range(0.05f, 0.3f), flat.y);
+        }
+
+        /// <summary>
+        /// The ricochet skill on a machine-gun bullet that struck a monster at <paramref name="point"/>: while its tank's
+        /// bounces are above those it made, the bullet turns from there towards the nearest other enemy within
+        /// <see cref="Range"/>, or a random side with none, and flies on. True when it turned (its step ends here).
+        /// </summary>
+        public static bool TryRedirect(IEntity bullet, Vector3 point)
+        {
+            if (!MachineGun || bullet == null)
+                return false;
+            if (!bullet.TryGetBulletWeapon(out IVariable<IEntity> weaponHolder) || weaponHolder.Value == null)
+                return false;
+            if (!weaponHolder.Value.TryGetWeaponOwner(out IEntity tank) || tank == null ||
+                !tank.TryGetCombatModifiers(out CombatModifiers modifiers) || modifiers == null)
+                return false;
+
+            bool counted = bullet.TryGetShellBounces(out IVariable<int> bounces);
+            int done = counted ? bounces.Value : 0;
+            if (!ShouldBounce(modifiers.RicochetBounces, done))
+                return false;
+
+            Vector3 direction;
+            if (GameContext.TryGetInstance(out GameContext context) && context.TryGetEnemyTargets(out IEnemyTargets targets) &&
+                targets is EnemyTargets enemyTargets &&
+                enemyTargets.TryFindNearestBeyond(point, BULLET_SKIP, Range, out _, out Vector3 aim))
+                direction = aim - point;
+            else if (RandomWhenAlone)
+                direction = RandomWay();
+            else
+                return false;
+            if (direction.sqrMagnitude < 0.0001f)
+                return false;
+            direction.Normalize();
+
+            Transform transform = bullet.GetTransform();
+            transform.SetPositionAndRotation(point + direction * BULLET_CLEAR, Quaternion.LookRotation(direction));
+            bullet.GetMoveDirection().Value = direction;
+            if (counted)
+                bounces.Value = done + 1;
+            else
+                bullet.AddValue(TargetingAPI.ShellBounces, new Variable<int>(1));
+            return true;
         }
 
         /// <summary>The rule alone: bounces are left while the skill allows more than were made.</summary>
