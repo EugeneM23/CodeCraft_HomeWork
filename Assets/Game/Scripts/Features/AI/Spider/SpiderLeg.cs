@@ -178,6 +178,7 @@ namespace Game.AIKit.Adapters
         {
             Vector3 hip = body.TransformPoint(HipLocal);
             Vector3 legOut = body.TransformDirection(RestDir);
+            _bodyForward = body.forward;
 
             // The claw goes into the surface steeply: from the tip back out along the normal, leaning a little to the hip.
             Vector3 toHip = Vector3.ProjectOnPlane(hip - Foot, Normal);
@@ -224,6 +225,11 @@ namespace Game.AIKit.Adapters
         private bool _shy;                  // posing: the neighbours count as in the way too
         private readonly float _sideSign;   // +1 a right leg, -1 a left one
         private readonly int _bendSide;     // +1 a front leg (its knee may swing forward), -1 a back one, 0 a middle one
+        private Vector3 _bodyForward = Vector3.forward;   // the body's forward, as posed or as foreseen (SetBodyForward)
+        private const float KNEE_OVER = 0.3f;   // m a knee may lean over to the other side of its hip, at most
+
+        /// <summary>The body's forward the next clearance checks go by (the pose a step is aimed for).</summary>
+        public void SetBodyForward(Vector3 forward) => _bodyForward = forward;
 
         /// <summary>Seconds the leg has gone through something with every bend of its knee (0 while one is clear).</summary>
         public float Blocked { get => _blockedFor; private set => _blockedFor = value; }
@@ -263,10 +269,15 @@ namespace Game.AIKit.Adapters
                 if (_bendSide == 0)
                     return false;
                 Solve(hip, ankle, legOut, up, 0f, out Vector3 plain);
-                Vector3 forward = Vector3.Cross(legOut, up) * (_sideSign * _bendSide);
+                Vector3 forward = _bodyForward * _bendSide; // the body's own forward (from the leg's bearing it came out forward-inward: the knee went over to the other side)
                 if (Vector3.Dot(knee - plain, forward) <= 0f)
                     return false;
             }
+            // The knee stays on its own side of the body: a right leg's to the right of its hip, give or take (the user: the
+            // legs crossed - a front knee had swung over to the other side). None clear: the foot steps anew (Blocked).
+            Vector3 right = Vector3.Cross(up, _bodyForward);
+            if (right.sqrMagnitude > 1e-4f && Vector3.Dot(knee - hip, right.normalized) * _sideSign < -KNEE_OVER)
+                return false;
             return Open(hip, knee) && Open(knee, end) && (!_shy || !NearNeighbours(hip, knee, end));
         }
 

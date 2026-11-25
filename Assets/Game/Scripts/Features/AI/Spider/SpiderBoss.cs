@@ -822,6 +822,7 @@ namespace Game.AIKit.Adapters
             Vector3 rest = position + rotation * local;
             Vector3 up = rotation * Vector3.up;
             Vector3 legOut = rotation * leg.RestDir;
+            leg.SetBodyForward(rotation * Vector3.forward); // its clearance checks go by the body as foreseen
             Vector3 reach = rest - hip;
             float length = reach.magnitude;
             Vector3 dir = reach / length;
