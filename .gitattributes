@@ -1,0 +1,2 @@
+# Shell scripts run in Git Bash: keep LF so bash does not choke on .
+*.sh text eol=lf
