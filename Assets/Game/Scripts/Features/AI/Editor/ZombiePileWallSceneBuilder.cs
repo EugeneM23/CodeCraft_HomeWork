@@ -129,12 +129,16 @@ namespace Game.AIKit.Adapters.EditorTools
             roaches.FindPropertyRelative("radius").floatValue = 0.28f;
             roaches.FindPropertyRelative("health").floatValue = 12f;
             roaches.FindPropertyRelative("layerHeight").floatValue = 0.7f;
-            roaches.FindPropertyRelative("bodiesPerSquareMetre").floatValue = 3.2f;
+            roaches.FindPropertyRelative("bodiesPerSquareMetre").floatValue = 2.3f;
             roaches.FindPropertyRelative("swarm").boolValue = true;
             // Their run as in the sandbox (SandboxRoaches): a share snake along, 0.9 m apart, up walls at 4.5 m/s.
             roaches.FindPropertyRelative("weave").floatValue = 0.4f;
             roaches.FindPropertyRelative("separation").floatValue = 0.9f;
             roaches.FindPropertyRelative("scaleSpeed").floatValue = 4.5f;
+            // A soft, wide mound (the user), lower: a cockroach runs the last 4 m up the wall from its top.
+            roaches.FindPropertyRelative("rampRun").floatValue = 1.4f;
+            roaches.FindPropertyRelative("scaleReach").floatValue = 4f;
+            roaches.FindPropertyRelative("heapCell").floatValue = 0.75f;
             so.FindProperty("viewCamera").objectReferenceValue = cam;
             so.FindProperty("mapMin").vector2Value = new Vector2(-MAP_HALF_X, -MAP_SOUTH);
             so.FindProperty("mapMax").vector2Value = new Vector2(MAP_HALF_X, MAP_HALF_Z);

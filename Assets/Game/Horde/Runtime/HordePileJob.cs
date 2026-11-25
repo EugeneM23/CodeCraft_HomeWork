@@ -52,6 +52,8 @@ namespace Game.Horde
         private const float SWARM_EASE = 3f;
         /// <summary>Up the wall and over the top a cockroach's run plays at this pace (the sandbox's climb: its speed over the clip's).</summary>
         private const float SWARM_WALL_PACE = 1.5f;
+        /// <summary>A swarm's climbers run this far over the mound's line (on the bodies lying on it), m.</summary>
+        private const float MOUND_SKIN = 0.25f;
         /// <summary>The crawl plays this many times its own pace up the wall and over the top.</summary>
         private const float CRAWL_PACE = 2.4f;
         /// <summary>Up the wall, higher than this over the ground, a climber slips off at this chance a second.</summary>
@@ -147,6 +149,9 @@ namespace Game.Horde
                 // it, so the ones bound for the far side get there first), and the ramp round a tower is the same all round.
                 float along = !wall ? 0f : goalUp ? ArcToOwnSide(i, p.xz) : AlongWall(p.xz, normal);
                 float rampAlong = goalUp ? 0f : along;
+                // A swarm lies on the ramp's own shape (a soft mound, the user): never over its line, tilted as it slopes.
+                bool mound = Pile.Swarm && wall && crossable && !goalUp;
+                float moundTop = mound ? ground + math.max(0f, RampLine(wallDist, rampAlong, top - ground)) : 0f;
 
                 float pileHere = Heap.Sample(p.xz);
                 float pileAhead = Heap.Sample(p.xz + dir * Pile.AheadProbe);
@@ -175,6 +180,7 @@ namespace Game.Horde
                     WallAhead = wall ? 1f : 0f,
                     WallDist = wall ? wallDist : Pile.Look,
                     TopGap = wall ? top - p.y : 0f,
+                    ReachGap = wall ? top - p.y - Pile.ScaleReach : 0f,
                     Crossable = crossable ? 1f : 0f,
                     Blocked = blocked,
                     Pressure = pressure,
@@ -297,6 +303,8 @@ namespace Game.Horde
                     float rest = ground + math.max(0f, pileHere - OWN_SHARE) * depth;
                     if (wall)
                         rest = math.min(rest, top - 0.4f); // never over the top (it stood up there, higher than the wall)
+                    if (mound)
+                        rest = math.min(rest, moundTop);
                     float y = math.abs(rest - p.y) > SETTLE * 0.5f
                         ? p.y + math.clamp(rest - p.y, -SINK_RATE * dt, SINK_RATE * dt)
                         : p.y;
@@ -310,7 +318,7 @@ namespace Game.Horde
                         // A cockroach lies along the heap's surface: up its slope, tilted as it is, all alike (the user: a smooth
                         // heap, not every which way), following it smoothly as the heap grows and slumps.
                         Pose[i] = HordePilePoses.RUN;
-                        float2 g = Gradient(p.xz);
+                        float2 g = mound && moundTop > ground + 0.3f ? MoundSlope(p.xz, normal, wallDist) : Gradient(p.xz);
                         float slopeHere = math.length(g);
                         float uphill = slopeHere > 0.15f ? math.atan2(g.x, g.y) : faceDir;
                         float turn = uphill - Heading[i];
@@ -351,6 +359,8 @@ namespace Game.Horde
                     float surface = groundNext + Heap.Sample(xz);
                     if (wall)
                         surface = math.min(surface, top);
+                    if (mound)
+                        surface = math.min(surface, moundTop + MOUND_SKIN);
                     float y = surface > p.y ? math.min(p.y + Pile.ClimbRate * dt, surface) : math.max(surface, p.y - 6f * dt);
                     NextPosition[i] = new float3(xz.x, y, xz.y);
                     PhaseOut[i] = HordePilePhases.CLIMB;
@@ -360,7 +370,8 @@ namespace Game.Horde
                         // A cockroach runs along the heap's surface, tilted with it the way it runs (no clawing, no lean).
                         Pose[i] = HordePilePoses.RUN;
                         math.sincos(Heading[i], out float hs, out float hc);
-                        float tiltTo = math.clamp(math.atan(math.dot(Gradient(p.xz), new float2(hs, hc))), -0.8f, 1.3f);
+                        float2 slopeAt = mound && moundTop > ground + 0.3f ? MoundSlope(p.xz, normal, wallDist) : Gradient(p.xz);
+                        float tiltTo = math.clamp(math.atan(math.dot(slopeAt, new float2(hs, hc))), -0.8f, 1.3f);
                         Pitch[i] += (tiltTo - Pitch[i]) * math.min(1f, SWARM_EASE * 2f * dt);
                         float swarmPace = math.length(Velocity[i]) / math.max(wishSpeed, 0.1f);
                         AnimTime[i] += dt * math.max(0f, MIN_STRIDE - swarmPace);
@@ -497,6 +508,15 @@ namespace Game.Horde
             if (length < 0.5f)
                 return float2.zero;
             return tangent / length * (Pile.Gather * math.saturate(length / 3f));
+        }
+
+        /// <summary>The mound's slope (rise per metre along x and z) at <paramref name="xz"/>: up toward its middle at the wall, as steep as its ramp.</summary>
+        private float2 MoundSlope(float2 xz, float2 normal, float wallDist)
+        {
+            float2 to = Tank.Center.xz - xz;
+            float2 toMiddle = to - normal * math.dot(to, normal);
+            float outward = math.max(0f, wallDist - Pile.BaseRow);
+            return math.normalizesafe(toMiddle - normal * outward, -normal) / math.max(Pile.RampRun, 0.1f);
         }
 
         /// <summary>How far along the wall (its face <paramref name="normal"/>) <paramref name="xz"/> is from the point across from the target.</summary>

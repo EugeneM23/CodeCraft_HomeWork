@@ -45,18 +45,19 @@ namespace Game.Horde
         public const int CALM = 9;           // seconds without that pressure (less its own patience), for a body in the heap
         public const int RAMP_ROOM = 10;     // how far the heap here stands over the ramp's line, m (≤ 0: room to lie down)
         public const int ALONG_WALL = 11;     // how far along the wall it stands from the point across from the target, m (the heap's middle)
+        public const int REACH_GAP = 12;      // the wall's top over the reach of its arms (its kind's ScaleReach) from where it stands, m (≤ 0: it can grab it)
 
         public static readonly string[] Names =
         {
             "Phase", "Pile Here", "Pile Ahead", "Wall Ahead", "Wall Distance", "Top Gap", "Crossable", "Blocked",
-            "Pressure", "Calm", "Ramp Room", "Along Wall"
+            "Pressure", "Calm", "Ramp Room", "Along Wall", "Reach Gap"
         };
     }
 
     /// <summary>One monster's pile facts in the pile step.</summary>
     internal struct HordePileFactRow : ICrowdFacts
     {
-        public float Phase, PileHere, PileAhead, WallAhead, WallDist, TopGap, Crossable, Blocked, Pressure, Calm, RampRoom, AlongWall;
+        public float Phase, PileHere, PileAhead, WallAhead, WallDist, TopGap, Crossable, Blocked, Pressure, Calm, RampRoom, AlongWall, ReachGap;
 
         public float Get(int fact) => fact switch
         {
@@ -72,6 +73,7 @@ namespace Game.Horde
             HordePileFacts.CALM => Calm,
             HordePileFacts.RAMP_ROOM => RampRoom,
             HordePileFacts.ALONG_WALL => AlongWall,
+            HordePileFacts.REACH_GAP => ReachGap,
             _ => 0f
         };
     }
