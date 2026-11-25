@@ -66,15 +66,18 @@ namespace Game.AIKit.Adapters.EditorTools
                     if (t >= log)
                     {
                         log += 2f;
-                        driver.CountPhases(out int g, out int c, out int p, out int s, out int o, out int past);
-                        Debug.Log($"PileCapture t={t:0.0} ground={g} climb={c} pin={p} scale={s} over={o} past={past} step={stepMs / steps:0.000}ms");
+                        for (int w = 0; w < driver.WaveCount; w++)
+                        {
+                            driver.CountPhases(w, out int g, out int c, out int p, out int s, out int o, out int done);
+                            Debug.Log($"PileCapture w{w} t={t:0.0} ground={g} climb={c} pin={p} scale={s} over={o} done={done} step={stepMs / steps:0.000}ms");
+                        }
                         stepMs = 0;
                         steps = 0;
                     }
 
                     if (shot < Shots.Length && t >= Shots[shot])
                     {
-                        for (int v = 0; v < 3; v++)
+                        for (int v = 0; v < driver.ViewCount; v++)
                         {
                             driver.View(v);
                             // Draw the completed step for this view (a still step: dt 0).

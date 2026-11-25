@@ -20,6 +20,9 @@ namespace Game.AIKit.Adapters.EditorTools
         private const string ART = "Assets/Game/Horde/Art/ZombieHordeArtConfig.asset";
 
         public const float WALL_HEIGHT = 10f;
+        private const float TOWER_HEIGHT = 6f;
+        private const float TOWER_DIAMETER = 6f;
+        private static readonly Vector2 TOWER_AT = new(20f, -16f);
         private const float WALL_THICKNESS = 1.2f;
         private const float MAP_HALF_X = 30f;
         private const float MAP_HALF_Z = 42f;
@@ -62,10 +65,28 @@ namespace Game.AIKit.Adapters.EditorTools
             Object.DestroyImmediate(pole.GetComponent<Collider>());
             pole.transform.SetParent(target.transform, true);
 
+            // The tower (the user: a second horde rings a cylinder and climbs onto it): a flat top (a mesh collider, the
+            // primitive's capsule would read as a dome), the second wave's target on it.
+            GameObject tower = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            tower.name = "Tower";
+            tower.transform.position = new Vector3(TOWER_AT.x, TOWER_HEIGHT * 0.5f, TOWER_AT.y);
+            tower.transform.localScale = new Vector3(TOWER_DIAMETER, TOWER_HEIGHT * 0.5f, TOWER_DIAMETER);
+            tower.GetComponent<MeshRenderer>().sharedMaterial = wall;
+            Object.DestroyImmediate(tower.GetComponent<Collider>());
+            tower.AddComponent<MeshCollider>().convex = true;
+            tower.isStatic = true;
+            var towerTarget = new GameObject("Tower Target");
+            towerTarget.transform.position = new Vector3(TOWER_AT.x, TOWER_HEIGHT, TOWER_AT.y);
+            GameObject towerPole = Box("Tower Beacon", new Vector3(TOWER_AT.x, TOWER_HEIGHT + 1f, TOWER_AT.y), new Vector3(0.3f, 2f, 0.3f), beacon);
+            Object.DestroyImmediate(towerPole.GetComponent<Collider>());
+            towerPole.transform.SetParent(towerTarget.transform, true);
+
             var views = new GameObject("Views");
             Transform side = View(views.transform, "View Side", new Vector3(-19f, 9f, -15f), new Vector3(0f, 5f, 0f));
             View(views.transform, "View Behind Horde", new Vector3(2f, 11f, -28f), new Vector3(0f, 5f, 0f));
             View(views.transform, "View Over Wall", new Vector3(11f, 14f, 12f), new Vector3(0f, 5f, -2f));
+            View(views.transform, "View Tower", new Vector3(TOWER_AT.x - 13f, 10f, TOWER_AT.y - 13f), new Vector3(TOWER_AT.x, 3f, TOWER_AT.y));
+            View(views.transform, "View Tower Back", new Vector3(TOWER_AT.x + 9f, 11f, TOWER_AT.y + 12f), new Vector3(TOWER_AT.x, 3f, TOWER_AT.y));
 
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             Camera cam = camGo.AddComponent<Camera>();
@@ -80,7 +101,11 @@ namespace Game.AIKit.Adapters.EditorTools
             ZombiePileWall driver = driverGo.AddComponent<ZombiePileWall>();
             var so = new SerializedObject(driver);
             so.FindProperty("art").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Object>(ART);
-            so.FindProperty("target").objectReferenceValue = target.transform;
+            SerializedProperty waves = so.FindProperty("waves");
+            waves.arraySize = 2;
+            Wave(waves.GetArrayElementAtIndex(0), "Wall horde", 1200, 350f, new Vector3(0f, 0f, -30f), new Vector2(18f, 22f), target.transform);
+            Wave(waves.GetArrayElementAtIndex(1), "Tower horde", 600, 220f, new Vector3(TOWER_AT.x, 0f, -37f), new Vector2(12f, 8f),
+                towerTarget.transform);
             so.FindProperty("viewCamera").objectReferenceValue = cam;
             so.FindProperty("mapMin").vector2Value = new Vector2(-MAP_HALF_X, -MAP_HALF_Z);
             so.FindProperty("mapMax").vector2Value = new Vector2(MAP_HALF_X, MAP_HALF_Z);
@@ -93,6 +118,16 @@ namespace Game.AIKit.Adapters.EditorTools
             EditorSceneManager.SaveScene(scene, SCENE);
             AssetDatabase.SaveAssets();
             Debug.Log("ZombiePileWall: scene built at " + SCENE);
+        }
+
+        private static void Wave(SerializedProperty wave, string name, int count, float rate, Vector3 spawn, Vector2 size, Transform target)
+        {
+            wave.FindPropertyRelative("name").stringValue = name;
+            wave.FindPropertyRelative("count").intValue = count;
+            wave.FindPropertyRelative("spawnRate").floatValue = rate;
+            wave.FindPropertyRelative("spawnCenter").vector3Value = spawn;
+            wave.FindPropertyRelative("spawnSize").vector2Value = size;
+            wave.FindPropertyRelative("target").objectReferenceValue = target;
         }
 
         private static GameObject Box(string name, Vector3 at, Vector3 size, Material material)

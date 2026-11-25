@@ -32,6 +32,10 @@ namespace Game.Horde
         private const float SINK_RATE = 1.5f;
         /// <summary>This share of the heap's bodies lies in its top quarter.</summary>
         private const float SKIN_SHARE = 0.3f;
+        /// <summary>The target's centre stands this far over its feet (the driver lifts it a metre).</summary>
+        private const float GOAL_LIFT = 1f;
+        /// <summary>Round a tower the horde starts to spread round it this many times the gather range out.</summary>
+        private const float SURROUND_REACH = 1.6f;
         /// <summary>Up the face the body's middle is this share of its radius off the wall.</summary>
         private const float SCALE_HUG = 0.65f;
 
@@ -114,6 +118,16 @@ namespace Game.Horde
                     crossable = true;
                 }
 
+                // The target stands up on the obstacle (a tower, a roof; the user: a horde rings a cylinder and climbs onto it): it
+                // needs no far side, the heap rings the target, and nobody is drawn to one spot along it.
+                bool goalUp = wall && Tank.Center.y - GOAL_LIFT >= top - Pile.WallRise;
+                if (goalUp)
+                    crossable = true;
+                // Along the wall to the heap's middle; round a tower, along the ring to its own place there (it lies down only near
+                // it, so the ones bound for the far side get there first), and the ramp round a tower is the same all round.
+                float along = !wall ? 0f : goalUp ? ArcToOwnSide(i, p.xz) : AlongWall(p.xz, normal);
+                float rampAlong = goalUp ? 0f : along;
+
                 float pileHere = Heap.Sample(p.xz);
                 float pileAhead = Heap.Sample(p.xz + dir * Pile.AheadProbe);
                 float progress = math.dot(n.xz - p.xz, dir) / dt;
@@ -145,8 +159,8 @@ namespace Game.Horde
                     Blocked = blocked,
                     Pressure = pressure,
                     Calm = calm - patience,
-                    RampRoom = wall ? pileHere - RampLine(wallDist, AlongWall(p.xz, normal), top - ground) : Pile.Look,
-                    AlongWall = wall ? AlongWall(p.xz, normal) : 0f
+                    RampRoom = wall ? pileHere - RampLine(wallDist, rampAlong, top - ground) : Pile.Look,
+                    AlongWall = along
                 };
                 byte intent = CrowdRules.Evaluate(Rules, Conditions, ref facts, Fallback);
 
@@ -169,6 +183,17 @@ namespace Game.Horde
                     {
                         float2 xz = p.xz + dir * (Pile.CrestSpeed * dt);
                         float under = CellHeight(xz);
+                        if (goalUp && !math.isnan(under) && under >= top - Pile.WallRise)
+                        {
+                            // Up on the top where the target is: it stays up there and walks on.
+                            PhaseOut[i] = HordePilePhases.GROUND;
+                            NextPosition[i] = new float3(xz.x, top, xz.y);
+                            Pose[i] = HordePilePoses.NONE;
+                            Pitch[i] = 0f;
+                            Velocity[i] = float2.zero;
+                            continue;
+                        }
+
                         bool onTop = CellHeight(p.xz) >= top - Pile.WallRise;
                         if (onTop && !math.isnan(under) && under < top - Pile.WallRise)
                         {
@@ -260,7 +285,7 @@ namespace Game.Horde
                     float y = surface > p.y ? math.min(p.y + Pile.ClimbRate * dt, surface) : math.max(surface, p.y - 6f * dt);
                     NextPosition[i] = new float3(xz.x, y, xz.y);
                     PhaseOut[i] = HordePilePhases.CLIMB;
-                    Wish[i] = Gather(p.xz, wall, wallDist, normal);
+                    Wish[i] = goalUp ? Surround(i, p.xz, wall, wallDist) : Gather(p.xz, wall, wallDist, normal);
                     if (atWall && blocked > (Pose[i] == HordePilePoses.CLAW ? 0.05f : 0.3f))
                     {
                         Pose[i] = HordePilePoses.CLAW;
@@ -284,7 +309,7 @@ namespace Game.Horde
                 float2 walk = OffFace(n.xz, p.xz, dir, wall, wallDist, standoff);
                 NextPosition[i] = new float3(walk.x, n.y, walk.y);
                 n = NextPosition[i];
-                Wish[i] = Gather(p.xz, wall, wallDist, normal);
+                Wish[i] = goalUp ? Surround(i, p.xz, wall, wallDist) : Gather(p.xz, wall, wallDist, normal);
                 PhaseOut[i] = HordePilePhases.GROUND;
                 if (p.y > ground + 0.3f)
                 {
@@ -342,6 +367,45 @@ namespace Game.Horde
             float atFace = math.max(0f, wallHeight - Pile.ScaleReach + 0.3f);
             float outward = math.max(0f, wallDist - Pile.BaseRow);
             return atFace - math.sqrt(outward * outward + along * along) / math.max(Pile.RampRun, 0.1f);
+        }
+
+        /// <summary>
+        /// Round a target up on an obstacle: a pull (m/s) round it toward the monster's own side of it (each one its own angle), so
+        /// the horde rings the obstacle instead of heaping up on the side it came from.
+        /// </summary>
+        /// <summary>The monster's own side of a tower (a unit way out from its centre), each its own angle.</summary>
+        private static float2 OwnSide(int i)
+        {
+            math.sincos(math.frac(i * 0.6180339f + 0.37f) * 2f * math.PI, out float s, out float c);
+            return new float2(s, c);
+        }
+
+        /// <summary>How far round the tower (along its ring, m) the monster stands from its own side of it.</summary>
+        private float ArcToOwnSide(int i, float2 xz)
+        {
+            float2 from = xz - Tank.Center.xz;
+            float r = math.length(from);
+            if (r < 0.5f)
+                return 0f;
+            float cos = math.clamp(math.dot(from / r, OwnSide(i)), -1f, 1f);
+            return math.acos(cos) * r;
+        }
+
+        private float2 Surround(int i, float2 xz, bool wall, float wallDist)
+        {
+            if (!wall || wallDist > Pile.GatherRange * SURROUND_REACH)
+                return float2.zero;
+            float2 from = xz - Tank.Center.xz;
+            float r = math.length(from);
+            if (r < 0.5f)
+                return float2.zero;
+            float2 to = OwnSide(i) * r - from;
+            float2 radial = from / r;
+            float2 tangent = to - radial * math.dot(to, radial);
+            float length = math.length(tangent);
+            if (length < 0.5f)
+                return float2.zero;
+            return tangent / length * (Pile.Gather * math.saturate(length / 3f));
         }
 
         /// <summary>How far along the wall (its face <paramref name="normal"/>) <paramref name="xz"/> is from the point across from the target.</summary>

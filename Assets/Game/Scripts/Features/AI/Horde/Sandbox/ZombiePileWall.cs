@@ -1,3 +1,4 @@
+using System;
 using AIKit.Crowd;
 using Game.Horde;
 using Unity.Collections;
@@ -9,25 +10,40 @@ namespace Game.AIKit.Adapters
 {
     /// <summary>
     /// The pile-up test scene (Assets/Game/Scenes/Test/ZombiePileWall.unity, the user: a horde that climbs itself over a
-    /// high wall, «World War Z»): the real VAT horde alone — its grid read from the scene's colliders, a flow field to
-    /// <see cref="target"/> behind the wall, the simulation with its pile-up on (HordeSimulation.EnablePile, the rules of
-    /// <see cref="HordePileRules"/>) — and a wave of <see cref="count"/> zombies poured in from the spawn rect.
-    /// <para>Keys: R — a new wave; 1 / 2 / 3 — side, behind the horde, from over the wall; H — the counters.</para>
+    /// high wall, «World War Z»; a second one that rings a cylinder and climbs onto it): the real VAT horde alone — its grid
+    /// read from the scene's colliders — as <see cref="waves"/>, each its own simulation with its pile-up on
+    /// (HordeSimulation.EnablePile, the rules of <see cref="HordePileRules"/>), its flow field to its target, and its count of
+    /// zombies poured in from its spawn rect.
+    /// <para>Keys: R — the waves again; 1..5 — the views; H — the counters.</para>
     /// No managed allocations per frame (the counters' text, when shown, is rebuilt twice a second).
     /// </summary>
     public sealed class ZombiePileWall : MonoBehaviour
     {
+        /// <summary>One horde: where it comes from, how many, and where it runs.</summary>
+        [Serializable]
+        public sealed class Wave
+        {
+            public string name = "Wave";
+            [Tooltip("Zombies in the wave.")]
+            public int count = 1200;
+            [Tooltip("They pour in at this many a second.")]
+            public float spawnRate = 350f;
+            [Tooltip("Centre and size (XZ) of the rect they come out of.")]
+            public Vector3 spawnCenter = new(0f, 0f, -30f);
+            public Vector2 spawnSize = new(18f, 22f);
+            [Tooltip("Where they run: behind a wall, or up on top of a tower.")]
+            public Transform target;
+
+            [NonSerialized] public HordeFlowField Flow;
+            [NonSerialized] public HordeSimulation Sim;
+            [NonSerialized] public HordeRenderer Renderer;
+            [NonSerialized] public int Spawned;
+            [NonSerialized] public float SpawnDebt;
+        }
+
         [Header("Horde")]
         [SerializeField] private HordeArtConfig art;
-        [Tooltip("Zombies in a wave.")]
-        [SerializeField] private int count = 1200;
-        [Tooltip("They pour in at this many a second.")]
-        [SerializeField] private float spawnRate = 350f;
-        [Tooltip("Centre and size (XZ) of the rect they come out of.")]
-        [SerializeField] private Vector3 spawnCenter = new(0f, 0f, -30f);
-        [SerializeField] private Vector2 spawnSize = new(18f, 22f);
-        [Tooltip("Where they run: behind the wall.")]
-        [SerializeField] private Transform target;
+        [SerializeField] private Wave[] waves = { new() };
         [Tooltip("The crowd runs a little faster than the clip's own pace (the surge), ×.")]
         [SerializeField] private float speedScale = 1.15f;
 
@@ -41,27 +57,16 @@ namespace Game.AIKit.Adapters
         [SerializeField] private bool showCounters;
 
         private HordeNavGrid _grid;
-        private HordeFlowField _flow;
-        private HordeSimulation _sim;
-        private HordeRenderer _renderer;
         private CrowdRuleTable _pileRules;
         private readonly Plane[] _planes = new Plane[6];
         private Bounds _bounds;
         private Unity.Mathematics.Random _random = new(7);
-        private int _spawned;
-        private float _spawnDebt;
         private float _counterClock;
         private string _counterText = "";
         private float _fps;
+        private bool _built;
 
-        /// <summary>The simulation (null before Start): for tools and checks.</summary>
-        public HordeSimulation Simulation => _sim;
-
-        public int Count
-        {
-            get => count;
-            set => count = math.max(0, value);
-        }
+        public int WaveCount => waves != null ? waves.Length : 0;
 
         /// <summary>Frustum culling of the crowd (off: every monster is drawn, for captures from several views).</summary>
         public bool Cull { get; set; } = true;
@@ -71,14 +76,14 @@ namespace Game.AIKit.Adapters
 
         private void Start() => Begin();
 
-        /// <summary>Builds the grid, the field and the horde and starts a wave (Start does it; tools driving it in edit mode call it).</summary>
+        /// <summary>Builds the grid, the fields and the hordes and starts the waves (Start does it; tools driving it in edit mode call it).</summary>
         public void Begin()
         {
-            if (_sim != null)
+            if (_built)
                 return;
-            if (art == null || art.mesh == null || art.material == null)
+            if (art == null || art.mesh == null || art.material == null || waves == null || waves.Length == 0)
             {
-                Debug.LogError("ZombiePileWall: no horde art.", this);
+                Debug.LogError("ZombiePileWall: no horde art or no waves.", this);
                 enabled = false;
                 return;
             }
@@ -92,9 +97,7 @@ namespace Game.AIKit.Adapters
             HordeNavGridSettings gs = HordeNavGridSettings.Cover(mapMin, mapMax, 0.5f, 40f, 80f);
             _grid = new HordeNavGrid(gs);
             _grid.BuildAll();
-            _flow = new HordeFlowField(_grid);
-            _flow.Schedule(TargetPoint, 2f);
-            _flow.Complete();
+            _pileRules = HordePileRules.Compile();
 
             HordeKind kind = HordeKind.Crawler;
             float reach = art.reachScale > 0f ? art.reachScale : 1f;
@@ -116,42 +119,58 @@ namespace Game.AIKit.Adapters
             s.CrushSpeed = 1e6f;
             s.MaxNeighbours = 12;
 
-            _sim = new HordeSimulation(math.max(count, 16) + 64, _grid, _flow, s);
-            _sim.SetKind(0, kind);
-            _sim.SetClips(art.run, art.attack, art.idle);
-            if (art.crawl.count > 0)
-                _sim.SetCrawlClip(art.crawl);
-            if (art.fall.count > 0)
-                _sim.SetFallClip(art.fall);
-            _pileRules = HordePileRules.Compile();
-            _sim.EnablePile(HordePileSettings.Default, _pileRules);
+            for (int w = 0; w < waves.Length; w++)
+            {
+                Wave wave = waves[w];
+                wave.Flow = new HordeFlowField(_grid);
+                wave.Flow.Schedule(TargetOf(wave), 2f);
+                wave.Flow.Complete();
+                wave.Sim = new HordeSimulation(math.max(wave.count, 16) + 64, _grid, wave.Flow, s, (uint)(w + 1));
+                wave.Sim.SetKind(0, kind);
+                wave.Sim.SetClips(art.run, art.attack, art.idle);
+                if (art.crawl.count > 0)
+                    wave.Sim.SetCrawlClip(art.crawl);
+                if (art.fall.count > 0)
+                    wave.Sim.SetFallClip(art.fall);
+                wave.Sim.EnablePile(HordePileSettings.Default, _pileRules);
+                wave.Renderer = new HordeRenderer(art.mesh, art.material, wave.Sim.Capacity) { CastShadows = false, ReceiveShadows = true };
+                wave.Renderer.SetLook(kind.RenderScale, art.TintOf(0), art.EmissionOf(0));
+            }
 
-            _renderer = new HordeRenderer(art.mesh, art.material, _sim.Capacity) { CastShadows = false, ReceiveShadows = true };
-            _renderer.SetLook(kind.RenderScale, art.TintOf(0), art.EmissionOf(0));
             var min = new Vector3(mapMin.x, -5f, mapMin.y);
             var max = new Vector3(mapMax.x, 30f, mapMax.y);
             _bounds = new Bounds((min + max) * 0.5f, max - min);
+            _built = true;
         }
 
-        /// <summary>Waits for the running step (tools measuring it).</summary>
-        public void CompleteStep() => _sim?.Complete();
+        /// <summary>Waits for the running steps (tools measuring them).</summary>
+        public void CompleteStep()
+        {
+            if (!_built)
+                return;
+            for (int w = 0; w < waves.Length; w++)
+                waves[w].Sim.Complete();
+        }
 
-        /// <summary>Clears the field and the heap and pours a new wave in.</summary>
+        /// <summary>Clears the fields and the heaps and pours the waves in again.</summary>
         public void Restart()
         {
-            if (_sim == null)
+            if (!_built)
                 return;
-            _sim.Complete();
-            _sim.Clear();
-            _spawned = 0;
-            _spawnDebt = 0f;
+            for (int w = 0; w < waves.Length; w++)
+            {
+                waves[w].Sim.Complete();
+                waves[w].Sim.Clear();
+                waves[w].Spawned = 0;
+                waves[w].SpawnDebt = 0f;
+            }
         }
 
-        private float3 TargetPoint => target != null ? (float3)target.position : new float3(0f, 0f, 30f);
+        private static float3 TargetOf(Wave wave) => wave.target != null ? (float3)wave.target.position : new float3(0f, 0f, 30f);
 
         private void Update()
         {
-            if (_sim == null)
+            if (!_built)
                 return;
             ReadKeys();
             Tick(Time.deltaTime);
@@ -160,61 +179,64 @@ namespace Game.AIKit.Adapters
                 _fps = math.lerp(_fps, 1f / dt, 0.05f);
         }
 
-        /// <summary>One frame: takes the last step, draws it, pours in, and starts the next.</summary>
+        /// <summary>One frame: takes the last steps, draws them, pours in, and starts the next.</summary>
         public void Tick(float deltaTime)
         {
-            _sim.Complete();
-            _sim.ClearDeaths();
-
-            if (Drawing)
-            {
-                NativeArray<HordeInstance> visible = _sim.Visible;
-                _sim.GetVisibleRange(0, out int start, out int drawn);
-                _renderer.Upload(visible, start, 0, drawn);
-                _renderer.Draw(drawn, _bounds);
-            }
-
-            Pour(deltaTime);
-
             Camera cam = viewCamera != null ? viewCamera : Camera.main;
-            if (cam != null && Cull)
-            {
+            bool cull = cam != null && Cull;
+            if (cull)
                 GeometryUtility.CalculateFrustumPlanes(cam, _planes);
-                _sim.SetCullingPlanes(_planes);
-            }
-            else
-                _sim.SetCullingPlanes(null);
 
-            float3 t = TargetPoint;
-            var tank = new HordeTank
+            for (int w = 0; w < waves.Length; w++)
             {
-                Present = true,
-                Center = t + new float3(0f, 1f, 0f),
-                Rotation = quaternion.identity,
-                HalfExtents = new float3(1.5f, 1f, 1.5f)
-            };
-            _sim.Schedule(deltaTime, tank);
+                Wave wave = waves[w];
+                HordeSimulation sim = wave.Sim;
+                sim.Complete();
+                sim.ClearDeaths();
+
+                if (Drawing)
+                {
+                    NativeArray<HordeInstance> visible = sim.Visible;
+                    sim.GetVisibleRange(0, out int start, out int drawn);
+                    wave.Renderer.Upload(visible, start, 0, drawn);
+                    wave.Renderer.Draw(drawn, _bounds);
+                }
+
+                Pour(wave, deltaTime);
+                sim.SetCullingPlanes(cull ? _planes : null);
+
+                float3 t = TargetOf(wave);
+                var tank = new HordeTank
+                {
+                    Present = true,
+                    Center = t + new float3(0f, 1f, 0f), // HordePileJob reads the target's feet a metre under this
+                    Rotation = quaternion.identity,
+                    HalfExtents = new float3(1.5f, 1f, 1.5f)
+                };
+                sim.Schedule(deltaTime, tank);
+            }
+
             UpdateCounters(deltaTime);
         }
 
-        private void Pour(float deltaTime)
+        private void Pour(Wave wave, float deltaTime)
         {
-            if (_spawned >= count)
+            if (wave.Spawned >= wave.count)
                 return;
-            _spawnDebt += spawnRate * deltaTime;
-            float3 t = TargetPoint;
-            while (_spawnDebt >= 1f && _spawned < count)
+            wave.SpawnDebt += wave.spawnRate * deltaTime;
+            float3 t = TargetOf(wave);
+            while (wave.SpawnDebt >= 1f && wave.Spawned < wave.count)
             {
-                _spawnDebt -= 1f;
-                float2 off = (_random.NextFloat2() - 0.5f) * (float2)spawnSize;
-                var at = new float3(spawnCenter.x + off.x, 0f, spawnCenter.z + off.y);
+                wave.SpawnDebt -= 1f;
+                float2 off = (_random.NextFloat2() - 0.5f) * (float2)wave.spawnSize;
+                var at = new float3(wave.spawnCenter.x + off.x, 0f, wave.spawnCenter.z + off.y);
                 float h = _grid.HeightAt(at);
                 if (!float.IsNaN(h))
                     at.y = h;
                 float2 to = t.xz - at.xz;
-                if (_sim.Spawn(at, math.atan2(to.x, to.y)) < 0)
+                if (wave.Sim.Spawn(at, math.atan2(to.x, to.y)) < 0)
                     break;
-                _spawned++;
+                wave.Spawned++;
             }
         }
 
@@ -230,6 +252,8 @@ namespace Game.AIKit.Adapters
             if (k.digit1Key.wasPressedThisFrame) View(0);
             if (k.digit2Key.wasPressedThisFrame) View(1);
             if (k.digit3Key.wasPressedThisFrame) View(2);
+            if (k.digit4Key.wasPressedThisFrame) View(3);
+            if (k.digit5Key.wasPressedThisFrame) View(4);
         }
 
         /// <summary>Puts the camera at view <paramref name="index"/> of <see cref="cameraViews"/>.</summary>
@@ -241,29 +265,39 @@ namespace Game.AIKit.Adapters
             cam.transform.SetPositionAndRotation(cameraViews[index].position, cameraViews[index].rotation);
         }
 
-        /// <summary>Monsters by pile phase after the last step: on the ground, on the heap, in it, up the wall, over it (crest + falling), past the wall.</summary>
-        public void CountPhases(out int ground, out int climb, out int pinned, out int scale, out int over, out int past)
-        {
-            ground = climb = pinned = scale = over = past = 0;
-            float wallZ = transform.position.z;
-            for (int i = 0; i < _sim.HighWater; i++)
-            {
-                if (!_sim.IsSlotLive(i))
-                    continue;
-                HordeState state = _sim.GetState(i);
-                if (_sim.GetPosition(i).z > wallZ + 1f && state != HordeState.Dropping)
-                {
-                    past++;
-                    continue;
-                }
+        public int ViewCount => cameraViews != null ? cameraViews.Length : 0;
 
+        /// <summary>
+        /// Monsters of wave <paramref name="w"/> by pile phase after the last step: on the ground, on the heap, in it, up the
+        /// wall, over it (crest + falling), and done (past the wall, or up on top where the target is).
+        /// </summary>
+        public void CountPhases(int w, out int ground, out int climb, out int pinned, out int scale, out int over, out int done)
+        {
+            ground = climb = pinned = scale = over = done = 0;
+            HordeSimulation sim = waves[w].Sim;
+            float wallZ = transform.position.z;
+            bool upTarget = TargetOf(waves[w]).y > 1.5f;
+            for (int i = 0; i < sim.HighWater; i++)
+            {
+                if (!sim.IsSlotLive(i))
+                    continue;
+                HordeState state = sim.GetState(i);
+                float3 p = sim.GetPosition(i);
+                byte phase = sim.GetPilePhase(i);
                 if (state == HordeState.Dropping)
                 {
                     over++;
                     continue;
                 }
 
-                switch (_sim.GetPilePhase(i))
+                bool isDone = upTarget ? phase == HordePilePhases.GROUND && p.y > TargetOf(waves[w]).y - 1f : p.z > wallZ + 1f;
+                if (isDone)
+                {
+                    done++;
+                    continue;
+                }
+
+                switch (phase)
                 {
                     case HordePilePhases.CLIMB: climb++; break;
                     case HordePilePhases.PIN: pinned++; break;
@@ -282,34 +316,47 @@ namespace Game.AIKit.Adapters
             if (_counterClock > 0f)
                 return;
             _counterClock = 0.5f;
-            CountPhases(out int ground, out int climb, out int pinned, out int scale, out int over, out int past);
-            _counterText = $"{_fps:0} fps   zombies {_sim.AliveCount}/{count}\n" +
-                           $"ground {ground}   on heap {climb}   in heap {pinned}   up wall {scale}   over {over}   past {past}\n" +
-                           "R new wave   1/2/3 views   H hide";
+            string text = $"{_fps:0} fps\n";
+            for (int w = 0; w < waves.Length; w++)
+            {
+                CountPhases(w, out int ground, out int climb, out int pinned, out int scale, out int over, out int done);
+                text += $"{waves[w].name}: {waves[w].Sim.AliveCount}/{waves[w].count}   ground {ground}   on heap {climb}   " +
+                        $"in heap {pinned}   up wall {scale}   over {over}   done {done}\n";
+            }
+
+            _counterText = text + "R waves again   1-5 views   H hide";
         }
 
         private void OnGUI()
         {
             if (!showCounters)
                 return;
-            GUI.Label(new Rect(12f, 12f, 900f, 60f), _counterText);
+            GUI.Label(new Rect(12f, 12f, 1000f, 90f), _counterText);
         }
 
         private void OnDestroy() => End();
 
-        /// <summary>Frees the horde (OnDestroy; tools driving it in edit mode call it).</summary>
+        /// <summary>Frees the hordes (OnDestroy; tools driving it in edit mode call it).</summary>
         public void End()
         {
-            _sim?.Dispose();
-            _flow?.Dispose();
+            if (waves != null)
+            {
+                foreach (Wave wave in waves)
+                {
+                    wave.Sim?.Dispose();
+                    wave.Flow?.Dispose();
+                    wave.Renderer?.Dispose();
+                    wave.Sim = null;
+                    wave.Flow = null;
+                    wave.Renderer = null;
+                }
+            }
+
             _grid?.Dispose();
-            _renderer?.Dispose();
             _pileRules?.Dispose();
-            _sim = null;
-            _flow = null;
             _grid = null;
-            _renderer = null;
             _pileRules = null;
+            _built = false;
         }
     }
 }
