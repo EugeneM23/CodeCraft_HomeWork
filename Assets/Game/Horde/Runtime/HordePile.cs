@@ -50,18 +50,20 @@ namespace Game.Horde
         public const int HEAP_REACHES = 14;   // 1: the heap's top at the wall here is within reach of the wall's top (it feeds the crest)
         public const int STALLED = 15;        // seconds it has stood at the wall with the heap under it not growing (the heap stalled short of the top)
         public const int TRY_READY = 16;      // 1: its time to try the bare wall again (an attempt: a moment up it and off it, the user)
+        public const int BURIED = 17;         // bodies lying on it in its stack of the heap (0: it lies on top and can get up)
+        public const int UNDER_HEAP = 18;     // how far its feet are under the heap's surface where it stands, m (> 0: it is in the heap's foot, not on it)
 
         public static readonly string[] Names =
         {
             "Phase", "Pile Here", "Pile Ahead", "Wall Ahead", "Wall Distance", "Top Gap", "Crossable", "Blocked",
-            "Pressure", "Calm", "Ramp Room", "Along Wall", "Reach Gap", "Scurry", "Heap Reaches", "Stalled", "Try Ready"
+            "Pressure", "Calm", "Ramp Room", "Along Wall", "Reach Gap", "Scurry", "Heap Reaches", "Stalled", "Try Ready", "Buried", "Under Heap"
         };
     }
 
     /// <summary>One monster's pile facts in the pile step.</summary>
     internal struct HordePileFactRow : ICrowdFacts
     {
-        public float Phase, PileHere, PileAhead, WallAhead, WallDist, TopGap, Crossable, Blocked, Pressure, Calm, RampRoom, AlongWall, ReachGap, Scurry, HeapReaches, Stalled, TryReady;
+        public float Phase, PileHere, PileAhead, WallAhead, WallDist, TopGap, Crossable, Blocked, Pressure, Calm, RampRoom, AlongWall, ReachGap, Scurry, HeapReaches, Stalled, TryReady, Buried, UnderHeap;
 
         public float Get(int fact) => fact switch
         {
@@ -82,6 +84,8 @@ namespace Game.Horde
             HordePileFacts.HEAP_REACHES => HeapReaches,
             HordePileFacts.STALLED => Stalled,
             HordePileFacts.TRY_READY => TryReady,
+            HordePileFacts.BURIED => Buried,
+            HordePileFacts.UNDER_HEAP => UnderHeap,
             _ => 0f
         };
     }

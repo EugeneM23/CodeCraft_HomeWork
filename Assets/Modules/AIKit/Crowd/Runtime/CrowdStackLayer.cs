@@ -29,7 +29,8 @@ namespace AIKit.Crowd
 
     /// <summary>
     /// A crowd's heap as stacks of its own bodies: each step the members with a tag in the mask (the ones lying in the heap)
-    /// are put into the cells they lie in, ordered by height within each cell, and each gets its place in its stack
+    /// are put into the cells they lie in, ordered within each cell by an order key of the crowd's (when each lay down: the
+    /// later ones on top), and each gets its place in its stack
     /// (<see cref="Ranks"/>: 0 at the bottom). A cell's height is its stack: bodies × <see cref="CrowdStackSettings.LayerHeight"/>.
     /// A member resting at its rank × the layer height always has bodies under it: a heap made this way cannot hang in the air,
     /// and when a body under goes the ones over it come down. The heights read like <see cref="CrowdPileLayer"/>'s
@@ -76,15 +77,17 @@ namespace AIKit.Crowd
 
         /// <summary>
         /// One step: stacks the first <paramref name="count"/> members of <paramref name="positions"/> whose
-        /// <paramref name="tags"/> value v has bit v set in <paramref name="tagMask"/>.
+        /// <paramref name="tags"/> value v has bit v set in <paramref name="tagMask"/>, each cell lowest <paramref name="keys"/> at the bottom
+        /// (ties by index).
         /// </summary>
-        public JobHandle Schedule(NativeArray<float3> positions, NativeArray<byte> tags, uint tagMask, int count,
-            JobHandle dependsOn = default)
+        public JobHandle Schedule(NativeArray<float3> positions, NativeArray<byte> tags, uint tagMask, NativeArray<float> keys,
+            int count, JobHandle dependsOn = default)
         {
             CrowdStackSettings s = Settings;
             return new CrowdStackJob
             {
                 Positions = positions,
+                Keys = keys,
                 Tags = tags,
                 TagMask = tagMask,
                 Count = math.min(math.min(count, positions.Length), _rank.Length),
@@ -121,11 +124,12 @@ namespace AIKit.Crowd
         }
     }
 
-    /// <summary>Counting sort of the tagged members into cells, each cell ordered by height: ranks and stack heights.</summary>
+    /// <summary>Counting sort of the tagged members into cells, each cell ordered by its key: ranks and stack heights.</summary>
     [BurstCompile(CompileSynchronously = true)]
     public struct CrowdStackJob : IJob
     {
         [ReadOnly] public NativeArray<float3> Positions;
+        [ReadOnly] public NativeArray<float> Keys;
         [ReadOnly] public NativeArray<byte> Tags;
         public uint TagMask;
         public int Count;
@@ -177,11 +181,11 @@ namespace AIKit.Crowd
             {
                 int start = CellStart[c];
                 int end = CellStart[c + 1];
-                // Lowest first (ties by index, so the order holds still from step to step).
+                // Lowest key first (ties by index, so the order holds still from step to step).
                 for (int a = start + 1; a < end; a++)
                 {
                     int m = Members[a];
-                    float y = Positions[m].y;
+                    float y = Keys[m];
                     int b = a - 1;
                     while (b >= start && Below(m, y, Members[b]))
                     {
@@ -200,7 +204,7 @@ namespace AIKit.Crowd
 
         private bool Below(int m, float y, int other)
         {
-            float oy = Positions[other].y;
+            float oy = Keys[other];
             return y < oy || (y == oy && m < other);
         }
     }

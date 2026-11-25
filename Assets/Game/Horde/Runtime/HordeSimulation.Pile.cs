@@ -27,6 +27,7 @@ namespace Game.Horde
         private NativeArray<float> _pileCalm;
         private NativeArray<float> _pileStall;
         private NativeArray<float> _pileTry;
+        private NativeArray<float> _pileSince;
         private NativeArray<float> _pileLastHeap;
         private NativeArray<float> _pileTop;
         private NativeArray<float2> _pileWish;
@@ -65,6 +66,7 @@ namespace Game.Horde
                 _pileCalm = new NativeArray<float>(Capacity, Allocator.Persistent);
                 _pileStall = new NativeArray<float>(Capacity, Allocator.Persistent);
                 _pileTry = new NativeArray<float>(Capacity, Allocator.Persistent);
+                _pileSince = new NativeArray<float>(Capacity, Allocator.Persistent);
                 _pileLastHeap = new NativeArray<float>(Capacity, Allocator.Persistent);
                 _pileTop = new NativeArray<float>(Capacity, Allocator.Persistent);
             }
@@ -97,6 +99,7 @@ namespace Game.Horde
                 _pileCalm[i] = 0f;
                 _pileStall[i] = 0f;
                 _pileTry[i] = 0f;
+                _pileSince[i] = 0f;
                 _pileLastHeap[i] = 0f;
                 _pileTop[i] = 0f;
             }
@@ -115,7 +118,7 @@ namespace Game.Horde
             _pileRan = PileEnabled;
             if (!_pileRan)
                 return dependsOn;
-            return _pileLayer.Schedule(_position, _pilePhase, HordePilePhases.HEAP_MASK, _highWater, dependsOn);
+            return _pileLayer.Schedule(_position, _pilePhase, HordePilePhases.HEAP_MASK, _pileSince, _highWater, dependsOn);
         }
 
         /// <summary>The pile rules and moves after the steering (<paramref name="steer"/>) and the heap (<paramref name="heap"/>).</summary>
@@ -143,6 +146,7 @@ namespace Game.Horde
                 Calm = _pileCalm,
                 Stall = _pileStall,
                 Try = _pileTry,
+                Since = _pileSince,
                 LastHeap = _pileLastHeap,
                 Top = _pileTop,
                 Wish = _pileWish,
@@ -186,6 +190,7 @@ namespace Game.Horde
             if (_pileCalm.IsCreated) _pileCalm.Dispose();
             if (_pileStall.IsCreated) _pileStall.Dispose();
             if (_pileTry.IsCreated) _pileTry.Dispose();
+            if (_pileSince.IsCreated) _pileSince.Dispose();
             if (_pileLastHeap.IsCreated) _pileLastHeap.Dispose();
             if (_pileTop.IsCreated) _pileTop.Dispose();
         }

@@ -926,6 +926,8 @@ namespace Game.Horde
         private const float PILE_SHOVE = 0.35f;
         /// <summary>Per slot: the pile step's pull toward the heap's middle, added to the wish, m/s.</summary>
         [ReadOnly] public NativeArray<float2> PileWish;
+        /// <summary>With the pile-up on, one on the ground touching a body ahead (within this share of their radii added) queues behind it.</summary>
+        private const float QUEUE_TOUCH = 1.1f;
 
         /// <summary>Within this far round the ring it heads straight for its place; further, it walks round the ring, m.</summary>
         private const float RING_DIRECT = 1f;
@@ -980,6 +982,7 @@ namespace Game.Horde
 
                 float2 wish = float2.zero;
                 float2 toTank = float2.zero;
+                bool atHull = false;
                 // A weaver (a share of the kind) snakes along at a steady run: only its path bends, it never freezes
                 // (the user: the snake is the trajectory on the ground, not stopping in the chase).
                 bool weaver = kind.Weave > 0f && math.frac(i * 0.5698403f + 0.7713f) < kind.Weave;
@@ -1057,6 +1060,7 @@ namespace Game.Horde
                             float2 dir = Grid.FlowOf(cell);
                             if (math.lengthsq(dir) < 0.25f || hull < DIRECT_RANGE)
                                 dir = math.normalizesafe(toTank);
+                            atHull = hull < Settings.AttackReach;
                             float slow = math.saturate((hull - Settings.AttackReach) / math.max(Settings.SlowRadius, 0.01f));
                             speed *= math.lerp(0.3f, 1f, slow);
                             if (state == HordeState.Attack)
@@ -1082,6 +1086,12 @@ namespace Game.Horde
                 float2 push = float2.zero;
                 float2 contact = float2.zero;
                 int seen = 0;
+                int touching = 0;
+                // In a crush (the crowd at its target, on a tower's top) the ones behind pressed on into the ones ahead for good and
+                // the contacts threw them about every step (the user: strong jitter at the cylinder). With the pile-up on, one on
+                // the ground queues: no wish into a body it touches ahead, only past it.
+                bool queue = PileOn && pilePhase == HordePilePhases.GROUND;
+                var ahead = new FixedList128Bytes<float2>();
                 int2 hashCell = math.clamp((int2)math.floor((xz - HashOrigin) / HashCell), 0, HashSize - 1);
                 for (int ring = 0; ring <= rings && seen < Settings.MaxNeighbours; ring++)
                 for (int dz = -ring; dz <= ring && seen < Settings.MaxNeighbours; dz++)
@@ -1119,7 +1129,13 @@ namespace Game.Horde
                         if (dist < radius)
                             push += away * (1f - dist / radius);
                         if (dist < touch)
+                        {
                             contact += away * ((touch - dist) * 0.5f);
+                            touching++;
+                        }
+                        if (queue && dist < touch * QUEUE_TOUCH && ahead.Length < ahead.Capacity)
+                            ahead.Add(-away);
+
                         seen++;
                     }
                 }
@@ -1154,6 +1170,20 @@ namespace Game.Horde
                 // On the heap bodies shove each other less (they climb over, not apart): full shoves made them jitter.
                 float shove = pilePhase == HordePilePhases.CLIMB ? PILE_SHOVE : 1f;
                 wish += push * (Settings.SeparationStrength * shove);
+                if (queue)
+                {
+                    // Queued: neither its own wish nor the shoves of the ones behind go on into a body it touches, nor into the
+                    // hull it bites (passed on, they crushed the front ones against it).
+                    if (atHull && ahead.Length < ahead.Capacity && math.lengthsq(toTank) > 1e-4f)
+                        ahead.Add(math.normalize(toTank));
+                    for (int pass = 0; pass < 2; pass++)
+                    for (int a = 0; a < ahead.Length; a++)
+                    {
+                        float into = math.dot(wish, ahead[a]);
+                        if (into > 0f)
+                            wish -= ahead[a] * into;
+                    }
+                }
 
                 float2 v = math.lerp(Velocity[i], wish, blend);
 
@@ -1179,6 +1209,10 @@ namespace Game.Horde
                 // Move by the grid's step rule. The contact correction is capped, and by time rather than per frame (a
                 // crowd squeezed hard spreads smoothly over a few tenths of a second instead of jittering apart).
                 float2 shift = contact * (Settings.ContactStiffness * shove);
+                // With the pile-up on, the contacts are shared out: in a crush every neighbour pushed in full at once, the step
+                // overshot and the bodies rocked to and fro at the cap every step (the jitter at the cylinder's top, the user).
+                if (PileOn && touching > 2)
+                    shift *= 2f / touching;
                 float shiftLength = math.length(shift);
                 float maxShift = kind.Radius * math.min(0.5f, 15f * DeltaTime); // 5 jammed the streams in the holes (the user)
                 if (shiftLength > maxShift)

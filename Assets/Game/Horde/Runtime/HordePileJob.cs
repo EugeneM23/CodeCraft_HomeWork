@@ -122,6 +122,8 @@ namespace Game.Horde
         public NativeArray<float> Try;
         /// <summary>Per slot: its place in its cell's stack of the heap (0 at the bottom), -1 not in it; a body's layer, m.</summary>
         [ReadOnly] public NativeArray<int> Rank;
+        /// <summary>Per slot: when it lay down in its stack (the stack's order: the later ones on top).</summary>
+        public NativeArray<float> Since;
         public float LayerStep;
         public NativeArray<float> LastHeap;
         /// <summary>Per slot: the pull toward the heap's middle the steering adds to its wish next step, m/s.</summary>
@@ -175,6 +177,19 @@ namespace Game.Horde
                 float ground = Grid.HeightAt(p.xz);
                 if (math.isnan(ground))
                     ground = p.y;
+                // On a ledge's own cell (a tower's top by its rim) it stands on that cell: the blended height dips toward the foot
+                // there, so one up at the rim fell, climbed back up, fell again... (the jitter round the cylinder's top, the user).
+                float ownCell = CellHeight(p.xz);
+                if (!math.isnan(ownCell) && ownCell > ground && ownCell <= p.y + 0.05f)
+                    ground = ownCell;
+                // Up the face its feet can be over one of the wall's own cells (round a tower the cells' steps stick out past its
+                // smooth face): its ground is the one at the foot, behind it. Taken as the wall's top, it saw no wall ahead and was
+                // thrown off the face every third step (the crowd at the cylinder jittered, the user).
+                if (phase == HordePilePhases.SCALE && ground > p.y + 0.05f)
+                {
+                    float behind = Grid.HeightAt(p.xz - dir * Grid.CellSize);
+                    ground = math.isnan(behind) ? p.y : math.min(behind, p.y);
+                }
 
                 // ---- what it knows
                 bool wall = Probe(p.xz, dir, ground, out float wallDist, out float top, out bool crossable, out float2 normal);
@@ -273,6 +288,14 @@ namespace Game.Horde
                     HeapReaches = heapReaches ? 1f : 0f,
                     Stalled = stall,
                     TryReady = Try[i] <= 0f ? 1f : 0f,
+                    // The bodies on it in its stack: one under others cannot get up (it came up out of the heap's inside, the user).
+                    Buried = phase == HordePilePhases.PIN && Rank[i] >= 0
+                        ? math.max(0f, math.round(Heap.Cell(p.xz) / LayerStep) - 1f - Rank[i]) : 0f,
+                    // In the heap's foot (bodies lying at its feet) it climbs onto them before it lies down: the heap grows on its
+                    // outside, the newcomers crawling up over the others (it lay down at the bottom and rose up through them, the user).
+                    // Its own stack only (blended, the heap round a tower's foot reached up onto its top and sent the ones up there
+                    // climbing again), and no more than the blended surface a climber walks on.
+                    UnderHeap = phase <= HordePilePhases.CLIMB ? ground + math.min(Heap.Cell(p.xz), pileHere) - p.y : 0f,
                     Crossable = crossable ? 1f : 0f,
                     Blocked = blocked,
                     Pressure = pressure,
@@ -445,6 +468,10 @@ namespace Game.Horde
                     NextPosition[i] = new float3(at.x, y, at.y);
                     Velocity[i] = float2.zero;
                     bool fresh = phase != HordePilePhases.PIN;
+                    // The later on top: one that lies down, or slides onto the next stack, goes on top of it - it climbs up over the
+                    // others there, the heap grows on its outside (it grew from within, pushing the others up, the user).
+                    if (fresh || math.any((int2)math.floor((at - Heap.Origin) / Heap.CellSize) != (int2)math.floor((p.xz - Heap.Origin) / Heap.CellSize)))
+                        Since[i] = Clock;
                     PhaseOut[i] = HordePilePhases.PIN;
                     if (Pile.Swarm)
                     {
@@ -501,6 +528,10 @@ namespace Game.Horde
                     float y = surface > p.y ? math.min(p.y + Pile.ClimbRate * dt, surface) : math.max(surface, p.y - 6f * dt);
                     NextPosition[i] = new float3(xz.x, y, xz.y);
                     PhaseOut[i] = HordePilePhases.CLIMB;
+                    // Up out of the heap it starts afresh: the time it lay held is no time blocked (it lay straight back down, every
+                    // step, and the crowd jittered).
+                    if (phase == HordePilePhases.PIN)
+                        Blocked[i] = 0f;
                     Wish[i] = facts.Scurry > 0f ? ScurryWish(i, p.xz, normal, wallDist, top - ground, false)
                         : goalUp ? Surround(i, p.xz, wall, wallDist) : Gather(p.xz, wall, wallDist, normal);
                     if (Pile.Swarm)
@@ -540,7 +571,10 @@ namespace Game.Horde
 
                 // Walk: the steering's move on the ground (kept off the face); off a heap that went from under it, it falls.
                 float2 walk = OffFace(n.xz, p.xz, dir, wall, wallDist, standoff);
-                NextPosition[i] = new float3(walk.x, n.y, walk.y);
+                // Up on a ledge it stays on its cell's height to the rim (the steering's blended height sank it there).
+                float standOn = CellHeight(walk);
+                float groundY = !math.isnan(standOn) && standOn > n.y && standOn <= p.y + 0.05f ? standOn : n.y;
+                NextPosition[i] = new float3(walk.x, groundY, walk.y);
                 n = NextPosition[i];
                 Wish[i] = facts.Scurry > 0f ? ScurryWish(i, p.xz, normal, wallDist, top - ground, true)
                     : goalUp ? Surround(i, p.xz, wall, wallDist) : Gather(p.xz, wall, wallDist, normal);
@@ -874,7 +908,7 @@ namespace Game.Horde
                         wall = true;
                         wallAt = s;
                         top = h;
-                        dist = FaceDistance(origin, dir, c, s, out normal);
+                        dist = SmoothFace(origin, dir, s, ground, h, FaceDistance(origin, dir, c, s, out normal), ref normal);
                     }
 
                     continue;
@@ -892,6 +926,74 @@ namespace Game.Horde
             }
 
             return wall;
+        }
+
+        /// <summary>
+        /// Where the ray from <paramref name="origin"/> along <paramref name="dir"/> meets the wall's outline smoothed between cell centres:
+        /// the line halfway up its rise through the bilinear cell heights (marching squares). On a wall along the grid that is the
+        /// cells' own edge; round a tower it is a smooth ring, not the cells' steps (the crowd at the cylinder jittered on the
+        /// steps, pushed off each one in turn as it moved round, the user). <paramref name="s"/>: where the ray first sampled the wall;
+        /// <paramref name="cellEdge"/> and <paramref name="normal"/> (the cell square's) are kept when no crossing is found.
+        /// </summary>
+        private float SmoothFace(float2 origin, float2 dir, float s, float ground, float wallHeight, float cellEdge, ref float2 normal)
+        {
+            float level = (ground + wallHeight) * 0.5f;
+            float cs = Grid.CellSize;
+            float step = cs * 0.25f;
+            float from = math.max(0f, s - cs * 1.5f);
+            if (SmoothHeight(origin + dir * from, ground) >= level)
+                return from > 0f ? cellEdge : 0f; // in a step's inner corner: past the smooth face already
+            float hi = -1f;
+            for (float t = from + step; t <= s + cs; t += step)
+            {
+                if (SmoothHeight(origin + dir * t, ground) >= level)
+                {
+                    hi = t;
+                    break;
+                }
+            }
+
+            if (hi < 0f)
+                return cellEdge;
+            float lo = hi - step;
+            for (int k = 0; k < 6; k++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                if (SmoothHeight(origin + dir * mid, ground) >= level)
+                    hi = mid;
+                else
+                    lo = mid;
+            }
+
+            float2 at = origin + dir * hi;
+            float e = cs * 0.25f;
+            float2 slope = new float2(
+                SmoothHeight(at + new float2(e, 0f), ground) - SmoothHeight(at - new float2(e, 0f), ground),
+                SmoothHeight(at + new float2(0f, e), ground) - SmoothHeight(at - new float2(0f, e), ground));
+            if (math.lengthsq(slope) > 1e-6f)
+                normal = -math.normalize(slope);
+            return hi;
+        }
+
+        /// <summary>The grid's height at <paramref name="xz"/> blended between the four cell centres round it (holes and off the grid as <paramref name="ground"/>).</summary>
+        private float SmoothHeight(float2 xz, float ground)
+        {
+            float2 g = (xz - Grid.Origin) / Grid.CellSize - 0.5f;
+            int2 c = (int2)math.floor(g);
+            float2 f = g - c;
+            float h00 = CellOr(c, ground);
+            float h10 = CellOr(c + new int2(1, 0), ground);
+            float h01 = CellOr(c + new int2(0, 1), ground);
+            float h11 = CellOr(c + new int2(1, 1), ground);
+            return math.lerp(math.lerp(h00, h10, f.x), math.lerp(h01, h11, f.x), f.y);
+        }
+
+        private float CellOr(int2 cell, float fallback)
+        {
+            if (!Grid.InBounds(cell))
+                return fallback;
+            float h = Grid.HeightOf(cell);
+            return math.isnan(h) ? fallback : h;
         }
 
         /// <summary>Where the ray from <paramref name="origin"/> along <paramref name="dir"/> enters the cell's square.</summary>

@@ -146,6 +146,9 @@ namespace AIKit.Crowd
             return math.lerp(math.lerp(h00, h10, f.x), math.lerp(h01, h11, f.x), f.y);
         }
 
+        /// <summary>The height of the one cell <paramref name="xz"/> lies in (no blending: a stack's own height); 0 off the layer.</summary>
+        public float Cell(float2 xz) => Height.IsCreated ? At((int2)math.floor((xz - Origin) / CellSize)) : 0f;
+
         private float At(int2 cell) =>
             math.all(cell >= 0) && math.all(cell < Size) ? Height[cell.y * Size.x + cell.x] : 0f;
     }
