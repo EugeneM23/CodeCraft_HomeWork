@@ -139,7 +139,7 @@ namespace Game.Horde
                     Blocked = blocked,
                     Pressure = pressure,
                     Calm = calm - patience,
-                    RampRoom = wall ? wallDist - (Pile.BaseRow + pileHere * Pile.RampRun) : Pile.Look,
+                    RampRoom = wall ? pileHere - RampLine(wallDist, top - ground) : Pile.Look,
                     AlongWall = wall ? AlongWall(p.xz, normal) : 0f
                 };
                 byte intent = CrowdRules.Evaluate(Rules, Conditions, ref facts, Fallback);
@@ -312,6 +312,17 @@ namespace Game.Horde
                 Pose[i] = HordePilePoses.CLAW;
                 Pitch[i] = math.clamp(-0.25f - Slope(xz, dir) * 0.3f + (seed - 0.6f) * 0.4f, -0.7f, -0.05f);
             }
+        }
+
+        /// <summary>
+        /// The ramp's height at <paramref name="wallDist"/> from the face of a wall <paramref name="wallHeight"/> high: at the face as high as
+        /// lets the top be grabbed, falling a metre every <see cref="HordePileSettings.RampRun"/> out. Bodies lie down only under it
+        /// (the user: the heap had grown into a long ridge out from the wall, as the old rule let it lie down further the higher it was).
+        /// </summary>
+        private float RampLine(float wallDist, float wallHeight)
+        {
+            float atFace = math.max(0f, wallHeight - Pile.ScaleReach + 0.3f);
+            return atFace - math.max(0f, wallDist - Pile.BaseRow) / math.max(Pile.RampRun, 0.1f);
         }
 
         /// <summary>How far along the wall (its face <paramref name="normal"/>) <paramref name="xz"/> is from the point across from the target.</summary>

@@ -43,7 +43,7 @@ namespace Game.Horde
         public const int BLOCKED = 7;        // seconds it has hardly got on toward the target
         public const int PRESSURE = 8;       // the crowd still coming on the ground round it (bodies)
         public const int CALM = 9;           // seconds without that pressure (less its own patience), for a body in the heap
-        public const int RAMP_ROOM = 10;     // how far it stands beyond the heap's foot, m (≤ 0: on the ramp's run)
+        public const int RAMP_ROOM = 10;     // how far the heap here stands over the ramp's line, m (≤ 0: room to lie down)
         public const int ALONG_WALL = 11;     // how far along the wall it stands from the point across from the target, m (the heap's middle)
 
         public static readonly string[] Names =
