@@ -175,11 +175,23 @@ namespace Game
 
             MakeVolume();
             SoftenOcclusion();
+            // Shells and bullets glow brighter and thicker by day: against the sunlit ground their bloom was lost and the
+            // machine gun's tracers looked like thin threads, not the night's lasers (the user, 2026-11-25).
+            ShellGlowView.Glow = DayGlow;
+            ShellGlowView.Thickness = DayThickness;
         }
+
+        /// <summary>Shells' and bullets' glow by day, times the night's (ShellGlowView.Glow). The «Мир» tab (F2).</summary>
+        public static float DayGlow = 3f;
+
+        /// <summary>Their thickness by day, times the night's (ShellGlowView.Thickness).</summary>
+        public static float DayThickness = 2f;
 
         private void Restore()
         {
             _applied = false;
+            ShellGlowView.Glow = 1f;
+            ShellGlowView.Thickness = 1f;
             RenderSettings.fog = _fog;
             RenderSettings.fogMode = _fogMode;
             RenderSettings.fogColor = _fogColor;

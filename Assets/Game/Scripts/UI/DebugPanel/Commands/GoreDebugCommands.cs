@@ -82,6 +82,18 @@ namespace Game
                 v => ShellBounceUseCase.MachineGun = v, 65);
             DebugPanelRegistry.AddToggle(TAB, "Рикошет: без врага рядом — в случайную сторону", () => ShellBounceUseCase.RandomWhenAlone,
                 v => ShellBounceUseCase.RandomWhenAlone = v, 66);
+            DebugPanelRegistry.AddSlider(TAB, "Днём: яркость пуль и снарядов ×", 1f, 8f, () => SandboxDaylight.DayGlow, v =>
+            {
+                SandboxDaylight.DayGlow = v;
+                if (SandboxDaylight.Day)
+                    ShellGlowView.Glow = v;
+            }, 67);
+            DebugPanelRegistry.AddSlider(TAB, "Днём: толщина пуль и снарядов ×", 1f, 5f, () => SandboxDaylight.DayThickness, v =>
+            {
+                SandboxDaylight.DayThickness = v;
+                if (SandboxDaylight.Day)
+                    ShellGlowView.Thickness = v;
+            }, 68);
         }
     }
 }
