@@ -581,6 +581,7 @@ namespace Game.AIKit.Adapters
             if (angle > 180f)
                 angle -= 360f;
             _spin = float.IsFinite(axis.x) && Mathf.Abs(angle) > 1e-3f ? axis * (angle * Mathf.Deg2Rad / dt) : Vector3.zero;
+            p = Swept(start, p, rotation);
             transform.SetPositionAndRotation(p, rotation);
             _velocity = (p - start) / dt;
         }
@@ -1141,6 +1142,48 @@ namespace Game.AIKit.Adapters
                 return false;
             top = hit.point;
             return true;
+        }
+
+        // ---- The body does not go into houses (the user: it walked into the buildings and was pushed back out) ----
+
+        private const float BODY_RADIUS = 0.6f;  // m, the body's capsule round its cephalothorax and its abdomen
+        private const float SWEEP_SKIN = 0.05f;
+        private static readonly RaycastHit[] s_sweep = new RaycastHit[16];
+
+        // The frame's move from start to wanted, swept as the body's capsule (cephalothorax to abdomen): what it meets
+        // stops it there and it slides along the face (a wall ahead it then turns up onto, as before). Loose debris and
+        // anything already overlapped at the start are passed through.
+        private Vector3 Swept(Vector3 start, Vector3 wanted, Quaternion rotation)
+        {
+            Vector3 move = wanted - start;
+            for (int pass = 0; pass < 2 && move.sqrMagnitude > 1e-8f; pass++)
+            {
+                float length = move.magnitude;
+                Vector3 dir = move / length;
+                Vector3 head = start + rotation * new Vector3(0f, 0f, THORAX_AT.z);
+                Vector3 tail = start + rotation * new Vector3(0f, ABDOMEN_AT.y, ABDOMEN_AT.z);
+                int count = Physics.CapsuleCastNonAlloc(head, tail, BODY_RADIUS, dir, s_sweep, length + SWEEP_SKIN, ~0, QueryTriggerInteraction.Ignore);
+                float nearest = float.MaxValue;
+                Vector3 normal = Vector3.zero;
+                for (int i = 0; i < count; i++)
+                {
+                    RaycastHit hit = s_sweep[i];
+                    if (hit.distance <= 0f || hit.distance >= nearest)
+                        continue; // overlapped at the start: let it go (pushing out of it jerked)
+                    Rigidbody body = hit.rigidbody;
+                    if (body != null && !body.isKinematic)
+                        continue;
+                    nearest = hit.distance;
+                    normal = hit.normal;
+                }
+                if (nearest == float.MaxValue)
+                    return start + move;
+                float free = Mathf.Max(0f, nearest - SWEEP_SKIN);
+                start += dir * free;
+                // What is left slides along the face it met.
+                move = Vector3.ProjectOnPlane(dir * (length - free), normal);
+            }
+            return start;
         }
         // ---- A wall ahead (Update finds it, the legs use it) ----
 
