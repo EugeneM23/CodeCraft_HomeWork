@@ -49,18 +49,19 @@ namespace Game.Horde
         public const int SCURRY = 13;         // 1: a swarm's runner up on the mound, in its time of running loops over it (the swarm's look)
         public const int HEAP_REACHES = 14;   // 1: the heap's top at the wall here is within reach of the wall's top (it feeds the crest)
         public const int STALLED = 15;        // seconds it has stood at the wall with the heap under it not growing (the heap stalled short of the top)
+        public const int TRY_READY = 16;      // 1: its time to try the bare wall again (an attempt: a moment up it and off it, the user)
 
         public static readonly string[] Names =
         {
             "Phase", "Pile Here", "Pile Ahead", "Wall Ahead", "Wall Distance", "Top Gap", "Crossable", "Blocked",
-            "Pressure", "Calm", "Ramp Room", "Along Wall", "Reach Gap", "Scurry", "Heap Reaches", "Stalled"
+            "Pressure", "Calm", "Ramp Room", "Along Wall", "Reach Gap", "Scurry", "Heap Reaches", "Stalled", "Try Ready"
         };
     }
 
     /// <summary>One monster's pile facts in the pile step.</summary>
     internal struct HordePileFactRow : ICrowdFacts
     {
-        public float Phase, PileHere, PileAhead, WallAhead, WallDist, TopGap, Crossable, Blocked, Pressure, Calm, RampRoom, AlongWall, ReachGap, Scurry, HeapReaches, Stalled;
+        public float Phase, PileHere, PileAhead, WallAhead, WallDist, TopGap, Crossable, Blocked, Pressure, Calm, RampRoom, AlongWall, ReachGap, Scurry, HeapReaches, Stalled, TryReady;
 
         public float Get(int fact) => fact switch
         {
@@ -80,6 +81,7 @@ namespace Game.Horde
             HordePileFacts.SCURRY => Scurry,
             HordePileFacts.HEAP_REACHES => HeapReaches,
             HordePileFacts.STALLED => Stalled,
+            HordePileFacts.TRY_READY => TryReady,
             _ => 0f
         };
     }
@@ -122,6 +124,8 @@ namespace Game.Horde
         public float ScaleReach;
         /// <summary>Up the face, and across the top, m/s.</summary>
         public float ScaleSpeed, CrestSpeed;
+        /// <summary>With no heap within reach, a try at the bare wall lasts this long before it falls off (s), and the next comes after this much (s).</summary>
+        public float TryTime, TryAgainMin, TryAgainMax;
         /// <summary>Over the top it jumps off at these (out, up), m/s.</summary>
         public float VaultOut, VaultUp;
         /// <summary>Up onto the heap's surface at most this fast; down it falls with this gravity.</summary>
@@ -168,6 +172,9 @@ namespace Game.Horde
             MaxSlope = 1.25f,
             ScaleReach = 2.6f, // a zombie's arms up from the heap's top: an honest reach (the user: no support, no going over)
             ScaleSpeed = 1.3f,
+            TryTime = 0.35f,
+            TryAgainMin = 1f,
+            TryAgainMax = 3.5f,
             CrestSpeed = 1.6f,
             VaultOut = 1.5f,
             VaultUp = 0.6f, // it tips over the edge rather than jumping

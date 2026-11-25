@@ -749,6 +749,7 @@ MonoBehaviour:
     rampRun: 0
     scaleReach: 0
     heapCell: 0
+    tryTime: 0
   - name: Tower horde
     count: 600
     spawnRate: 220
@@ -769,9 +770,10 @@ MonoBehaviour:
     rampRun: 0
     scaleReach: 0
     heapCell: 0
+    tryTime: 0
   - name: Roach horde
-    count: 2500
-    spawnRate: 550
+    count: 3500
+    spawnRate: 700
     spawnCenter: {x: -20, y: 0, z: -60}
     spawnSize: {x: 18, y: 22}
     target: {fileID: 1320298051}
@@ -781,7 +783,7 @@ MonoBehaviour:
     radius: 0.28
     health: 12
     layerHeight: 0.7
-    bodiesPerSquareMetre: 1.5
+    bodiesPerSquareMetre: 2.4
     swarm: 1
     weave: 0.4
     scaleSpeed: 4.5
@@ -789,6 +791,7 @@ MonoBehaviour:
     rampRun: 1
     scaleReach: 1.5
     heapCell: 1
+    tryTime: 0.2
   speedScale: 1.15
   mapMin: {x: -50, y: -75}
   mapMax: {x: 50, y: 42}

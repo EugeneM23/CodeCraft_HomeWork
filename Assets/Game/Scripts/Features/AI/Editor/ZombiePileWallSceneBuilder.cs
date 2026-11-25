@@ -121,7 +121,7 @@ namespace Game.AIKit.Adapters.EditorTools
             Wave(waves.GetArrayElementAtIndex(1), "Tower horde", 600, 220f, new Vector3(TOWER_AT.x, 0f, -37f), new Vector2(12f, 8f),
                 towerTarget.transform);
             SerializedProperty roaches = waves.GetArrayElementAtIndex(2);
-            Wave(roaches, "Roach horde", 2500, 550f, new Vector3(ROACH_X, 0f, -60f), new Vector2(18f, 22f), roachTarget.transform); // far back: they run to the wall (the user saw them appear by it)
+            Wave(roaches, "Roach horde", 3500, 700f, new Vector3(ROACH_X, 0f, -60f), new Vector2(18f, 22f), roachTarget.transform); // far back: they run to the wall (the user saw them appear by it)
             // SandboxRoaches' cockroach (0.7 of its size, quick, light), its body a smaller share of the heap than a zombie's.
             roaches.FindPropertyRelative("art").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Object>(ROACH_ART);
             roaches.FindPropertyRelative("renderScale").floatValue = 0.7f;
@@ -129,7 +129,8 @@ namespace Game.AIKit.Adapters.EditorTools
             roaches.FindPropertyRelative("radius").floatValue = 0.28f;
             roaches.FindPropertyRelative("health").floatValue = 12f;
             roaches.FindPropertyRelative("layerHeight").floatValue = 0.7f;
-            roaches.FindPropertyRelative("bodiesPerSquareMetre").floatValue = 1.5f;
+            roaches.FindPropertyRelative("bodiesPerSquareMetre").floatValue = 2.4f; // dense inside (the user: it looked empty within)
+            roaches.FindPropertyRelative("tryTime").floatValue = 0.2f; // a fifth of a second up the bare wall, then off it (the user)
             roaches.FindPropertyRelative("swarm").boolValue = true;
             // Their run as in the sandbox (SandboxRoaches): a share snake along, 0.9 m apart, up walls at 4.5 m/s.
             roaches.FindPropertyRelative("weave").floatValue = 0.4f;

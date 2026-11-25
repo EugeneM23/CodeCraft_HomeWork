@@ -49,6 +49,8 @@ namespace Game.AIKit.Adapters
             public float separation;
             [Tooltip("The heap's shape: metres out per metre up (0: the default 0.9; higher - a softer, wider mound), the reach up the wall from its top, m (0: 3), and the heap's smoothing cell, m (0: 0.5).")]
             public float rampRun, scaleReach, heapCell;
+            [Tooltip("A try at the bare wall (the top out of reach) lasts this long before it falls off, s (0: 0.35; the cockroaches 0.2).")]
+            public float tryTime;
 
             [NonSerialized] public HordeFlowField Flow;
             [NonSerialized] public HordeSimulation Sim;
@@ -158,6 +160,8 @@ namespace Game.AIKit.Adapters
                     pile.RampRun = wave.rampRun;
                 if (wave.scaleReach > 0f)
                     pile.ScaleReach = wave.scaleReach;
+                if (wave.tryTime > 0f)
+                    pile.TryTime = wave.tryTime;
                 if (wave.heapCell > 0f)
                     pile.CellSize = wave.heapCell;
                 if (wave.scaleSpeed > 0f)

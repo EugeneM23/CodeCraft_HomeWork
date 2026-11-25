@@ -27,7 +27,7 @@ namespace Game.Horde
         /// <summary>A body in the heap sinks only when its support has gone this far under it.</summary>
         private const float SETTLE = 0.15f;
         /// <summary>A body in the heap keeps this share of its height under it (each its own, between these).</summary>
-        private const float HEAP_DEPTH_MIN = 0.08f, HEAP_DEPTH_MAX = 0.93f;
+        private const float HEAP_DEPTH_MIN = 0f, HEAP_DEPTH_MAX = 0.93f; // from the ground up: its bottom bodies stand on it (the heap hung in the air, the user)
         /// <summary>It follows its depth at most this fast, m/s.</summary>
         private const float SINK_RATE = 1.5f;
         /// <summary>This share of the heap's bodies lies in its top quarter.</summary>
@@ -53,7 +53,7 @@ namespace Game.Horde
         /// <summary>A swarm's bodies lie from this share of the heap's height up to its top: its skin, no hollow look.</summary>
         private const float SWARM_SKIN = 0.55f;
         /// <summary>This share of a swarm's heap bodies lies in its skin; the rest fill it below.</summary>
-        private const float SWARM_SKIN_SHARE = 0.6f;
+        private const float SWARM_SKIN_SHARE = 0.5f;
         /// <summary>The share of a swarm that runs round its mound's foot, and the share of the time they do.</summary>
         private const float FOOT_SHARE = 0.2f, FOOT_TIME = 0.35f;
         /// <summary>Up the wall a climber falls when the heap under it is further down than its reach and this, m.</summary>
@@ -112,6 +112,8 @@ namespace Game.Horde
         public NativeArray<float> Top;
         /// <summary>Per slot: seconds stood at the wall with the heap under it not growing, and the heap's height it last saw grow.</summary>
         public NativeArray<float> Stall;
+        /// <summary>Per slot: up the bare wall in a try, minus the seconds of it; else the seconds before the next try.</summary>
+        public NativeArray<float> Try;
         public NativeArray<float> LastHeap;
         /// <summary>Per slot: the pull toward the heap's middle the steering adds to its wish next step, m/s.</summary>
         public NativeArray<float2> Wish;
@@ -193,6 +195,9 @@ namespace Game.Horde
                 float pileHere = Heap.Sample(p.xz);
                 float pileAhead = Heap.Sample(p.xz + dir * Pile.AheadProbe);
                 float progress = math.dot(n.xz - p.xz, dir) / dt;
+                // Its step into the wall is taken back (OffFace): pressed to it, it gets nowhere (it never counted as blocked there).
+                if (wall)
+                    progress = math.min(progress, math.max(0f, wallDist - (kind.Radius + Pile.FaceGap)) / dt);
                 // A step up the heap steeper than it takes is no step (the move below drops it): it counts as blocked, so it
                 // lies down there and the heap grows there (counting the steering's step froze the heap).
                 bool steep = phase == HordePilePhases.CLIMB && progress > 0f
@@ -207,6 +212,8 @@ namespace Game.Horde
                 float pressure = wall || phase == HordePilePhases.PIN ? Pressure(i, p, dir) : 0f;
                 float calm = pressure < Pile.MinPressure ? Calm[i] + dt : 0f;
                 Calm[i] = calm;
+                if (Try[i] > 0f)
+                    Try[i] = math.max(0f, Try[i] - dt); // till its next try at the bare wall
 
                 // Does the heap reach? Its height at its middle by the wall, with a body's reach, against the wall's top. And has it
                 // stalled under this one: at the wall, held up, the heap here not growing (a swarm keeps its mound: never stalls).
@@ -254,6 +261,7 @@ namespace Game.Horde
                         mound ? MoundRadius(wallDist, rampAlong) / DomeRim(moundTopAt(top - ground)) : 99f) ? 1f : 0f,
                     HeapReaches = heapReaches ? 1f : 0f,
                     Stalled = stall,
+                    TryReady = Try[i] <= 0f ? 1f : 0f,
                     Crossable = crossable ? 1f : 0f,
                     Blocked = blocked,
                     Pressure = pressure,
@@ -338,7 +346,12 @@ namespace Game.Horde
                 if (intent == HordePileIntents.SCALE)
                 {
                     if (phase != HordePilePhases.SCALE)
+                    {
                         Top[i] = top;
+                        // The top out of reach: only a try - a moment up the bare wall, then off it (the user).
+                        Try[i] = facts.ReachGap > 0f ? -1e-4f : 0f;
+                    }
+
                     PhaseOut[i] = HordePilePhases.SCALE;
                     // Some slip off the wall and fall back onto the heap (the user: they climb the wall and fall off it).
                     float slip = (math.hash(new float2(AnimTime[i], i)) & 0xFFFF) / 65535f;
@@ -346,8 +359,18 @@ namespace Game.Horde
                     // high) it falls off (the user: no support of a heap - no going over the wall).
                     float support = ground + math.max(pileHere, Heap.Sample(p.xz - dir * 0.8f));
                     bool unsupported = phase == HordePilePhases.SCALE && p.y - support > Pile.ScaleReach + SUPPORT_SLACK;
-                    if (unsupported || !Pile.Swarm && phase == HordePilePhases.SCALE && p.y > ground + SLIP_ABOVE && slip < SLIP_PER_SECOND * dt)
+                    bool tried = false;
+                    if (Try[i] < 0f)
                     {
+                        Try[i] -= dt;
+                        tried = -Try[i] > Pile.TryTime;
+                    }
+
+                    if (unsupported || tried
+                        || !Pile.Swarm && phase == HordePilePhases.SCALE && p.y > ground + SLIP_ABOVE && slip < SLIP_PER_SECOND * dt)
+                    {
+                        // Off the wall; it tries again in a while (each its own).
+                        Try[i] = math.lerp(Pile.TryAgainMin, Pile.TryAgainMax, (math.hash(new float2(Clock, i)) & 0xFFFF) / 65535f);
                         State[i] = HordeState.Dropping;
                         Velocity[i] = -dir * 1.6f;
                         StateTime[i] = 0.5f;
