@@ -141,9 +141,9 @@ namespace Game.Horde
             MaxWallThickness = 4f,
             AheadProbe = 0.7f,
             ClimbOnto = 0.16f,
-            GatherRange = 10f,
-            Gather = 1.6f,
-            FaceGap = 0.35f,
+            GatherRange = 14f,
+            Gather = 2.6f,
+            FaceGap = 0.15f,
             BaseRow = 1.0f,
             RampRun = 1.3f,
             MaxSlope = 1.0f,
@@ -161,7 +161,7 @@ namespace Game.Horde
             ReleaseCalm = 1.2f,
             ReleaseJitter = 1.6f,
             CrawlShare = 0f, // the user, 2026-11-25: no crawl for now
-            SprawlShare = 0.35f
+            SprawlShare = 0f // the user, 2026-11-25: the still sprawled bodies stuck out of the heap like planks
         };
     }
 

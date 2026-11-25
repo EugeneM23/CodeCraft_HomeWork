@@ -26,6 +26,8 @@ namespace Game.Horde
         private const float SQUIRM = 0.35f;
         /// <summary>A body in the heap sinks only when its support has gone this far under it.</summary>
         private const float SETTLE = 0.15f;
+        /// <summary>Up the face the body's middle is this share of its radius off the wall.</summary>
+        private const float SCALE_HUG = 0.65f;
 
         [ReadOnly] public NativeArray<float3> Position;
         public NativeArray<float3> NextPosition;
@@ -183,9 +185,11 @@ namespace Game.Horde
                     if (phase != HordePilePhases.SCALE)
                         Top[i] = top;
                     PhaseOut[i] = HordePilePhases.SCALE;
-                    // Against the face (it grabbed the top from up to a body away), then up it.
-                    float2 at = p.xz + dir * math.min(Pile.ScaleSpeed * dt, math.max(0f, wallDist - standoff));
-                    at = OffFace(at, p.xz, dir, wall, wallDist, standoff);
+                    // Against the face (it grabbed the top from up to a body away), then up it: hugging the wall, its belly
+                    // a hand off it (the full standoff left it hanging in the air).
+                    float hug = kind.Radius * SCALE_HUG;
+                    float2 at = p.xz + dir * math.min(Pile.ScaleSpeed * dt, math.max(0f, wallDist - hug));
+                    at = OffFace(at, p.xz, dir, wall, wallDist, hug);
                     NextPosition[i] = new float3(at.x, math.min(p.y + Pile.ScaleSpeed * dt, Top[i]), at.y);
                     Pose[i] = HordePilePoses.CLAW;
                     Pitch[i] = 0f;
