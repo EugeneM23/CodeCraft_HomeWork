@@ -495,7 +495,7 @@ namespace Game.AIKit.Adapters
                 Turn(normals.normalized, 1f - Mathf.Exp(-SpiderTuning.UpRate * dt));
                 // Along the forward, unless jammed against a wall it is still turning up onto.
                 if (!stop && ahead > SpiderTuning.BodyHeight * 0.55f)
-                    p += _forward * (SpiderTuning.Speed * _pace * PilotPace * dt);
+                    p += _forward * (Heading * SpiderTuning.Speed * _pace * PilotPace * dt);
                 // The height: over the surface, and over its feet - only up and down by them (their middle is always
                 // behind a walking body: taken whole it held the body back).
                 Vector3 move = surface + _up * Height - p;
@@ -512,7 +512,7 @@ namespace Game.AIKit.Adapters
                 if (normals.sqrMagnitude > 1e-4f)
                     Turn(normals.normalized, 1f - Mathf.Exp(-SpiderTuning.UpRate * dt));
                 if (!stop)
-                    p += _forward * (SpiderTuning.Speed * _pace * PilotPace * 0.5f * dt);
+                    p += _forward * (Heading * SpiderTuning.Speed * _pace * PilotPace * 0.5f * dt);
                 p += _up * (Vector3.Dot(onFeet - p, _up) * (1f - Mathf.Exp(-SpiderTuning.HeightRate * 0.5f * dt)));
             }
             else
@@ -1005,6 +1005,9 @@ namespace Game.AIKit.Adapters
         /// <summary>Ctrl: the body held low.</summary>
         public bool PilotCrouch { get; set; }
 
+        /// <summary>S: it backs up — goes the way of <see cref="PilotMove"/> facing the other way, without turning round (the user: no reverse).</summary>
+        public bool PilotReverse { get; set; }
+
         private float _crouch;   // 0..1, eased
 
         public void SetPiloted(bool on)
@@ -1013,10 +1016,14 @@ namespace Game.AIKit.Adapters
             PilotMove = Vector3.zero;
             PilotRun = false;
             PilotCrouch = false;
+            PilotReverse = false;
         }
 
         // Share of Speed the keys give: walking or running, as far as the stick is pushed.
-        private float PilotPace => Piloted ? (PilotRun ? 1f : SpiderTuning.WalkPace) * Mathf.Clamp01(PilotMove.magnitude) : 1f;
+        private float PilotPace => Piloted ? (PilotRun ? 1f : SpiderTuning.WalkPace) * Mathf.Clamp01(PilotMove.magnitude) * (PilotReverse ? SpiderTuning.ReversePace : 1f) : 1f;
+
+        // Forward, or backwards when backing (the body faces the other way).
+        private float Heading => Piloted && PilotReverse ? -1f : 1f;
 
         // Its height over the surface: lower crouching.
         private float Height
@@ -1150,7 +1157,7 @@ namespace Game.AIKit.Adapters
                 along = Vector3.ProjectOnPlane(Vector3.up, _up).normalized * 3f + along.normalized;
             // Off the map (it climbed out over an edge house): back in.
             if (Piloted)
-                return PilotWay();
+                return PilotReverse ? -PilotWay() : PilotWay(); // backing: it faces away from the way it goes
             if (p.x < MapMin.x || p.x > MapMax.x || p.z < MapMin.y || p.z > MapMax.y)
                 along = Vector3.ProjectOnPlane(Clamp(p) - p, _up) + along.normalized * 0.1f;
             return along.sqrMagnitude > 1e-4f ? along.normalized : Vector3.zero;

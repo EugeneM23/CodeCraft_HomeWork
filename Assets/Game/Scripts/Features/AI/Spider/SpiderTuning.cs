@@ -11,6 +11,7 @@ namespace Game.AIKit.Adapters
         public static float BodyHeight = 1.45f;  // m, body centre above the surface it walks on (long legs, high knees)
         public static float Speed = 6.8f;        // m/s at a run (the user: twice as fast, was 3.4)
         public static float WalkPace = 0.5f;     // share of Speed it walks at when piloted without Shift
+        public static float ReversePace = 0.6f;  // share of its walking or running pace backing up
         public static float TurnSpeed = 80f;     // deg/s (at 110 its 9 m span swept the feet faster than they could step)
         public static float TurnAccel = 180f;    // deg/s² it speeds its turning up or down
         public static float TiltPace = 0.8f;     // share of Speed left while tilting fast onto a wall or over a ridge
@@ -36,7 +37,7 @@ namespace Game.AIKit.Adapters
 
         private static float[] Snapshot() => new[]
         {
-            BodyHeight, Speed, WalkPace, TurnSpeed, TurnAccel, TiltPace, WallPace, TurnPace, UpRate, HeightRate, FeetLean,
+            BodyHeight, Speed, WalkPace, ReversePace, TurnSpeed, TurnAccel, TiltPace, WallPace, TurnPace, UpRate, HeightRate, FeetLean,
             FeetHeight, StepMin, StepMax, StepHeight, SideArc, Hold, LandAhead, FootSpeed, Astray, MaxOff
         };
 
@@ -45,7 +46,7 @@ namespace Game.AIKit.Adapters
         {
             float[] d = s_defaults;
             int i = 0;
-            BodyHeight = d[i++]; Speed = d[i++]; WalkPace = d[i++]; TurnSpeed = d[i++]; TurnAccel = d[i++]; TiltPace = d[i++];
+            BodyHeight = d[i++]; Speed = d[i++]; WalkPace = d[i++]; ReversePace = d[i++]; TurnSpeed = d[i++]; TurnAccel = d[i++]; TiltPace = d[i++];
             WallPace = d[i++]; TurnPace = d[i++]; UpRate = d[i++]; HeightRate = d[i++]; FeetLean = d[i++]; FeetHeight = d[i++];
             StepMin = d[i++]; StepMax = d[i++]; StepHeight = d[i++]; SideArc = d[i++]; Hold = d[i++]; LandAhead = d[i++];
             FootSpeed = d[i++]; Astray = d[i++]; MaxOff = (int)d[i];
@@ -57,7 +58,7 @@ namespace Game.AIKit.Adapters
             float[] now = Snapshot();
             string[] names =
             {
-                "BodyHeight", "Speed", "WalkPace", "TurnSpeed", "TurnAccel", "TiltPace", "WallPace", "TurnPace", "UpRate",
+                "BodyHeight", "Speed", "WalkPace", "ReversePace", "TurnSpeed", "TurnAccel", "TiltPace", "WallPace", "TurnPace", "UpRate",
                 "HeightRate", "FeetLean", "FeetHeight", "StepMin", "StepMax", "StepHeight", "SideArc", "Hold", "LandAhead",
                 "FootSpeed", "Astray", "MaxOff"
             };

@@ -75,6 +75,7 @@ namespace Game.AIKit.Adapters
             int order = 10;
             Slider("Скорость бега, м/с", 1f, 14f, () => SpiderTuning.Speed, v => SpiderTuning.Speed = v, order++);
             Slider("Шаг (доля бега)", 0.1f, 1f, () => SpiderTuning.WalkPace, v => SpiderTuning.WalkPace = v, order++);
+            Slider("Задний ход (доля скорости)", 0.1f, 1f, () => SpiderTuning.ReversePace, v => SpiderTuning.ReversePace = v, order++);
             Slider("Поворот, °/с", 10f, 240f, () => SpiderTuning.TurnSpeed, v => SpiderTuning.TurnSpeed = v, order++);
             Slider("Разгон поворота, °/с²", 30f, 720f, () => SpiderTuning.TurnAccel, v => SpiderTuning.TurnAccel = v, order++);
             Slider("Скорость в резком повороте (доля)", 0.1f, 1f, () => SpiderTuning.TurnPace, v => SpiderTuning.TurnPace = v, order++);
@@ -245,6 +246,8 @@ namespace Game.AIKit.Adapters
             _spider.PilotMove = Vector3.ClampMagnitude(move, 1f);
             _spider.PilotRun = run;
             _spider.PilotCrouch = crouch;
+            // S without W: it backs up, still facing ahead (S+A / S+D: back and to the side).
+            _spider.PilotReverse = stick.y < -0.1f;
         }
 
         private void LateUpdate()
@@ -295,7 +298,7 @@ namespace Game.AIKit.Adapters
                 return "";
             s.CountLegs(out int planted, out int stepping, out int hanging);
             string where = s.OnWall ? "на стене" : s.OnHouse ? "на доме" : "на земле";
-            string mode = s.PilotCrouch ? "низко" : s.PilotRun ? "бег" : "шаг";
+            string mode = (s.PilotReverse ? "назад, " : "") + (s.PilotCrouch ? "низко" : s.PilotRun ? "бег" : "шаг");
             string height = s.GapNow >= 0f ? $"{s.GapNow:0.00} м" : "нет опоры под телом";
             return $"Скорость {s.SpeedNow:0.0} м/с ({mode}), поворот {s.TurnRateNow:0}°/с\n"
                    + $"Лапы: на опоре {planted}, в шаге {stepping}, висят {hanging}\n"
@@ -307,7 +310,7 @@ namespace Game.AIKit.Adapters
             if (_spider == null)
                 return;
             _style ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, fontSize = 14, wordWrap = true };
-            string text = "ПАУК — F8 назад к танку.  WASD, Shift бег, Ctrl ниже, мышь обзор, колесо дальше/ближе\n" + Readout();
+            string text = "ПАУК — F8 назад к танку.  WASD (S — задний ход), Shift бег, Ctrl ниже, мышь обзор, колесо дальше/ближе\n" + Readout();
             GUI.Box(new Rect(12f, 12f, 560f, 92f), text, _style);
         }
 
