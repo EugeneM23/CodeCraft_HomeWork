@@ -54,7 +54,13 @@ namespace Game.AIKit.Adapters
 
             [NonSerialized] public HordeFlowField Flow;
             [NonSerialized] public HordeSimulation Sim;
+            [Tooltip("Their look further off: the same clips baked from a lower Mesh LOD (null: the full mesh everywhere). 30 000 zombies drew 56 M triangles twice a frame.")]
+            public HordeArtConfig farArt;
+            [Tooltip("Further than this from the game camera and the Scene view's, m, they are drawn with the far look.")]
+            public float farDistance = 35f;
+
             [NonSerialized] public HordeRenderer Renderer;
+            [NonSerialized] public HordeLodRenderer Lod;
             [NonSerialized] public int Spawned;
             [NonSerialized] public float SpawnDebt;
         }
@@ -181,8 +187,21 @@ namespace Game.AIKit.Adapters
                 if (look.fall.count > 0)
                     wave.Sim.SetFallClip(look.fall);
                 wave.Sim.EnablePile(pile, _pileRules);
-                wave.Renderer = new HordeRenderer(look.mesh, look.material, wave.Sim.Capacity) { CastShadows = false, ReceiveShadows = true };
-                wave.Renderer.SetLook(kind.RenderScale, look.TintOf(0), look.EmissionOf(0));
+                if (wave.farArt != null && wave.farArt.mesh != null && wave.farArt.material != null)
+                {
+                    wave.Lod = new HordeLodRenderer(look.mesh, look.material, wave.farArt.mesh, wave.farArt.material, wave.Sim.Capacity)
+                    {
+                        CastShadows = false,
+                        ReceiveShadows = true,
+                        FarDistance = wave.farDistance
+                    };
+                    wave.Lod.SetLook(kind.RenderScale, look.TintOf(0), look.EmissionOf(0));
+                }
+                else
+                {
+                    wave.Renderer = new HordeRenderer(look.mesh, look.material, wave.Sim.Capacity) { CastShadows = false, ReceiveShadows = true };
+                    wave.Renderer.SetLook(kind.RenderScale, look.TintOf(0), look.EmissionOf(0));
+                }
             }
 
             var min = new Vector3(mapMin.x, -5f, mapMin.y);
@@ -239,6 +258,14 @@ namespace Game.AIKit.Adapters
 #endif
             if (cull)
                 GeometryUtility.CalculateFrustumPlanes(cam, _planes);
+            // The eyes the near look is for: the game camera, and in the editor the Scene view's (the user watches there too).
+            float3 eye = cam != null ? (float3)cam.transform.position : float3.zero;
+            float3 otherEye = eye;
+#if UNITY_EDITOR
+            UnityEditor.SceneView sceneView = UnityEditor.SceneView.lastActiveSceneView;
+            if (sceneView != null && sceneView.camera != null)
+                otherEye = sceneView.camera.transform.position;
+#endif
 
             for (int w = 0; w < waves.Length; w++)
             {
@@ -251,8 +278,16 @@ namespace Game.AIKit.Adapters
                 {
                     NativeArray<HordeInstance> visible = sim.Visible;
                     sim.GetVisibleRange(0, out int start, out int drawn);
-                    wave.Renderer.Upload(visible, start, 0, drawn);
-                    wave.Renderer.Draw(drawn, _bounds);
+                    if (wave.Lod != null)
+                    {
+                        wave.Lod.FarDistance = wave.farDistance;
+                        wave.Lod.Draw(visible, start, drawn, _bounds, eye, otherEye);
+                    }
+                    else
+                    {
+                        wave.Renderer.Upload(visible, start, 0, drawn);
+                        wave.Renderer.Draw(drawn, _bounds);
+                    }
                 }
 
                 Pour(wave, deltaTime);
@@ -400,9 +435,11 @@ namespace Game.AIKit.Adapters
                     wave.Sim?.Dispose();
                     wave.Flow?.Dispose();
                     wave.Renderer?.Dispose();
+                    wave.Lod?.Dispose();
                     wave.Sim = null;
                     wave.Flow = null;
                     wave.Renderer = null;
+                    wave.Lod = null;
                 }
             }
 

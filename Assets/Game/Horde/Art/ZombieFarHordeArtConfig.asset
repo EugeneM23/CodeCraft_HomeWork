@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d219057b3ef49f4cb2fc27cd64c6bb6, type: 3}
+  m_Name: ZombieFarHordeArtConfig
+  m_EditorClassIdentifier: Game.Horde::Game.Horde.HordeArtConfig
+  mesh: {fileID: 4300000, guid: 3eac0d02e0f184d49ab7517a55462eb4, type: 2}
+  corpseMesh: {fileID: 4300000, guid: 05e6602e180f66843aed31afd7a8ff39, type: 2}
+  material: {fileID: 2100000, guid: b18e52e26ccd41e409baeb0937740bd3, type: 2}
+  vat: {fileID: 2800000, guid: 74ba1953276f17f479dbf269b4dbd4cc, type: 2}
+  vertexCount: 377
+  frameCount: 358
+  run:
+    start: 0
+    count: 24
+    frameRate: 30
+    loop: 1
+  attack:
+    start: 24
+    count: 75
+    frameRate: 30
+    loop: 1
+  idle:
+    start: 99
+    count: 61
+    frameRate: 30
+    loop: 1
+  crawl:
+    start: 160
+    count: 154
+    frameRate: 30
+    loop: 1
+  fall:
+    start: 314
+    count: 44
+    frameRate: 30
+    loop: 0
+  bounds:
+    m_Center: {x: 0.30605507, y: 2.6434608, z: 0.7292552}
+    m_Extent: {x: 2.4319878, y: 2.887402, z: 5.77413}
+  tornSkins:
+    head: []
+    torso: []
+    arms: []
+    legs: []
+  triangles: 256
+  sourceTriangles: 1862
+  meshLod: 3
+  bodyScale: 2.0039065
+  runClipSpeed: 8.883734
+  crawlClipSpeed: 1.2508838
+  reachScale: 1.096875
+  kindTints:
+  - {r: 0, g: 0, b: 0, a: 0}
+  - {r: 0.62, g: 0.85, b: 0.3, a: 1}
+  kindEmission:
+  - {r: 0, g: 0, b: 0, a: 1}
+  - {r: 0.05, g: 0.1, b: 0, a: 1}
+  acidMesh: {fileID: 0}
+  acidMaterial: {fileID: 0}
+  acidSize: 0.35
+  acidColor: {r: 0.35, g: 0.9, b: 0.05, a: 1}
+  acidEmission: {r: 0.25, g: 0.6, b: 0, a: 1}

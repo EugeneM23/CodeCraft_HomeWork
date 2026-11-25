@@ -713,6 +713,8 @@ MonoBehaviour:
     scaleReach: 0
     heapCell: 0
     tryTime: 0
+    farArt: {fileID: 11400000, guid: ebd327ea2878bcb4f86f5c6fa7ad5fef, type: 2}
+    farDistance: 20
   - name: Tower horde
     count: 600
     spawnRate: 220
@@ -734,6 +736,8 @@ MonoBehaviour:
     scaleReach: 0
     heapCell: 0
     tryTime: 0
+    farArt: {fileID: 0}
+    farDistance: 35
   - name: Roach horde
     count: 3500
     spawnRate: 700
@@ -755,6 +759,8 @@ MonoBehaviour:
     scaleReach: 1.5
     heapCell: 1
     tryTime: 0.2
+    farArt: {fileID: 0}
+    farDistance: 35
   speedScale: 1.15
   mapMin: {x: -70, y: -75}
   mapMax: {x: 70, y: 150}

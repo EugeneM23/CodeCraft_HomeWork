@@ -32,6 +32,8 @@ namespace Game.Horde
         private const float SINK_RATE = 1.5f;
         /// <summary>Held this long (s) at a crossable wall, a body counts as pressing there (the crowd a ridge lengthens for).</summary>
         private const float PRESSING_BLOCKED = 0.5f;
+        /// <summary>A body in the heap counts the crowd behind it on every fourth of these steps a second (spread over the heap).</summary>
+        private const float PRESSURE_STEPS_PER_SECOND = 60f;
         /// <summary>This share of the heap's bodies lies in its top quarter.</summary>
         private const float SKIN_SHARE = 0.3f;
         /// <summary>The target's centre stands this far over its feet (the driver lifts it a metre).</summary>
@@ -244,8 +246,31 @@ namespace Game.Horde
                 // Held at a crossable wall: counted, and a big crowd of them lengthens the heap's crest along the wall.
                 Pressing[i] = (byte)(wall && crossable && !goalUp && wallDist < Pile.GatherRange && phase <= HordePilePhases.CLIMB && blocked > PRESSING_BLOCKED ? 1 : 0);
 
-                float pressure = wall || phase == HordePilePhases.PIN ? Pressure(i, p, dir) : 0f;
-                float calm = pressure < Pile.MinPressure ? Calm[i] + dt : 0f;
+                // The crowd still coming behind it is a scan of the crowd round it (the pile step's cost at 30 000, the user: more
+                // fps): counted only where it matters - for one held where it may lie down (Lie Down), and for a body in the heap
+                // (its calm: Hold, Get Up), every fourth step each, its calm going on as last counted in between.
+                float rampRoom = wall ? pileHere - RampLine(wallDist, rampAlong, top - ground) : Pile.Look;
+                bool inHeap = phase == HordePilePhases.PIN;
+                bool mayLie = wall && crossable && blocked >= Pile.PinDelay && rampRoom <= 0f;
+                bool counts = inHeap ? ((i + (int)(Clock * PRESSURE_STEPS_PER_SECOND)) & 3) == 0 : mayLie;
+                float pressure;
+                float calm;
+                if (counts)
+                {
+                    pressure = Pressure(i, p, dir);
+                    calm = pressure < Pile.MinPressure ? Calm[i] + dt : 0f;
+                }
+                else if (inHeap)
+                {
+                    calm = Calm[i] > 0f ? Calm[i] + dt : 0f;
+                    pressure = calm > 0f ? 0f : Pile.MinPressure;
+                }
+                else
+                {
+                    pressure = 0f; // nowhere to lie down here: no crowd counted (as with no wall ahead)
+                    calm = Calm[i] + dt;
+                }
+
                 Calm[i] = calm;
                 if (Try[i] > 0f)
                     Try[i] = math.max(0f, Try[i] - dt); // till its next try at the bare wall
@@ -310,7 +335,7 @@ namespace Game.Horde
                     Pressure = pressure,
                     // Round a tower the ring holds (its top holds only so many; the last up the face by themselves just fell off again).
                     Calm = goalUp ? -patience : calm - patience,
-                    RampRoom = wall ? pileHere - RampLine(wallDist, rampAlong, top - ground) : Pile.Look,
+                    RampRoom = rampRoom,
                     AlongWall = along
                 };
                 byte intent = CrowdRules.Evaluate(Rules, Conditions, ref facts, Fallback);
@@ -1036,6 +1061,10 @@ namespace Game.Horde
             {
                 int2 c = own + new int2(dx, dz);
                 if (math.any(c < 0) || math.any(c >= HashSize))
+                    continue;
+                // A cell wholly ahead of it holds nobody behind it: not looked through (half the scan).
+                float2 centre = HashOrigin + ((float2)c + 0.5f) * HashCell;
+                if (math.dot(centre - p.xz, dir) > HashCell * 0.71f - PRESSURE_BEHIND)
                     continue;
                 int ci = c.y * HashSize.x + c.x;
                 int end = CellStart[ci + 1];
