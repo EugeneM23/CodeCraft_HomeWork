@@ -44,14 +44,14 @@ namespace Game.Horde
         public int NearCount { get; private set; }
         public int FarCount { get; private set; }
 
+        /// <summary>
+        /// The near ones cast shadows; the far ones never do (the user: shadows, with limits - the shadow pass draws every caster
+        /// again for each cascade).
+        /// </summary>
         public bool CastShadows
         {
             get => _near.CastShadows;
-            set
-            {
-                _near.CastShadows = value;
-                _far.CastShadows = value;
-            }
+            set => _near.CastShadows = value;
         }
 
         public bool ReceiveShadows

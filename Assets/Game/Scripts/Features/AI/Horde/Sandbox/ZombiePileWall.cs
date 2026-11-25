@@ -60,10 +60,9 @@ namespace Game.AIKit.Adapters
             [NonSerialized] public HordeSimulation Sim;
             [Tooltip("Their look further off: the same clips baked from a lower Mesh LOD (null: the full mesh everywhere). 30 000 zombies drew 56 M triangles twice a frame.")]
             public HordeArtConfig farArt;
-            [Tooltip("Further than this from the game camera and the Scene view's, m, they are drawn with the far look.")]
+            [Tooltip("Further than this from the game camera and the Scene view's, m, they are drawn with the far look (and cast no shadows).")]
             public float farDistance = 35f;
 
-            [NonSerialized] public HordeRenderer Renderer;
             [NonSerialized] public HordeLodRenderer Lod;
             [NonSerialized] public int Spawned;
             [NonSerialized] public float SpawnDebt;
@@ -83,6 +82,12 @@ namespace Game.AIKit.Adapters
         [SerializeField] private Camera viewCamera;
         [SerializeField] private Transform[] cameraViews;
         [SerializeField] private bool showCounters;
+
+        [Header("Shadows")]
+        [Tooltip("The monsters cast shadows (the user: there were none in the game camera). Only the near ones: see Shadow Reach.")]
+        [SerializeField] private bool hordeShadows = true;
+        [Tooltip("Within this of the game camera (or the Scene view's), m, a monster casts a shadow; further, none (the shadow pass draws every caster again per cascade). A wave with a far look casts within its Far Distance. The shadows themselves end at the URP asset's shadow distance (45 m).")]
+        [SerializeField] private float shadowReach = 25f;
 
         private HordeNavGrid _grid;
         private CrowdRuleTable _pileRules;
@@ -193,21 +198,15 @@ namespace Game.AIKit.Adapters
                 if (look.fall.count > 0)
                     wave.Sim.SetFallClip(look.fall);
                 wave.Sim.EnablePile(pile, _pileRules);
-                if (wave.farArt != null && wave.farArt.mesh != null && wave.farArt.material != null)
+                // Near and far: the near ones cast shadows. Without a far look the far ones are the same mesh, only shadowless.
+                HordeArtConfig far = HasFarLook(wave) ? wave.farArt : look;
+                wave.Lod = new HordeLodRenderer(look.mesh, look.material, far.mesh, far.material, wave.Sim.Capacity)
                 {
-                    wave.Lod = new HordeLodRenderer(look.mesh, look.material, wave.farArt.mesh, wave.farArt.material, wave.Sim.Capacity)
-                    {
-                        CastShadows = false,
-                        ReceiveShadows = true,
-                        FarDistance = wave.farDistance
-                    };
-                    wave.Lod.SetLook(kind.RenderScale, look.TintOf(0), look.EmissionOf(0));
-                }
-                else
-                {
-                    wave.Renderer = new HordeRenderer(look.mesh, look.material, wave.Sim.Capacity) { CastShadows = false, ReceiveShadows = true };
-                    wave.Renderer.SetLook(kind.RenderScale, look.TintOf(0), look.EmissionOf(0));
-                }
+                    CastShadows = hordeShadows,
+                    ReceiveShadows = true,
+                    FarDistance = NearDistance(wave)
+                };
+                wave.Lod.SetLook(kind.RenderScale, look.TintOf(0), look.EmissionOf(0));
             }
 
             var min = new Vector3(mapMin.x, -5f, mapMin.y);
@@ -240,6 +239,11 @@ namespace Game.AIKit.Adapters
         }
 
         private static float3 TargetOf(Wave wave) => wave.target != null ? (float3)wave.target.position : new float3(0f, 0f, 30f);
+
+        private static bool HasFarLook(Wave wave) => wave.farArt != null && wave.farArt.mesh != null && wave.farArt.material != null;
+
+        /// <summary>Within this of the eyes a wave's monsters are the near ones (the full look, casting shadows), m.</summary>
+        private float NearDistance(Wave wave) => HasFarLook(wave) ? wave.farDistance : shadowReach;
 
         private void Update()
         {
@@ -284,16 +288,9 @@ namespace Game.AIKit.Adapters
                 {
                     NativeArray<HordeInstance> visible = sim.Visible;
                     sim.GetVisibleRange(0, out int start, out int drawn);
-                    if (wave.Lod != null)
-                    {
-                        wave.Lod.FarDistance = wave.farDistance;
-                        wave.Lod.Draw(visible, start, drawn, _bounds, eye, otherEye);
-                    }
-                    else
-                    {
-                        wave.Renderer.Upload(visible, start, 0, drawn);
-                        wave.Renderer.Draw(drawn, _bounds);
-                    }
+                    wave.Lod.FarDistance = NearDistance(wave);
+                    wave.Lod.CastShadows = hordeShadows;
+                    wave.Lod.Draw(visible, start, drawn, _bounds, eye, otherEye);
                 }
 
                 Pour(wave, deltaTime);
@@ -440,11 +437,9 @@ namespace Game.AIKit.Adapters
                 {
                     wave.Sim?.Dispose();
                     wave.Flow?.Dispose();
-                    wave.Renderer?.Dispose();
                     wave.Lod?.Dispose();
                     wave.Sim = null;
                     wave.Flow = null;
-                    wave.Renderer = null;
                     wave.Lod = null;
                 }
             }
