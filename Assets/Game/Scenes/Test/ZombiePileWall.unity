@@ -226,7 +226,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: -0.5, z: 0}
-  m_LocalScale: {x: 240, y: 1, z: 144}
+  m_LocalScale: {x: 240, y: 1, z: 180}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -706,6 +706,9 @@ MonoBehaviour:
     layerHeight: 0
     bodiesPerSquareMetre: 0
     swarm: 0
+    weave: 0
+    scaleSpeed: 0
+    separation: 0
   - name: Tower horde
     count: 600
     spawnRate: 220
@@ -720,11 +723,14 @@ MonoBehaviour:
     layerHeight: 0
     bodiesPerSquareMetre: 0
     swarm: 0
+    weave: 0
+    scaleSpeed: 0
+    separation: 0
   - name: Roach horde
     count: 1500
-    spawnRate: 700
-    spawnCenter: {x: -20, y: 0, z: -37}
-    spawnSize: {x: 16, y: 8}
+    spawnRate: 350
+    spawnCenter: {x: -20, y: 0, z: -60}
+    spawnSize: {x: 18, y: 22}
     target: {fileID: 1320298051}
     art: {fileID: 11400000, guid: 41f4783cbe2a27644885ca6cc9aacdae, type: 2}
     renderScale: 0.7
@@ -734,8 +740,11 @@ MonoBehaviour:
     layerHeight: 0.7
     bodiesPerSquareMetre: 3.2
     swarm: 1
+    weave: 0.4
+    scaleSpeed: 4.5
+    separation: 0.9
   speedScale: 1.15
-  mapMin: {x: -30, y: -42}
+  mapMin: {x: -30, y: -75}
   mapMax: {x: 30, y: 42}
   viewCamera: {fileID: 1952458231}
   cameraViews:

@@ -41,6 +41,12 @@ namespace Game.AIKit.Adapters
             public float layerHeight, bodiesPerSquareMetre;
             [Tooltip("A swarm (the cockroaches): its bodies lie every which way in the heap, tilted, legs going; its climbers run nose up the slope.")]
             public bool swarm;
+            [Tooltip("The share of them that snake along on the ground (the sandbox's cockroaches: 0.4).")]
+            public float weave;
+            [Tooltip("Up the wall and across its top, m/s (0: the heap's default; the sandbox's cockroaches climb at 4.5).")]
+            public float scaleSpeed;
+            [Tooltip("Neighbours closer than this push each other apart, m (0: from the body's radius; the sandbox: 0.9).")]
+            public float separation;
 
             [NonSerialized] public HordeFlowField Flow;
             [NonSerialized] public HordeSimulation Sim;
@@ -124,13 +130,14 @@ namespace Game.AIKit.Adapters
                     kind.Speed = look.runClipSpeed * kind.RenderScale * speedScale;
                 // The heap is theirs to climb: no wall climbing of their own (the cockroaches climb walls in the game).
                 kind.ClimbSpeed = 0f;
+                kind.Weave = wave.weave;
 
                 HordeSettings s = HordeSettings.Default;
                 s.Speed = kind.Speed;
                 s.Radius = kind.Radius;
                 s.Health = kind.Health;
                 s.HullSlots = false;
-                s.SeparationRadius = math.min(kind.Radius * 2.6f, HordeSimulation.HASH_CELL);
+                s.SeparationRadius = math.min(wave.separation > 0f ? wave.separation : kind.Radius * 2.6f, HordeSimulation.HASH_CELL);
                 s.BodyScale = look.bodyScale > 0f ? look.bodyScale : 1f;
                 s.RunClipSpeed = look.runClipSpeed > 0f ? look.runClipSpeed : s.RunClipSpeed;
                 s.CrawlClipSpeed = look.crawlClipSpeed > 0f ? look.crawlClipSpeed : s.RunClipSpeed;
@@ -145,6 +152,11 @@ namespace Game.AIKit.Adapters
                 if (wave.bodiesPerSquareMetre > 0f)
                     pile.BodiesPerSquareMetre = wave.bodiesPerSquareMetre;
                 pile.Swarm = wave.swarm;
+                if (wave.scaleSpeed > 0f)
+                {
+                    pile.ScaleSpeed = wave.scaleSpeed;
+                    pile.CrestSpeed = wave.scaleSpeed;
+                }
 
                 wave.Flow = new HordeFlowField(_grid);
                 wave.Flow.Schedule(TargetOf(wave), 2f);
@@ -208,6 +220,11 @@ namespace Game.AIKit.Adapters
         {
             Camera cam = viewCamera != null ? viewCamera : Camera.main;
             bool cull = cam != null && Cull;
+#if UNITY_EDITOR
+            // In the editor the Scene view looks from elsewhere: culled to the game camera's frustum, the crowd vanished there
+            // (the user watched the cockroaches go over in the Scene view and they disappeared at the top).
+            cull = false;
+#endif
             if (cull)
                 GeometryUtility.CalculateFrustumPlanes(cam, _planes);
 

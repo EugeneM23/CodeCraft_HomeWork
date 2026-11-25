@@ -30,6 +30,8 @@ namespace Game.AIKit.Adapters.EditorTools
         private const float WALL_THICKNESS = 6.5f; // the user made it this thick
         private const float MAP_HALF_X = 30f;
         private const float MAP_HALF_Z = 42f;
+        /// <summary>The map runs this far south of the wall: the cockroaches pour in from far off (the user: run to the wall from afar, as the zombies).</summary>
+        private const float MAP_SOUTH = 75f;
 
         [MenuItem("Tools/Horde/Build Zombie Pile Wall Scene")]
         public static void Build()
@@ -59,7 +61,7 @@ namespace Game.AIKit.Adapters.EditorTools
             RenderSettings.fogStartDistance = 50f;
             RenderSettings.fogEndDistance = 115f; // the wall's far ends fade out
 
-            Box("Ground", new Vector3(0f, -0.5f, 0f), new Vector3(WALL_LENGTH + 40f, 1f, MAP_HALF_Z * 2f + 60f), ground);
+            Box("Ground", new Vector3(0f, -0.5f, 0f), new Vector3(WALL_LENGTH + 40f, 1f, MAP_SOUTH * 2f + 30f), ground);
             // The wall runs past both edges of the map: no way round it.
             Box("Wall", new Vector3(0f, WALL_HEIGHT * 0.5f, 0f), new Vector3(WALL_LENGTH, WALL_HEIGHT, WALL_THICKNESS), wall);
 
@@ -119,7 +121,7 @@ namespace Game.AIKit.Adapters.EditorTools
             Wave(waves.GetArrayElementAtIndex(1), "Tower horde", 600, 220f, new Vector3(TOWER_AT.x, 0f, -37f), new Vector2(12f, 8f),
                 towerTarget.transform);
             SerializedProperty roaches = waves.GetArrayElementAtIndex(2);
-            Wave(roaches, "Roach horde", 1500, 700f, new Vector3(ROACH_X, 0f, -37f), new Vector2(16f, 8f), roachTarget.transform); // far back: they run to the wall (the user saw them appear by it)
+            Wave(roaches, "Roach horde", 1500, 350f, new Vector3(ROACH_X, 0f, -60f), new Vector2(18f, 22f), roachTarget.transform); // far back: they run to the wall (the user saw them appear by it)
             // SandboxRoaches' cockroach (0.7 of its size, quick, light), its body a smaller share of the heap than a zombie's.
             roaches.FindPropertyRelative("art").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Object>(ROACH_ART);
             roaches.FindPropertyRelative("renderScale").floatValue = 0.7f;
@@ -129,8 +131,12 @@ namespace Game.AIKit.Adapters.EditorTools
             roaches.FindPropertyRelative("layerHeight").floatValue = 0.7f;
             roaches.FindPropertyRelative("bodiesPerSquareMetre").floatValue = 3.2f;
             roaches.FindPropertyRelative("swarm").boolValue = true;
+            // Their run as in the sandbox (SandboxRoaches): a share snake along, 0.9 m apart, up walls at 4.5 m/s.
+            roaches.FindPropertyRelative("weave").floatValue = 0.4f;
+            roaches.FindPropertyRelative("separation").floatValue = 0.9f;
+            roaches.FindPropertyRelative("scaleSpeed").floatValue = 4.5f;
             so.FindProperty("viewCamera").objectReferenceValue = cam;
-            so.FindProperty("mapMin").vector2Value = new Vector2(-MAP_HALF_X, -MAP_HALF_Z);
+            so.FindProperty("mapMin").vector2Value = new Vector2(-MAP_HALF_X, -MAP_SOUTH);
             so.FindProperty("mapMax").vector2Value = new Vector2(MAP_HALF_X, MAP_HALF_Z);
             SerializedProperty list = so.FindProperty("cameraViews");
             list.arraySize = views.transform.childCount;

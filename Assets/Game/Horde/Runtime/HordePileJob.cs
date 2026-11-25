@@ -48,6 +48,10 @@ namespace Game.Horde
         private const float PRESSURE_BEHIND = 0.5f;
         /// <summary>A swarm's bodies in the heap: tilt spread (rad), turn spread (rad), and their legs' pace (share of the run).</summary>
         private const float SWARM_TILT = 1.6f, SWARM_TURN = 2.4f, SWARM_TWITCH = 0.6f;
+        /// <summary>A swarm's body in the heap follows the surface's tilt at this rate, 1/s.</summary>
+        private const float SWARM_EASE = 3f;
+        /// <summary>Up the wall and over the top a cockroach's run plays at this pace (the sandbox's climb: its speed over the clip's).</summary>
+        private const float SWARM_WALL_PACE = 1.5f;
         /// <summary>The crawl plays this many times its own pace up the wall and over the top.</summary>
         private const float CRAWL_PACE = 2.4f;
         /// <summary>Up the wall, higher than this over the ground, a climber slips off at this chance a second.</summary>
@@ -241,7 +245,7 @@ namespace Game.Horde
                     Pitch[i] = 0f;
                     Heading[i] = faceDir;
                     Velocity[i] = float2.zero;
-                    AnimTime[i] += dt * CRAWL_PACE;
+                    AnimTime[i] += dt * (Pile.Swarm ? SWARM_WALL_PACE : CRAWL_PACE);
                     continue;
                 }
 
@@ -252,7 +256,7 @@ namespace Game.Horde
                     PhaseOut[i] = HordePilePhases.SCALE;
                     // Some slip off the wall and fall back onto the heap (the user: they climb the wall and fall off it).
                     float slip = (math.hash(new float2(AnimTime[i], i)) & 0xFFFF) / 65535f;
-                    if (phase == HordePilePhases.SCALE && p.y > ground + SLIP_ABOVE && slip < SLIP_PER_SECOND * dt)
+                    if (!Pile.Swarm && phase == HordePilePhases.SCALE && p.y > ground + SLIP_ABOVE && slip < SLIP_PER_SECOND * dt)
                     {
                         State[i] = HordeState.Dropping;
                         Velocity[i] = -dir * 1.6f;
@@ -275,7 +279,7 @@ namespace Game.Horde
                     Pitch[i] = HALF_PI;
                     Heading[i] = faceDir;
                     Velocity[i] = float2.zero;
-                    AnimTime[i] += dt * CRAWL_PACE;
+                    AnimTime[i] += dt * (Pile.Swarm ? SWARM_WALL_PACE : CRAWL_PACE);
                     continue;
                 }
 
@@ -301,6 +305,24 @@ namespace Game.Horde
                     Velocity[i] = float2.zero;
                     bool fresh = phase != HordePilePhases.PIN;
                     PhaseOut[i] = HordePilePhases.PIN;
+                    if (Pile.Swarm)
+                    {
+                        // A cockroach lies along the heap's surface: up its slope, tilted as it is, all alike (the user: a smooth
+                        // heap, not every which way), following it smoothly as the heap grows and slumps.
+                        Pose[i] = HordePilePoses.RUN;
+                        float2 g = Gradient(p.xz);
+                        float slopeHere = math.length(g);
+                        float uphill = slopeHere > 0.15f ? math.atan2(g.x, g.y) : faceDir;
+                        float turn = uphill - Heading[i];
+                        turn -= math.floor((turn + math.PI) / (2f * math.PI)) * (2f * math.PI);
+                        float ease = math.min(1f, SWARM_EASE * dt);
+                        Heading[i] += fresh ? turn : turn * ease;
+                        float tilt = math.clamp(math.atan(slopeHere), 0f, 1.3f);
+                        Pitch[i] = fresh ? tilt : Pitch[i] + (tilt - Pitch[i]) * ease;
+                        AnimTime[i] += dt * SWARM_TWITCH;
+                        continue;
+                    }
+
                     if (fresh)
                         LieDown(i, p.xz, dir, faceDir, pileHere < 0.35f && atWall);
                     // Its pose stays as it lay down (switching it as the heap grows made it twitch); the clawing ones claw on.
@@ -335,9 +357,11 @@ namespace Game.Horde
                     Wish[i] = goalUp ? Surround(i, p.xz, wall, wallDist) : Gather(p.xz, wall, wallDist, normal);
                     if (Pile.Swarm)
                     {
-                        // A cockroach runs nose up the heap (no clawing, no lean).
+                        // A cockroach runs along the heap's surface, tilted with it the way it runs (no clawing, no lean).
                         Pose[i] = HordePilePoses.RUN;
-                        Pitch[i] = math.clamp(Slope(p.xz, dir) * 1.2f, -0.6f, 1.3f);
+                        math.sincos(Heading[i], out float hs, out float hc);
+                        float tiltTo = math.clamp(math.atan(math.dot(Gradient(p.xz), new float2(hs, hc))), -0.8f, 1.3f);
+                        Pitch[i] += (tiltTo - Pitch[i]) * math.min(1f, SWARM_EASE * 2f * dt);
                         float swarmPace = math.length(Velocity[i]) / math.max(wishSpeed, 0.1f);
                         AnimTime[i] += dt * math.max(0f, MIN_STRIDE - swarmPace);
                     }
@@ -508,6 +532,15 @@ namespace Game.Horde
                 return xz;
             float d = wallDist - math.dot(xz - from, dir);
             return d < standoff ? xz - dir * (standoff - d) : xz;
+        }
+
+        /// <summary>The heap's slope at <paramref name="xz"/>: its rise per metre along x and z (uphill).</summary>
+        private float2 Gradient(float2 xz)
+        {
+            const float e = 0.5f;
+            return new float2(
+                Heap.Sample(xz + new float2(e, 0f)) - Heap.Sample(xz - new float2(e, 0f)),
+                Heap.Sample(xz + new float2(0f, e)) - Heap.Sample(xz - new float2(0f, e))) / (2f * e);
         }
 
         /// <summary>The grid's bare cell height at <paramref name="xz"/> (NaN off the grid or over a hole).</summary>
