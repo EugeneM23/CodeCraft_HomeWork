@@ -49,7 +49,9 @@ namespace Game.Horde
         /// <summary>Over the wall's corners its body turns at this rate, 1/s (up the face to flat on the top, flat to over the edge).</summary>
         private const float CORNER_EASE = 5f;
         /// <summary>A swarm's bodies within this of the wall's base row lean up it (or toward the heap's mass) by up to this, rad.</summary>
-        private const float WALL_LEAN_RANGE = 2f, WALL_LEAN = 0.75f;
+        private const float WALL_LEAN_RANGE = 2f, WALL_LEAN = 1.25f;
+        /// <summary>The heap's cone (not a swarm's bell) is flat this far round its middle at the wall, m.</summary>
+        private const float CONE_TOP = 1.6f;
         /// <summary>A swarm's bodies lie from this share of the heap's height up to its top: its skin, no hollow look.</summary>
         private const float SWARM_SKIN = 0.55f;
         /// <summary>This share of a swarm's heap bodies lies in its skin; the rest fill it below.</summary>
@@ -189,7 +191,9 @@ namespace Game.Horde
                 float along = !wall ? 0f : goalUp ? ArcToOwnSide(i, p.xz) : AlongWall(p.xz, normal);
                 float rampAlong = goalUp ? 0f : along;
                 // A swarm lies on the ramp's own shape (a soft mound, the user): never over its line, tilted as it slopes.
-                bool mound = Pile.Swarm && wall && crossable && !goalUp;
+                // The heap's shape (a cone; a swarm's a bell): no body lies or stands over it, so its foot is always wider than its
+                // top (the user: the heap crept up the wall with nothing under it).
+                bool mound = wall && crossable && !goalUp;
                 float moundTop = mound ? ground + math.max(0f, RampLine(wallDist, rampAlong, top - ground)) : 0f;
 
                 float pileHere = Heap.Sample(p.xz);
@@ -370,10 +374,10 @@ namespace Game.Horde
                         || !Pile.Swarm && phase == HordePilePhases.SCALE && p.y > ground + SLIP_ABOVE && slip < SLIP_PER_SECOND * dt)
                     {
                         // Off the wall; it tries again in a while (each its own).
-                        Try[i] = math.lerp(Pile.TryAgainMin, Pile.TryAgainMax, (math.hash(new float2(Clock, i)) & 0xFFFF) / 65535f);
+                        Try[i] = math.lerp(Pile.TryAgainMin, Pile.TryAgainMax, (math.hash(new float2(Clock, i)) & 0xFFFF) / 65535f) * (Pile.Swarm ? 1f : 1.6f);
                         State[i] = HordeState.Dropping;
-                        Velocity[i] = -dir * 1.6f;
-                        StateTime[i] = 0.5f;
+                        Velocity[i] = -dir * (tried ? 0.6f : 1.6f); // off a try it slides back down, no bounce (the crowd jittered)
+                        StateTime[i] = tried ? 0f : 0.5f;
                         AnimTime[i] = 0f;
                         Pose[i] = HordePilePoses.FALL;
                         Pitch[i] = 0f;
@@ -435,7 +439,8 @@ namespace Game.Horde
                         float byWall = wall ? math.saturate(1f - (wallDist - Pile.BaseRow) / WALL_LEAN_RANGE) : 0f;
                         // ...or toward the heap's mass (its middle), half of them each way (the user: up, or toward the mass of the heap).
                         float2 toMass = MoundUp(p.xz, normal, wallDist);
-                        float wallWay = math.frac(i * 0.4142135f + 0.29f) < 0.5f ? faceDir : math.atan2(toMass.x, toMass.y);
+                        // Against the wall itself all face it, near upright on it (the user: the ones going up the wall lay across it).
+                        float wallWay = byWall > 0.75f || math.frac(i * 0.4142135f + 0.29f) < 0.5f ? faceDir : math.atan2(toMass.x, toMass.y);
                         float uphill = byWall > 0.5f ? wallWay : slopeHere <= 0.15f ? faceDir : math.atan2(g.x, g.y);
                         float turn = uphill - Heading[i];
                         turn -= math.floor((turn + math.PI) / (2f * math.PI)) * (2f * math.PI);
@@ -608,7 +613,8 @@ namespace Game.Horde
                 return r < rim ? atFace * 0.5f * (1f + math.cos(math.PI * r / rim)) : -(r - rim);
             }
 
-            return atFace - r / math.max(Pile.RampRun, 0.1f);
+            // A cone with a short flat top at the wall: room for a few abreast to go over (a sharp tip let one through at a time).
+            return atFace - math.max(0f, r - CONE_TOP) / math.max(Pile.RampRun, 0.1f);
         }
 
         /// <summary>

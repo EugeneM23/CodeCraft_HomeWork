@@ -75,7 +75,8 @@ namespace Game.AIKit.Adapters
                 Is(HordePileFacts.WALL_DIST, CrowdCompare.LessOrEqual, s.BaseRow),
                 Is(HordePileFacts.REACH_GAP, CrowdCompare.Greater, 0f),
                 Is(HordePileFacts.BLOCKED, CrowdCompare.GreaterOrEqual, 0.2f),
-                Is(HordePileFacts.TRY_READY, CrowdCompare.Equal, 1f));
+                Is(HordePileFacts.TRY_READY, CrowdCompare.Equal, 1f),
+                Is(HordePileFacts.PILE_HERE, CrowdCompare.Less, 0.5f)); // only with no heap under it: on a heap it climbs the heap
             Rule(g, 9, "Give Up", HordePileIntents.WALK,
                 // The heap stalled short of the top (too few bodies): off it, down to the ground, crowding at the wall; no climbing
                 // the bare wall (the user). A swarm never gives its mound up.
