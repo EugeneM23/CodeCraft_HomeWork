@@ -342,6 +342,29 @@ namespace Game.Voxels
             return count;
         }
 
+        /// <summary>A mist drop (<see cref="MistDrop"/>): the air holds it, it sinks slowly.</summary>
+        private const int MIST = 4096;
+
+        /// <summary>How hard the air brakes a mist drop (1/s): its speed falls e-fold in 1/this s. The «Враги» tab.</summary>
+        public static float MistDrag = 2.5f;
+
+        /// <summary>Gravity on a mist drop, a share of the usual: with the drag it sinks at about g × this / drag.</summary>
+        public static float MistGravity = 0.2f;
+
+        /// <summary>A drop of blood mist: like <see cref="Drop"/>, but the air holds it, so it hangs and sinks slowly. -1 when full.</summary>
+        public int MistDrop(Vector3 position, Vector3 velocity, Color32 color, float size)
+        {
+            int cluster = Drop(position, velocity, color, size);
+            if (cluster >= 0)
+            {
+                Cluster c = _clusters[cluster];
+                c.Flags |= MIST;
+                _clusters[cluster] = c;
+            }
+
+            return cluster;
+        }
+
         /// <summary>A drop of goo: rises slowly, falls heavily, stretched in flight, a tile where it lands. -1 when full.</summary>
         public int GooDrop(Vector3 position, Vector3 velocity, Color32 color, float size)
         {
@@ -666,7 +689,9 @@ namespace Game.Voxels
                 StainHalf = _stainHalf,
                 StainHits = _stainHits.AsParallelWriter(),
                 GroundOn = GroundStains,
-                GroundHits = _groundHits.AsParallelWriter()
+                GroundHits = _groundHits.AsParallelWriter(),
+                MistDrag = MistDrag,
+                MistGravity = MistGravity
             }.Schedule(clusters, 128, handle);
 
             handle = new ShatterJob

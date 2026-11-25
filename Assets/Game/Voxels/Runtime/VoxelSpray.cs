@@ -36,13 +36,13 @@ namespace Game.Voxels
         public static bool MistOn = true;
 
         /// <summary>Drops in a puff of amount 1.</summary>
-        public static int MistDrops = 40;
+        public static int MistDrops = 90;
 
         /// <summary>Edge (m) of a mist drop, about; each is 0.6..1.4 of it.</summary>
-        public static float MistSize = 0.018f;
+        public static float MistSize = 0.03f;
 
         /// <summary>Fastest a mist drop leaves at (m/s); each takes 0.25..1 of it.</summary>
-        public static float MistSpeed = 3.5f;
+        public static float MistSpeed = 3f;
 
         /// <summary>How far a mist drop strays from the puff's way: 0 — a jet, 1.5 — all round.</summary>
         public static float MistSpread = 1.1f;
@@ -50,12 +50,46 @@ namespace Game.Voxels
         /// <summary>How far round the hit (m) the puff starts.</summary>
         public static float MistRadius = 0.15f;
 
+        /// <summary>The spray along a shot (<see cref="ShotGoo"/>) flies this share as fast: 1 — as far as before (twice the
+        /// upward goo's rise), less — its stain stays nearer the body (the user, 2026-11-25: the stain where it stood).</summary>
+        public static float ShotCarry = 0.45f;
+
+        /// <summary>A death's mist round the body, in <see cref="MistDrops"/>.</summary>
+        public static float DeathMist = 1.5f;
+
+        /// <summary>A death's pool: drops let fall right where the body stood, and how far round (m) they land.</summary>
+        public static int PoolDrops = 16;
+        public static float PoolRadius = 0.45f;
+        public static float PoolDropSize = 0.07f;
+
+        /// <summary>
+        /// Where a body died (<paramref name="at"/>: its middle): a puff of mist that hangs round it, and a pool of drops let
+        /// fall under it, so its stain lies where it stood whichever way the shot threw the rest.
+        /// </summary>
+        public static void AtTheBody(Vector3 at, IReadOnlyList<Color32> colors)
+        {
+            Mist(at, Vector3.up, DeathMist);
+            VoxelWorld world = VoxelWorld.Instance;
+            VoxelDebris debris = world != null ? world.Debris : null;
+            if (debris == null || colors == null || colors.Count == 0)
+                return;
+            for (int i = 0; i < PoolDrops; i++)
+            {
+                Vector2 d = Random.insideUnitCircle * PoolRadius;
+                // Falls from the body's middle (about 0.6 s): the spread out is reached by landing time.
+                var velocity = new Vector3(d.x * 1.6f, Random.Range(-0.5f, 0.5f), d.y * 1.6f);
+                if (debris.Drop(at + new Vector3(d.x, 0f, d.y) * 0.3f, velocity, colors[Random.Range(0, colors.Count)],
+                        PoolDropSize * Random.Range(0.7f, 1.3f)) < 0)
+                    return;
+            }
+        }
+
         /// <summary>Mist colours: brighter than the drops, a fine spray reads lighter (sRGB, wet).</summary>
         private static readonly Color32[] MistColours =
         {
-            MeshVoxelizer.WithWetness(MeshVoxelizer.ToVertexColor(new Color(0.62f, 0.03f, 0.04f)), 0.7f),
-            MeshVoxelizer.WithWetness(MeshVoxelizer.ToVertexColor(new Color(0.45f, 0.02f, 0.03f)), 0.7f),
-            MeshVoxelizer.WithWetness(MeshVoxelizer.ToVertexColor(new Color(0.75f, 0.06f, 0.06f)), 0.7f)
+            MeshVoxelizer.WithWetness(MeshVoxelizer.ToVertexColor(new Color(0.42f, 0.025f, 0.015f)), 0.7f),
+            MeshVoxelizer.WithWetness(MeshVoxelizer.ToVertexColor(new Color(0.30f, 0.015f, 0.01f)), 0.7f),
+            MeshVoxelizer.WithWetness(MeshVoxelizer.ToVertexColor(new Color(0.52f, 0.04f, 0.02f)), 0.7f)
         };
 
         /// <summary>
@@ -81,7 +115,7 @@ namespace Game.Voxels
                 Vector3 heading = (aim + Random.insideUnitSphere * MistSpread).normalized;
                 Vector3 velocity = heading * (MistSpeed * Random.Range(0.25f, 1f));
                 Color32 colour = MistColours[Random.Range(0, MistColours.Length)];
-                if (debris.Drop(at + Random.insideUnitSphere * MistRadius, velocity, colour, MistSize * Random.Range(0.6f, 1.4f)) < 0)
+                if (debris.MistDrop(at + Random.insideUnitSphere * MistRadius, velocity, colour, MistSize * Random.Range(0.6f, 1.4f)) < 0)
                     break;
                 spawned++;
             }
@@ -294,12 +328,18 @@ namespace Game.Voxels
         public static int ShotGoo(Vector3 at, Vector3 shot, int drops, float speed, float spread,
             IReadOnlyList<Color32> colors, float size, Vector3 inherit = default, float radius = 0.2f, float splash = 1f, float sheet = 0f)
         {
+            // A body's death (only deaths give a sheet): mist and a pool where it stood (the user, 2026-11-25).
+            if (sheet > 0f)
+                AtTheBody(at, colors);
+
             Vector3 flat = new(shot.x, 0f, shot.z);
             if (flat.sqrMagnitude < 0.04f * shot.sqrMagnitude || flat.sqrMagnitude < 1e-6f)
                 return Goo(at, Vector3.up, drops, speed, spread, colors, size, inherit, radius);
 
             flat.Normalize();
             speed *= SHOT_FORCE;
+            // How far the spray along the shot is carried off the body: less, so its stain lies where the body stood.
+            float carry = ShotCarry;
             Vector3 side = Vector3.Cross(Vector3.up, flat);
             int main = Mathf.RoundToInt(drops * SHOT_MAIN);
             int sides = Mathf.RoundToInt(drops * SHOT_SIDES);
@@ -313,7 +353,7 @@ namespace Game.Voxels
 
             // The upward share hangs in the air before it falls: its drops are half the size (the same count and spread).
             int spawned = up > 0 ? Goo(at, Vector3.up, up, speed * splash, spread, colors, size * UP_DROP_SIZE, inherit, radius) : 0;
-            spawned += Goo(at, flat + Vector3.up * SHOT_ELEVATION, main, speed * SHOT_REACH, SHOT_CONE, colors, size, inherit, radius);
+            spawned += Goo(at, flat + Vector3.up * SHOT_ELEVATION, main, speed * SHOT_REACH * carry, SHOT_CONE, colors, size, inherit, radius);
             if (left > 0)
                 spawned += Goo(at, side + Vector3.up * 0.8f, left, speed * 0.55f * splash, 0.35f, colors, size, inherit, radius);
             if (sides - left > 0)

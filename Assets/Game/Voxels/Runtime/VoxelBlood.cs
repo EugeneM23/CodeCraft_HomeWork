@@ -41,12 +41,12 @@ namespace Game.Voxels
         private const float DILUTE_STEP = 0.15f;
 
         /// <summary>
-        /// Fresh blood soaked in, dark crimson (sRGB; the user, 2026-11-25: «багрово тёмное», a touch of blue in the red):
+        /// Fresh blood soaked in, very dark red (sRGB; the user, 2026-11-25: «багрово тёмное», then «темнее, слишком фиолетовая»: no blue):
         /// wet, as the alpha says (see MeshVoxelizer.WithWetness). Was 0.27/0.018/0.014, 0.19/0.012/0.009, 0.12/0.007/0.006.
         /// </summary>
         private static readonly Color[] Fresh =
         {
-            new(0.24f, 0.008f, 0.04f), new(0.16f, 0.005f, 0.03f), new(0.10f, 0.003f, 0.02f),
+            new(0.16f, 0.008f, 0.008f), new(0.105f, 0.005f, 0.005f), new(0.065f, 0.003f, 0.003f),
             // Slime: a dark yellowish ochre, about as dark as the blood so it does not stand out.
             new(0.36f, 0.31f, 0.07f), new(0.27f, 0.23f, 0.05f), new(0.19f, 0.16f, 0.035f)
         };

@@ -41,6 +41,20 @@ namespace Game
                 v => VoxelSpray.MistSpeed = v, 42);
             DebugPanelRegistry.AddSlider(TAB, "Дымка: разлёт (0 — струя)", 0f, 2f, () => VoxelSpray.MistSpread,
                 v => VoxelSpray.MistSpread = v, 43);
+            DebugPanelRegistry.AddSlider(TAB, "Дымка: воздух держит (больше — висит дольше)", 0f, 8f, () => VoxelDebris.MistDrag,
+                v => VoxelDebris.MistDrag = v, 44);
+            DebugPanelRegistry.AddSlider(TAB, "Дымка: тяжесть (доля g)", 0.02f, 1f, () => VoxelDebris.MistGravity,
+                v => VoxelDebris.MistGravity = v, 45);
+            DebugPanelRegistry.AddSlider(TAB, "Смерть: дымка на месте зомби ×", 0f, 5f, () => VoxelSpray.DeathMist,
+                v => VoxelSpray.DeathMist = v, 46);
+            DebugPanelRegistry.AddSlider(TAB, "Смерть: капель лужи под зомби", 0f, 60f, () => VoxelSpray.PoolDrops,
+                v => VoxelSpray.PoolDrops = Mathf.RoundToInt(v), 47);
+            DebugPanelRegistry.AddSlider(TAB, "Смерть: радиус лужи, м", 0.1f, 1.5f, () => VoxelSpray.PoolRadius,
+                v => VoxelSpray.PoolRadius = v, 48);
+            DebugPanelRegistry.AddSlider(TAB, "Смерть: унос крови по выстрелу (1 — как было)", 0f, 1f, () => VoxelSpray.ShotCarry,
+                v => VoxelSpray.ShotCarry = v, 49);
+            DebugPanelRegistry.AddSlider(TAB, "Смерть: наклон ленты (1 — как было)", 0f, 1f, () => VoxelDebris.SheetLean,
+                v => VoxelDebris.SheetLean = v, 50);
         }
     }
 }
