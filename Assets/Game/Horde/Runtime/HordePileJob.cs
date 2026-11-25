@@ -24,6 +24,8 @@ namespace Game.Horde
         private const float VAULT_GAP = 0.35f;
         /// <summary>Lying bodies squirm at this share of the crawl's pace.</summary>
         private const float SQUIRM = 0.35f;
+        /// <summary>A body in the heap sinks only when its support has gone this far under it.</summary>
+        private const float SETTLE = 0.15f;
 
         [ReadOnly] public NativeArray<float3> Position;
         public NativeArray<float3> NextPosition;
@@ -90,7 +92,7 @@ namespace Game.Horde
                     ground = p.y;
 
                 // ---- what it knows
-                bool wall = Probe(p.xz, dir, ground, out float wallDist, out float top, out bool crossable);
+                bool wall = Probe(p.xz, dir, ground, out float wallDist, out float top, out bool crossable, out float2 normal);
                 if (phase == HordePilePhases.SCALE || phase == HordePilePhases.CREST)
                 {
                     // Up the face or on the top: the wall it started on.
@@ -197,42 +199,20 @@ namespace Game.Horde
                 {
                     // Lies where it is: it rests on the heap under it (without its own share) and falls when that goes.
                     float support = ground + math.max(0f, pileHere - OWN_SHARE);
-                    float y = p.y > support ? math.max(support, p.y - 4f * dt) : p.y;
+                    // A little slack: the heap breathes as bodies come and go, the body does not twitch with it.
+                    float y = p.y > support + SETTLE ? math.max(support, p.y - 4f * dt) : p.y;
                     float2 rest = OffFace(p.xz, p.xz, dir, wall, wallDist, standoff);
                     NextPosition[i] = new float3(rest.x, y, rest.y);
                     Velocity[i] = float2.zero;
                     bool fresh = phase != HordePilePhases.PIN;
                     PhaseOut[i] = HordePilePhases.PIN;
-                    float seed = math.frac(i * 0.6180339f + 0.123f);
-                    if (pileHere < 0.35f && atWall)
-                    {
-                        // The bottom row against the wall: standing, clawing at it.
-                        Pose[i] = HordePilePoses.CLAW;
-                        Pitch[i] = 0f;
-                        Heading[i] = faceDir;
-                        AnimTime[i] += dt;
-                    }
-                    else if (seed < Pile.SprawlShare)
-                    {
-                        Pose[i] = HordePilePoses.SPRAWL;
-                        if (fresh)
-                            AnimTime[i] = 100f; // the fall's last frame (not looped)
-                        Pitch[i] = Slope(p.xz, dir) + (seed - 0.15f) * 0.8f;
-                    }
-                    else if (math.frac(i * 0.4142135f + 0.29f) < Pile.CrawlShare)
-                    {
-                        Pose[i] = HordePilePoses.CRAWL;
-                        Pitch[i] = math.clamp(Slope(p.xz, dir) + (seed - 0.6f) * 0.6f, -0.5f, 1.1f);
+                    if (fresh)
+                        LieDown(i, p.xz, dir, faceDir, pileHere < 0.35f && atWall);
+                    // Its pose stays as it lay down (switching it as the heap grows made it twitch); the clawing ones claw on.
+                    if (Pose[i] == HordePilePoses.CLAW)
+                        AnimTime[i] += dt * (Pitch[i] == 0f ? 1f : SQUIRM);
+                    else if (Pose[i] == HordePilePoses.CRAWL)
                         AnimTime[i] += dt * SQUIRM;
-                    }
-                    else
-                    {
-                        // In the heap: clawing up at the ones above, leaning into the slope.
-                        Pose[i] = HordePilePoses.CLAW;
-                        Pitch[i] = math.clamp(-0.25f - Slope(p.xz, dir) * 0.3f + (seed - 0.6f) * 0.4f, -0.7f, 0.2f);
-                        AnimTime[i] += dt * SQUIRM;
-                    }
-
                     continue;
                 }
 
@@ -243,7 +223,7 @@ namespace Game.Horde
                     float forward = math.dot(move, dir);
                     if (forward > 0f && Heap.Sample(p.xz + dir * 0.5f) - pileHere > Pile.MaxSlope * 0.5f)
                         move -= dir * forward;
-                    float2 xz = OffFace(p.xz + move, p.xz, dir, wall, wallDist, standoff);
+                    float2 xz = OffFace(Gather(p.xz + move, wall, wallDist, normal, dt), p.xz, dir, wall, wallDist, standoff);
                     float groundNext = Grid.HeightAt(xz);
                     if (math.isnan(groundNext))
                         groundNext = ground;
@@ -251,7 +231,7 @@ namespace Game.Horde
                     float y = surface > p.y ? math.min(p.y + Pile.ClimbRate * dt, surface) : math.max(surface, p.y - 6f * dt);
                     NextPosition[i] = new float3(xz.x, y, xz.y);
                     PhaseOut[i] = HordePilePhases.CLIMB;
-                    if (atWall && blocked > 0.3f)
+                    if (atWall && blocked > (Pose[i] == HordePilePoses.CLAW ? 0.05f : 0.3f))
                     {
                         Pose[i] = HordePilePoses.CLAW;
                         Pitch[i] = 0f;
@@ -271,7 +251,7 @@ namespace Game.Horde
                 }
 
                 // Walk: the steering's move on the ground (kept off the face); off a heap that went from under it, it falls.
-                float2 walk = OffFace(n.xz, p.xz, dir, wall, wallDist, standoff);
+                float2 walk = OffFace(Gather(n.xz, wall, wallDist, normal, dt), p.xz, dir, wall, wallDist, standoff);
                 NextPosition[i] = new float3(walk.x, n.y, walk.y);
                 n = NextPosition[i];
                 PhaseOut[i] = HordePilePhases.GROUND;
@@ -282,10 +262,56 @@ namespace Game.Horde
                         below = ground;
                     NextPosition[i] = new float3(n.x, math.max(below, p.y - 6f * dt), n.z);
                 }
-                Pose[i] = atWall && blocked > 0.3f ? HordePilePoses.CLAW : HordePilePoses.NONE;
+                Pose[i] = atWall && blocked > (Pose[i] == HordePilePoses.CLAW ? 0.05f : 0.3f) ? HordePilePoses.CLAW : HordePilePoses.NONE;
             }
 
             Marker.End();
+        }
+
+        /// <summary>The pose and tilt a body takes as it lies down in the heap (kept while it lies there).</summary>
+        private void LieDown(int i, float2 xz, float2 dir, float faceDir, bool bottomRow)
+        {
+            float seed = math.frac(i * 0.6180339f + 0.123f);
+            if (bottomRow)
+            {
+                // The bottom row against the wall: standing, clawing at it.
+                Pose[i] = HordePilePoses.CLAW;
+                Pitch[i] = 0f;
+                Heading[i] = faceDir;
+            }
+            else if (seed < Pile.SprawlShare)
+            {
+                Pose[i] = HordePilePoses.SPRAWL;
+                AnimTime[i] = 100f; // the fall's last frame (not looped)
+                Pitch[i] = Slope(xz, dir) + (seed - 0.15f) * 0.8f;
+            }
+            else if (math.frac(i * 0.4142135f + 0.29f) < Pile.CrawlShare)
+            {
+                Pose[i] = HordePilePoses.CRAWL;
+                Pitch[i] = math.clamp(Slope(xz, dir) + (seed - 0.6f) * 0.6f, -0.5f, 1.1f);
+            }
+            else
+            {
+                // In the heap: clawing up at the ones above, leaning into the slope.
+                Pose[i] = HordePilePoses.CLAW;
+                Pitch[i] = math.clamp(-0.25f - Slope(xz, dir) * 0.3f + (seed - 0.6f) * 0.4f, -0.7f, -0.05f);
+            }
+        }
+
+        /// <summary>
+        /// Near a wall, <paramref name="xz"/> drawn along it toward the point across from the target (the crowd heaps up in one
+        /// place instead of spreading along the wall).
+        /// </summary>
+        private float2 Gather(float2 xz, bool wall, float wallDist, float2 normal, float dt)
+        {
+            if (!wall || wallDist > Pile.GatherRange)
+                return xz;
+            float2 to = Tank.Center.xz - xz;
+            float2 along = to - normal * math.dot(to, normal);
+            float length = math.length(along);
+            if (length < 0.3f)
+                return xz;
+            return xz + along / length * math.min(length - 0.3f, Pile.Gather * dt);
         }
 
         /// <summary><paramref name="xz"/> pushed back from the wall face (<paramref name="wallDist"/> ahead of <paramref name="from"/>) to <paramref name="standoff"/>.</summary>
@@ -316,9 +342,11 @@ namespace Game.Horde
         /// over <paramref name="ground"/>. Its face's distance, its top, and whether its far side comes within
         /// <see cref="HordePileSettings.MaxWallThickness"/>.
         /// </summary>
-        private bool Probe(float2 origin, float2 dir, float ground, out float dist, out float top, out bool crossable)
+        private bool Probe(float2 origin, float2 dir, float ground, out float dist, out float top, out bool crossable,
+            out float2 normal)
         {
             dist = Pile.Look;
+            normal = -dir;
             top = ground;
             crossable = false;
             float step = Grid.CellSize * 0.5f;
@@ -341,7 +369,7 @@ namespace Game.Horde
                         wall = true;
                         wallAt = s;
                         top = h;
-                        dist = FaceDistance(origin, dir, c, s);
+                        dist = FaceDistance(origin, dir, c, s, out normal);
                     }
 
                     continue;
@@ -362,13 +390,15 @@ namespace Game.Horde
         }
 
         /// <summary>Where the ray from <paramref name="origin"/> along <paramref name="dir"/> enters the cell's square.</summary>
-        private float FaceDistance(float2 origin, float2 dir, int2 cell, float fallback)
+        private float FaceDistance(float2 origin, float2 dir, int2 cell, float fallback, out float2 normal)
         {
             float2 min = Grid.Origin + (float2)cell * Grid.CellSize;
             float2 max = min + Grid.CellSize;
             float tx = math.abs(dir.x) > 1e-5f ? ((dir.x > 0f ? min.x : max.x) - origin.x) / dir.x : -1e9f;
             float tz = math.abs(dir.y) > 1e-5f ? ((dir.y > 0f ? min.y : max.y) - origin.y) / dir.y : -1e9f;
             float t = math.max(tx, tz);
+            // The face it meets: across the axis it enters by, facing back at it.
+            normal = tx >= tz ? new float2(-math.sign(dir.x), 0f) : new float2(0f, -math.sign(dir.y));
             return t > -1e8f ? math.max(0f, t) : fallback;
         }
 

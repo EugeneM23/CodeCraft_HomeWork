@@ -8,8 +8,8 @@ using UnityEngine.SceneManagement;
 namespace Game.AIKit.Adapters.EditorTools
 {
     /// <summary>
-    /// Builds the pile-up test scene (Assets/Game/Scenes/Test/ZombiePileWall.unity): flat ground, a long wall 7 m high
-    /// (some 3.4 zombies) across the whole map, open ground behind it with the horde's target, a light, a camera with three
+    /// Builds the pile-up test scene (Assets/Game/Scenes/Test/ZombiePileWall.unity): flat ground, a long wall 10 m high
+    /// (some 4.8 zombies) across the whole map, open ground behind it with the horde's target, a light, a camera with three
     /// views and the <see cref="ZombiePileWall"/> driver. Menu Tools/Horde/Build Zombie Pile Wall Scene, or
     /// <c>-executeMethod Game.AIKit.Adapters.EditorTools.ZombiePileWallSceneBuilder.Build</c>.
     /// </summary>
@@ -19,7 +19,7 @@ namespace Game.AIKit.Adapters.EditorTools
         private const string FOLDER = "Assets/Game/Scenes/Test/ZombiePileWall";
         private const string ART = "Assets/Game/Horde/Art/ZombieHordeArtConfig.asset";
 
-        public const float WALL_HEIGHT = 7f;
+        public const float WALL_HEIGHT = 10f;
         private const float WALL_THICKNESS = 1.2f;
         private const float MAP_HALF_X = 30f;
         private const float MAP_HALF_Z = 42f;
@@ -63,9 +63,9 @@ namespace Game.AIKit.Adapters.EditorTools
             pole.transform.SetParent(target.transform, true);
 
             var views = new GameObject("Views");
-            Transform side = View(views.transform, "View Side", new Vector3(-15f, 6.5f, -11f), new Vector3(0f, 3.2f, 0f));
-            View(views.transform, "View Behind Horde", new Vector3(2f, 9f, -25f), new Vector3(0f, 3.5f, 0f));
-            View(views.transform, "View Over Wall", new Vector3(10f, 10f, 10f), new Vector3(0f, 4f, -2f));
+            Transform side = View(views.transform, "View Side", new Vector3(-19f, 9f, -15f), new Vector3(0f, 5f, 0f));
+            View(views.transform, "View Behind Horde", new Vector3(2f, 11f, -28f), new Vector3(0f, 5f, 0f));
+            View(views.transform, "View Over Wall", new Vector3(11f, 14f, 12f), new Vector3(0f, 5f, -2f));
 
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             Camera cam = camGo.AddComponent<Camera>();

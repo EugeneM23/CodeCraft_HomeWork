@@ -96,6 +96,8 @@ namespace Game.Horde
         public float AheadProbe;
         /// <summary>A heap at least this high ahead is climbed onto.</summary>
         public float ClimbOnto;
+        /// <summary>Within this of a wall the crowd is drawn along it toward the point across from the target, at this pace (m/s): it heaps up in one place.</summary>
+        public float GatherRange, Gather;
         /// <summary>The body stays its radius plus this off the wall's face (its arms and the clawing reach forward).</summary>
         public float FaceGap;
         /// <summary>Within this of the wall's face it stands at the wall.</summary>
@@ -134,11 +136,13 @@ namespace Game.Horde
             BodiesPerSquareMetre = 1.1f,
             HeapRise = 2.5f,
             HeapFall = 1.6f,
-            Look = 9f,
+            Look = 13f,
             WallRise = 1.5f,
             MaxWallThickness = 4f,
             AheadProbe = 0.7f,
             ClimbOnto = 0.16f,
+            GatherRange = 10f,
+            Gather = 1.6f,
             FaceGap = 0.35f,
             BaseRow = 1.0f,
             RampRun = 1.3f,

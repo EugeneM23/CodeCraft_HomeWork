@@ -20,7 +20,7 @@ namespace Game.AIKit.Adapters
         [Header("Horde")]
         [SerializeField] private HordeArtConfig art;
         [Tooltip("Zombies in a wave.")]
-        [SerializeField] private int count = 450;
+        [SerializeField] private int count = 500;
         [Tooltip("They pour in at this many a second.")]
         [SerializeField] private float spawnRate = 180f;
         [Tooltip("Centre and size (XZ) of the rect they come out of.")]

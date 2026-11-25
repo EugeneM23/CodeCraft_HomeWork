@@ -922,6 +922,8 @@ namespace Game.Horde
         [ReadOnly] public NativeArray<byte> PilePhase;
         /// <summary>Two bodies on the heap push each other only this close in height, m.</summary>
         public float PileLayerGap;
+        /// <summary>Bodies on the heap push each other this much of the usual.</summary>
+        private const float PILE_SHOVE = 0.35f;
 
         /// <summary>Within this far round the ring it heads straight for its place; further, it walks round the ring, m.</summary>
         private const float RING_DIRECT = 1f;
@@ -1137,7 +1139,9 @@ namespace Game.Horde
                 }
 
                 float2 intent = wish; // where it means to go, before the crowd shoves it about
-                wish += push * Settings.SeparationStrength;
+                // On the heap bodies shove each other less (they climb over, not apart): full shoves made them jitter.
+                float shove = pilePhase == HordePilePhases.CLIMB ? PILE_SHOVE : 1f;
+                wish += push * (Settings.SeparationStrength * shove);
 
                 float2 v = math.lerp(Velocity[i], wish, blend);
 
@@ -1162,7 +1166,7 @@ namespace Game.Horde
 
                 // Move by the grid's step rule. The contact correction is capped, and by time rather than per frame (a
                 // crowd squeezed hard spreads smoothly over a few tenths of a second instead of jittering apart).
-                float2 shift = contact * Settings.ContactStiffness;
+                float2 shift = contact * (Settings.ContactStiffness * shove);
                 float shiftLength = math.length(shift);
                 float maxShift = kind.Radius * math.min(0.5f, 15f * DeltaTime); // 5 jammed the streams in the holes (the user)
                 if (shiftLength > maxShift)
