@@ -713,6 +713,8 @@ MonoBehaviour:
     scaleReach: 0
     heapCell: 0
     tryTime: 0
+    heapAtTarget: 0
+    targetSize: {x: 0, y: 0, z: 0}
     farArt: {fileID: 11400000, guid: ebd327ea2878bcb4f86f5c6fa7ad5fef, type: 2}
     farDistance: 20
   - name: Tower horde
@@ -736,6 +738,8 @@ MonoBehaviour:
     scaleReach: 0
     heapCell: 0
     tryTime: 0
+    heapAtTarget: 0
+    targetSize: {x: 0, y: 0, z: 0}
     farArt: {fileID: 0}
     farDistance: 35
   - name: Roach horde
@@ -759,6 +763,8 @@ MonoBehaviour:
     scaleReach: 1.5
     heapCell: 1
     tryTime: 0.2
+    heapAtTarget: 1
+    targetSize: {x: 0.3, y: 1, z: 0.3}
     farArt: {fileID: 0}
     farDistance: 35
   speedScale: 1.15

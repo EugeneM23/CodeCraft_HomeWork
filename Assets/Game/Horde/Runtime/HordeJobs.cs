@@ -1575,6 +1575,9 @@ namespace Game.Horde
         public HordeGridView Grid;
         public HordeSettings Settings;
         public HordeTank Tank;
+        /// <summary>The pile phase this step wrote (with the pile-up on): one on a heap is off the hull.</summary>
+        [ReadOnly] public NativeArray<byte> PilePhase;
+        public bool PileOn;
         public float DeltaTime;
         public ProfilerMarker Marker;
 
@@ -1733,7 +1736,10 @@ namespace Game.Horde
                         continue;
                     }
 
-                    if (!emerging)
+                    // On a heap (lying in it, running over it: the pile step keeps it off the target) it neither bites the hull nor is
+                    // pushed off it: pushed out to the ground it fell out of the heap round the target (the cockroaches heap up round it).
+                    bool onHeap = PileOn && PilePhase[i] != HordePilePhases.GROUND;
+                    if (!emerging && !onHeap)
                     {
                         if (level && q.x < r && q.y < r)
                         {

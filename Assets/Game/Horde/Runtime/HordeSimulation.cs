@@ -744,6 +744,8 @@ namespace Game.Horde
                     Grid = grid,
                     Settings = settings,
                     Tank = tank,
+                    PilePhase = _pileRan ? _pilePhaseNext : _pilePhase,
+                    PileOn = _pileRan,
                     DeltaTime = dt,
                     Marker = ContactMarker
                 }.ScheduleBatch(Capacity, BATCH, steer);

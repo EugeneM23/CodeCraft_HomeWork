@@ -52,18 +52,20 @@ namespace Game.Horde
         public const int TRY_READY = 16;      // 1: its time to try the bare wall again (an attempt: a moment up it and off it, the user)
         public const int BURIED = 17;         // bodies lying on it in its stack of the heap (0: it lies on top and can get up)
         public const int UNDER_HEAP = 18;     // how far its feet are under the heap's surface where it stands, m (> 0: it is in the heap's foot, not on it)
+        public const int GOAL_HEAP = 19;      // 1: the heap round the target itself on open ground (nothing to scale: it is the goal; the ones on it stay on it)
 
         public static readonly string[] Names =
         {
             "Phase", "Pile Here", "Pile Ahead", "Wall Ahead", "Wall Distance", "Top Gap", "Crossable", "Blocked",
-            "Pressure", "Calm", "Ramp Room", "Along Wall", "Reach Gap", "Scurry", "Heap Reaches", "Stalled", "Try Ready", "Buried", "Under Heap"
+            "Pressure", "Calm", "Ramp Room", "Along Wall", "Reach Gap", "Scurry", "Heap Reaches", "Stalled", "Try Ready", "Buried", "Under Heap",
+            "Goal Heap"
         };
     }
 
     /// <summary>One monster's pile facts in the pile step.</summary>
     internal struct HordePileFactRow : ICrowdFacts
     {
-        public float Phase, PileHere, PileAhead, WallAhead, WallDist, TopGap, Crossable, Blocked, Pressure, Calm, RampRoom, AlongWall, ReachGap, Scurry, HeapReaches, Stalled, TryReady, Buried, UnderHeap;
+        public float Phase, PileHere, PileAhead, WallAhead, WallDist, TopGap, Crossable, Blocked, Pressure, Calm, RampRoom, AlongWall, ReachGap, Scurry, HeapReaches, Stalled, TryReady, Buried, UnderHeap, GoalHeap;
 
         public float Get(int fact) => fact switch
         {
@@ -86,6 +88,7 @@ namespace Game.Horde
             HordePileFacts.TRY_READY => TryReady,
             HordePileFacts.BURIED => Buried,
             HordePileFacts.UNDER_HEAP => UnderHeap,
+            HordePileFacts.GOAL_HEAP => GoalHeap,
             _ => 0f
         };
     }
@@ -160,6 +163,14 @@ namespace Game.Horde
         /// up to <see cref="RidgeMax"/> each way (m); a small wave keeps a cone. Back to a cone with a new wave.
         /// </summary>
         public float RidgePress, RidgeRate, RidgeMax;
+        /// <summary>
+        /// A heap round the target itself on open ground (the user: the cockroaches heap up round their target and run over it as
+        /// they do up the wall's heap, not stand round it in ranks): the crowd within the look of the target lies down round it
+        /// in a mound as big as holds <see cref="GoalShare"/> of them (its height eased at <see cref="GoalRise"/> up and
+        /// <see cref="GoalFall"/> down, m/s, up to <see cref="GoalMax"/>, m), the rest run over it.
+        /// </summary>
+        public bool GoalHeap;
+        public float GoalShare, GoalMax, GoalRise, GoalFall;
 
         public static HordePileSettings Default => new()
         {
@@ -200,7 +211,12 @@ namespace Game.Horde
             SprawlShare = 0f, // the user, 2026-11-25: the still sprawled bodies stuck out of the heap like planks
             RidgePress = 1000f, // held at the wall: a wave of 1200 peaks at ~500, 3500 cockroaches at ~650, 30 000 zombies at ~2600
             RidgeRate = 1f,
-            RidgeMax = 20f
+            RidgeMax = 20f,
+            GoalHeap = false,
+            GoalShare = 0.85f,
+            GoalMax = 8f,
+            GoalRise = 1f,
+            GoalFall = 0.3f
         };
     }
 

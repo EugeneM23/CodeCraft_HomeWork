@@ -102,6 +102,10 @@ namespace Game.Horde
         private const float SLIP_ABOVE = 2f, SLIP_PER_SECOND = 0.12f;
         /// <summary>Up the face the body's middle is this share of its radius off the wall.</summary>
         private const float SCALE_HUG = 0.65f;
+        /// <summary><see cref="Tally"/>'s bits.</summary>
+        internal const byte PRESSING = 1, AT_GOAL = 2;
+        /// <summary>On the heap round the target, within this of its line (full there: no room to lie down), a swarm's runner runs over it, m.</summary>
+        private const float GOAL_FULL = 0.3f;
 
         [ReadOnly] public NativeArray<float3> Position;
         public NativeArray<float3> NextPosition;
@@ -128,8 +132,13 @@ namespace Game.Horde
         [ReadOnly] public NativeArray<int> Rank;
         /// <summary>Per slot: when it lay down in its stack (the stack's order: the later ones on top).</summary>
         public NativeArray<float> Since;
-        /// <summary>Per slot: 1 when held at a crossable wall this step (the crowd the heap's crest lengthens for).</summary>
-        public NativeArray<byte> Pressing;
+        /// <summary>
+        /// Per slot, added up after the step (<see cref="HordePileTallyJob"/>): <see cref="PRESSING"/> when held at a crossable wall
+        /// (the crowd the heap's crest lengthens for), <see cref="AT_GOAL"/> when at the heap round the target (the crowd it is sized for).
+        /// </summary>
+        public NativeArray<byte> Tally;
+        /// <summary>The heap round the target on open ground stands this high now, m (<see cref="HordePileSettings.GoalHeap"/>).</summary>
+        public float GoalHeight;
         public float LayerStep;
         public NativeArray<float> LastHeap;
         /// <summary>Per slot: the pull toward the heap's middle the steering adds to its wish next step, m/s.</summary>
@@ -157,12 +166,13 @@ namespace Game.Horde
         {
             Marker.Begin();
             float dt = math.max(DeltaTime, 1e-4f);
+            quaternion inverse = math.inverse(Tank.Rotation);
             for (int i = startIndex; i < startIndex + count; i++)
             {
                 HordeState state = State[i];
                 byte phase = PhaseIn[i];
                 Wish[i] = float2.zero;
-                Pressing[i] = 0;
+                Tally[i] = 0;
                 if (state != HordeState.Walk)
                 {
                     // Dropping off the wall keeps its fall; anything else (biting, riding, down) is off the heap.
@@ -212,14 +222,33 @@ namespace Game.Horde
                     crossable = true;
                 }
 
+                // No wall ahead and the target on open ground near (the user: the cockroaches heap up round their target and run
+                // over it as up the wall's heap, not stand round it in ranks): the target is the heap's wall - its hull the face,
+                // the heap's height the one its crowd fits in (GoalHeight), and nothing to scale or go over.
+                bool goal = false;
+                if (Pile.GoalHeap && !wall && phase <= HordePilePhases.PIN && Tank.Center.y - GOAL_LIFT <= ground + Pile.WallRise)
+                {
+                    float hull = HordeHull.Distance(Tank, math.rotate(inverse, p - Tank.Center));
+                    if (hull < Pile.Look)
+                    {
+                        goal = true;
+                        wall = true;
+                        wallDist = math.max(0f, hull);
+                        // The heap's line peaks at its height (RampLine: the top less a body's reach).
+                        top = ground + GoalHeight + Pile.ScaleReach - 0.3f;
+                        crossable = true;
+                        normal = -dir; // round: the heap's middle is the target itself, never a point along a face
+                    }
+                }
+
                 // The target stands up on the obstacle (a tower, a roof; the user: a horde rings a cylinder and climbs onto it): it
                 // needs no far side, the heap rings the target, and nobody is drawn to one spot along it.
-                bool goalUp = wall && Tank.Center.y - GOAL_LIFT >= top - Pile.WallRise;
+                bool goalUp = !goal && wall && Tank.Center.y - GOAL_LIFT >= top - Pile.WallRise;
                 if (goalUp)
                     crossable = true;
                 // Along the wall to the heap's middle; round a tower, along the ring to its own place there (it lies down only near
                 // it, so the ones bound for the far side get there first), and the ramp round a tower is the same all round.
-                float along = !wall ? 0f : goalUp ? ArcToOwnSide(i, p.xz) : AlongWall(p.xz, normal);
+                float along = !wall || goal ? 0f : goalUp ? ArcToOwnSide(i, p.xz) : AlongWall(p.xz, normal);
                 float rampAlong = goalUp ? 0f : along;
                 // A swarm lies on the ramp's own shape (a soft mound, the user): never over its line, tilted as it slopes.
                 // The heap's shape (a cone; a swarm's a bell): no body lies or stands over it, so its foot is always wider than its
@@ -244,7 +273,9 @@ namespace Game.Horde
                 blocked = progress < BLOCKED_PROGRESS * wishSpeed ? blocked + dt : math.max(0f, blocked - 2f * dt);
                 Blocked[i] = blocked;
                 // Held at a crossable wall: counted, and a big crowd of them lengthens the heap's crest along the wall.
-                Pressing[i] = (byte)(wall && crossable && !goalUp && wallDist < Pile.GatherRange && phase <= HordePilePhases.CLIMB && blocked > PRESSING_BLOCKED ? 1 : 0);
+                // At the heap round the target: counted, the heap is sized for them all.
+                Tally[i] = goal ? AT_GOAL
+                    : wall && crossable && !goalUp && wallDist < Pile.GatherRange && phase <= HordePilePhases.CLIMB && blocked > PRESSING_BLOCKED ? PRESSING : (byte)0;
 
                 // The crowd still coming behind it is a scan of the crowd round it (the pile step's cost at 30 000, the user: more
                 // fps): counted only where it matters - for one held where it may lie down (Lie Down), and for a body in the heap
@@ -255,7 +286,13 @@ namespace Game.Horde
                 bool counts = inHeap ? ((i + (int)(Clock * PRESSURE_STEPS_PER_SECOND)) & 3) == 0 : mayLie;
                 float pressure;
                 float calm;
-                if (counts)
+                if (goal)
+                {
+                    // Round the target the crowd never goes on: no crowd counted, the heap holds (its size follows the crowd).
+                    pressure = 0f;
+                    calm = 0f;
+                }
+                else if (counts)
                 {
                     pressure = Pressure(i, p, dir);
                     calm = pressure < Pile.MinPressure ? Calm[i] + dt : 0f;
@@ -279,7 +316,7 @@ namespace Game.Horde
                 // stalled under this one: at the wall, held up, the heap here not growing (a swarm keeps its mound: never stalls).
                 bool heapReaches = true;
                 float middleHeap = 0f;
-                if (wall && crossable && !goalUp)
+                if (wall && crossable && !goalUp && !goal)
                 {
                     float2 middle = p.xz + MoundUp(p.xz, normal, wallDist) * MoundRadius(wallDist, AlongWall(p.xz, normal));
                     middleHeap = Heap.Sample(middle);
@@ -287,7 +324,7 @@ namespace Game.Horde
                 }
 
                 float stall = Stall[i];
-                if (Pile.Swarm || !wall || !crossable || goalUp || heapReaches || wallDist > Pile.GatherRange)
+                if (Pile.Swarm || !wall || !crossable || goalUp || goal || heapReaches || wallDist > Pile.GatherRange)
                 {
                     stall = 0f;
                     LastHeap[i] = middleHeap;
@@ -307,6 +344,12 @@ namespace Game.Horde
 
                 Stall[i] = stall;
                 float patience = math.frac(i * 0.7548777f + 0.31f) * Pile.ReleaseJitter;
+                bool scurry = Scurries(i, phase, mound, moundTop - ground,
+                    mound ? MoundRadius(wallDist, rampAlong) / DomeRim(moundTopAt(top - ground)) : 99f);
+                // On the heap round the target, where it is full (nowhere to lie down), every runner of a swarm runs over it: there
+                // is no wall to go up and over, and pushing on in they stood on its top in ranks.
+                if (goal && Pile.Swarm && phase == HordePilePhases.CLIMB && GoalHeight >= 1f && rampRoom > -GOAL_FULL && pileHere >= 0.12f)
+                    scurry = true;
 
                 var facts = new HordePileFactRow
                 {
@@ -317,8 +360,8 @@ namespace Game.Horde
                     WallDist = wall ? wallDist : Pile.Look,
                     TopGap = wall ? top - p.y : 0f,
                     ReachGap = wall ? top - p.y - Pile.ScaleReach : 0f,
-                    Scurry = Scurries(i, phase, mound, moundTop - ground,
-                        mound ? MoundRadius(wallDist, rampAlong) / DomeRim(moundTopAt(top - ground)) : 99f) ? 1f : 0f,
+                    Scurry = scurry ? 1f : 0f,
+                    GoalHeap = goal ? 1f : 0f,
                     HeapReaches = heapReaches ? 1f : 0f,
                     Stalled = stall,
                     TryReady = Try[i] <= 0f ? 1f : 0f,
@@ -334,7 +377,7 @@ namespace Game.Horde
                     Blocked = blocked,
                     Pressure = pressure,
                     // Round a tower the ring holds (its top holds only so many; the last up the face by themselves just fell off again).
-                    Calm = goalUp ? -patience : calm - patience,
+                    Calm = goalUp || goal ? -patience : calm - patience,
                     RampRoom = rampRoom,
                     AlongWall = along
                 };
@@ -515,7 +558,8 @@ namespace Game.Horde
                         float2 g = Gradient(p.xz);
                         float slopeHere = math.length(g);
                         // By the wall they face it, nose tilted up it (the user: the ones pressed to the wall lay flat).
-                        float byWall = wall ? math.saturate(1f - (wallDist - Pile.BaseRow) / WALL_LEAN_RANGE) : 0f;
+                        // (Round the target nobody leans: there is no face to lean up, the heap rings it.)
+                        float byWall = wall && !goal ? math.saturate(1f - (wallDist - Pile.BaseRow) / WALL_LEAN_RANGE) : 0f;
                         // ...or toward the heap's mass (its middle), half of them each way (the user: up, or toward the mass of the heap).
                         float2 toMass = MoundUp(p.xz, normal, wallDist);
                         // Against the wall itself all face it, near upright on it (the user: the ones going up the wall lay across it).
@@ -567,7 +611,7 @@ namespace Game.Horde
                     if (phase == HordePilePhases.PIN)
                         Blocked[i] = 0f;
                     Wish[i] = facts.Scurry > 0f ? ScurryWish(i, p.xz, normal, wallDist, top - ground, false)
-                        : goalUp ? Surround(i, p.xz, wall, wallDist) : Gather(p.xz, wall, wallDist, normal);
+                        : goal ? float2.zero : goalUp ? Surround(i, p.xz, wall, wallDist) : Gather(p.xz, wall, wallDist, normal);
                     if (Pile.Swarm)
                     {
                         // A cockroach runs along the heap's surface, tilted with it the way it runs (no clawing, no lean).
@@ -575,7 +619,7 @@ namespace Game.Horde
                         math.sincos(Heading[i], out float hs, out float hc);
                         float2 slopeAt = Gradient(p.xz);
                         float tiltTo = math.clamp(math.atan(math.dot(slopeAt, new float2(hs, hc))), -0.8f, 1.3f);
-                        if (wall)
+                        if (wall && !goal)
                             tiltTo = math.max(tiltTo, math.saturate(1f - (wallDist - Pile.BaseRow) / WALL_LEAN_RANGE) * WALL_LEAN);
                         Pitch[i] += (tiltTo - Pitch[i]) * math.min(1f, SWARM_EASE * 2f * dt);
                         float swarmPace = math.length(Velocity[i]) / math.max(wishSpeed, 0.1f);
@@ -611,7 +655,7 @@ namespace Game.Horde
                 NextPosition[i] = new float3(walk.x, groundY, walk.y);
                 n = NextPosition[i];
                 Wish[i] = facts.Scurry > 0f ? ScurryWish(i, p.xz, normal, wallDist, top - ground, true)
-                    : goalUp ? Surround(i, p.xz, wall, wallDist) : Gather(p.xz, wall, wallDist, normal);
+                    : goal ? float2.zero : goalUp ? Surround(i, p.xz, wall, wallDist) : Gather(p.xz, wall, wallDist, normal);
                 PhaseOut[i] = HordePilePhases.GROUND;
                 if (p.y > ground + 0.3f)
                 {
@@ -671,23 +715,69 @@ namespace Game.Horde
         /// <see cref="HordePileSettings.RampRun"/> away from it (a half cone). Bodies lie down only under it
         /// (the user: the heap had grown into a long ridge out from the wall, as the old rule let it lie down further the higher it was).
         /// </summary>
-        private float RampLine(float wallDist, float along, float wallHeight)
+        private float RampLine(float wallDist, float along, float wallHeight) => RampHeight(Pile, wallDist, along, wallHeight);
+
+        /// <summary><see cref="RampLine"/> for <paramref name="pile"/>.</summary>
+        private static float RampHeight(in HordePileSettings pile, float wallDist, float along, float wallHeight)
         {
             // Round: it falls with the distance from the heap's middle at the wall, out from it and along it alike (the user:
             // the heap came out square with a straight cut along the wall; it should be round).
-            float atFace = math.max(0f, wallHeight - Pile.ScaleReach + 0.3f);
-            float outward = math.max(0f, wallDist - Pile.BaseRow);
+            float atFace = math.max(0f, wallHeight - pile.ScaleReach + 0.3f);
+            float outward = math.max(0f, wallDist - pile.BaseRow);
             float r = math.sqrt(outward * outward + along * along);
-            if (Pile.Swarm)
+            if (pile.Swarm)
             {
                 // A swarm's mound is a bell (the user: round from every side): a flat round top, a smooth fall, and a soft foot
                 // easing into the ground; beyond its rim it is under the ground (no room to lie down).
-                float rim = DomeRim(atFace);
+                float rim = DomeRimOf(pile, atFace);
                 return r < rim ? atFace * 0.5f * (1f + math.cos(math.PI * r / rim)) : -(r - rim);
             }
 
             // A cone with a short flat top at the wall: room for a few abreast to go over (a sharp tip let one through at a time).
-            return atFace - math.max(0f, r - CONE_TOP) / math.max(Pile.RampRun, 0.1f);
+            return atFace - math.max(0f, r - CONE_TOP) / math.max(pile.RampRun, 0.1f);
+        }
+
+        /// <summary>
+        /// How high the heap round the target (<see cref="HordePileSettings.GoalHeap"/>) stands to hold <paramref name="bodies"/> bodies of
+        /// <paramref name="bodyVolume"/> m³ each round a hull <paramref name="post"/> m across from its middle: its ramp's shape turned
+        /// round the target, as tall as holds them (up to <see cref="HordePileSettings.GoalMax"/>), m.
+        /// </summary>
+        internal static float GoalHeightFor(float bodies, float bodyVolume, float post, in HordePileSettings pile)
+        {
+            float want = bodies * bodyVolume;
+            if (want <= 0f)
+                return 0f;
+            float lo = 0f;
+            float hi = pile.GoalMax;
+            if (GoalVolume(hi, post, pile) <= want)
+                return hi;
+            for (int k = 0; k < 20; k++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                if (GoalVolume(mid, post, pile) < want)
+                    lo = mid;
+                else
+                    hi = mid;
+            }
+
+            return hi;
+        }
+
+        /// <summary>The heap's volume round the target for a peak <paramref name="height"/> high, m³ (its line turned round the hull).</summary>
+        private static float GoalVolume(float height, float post, in HordePileSettings pile)
+        {
+            const int steps = 64;
+            float wallHeight = height + pile.ScaleReach - 0.3f;
+            float reach = pile.BaseRow + CONE_TOP + height * math.max(pile.RampRun, 0.1f) * DOME_WIDTH + 0.5f;
+            float du = reach / steps;
+            float volume = 0f;
+            for (int k = 0; k < steps; k++)
+            {
+                float u = (k + 0.5f) * du;
+                volume += 2f * math.PI * (post + u) * math.max(0f, RampHeight(pile, u, 0f, wallHeight)) * du;
+            }
+
+            return volume;
         }
 
         /// <summary>
@@ -744,7 +834,9 @@ namespace Game.Horde
         }
 
         /// <summary>A swarm's dome as tall as <paramref name="height"/> reaches this far out from its middle, m.</summary>
-        private float DomeRim(float height) => math.max(height * math.max(Pile.RampRun, 0.1f) * DOME_WIDTH, 0.5f);
+        private float DomeRim(float height) => DomeRimOf(Pile, height);
+
+        private static float DomeRimOf(in HordePileSettings pile, float height) => math.max(height * math.max(pile.RampRun, 0.1f) * DOME_WIDTH, 0.5f);
 
         /// <summary>How far out from the mound's middle at the wall, m.</summary>
         private float MoundRadius(float wallDist, float along)
@@ -794,7 +886,10 @@ namespace Game.Horde
             float2 off = xz - middle;
             float r = math.length(off);
             float2 radial = r > 0.2f ? off / r : normal;
-            float seed = math.frac(i * 0.5497f + 0.13f) / SCURRY_SHARE;
+            // Its own share of the rings, 0..1 (the looping share's, and on the heap round the target every runner's: there the
+            // others ran rings far out round its foot).
+            float u = math.frac(i * 0.5497f + 0.13f);
+            float seed = u < SCURRY_SHARE ? u / SCURRY_SHARE : (u - SCURRY_SHARE) / (1f - SCURRY_SHARE);
             float way = math.sin(Clock * (0.5f + seed * 0.4f) + seed * 6.2832f) > 0f ? 1f : -1f;
             float2 tangent = new float2(-radial.y, radial.x) * way;
             float atFace = math.max(0f, wallHeight - Pile.ScaleReach + 0.3f);
@@ -1092,20 +1187,30 @@ namespace Game.Horde
         }
     }
 
-    /// <summary>The bodies held at a crossable wall this step, added up (the crowd a heap's crest lengthens for).</summary>
+    /// <summary>
+    /// The pile step's tally added up: [0] the bodies held at a crossable wall (the crowd a heap's crest lengthens for), [1] the
+    /// ones at the heap round the target (the crowd it is sized for).
+    /// </summary>
     [BurstCompile(CompileSynchronously = true)]
     internal struct HordePileTallyJob : IJob
     {
-        [ReadOnly] public NativeArray<byte> Pressing;
+        [ReadOnly] public NativeArray<byte> Tally;
         public int Count;
         [WriteOnly] public NativeArray<int> Total;
 
         public void Execute()
         {
-            int sum = 0;
+            int pressing = 0;
+            int atGoal = 0;
             for (int i = 0; i < Count; i++)
-                sum += Pressing[i];
-            Total[0] = sum;
+            {
+                byte t = Tally[i];
+                pressing += t & HordePileJob.PRESSING;
+                atGoal += (t & HordePileJob.AT_GOAL) >> 1;
+            }
+
+            Total[0] = pressing;
+            Total[1] = atGoal;
         }
     }
 }

@@ -31,15 +31,23 @@ namespace Game.Horde
         private NativeArray<float> _pileLastHeap;
         private NativeArray<float> _pileTop;
         private NativeArray<float2> _pileWish;
-        private NativeArray<byte> _pilePressing;
-        private NativeArray<int> _pilePressed;
+        private NativeArray<byte> _pileTally;
+        private NativeArray<int> _pileTotals;
         private CrowdRuleTable _pileRules;
         private bool _pileRan;
         private float _pileDt;
         private float _pileRidge;
+        private float _pileGoal;
+        private float _pilePost;
 
         /// <summary>Bodies held at a crossable wall after the last step (a big crowd of them lengthens the heap's crest).</summary>
         public int PilePressing { get; private set; }
+
+        /// <summary>Bodies at the heap round the target after the last step (<see cref="HordePileSettings.GoalHeap"/>: it is sized for them).</summary>
+        public int PileAtGoal { get; private set; }
+
+        /// <summary>The heap round the target stands this high, m (<see cref="HordePileSettings.GoalHeap"/>).</summary>
+        public float PileGoalHeight => _pileGoal;
 
         /// <summary>How far the heap's crest runs each way along the wall from the point across from the target, m (0: a cone).</summary>
         public float PileRidge => _pileRidge;
@@ -95,8 +103,8 @@ namespace Game.Horde
             _pilePhaseNext = new NativeArray<byte>(capacity, Allocator.Persistent);
             _pilePose = new NativeArray<byte>(capacity, Allocator.Persistent);
             _pileWish = new NativeArray<float2>(capacity, Allocator.Persistent);
-            _pilePressing = new NativeArray<byte>(capacity, Allocator.Persistent);
-            _pilePressed = new NativeArray<int>(1, Allocator.Persistent);
+            _pileTally = new NativeArray<byte>(capacity, Allocator.Persistent);
+            _pileTotals = new NativeArray<int>(2, Allocator.Persistent);
         }
 
         private void ResetPile(int i)
@@ -123,7 +131,9 @@ namespace Game.Horde
                 ResetPile(i);
             _pileLayer?.Clear();
             _pileRidge = 0f; // a new wave's heap starts as a cone
+            _pileGoal = 0f;
             PilePressing = 0;
+            PileAtGoal = 0;
         }
 
         /// <summary>The heap's height for this step (reads the slots' positions and last phases).</summary>
@@ -141,6 +151,7 @@ namespace Game.Horde
             if (!_pileRan)
                 return steer;
             _pileDt = dt;
+            _pilePost = math.cmax(tank.HalfExtents.xz);
             JobHandle pile = new HordePileJob
             {
                 Position = _position,
@@ -181,16 +192,17 @@ namespace Game.Horde
                 Pile = _pileSettings,
                 Clock = _clock,
                 Ridge = _pileRidge,
-                Pressing = _pilePressing,
+                Tally = _pileTally,
+                GoalHeight = _pileGoal,
                 DeltaTime = dt,
                 Marker = PileMarker
             }.ScheduleBatch(Capacity, BATCH, JobHandle.CombineDependencies(steer, heap));
             // Alongside the rest of the frame (the tally waits only for the pile step).
             JobHandle tally = new HordePileTallyJob
             {
-                Pressing = _pilePressing,
+                Tally = _pileTally,
                 Count = _highWater,
-                Total = _pilePressed
+                Total = _pileTotals
             }.Schedule(pile);
             return JobHandle.CombineDependencies(pile, tally);
         }
@@ -203,9 +215,20 @@ namespace Game.Horde
             _pileRan = false;
             // A big crowd held at the wall lengthens the heap's crest along it (the user: a wider heap for 30 000); it stays as long
             // as it grew till a new wave.
-            PilePressing = _pilePressed[0];
+            PilePressing = _pileTotals[0];
             if (PilePressing > _pileSettings.RidgePress)
                 _pileRidge = math.min(_pileSettings.RidgeMax, _pileRidge + _pileSettings.RidgeRate * _pileDt);
+            // The heap round the target grows (and slumps) toward the size its crowd fits in (the user: the cockroaches heap up
+            // round their target), a share of them in it and the rest running over it.
+            PileAtGoal = _pileTotals[1];
+            if (_pileSettings.GoalHeap)
+            {
+                float cell = _pileLayer.Settings.CellSize;
+                float want = HordePileJob.GoalHeightFor(PileAtGoal * _pileSettings.GoalShare, _pileLayer.Settings.LayerHeight * cell * cell,
+                    _pilePost, _pileSettings);
+                float step = want > _pileGoal ? _pileSettings.GoalRise : _pileSettings.GoalFall;
+                _pileGoal += math.clamp(want - _pileGoal, -step * _pileDt, step * _pileDt);
+            }
         }
 
         private void DisposePile()
@@ -216,8 +239,8 @@ namespace Game.Horde
             if (_pilePhaseNext.IsCreated) _pilePhaseNext.Dispose();
             if (_pilePose.IsCreated) _pilePose.Dispose();
             if (_pileWish.IsCreated) _pileWish.Dispose();
-            if (_pilePressing.IsCreated) _pilePressing.Dispose();
-            if (_pilePressed.IsCreated) _pilePressed.Dispose();
+            if (_pileTally.IsCreated) _pileTally.Dispose();
+            if (_pileTotals.IsCreated) _pileTotals.Dispose();
             if (_pileBlocked.IsCreated) _pileBlocked.Dispose();
             if (_pileCalm.IsCreated) _pileCalm.Dispose();
             if (_pileStall.IsCreated) _pileStall.Dispose();

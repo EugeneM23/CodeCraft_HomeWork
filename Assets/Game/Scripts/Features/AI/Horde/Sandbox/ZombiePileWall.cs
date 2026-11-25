@@ -51,6 +51,10 @@ namespace Game.AIKit.Adapters
             public float rampRun, scaleReach, heapCell;
             [Tooltip("A try at the bare wall (the top out of reach) lasts this long before it falls off, s (0: 0.35; the cockroaches 0.2).")]
             public float tryTime;
+            [Tooltip("On open ground they heap up round their target and run over the heap (the cockroaches), not stand round it in ranks.")]
+            public bool heapAtTarget;
+            [Tooltip("The target's hull, half its size (x, height, z), m (0: a tank's, 1.5 × 1 × 1.5; the cockroaches' beacon is thin: their heap closes round it).")]
+            public Vector3 targetSize;
 
             [NonSerialized] public HordeFlowField Flow;
             [NonSerialized] public HordeSimulation Sim;
@@ -162,6 +166,7 @@ namespace Game.AIKit.Adapters
                 if (wave.bodiesPerSquareMetre > 0f)
                     pile.BodiesPerSquareMetre = wave.bodiesPerSquareMetre;
                 pile.Swarm = wave.swarm;
+                pile.GoalHeap = wave.heapAtTarget;
                 if (wave.rampRun > 0f)
                     pile.RampRun = wave.rampRun;
                 if (wave.scaleReach > 0f)
@@ -299,7 +304,7 @@ namespace Game.AIKit.Adapters
                     Present = true,
                     Center = t + new float3(0f, 1f, 0f), // HordePileJob reads the target's feet a metre under this
                     Rotation = quaternion.identity,
-                    HalfExtents = new float3(1.5f, 1f, 1.5f)
+                    HalfExtents = wave.targetSize.sqrMagnitude > 0f ? (float3)wave.targetSize : new float3(1.5f, 1f, 1.5f)
                 };
                 sim.Schedule(deltaTime, tank);
             }
