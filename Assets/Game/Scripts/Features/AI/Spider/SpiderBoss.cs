@@ -444,6 +444,32 @@ namespace Game.AIKit.Adapters
                     _wallDistance = hit.distance;
                 }
             }
+            // Over its back too: an overhang ahead (a porch's roof, a balcony, an eave) is a wall to climb from outside,
+            // not a hole to creep under (the user: by a house it got stuck - it had walked in under a porch roof, a metre
+            // over its back, and its legs had no room).
+            if (_wallDistance == float.MaxValue && _up.y > 0.6f
+                && Cast(p + _up * HEADROOM, _forward * Heading, probe, out RaycastHit eave)
+                && Vector3.Dot(eave.normal, _forward * Heading) < -0.5f)
+            {
+                ahead = Mathf.Min(ahead, eave.distance);
+                float w = 1f - eave.distance / probe;
+                normals += eave.normal * (w * 3f + w * w * 3f);
+                _wallNormal = eave.normal;
+                _wallPoint = eave.point;
+                _wallDistance = eave.distance;
+                _stepUpFor = 0f; // not a low thing to step over: what is low was the gap under it
+            }
+            // A low ceiling just ahead, over where its back would be (it is about to creep in under a porch roof): it does
+            // not go in; it stops and turns its body up the overhang's front instead, to climb onto it from outside.
+            else if (_up.y > 0.6f && Cast(p + _forward * (CEILING_AHEAD * Heading), _up, CEILING_CLEAR, out RaycastHit ceiling)
+                     && Vector3.Dot(ceiling.normal, _up) < -0.5f)
+            {
+                ahead = Mathf.Min(ahead, CEILING_AHEAD * 0.5f);
+                normals += -_forward * Heading * 2f;
+                _wallNormal = -_forward * Heading;
+                _wallPoint = ceiling.point;
+                _wallDistance = CEILING_AHEAD;
+            }
 
             // A wall beside it (the user: by a house its legs had nowhere to go and folded up): it rolls a little so its
             // underside turns towards the wall - the legs on that side go up the wall, the others down - and keeps off it.
@@ -1246,6 +1272,8 @@ namespace Game.AIKit.Adapters
 
         private const float STAND_OFF = 1.1f;     // its body's height, times this: as near as its body comes to a wall in front
         private const float STAND_OFF_RATE = 3f;  // 1/s it is eased back off a wall in front
+        private const float HEADROOM = 1.4f;      // m over its middle it also looks ahead for an overhang (a porch roof)
+        private const float CEILING_AHEAD = 1.2f, CEILING_CLEAR = 1.8f;   // m: a ceiling this near over a spot this far ahead is too low to go under
         private Vector3 _wallNormal, _wallPoint;
         private float _wallDistance = float.MaxValue;
 
