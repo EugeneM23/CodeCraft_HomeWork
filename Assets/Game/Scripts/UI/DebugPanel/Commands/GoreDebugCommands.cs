@@ -27,6 +27,20 @@ namespace Game
                 v => VoxelBlood.StainSolidMin = Mathf.Min(v, VoxelBlood.StainSolidMax), 35);
             DebugPanelRegistry.AddSlider(TAB, "Смерть: плотность пятна, до", 0.1f, 1f, () => VoxelBlood.StainSolidMax,
                 v => VoxelBlood.StainSolidMax = Mathf.Max(v, VoxelBlood.StainSolidMin), 36);
+
+            DebugPanelRegistry.AddToggle(TAB, "Кровь от фугаса: от танка (выкл. — на танк)", () => ShellHitSparksUseCase.FleshAway,
+                v => ShellHitSparksUseCase.FleshAway = v, 37);
+            DebugPanelRegistry.AddSlider(TAB, "Кровь от фугаса: ширина веера", 0f, 1.5f, () => ShellHitSparksUseCase.FleshAwaySpread,
+                v => ShellHitSparksUseCase.FleshAwaySpread = v, 38);
+            DebugPanelRegistry.AddToggle(TAB, "Кровавая дымка", () => VoxelSpray.MistOn, v => VoxelSpray.MistOn = v, 39);
+            DebugPanelRegistry.AddSlider(TAB, "Дымка: капель", 0f, 200f, () => VoxelSpray.MistDrops,
+                v => VoxelSpray.MistDrops = Mathf.RoundToInt(v), 40);
+            DebugPanelRegistry.AddSlider(TAB, "Дымка: размер капли, см", 0.3f, 5f, () => VoxelSpray.MistSize * 100f,
+                v => VoxelSpray.MistSize = v / 100f, 41);
+            DebugPanelRegistry.AddSlider(TAB, "Дымка: скорость, м/с", 0.5f, 12f, () => VoxelSpray.MistSpeed,
+                v => VoxelSpray.MistSpeed = v, 42);
+            DebugPanelRegistry.AddSlider(TAB, "Дымка: разлёт (0 — струя)", 0f, 2f, () => VoxelSpray.MistSpread,
+                v => VoxelSpray.MistSpread = v, 43);
         }
     }
 }

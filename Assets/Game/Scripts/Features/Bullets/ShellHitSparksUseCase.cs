@@ -42,6 +42,18 @@ namespace Game
         private const float FLESH_BLOOD_SIZE = 0.11f;
         private const float FLESH_BIT_SIZE = 0.15f;
 
+        /// <summary>
+        /// An HE hit on a monster throws its blood on along the shot, away from the tank (the user, 2026-11-25); off: back
+        /// at the tank as before. The debug panel's «Враги» tab.
+        /// </summary>
+        public static bool FleshAway = true;
+
+        /// <summary>How wide that fan opens (0 — a jet, 1 — wide; it was 0.9 back at the tank).</summary>
+        public static float FleshAwaySpread = 0.6f;
+
+        /// <summary>The blood haze of an HE hit on a monster, in VoxelSpray.MistDrops.</summary>
+        private const float MIST_AMOUNT = 1.5f;
+
         private static readonly Color32[] Blood =
         {
             Voxels.VoxelBlood.Colour(0, 0), Voxels.VoxelBlood.Colour(1, 0), Voxels.VoxelBlood.Colour(2, 0)
@@ -60,9 +72,15 @@ namespace Game
         public static void EmitFlesh(Vector3 point, Vector3 normal, float power = 1f)
         {
             Vector3 n = normal.sqrMagnitude > 1e-6f ? normal.normalized : Vector3.up;
+            // The normal of a hit on a monster points back where the shell came from, at the tank: the blood flew at the
+            // tank. The user (2026-11-25): it goes the other way, on along the shot, in a narrower fan.
+            if (FleshAway)
+                n = -n;
             Vector3 fan = (n + Vector3.up * 0.35f).normalized;
             float speed = FLESH_SPEED * power;
-            Voxels.VoxelSpray.Goo(point, fan, FLESH_BLOOD, speed, 0.9f, Blood, FLESH_BLOOD_SIZE, default, 0.2f);
+            Voxels.VoxelSpray.Goo(point, fan, FLESH_BLOOD, speed, FleshAway ? FleshAwaySpread : 0.9f, Blood, FLESH_BLOOD_SIZE, default, 0.2f);
+            // A haze of fine blood round the hit that settles fast (VoxelSpray.Mist).
+            Voxels.VoxelSpray.Mist(point, fan, MIST_AMOUNT * power);
             // No coloured bits of flesh any more (the user): only blood.
             if (FLESH_BITS_ON)
                 Voxels.VoxelSpray.Goo(point, fan, FLESH_BITS, speed * 0.85f, 0.8f, Flesh, FLESH_BIT_SIZE, default, 0.2f);

@@ -60,7 +60,14 @@ namespace Game
         };
 
         /// <summary>A bullet through a monster: an exit-wound jet of blood along the shot, a little up and aside.</summary>
-        public static void SprayThrough(Vector3 point, Vector3 shot) =>
+        public static void SprayThrough(Vector3 point, Vector3 shot)
+        {
             Voxels.VoxelSpray.ShotGoo(point, shot, THROUGH_DROPS, THROUGH_SPEED, 0.5f, Blood, THROUGH_DROP_SIZE, default, 0.15f);
+            // A little haze of fine blood round the wound, settling fast (VoxelSpray.Mist).
+            Voxels.VoxelSpray.Mist(point, shot, THROUGH_MIST);
+        }
+
+        /// <summary>A bullet's blood haze, in VoxelSpray.MistDrops: a third of a shell's.</summary>
+        private const float THROUGH_MIST = 0.5f;
     }
 }

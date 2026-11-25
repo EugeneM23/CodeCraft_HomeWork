@@ -29,6 +29,66 @@ namespace Game.Voxels
             return velocity;
         }
 
+        /// <summary>
+        /// A haze of blood round a hit (<see cref="Mist"/>): very fine drops in a puff that settle fast (the user,
+        /// 2026-11-25). Tuned on the debug panel's «Враги» tab.
+        /// </summary>
+        public static bool MistOn = true;
+
+        /// <summary>Drops in a puff of amount 1.</summary>
+        public static int MistDrops = 40;
+
+        /// <summary>Edge (m) of a mist drop, about; each is 0.6..1.4 of it.</summary>
+        public static float MistSize = 0.018f;
+
+        /// <summary>Fastest a mist drop leaves at (m/s); each takes 0.25..1 of it.</summary>
+        public static float MistSpeed = 3.5f;
+
+        /// <summary>How far a mist drop strays from the puff's way: 0 — a jet, 1.5 — all round.</summary>
+        public static float MistSpread = 1.1f;
+
+        /// <summary>How far round the hit (m) the puff starts.</summary>
+        public static float MistRadius = 0.15f;
+
+        /// <summary>Mist colours: brighter than the drops, a fine spray reads lighter (sRGB, wet).</summary>
+        private static readonly Color32[] MistColours =
+        {
+            MeshVoxelizer.WithWetness(MeshVoxelizer.ToVertexColor(new Color(0.62f, 0.03f, 0.04f)), 0.7f),
+            MeshVoxelizer.WithWetness(MeshVoxelizer.ToVertexColor(new Color(0.45f, 0.02f, 0.03f)), 0.7f),
+            MeshVoxelizer.WithWetness(MeshVoxelizer.ToVertexColor(new Color(0.75f, 0.06f, 0.06f)), 0.7f)
+        };
+
+        /// <summary>
+        /// A puff of fine blood round <paramref name="at"/>, mostly along <paramref name="direction"/>: tiny plain drops
+        /// (no goo hang), so they fly a little and fall at once; where they land they soak in as specks.
+        /// </summary>
+        /// <param name="amount">Puff size in <see cref="MistDrops"/>.</param>
+        /// <returns>Drops that flew.</returns>
+        public static int Mist(Vector3 at, Vector3 direction, float amount = 1f)
+        {
+            if (!MistOn)
+                return 0;
+            VoxelWorld world = VoxelWorld.Instance;
+            VoxelDebris debris = world != null ? world.Debris : null;
+            int count = Mathf.RoundToInt(MistDrops * amount);
+            if (debris == null || count <= 0)
+                return 0;
+
+            Vector3 aim = direction.sqrMagnitude > 1e-6f ? direction.normalized : Vector3.up;
+            int spawned = 0;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 heading = (aim + Random.insideUnitSphere * MistSpread).normalized;
+                Vector3 velocity = heading * (MistSpeed * Random.Range(0.25f, 1f));
+                Color32 colour = MistColours[Random.Range(0, MistColours.Length)];
+                if (debris.Drop(at + Random.insideUnitSphere * MistRadius, velocity, colour, MistSize * Random.Range(0.6f, 1.4f)) < 0)
+                    break;
+                spawned++;
+            }
+
+            return spawned;
+        }
+
         /// <param name="spread">How far a drop strays from <paramref name="direction"/>: 0 — none, 1 — a wide cone.</param>
         /// <param name="inherit">Velocity of what bleeds, added to every drop.</param>
         /// <returns>How many drops flew (fewer when the debris store is full).</returns>
