@@ -44,6 +44,8 @@ namespace Game.Horde
         private const float CREST_BODY = 1f;
         /// <summary>Up a step too steep a climber still gets on at this share of its pace.</summary>
         private const float STEEP_SCRAMBLE = 0.3f;
+        /// <summary>Up the wall a climber falls when the heap under it is further down than its reach and this, m.</summary>
+        private const float SUPPORT_SLACK = 0.4f;
         /// <summary>A body presses on another only from this far behind it (toward where the crowd comes from), m.</summary>
         private const float PRESSURE_BEHIND = 0.5f;
         /// <summary>A swarm's bodies in the heap: tilt spread (rad), turn spread (rad), and their legs' pace (share of the run).</summary>
@@ -321,7 +323,11 @@ namespace Game.Horde
                     PhaseOut[i] = HordePilePhases.SCALE;
                     // Some slip off the wall and fall back onto the heap (the user: they climb the wall and fall off it).
                     float slip = (math.hash(new float2(AnimTime[i], i)) & 0xFFFF) / 65535f;
-                    if (!Pile.Swarm && phase == HordePilePhases.SCALE && p.y > ground + SLIP_ABOVE && slip < SLIP_PER_SECOND * dt)
+                    // And nobody hangs on the bare wall: with no heap under it within its reach (the heap slumped, or never got so
+                    // high) it falls off (the user: no support of a heap - no going over the wall).
+                    float support = ground + math.max(pileHere, Heap.Sample(p.xz - dir * 0.8f));
+                    bool unsupported = phase == HordePilePhases.SCALE && p.y - support > Pile.ScaleReach + SUPPORT_SLACK;
+                    if (unsupported || !Pile.Swarm && phase == HordePilePhases.SCALE && p.y > ground + SLIP_ABOVE && slip < SLIP_PER_SECOND * dt)
                     {
                         State[i] = HordeState.Dropping;
                         Velocity[i] = -dir * 1.6f;

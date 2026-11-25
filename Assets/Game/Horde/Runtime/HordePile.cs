@@ -166,7 +166,7 @@ namespace Game.Horde
             BaseRow = 1.0f,
             RampRun = 0.9f,
             MaxSlope = 1.25f,
-            ScaleReach = 3.0f,
+            ScaleReach = 2.6f, // a zombie's arms up from the heap's top: an honest reach (the user: no support, no going over)
             ScaleSpeed = 1.3f,
             CrestSpeed = 1.6f,
             VaultOut = 1.5f,

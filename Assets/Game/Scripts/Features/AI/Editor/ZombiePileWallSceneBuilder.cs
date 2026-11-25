@@ -28,7 +28,7 @@ namespace Game.AIKit.Adapters.EditorTools
         private const float TOWER_DIAMETER = 6f;
         private static readonly Vector2 TOWER_AT = new(20f, -16f);
         private const float WALL_THICKNESS = 6.5f; // the user made it this thick
-        private const float MAP_HALF_X = 30f;
+        private const float MAP_HALF_X = 50f; // wide of the hordes: at the grid's edge a runner could pop up onto the wall
         private const float MAP_HALF_Z = 42f;
         /// <summary>The map runs this far south of the wall: the cockroaches pour in from far off (the user: run to the wall from afar, as the zombies).</summary>
         private const float MAP_SOUTH = 75f;
@@ -137,7 +137,7 @@ namespace Game.AIKit.Adapters.EditorTools
             roaches.FindPropertyRelative("scaleSpeed").floatValue = 4.5f;
             // A soft, wide mound (the user), lower: a cockroach runs the last 4 m up the wall from its top.
             roaches.FindPropertyRelative("rampRun").floatValue = 1.4f;
-            roaches.FindPropertyRelative("scaleReach").floatValue = 4f;
+            roaches.FindPropertyRelative("scaleReach").floatValue = 1.5f; // a body length up the wall from the mound's top
             roaches.FindPropertyRelative("heapCell").floatValue = 1f;
             so.FindProperty("viewCamera").objectReferenceValue = cam;
             so.FindProperty("mapMin").vector2Value = new Vector2(-MAP_HALF_X, -MAP_SOUTH);

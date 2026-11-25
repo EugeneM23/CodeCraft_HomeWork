@@ -787,11 +787,11 @@ MonoBehaviour:
     scaleSpeed: 4.5
     separation: 0.9
     rampRun: 1.4
-    scaleReach: 4
+    scaleReach: 1.5
     heapCell: 1
   speedScale: 1.15
-  mapMin: {x: -30, y: -75}
-  mapMax: {x: 30, y: 42}
+  mapMin: {x: -50, y: -75}
+  mapMax: {x: 50, y: 42}
   viewCamera: {fileID: 1952458231}
   cameraViews:
   - {fileID: 644089106}
