@@ -55,6 +55,8 @@ namespace Game
                 v => VoxelSpray.ShotCarry = v, 49);
             DebugPanelRegistry.AddSlider(TAB, "Смерть: наклон ленты (1 — как было)", 0f, 1f, () => VoxelDebris.SheetLean,
                 v => VoxelDebris.SheetLean = v, 50);
+            DebugPanelRegistry.AddToggle(TAB, "Дым снаряда только при попадании в землю", () => ExplosionUseCase.SmokeOnlyOnGround,
+                v => ExplosionUseCase.SmokeOnlyOnGround = v, 51);
         }
     }
 }

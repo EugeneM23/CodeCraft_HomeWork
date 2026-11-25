@@ -32,6 +32,37 @@ namespace Game
         /// <summary>The spark particles inside the shell's explosion effect (FX_RocketExplosion).</summary>
         private const string SPARKS_CHILD = "Sparks";
 
+        /// <summary>The smoke particles inside the shell's explosion effect (FX_RocketExplosion).</summary>
+        private const string SMOKE_CHILD = "Smoke";
+
+        /// <summary>
+        /// The explosion effect's smoke shows only where the shell struck the ground (the user, 2026-11-25): a surface that
+        /// faces up at least <see cref="GroundNormalY"/>, not a monster. Off: smoke on every hit. The «Враги» tab (F2).
+        /// </summary>
+        public static bool SmokeOnlyOnGround = true;
+
+        /// <summary>How much a struck surface must face up (y of its normal) to count as ground.</summary>
+        public static float GroundNormalY = 0.6f;
+
+        private static bool IsGround(Collider hit, Vector3 normal, bool flesh) =>
+            !flesh && hit != null && normal.sqrMagnitude > 1e-6f && normal.normalized.y >= GroundNormalY;
+
+        /// <summary>A child by name anywhere under <paramref name="root"/> (the effect's smoke may sit a level down).</summary>
+        private static Transform FindChild(Transform root, string name)
+        {
+            Transform direct = root.Find(name);
+            if (direct != null)
+                return direct;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform found = FindChild(root.GetChild(i), name);
+                if (found != null)
+                    return found;
+            }
+
+            return null;
+        }
+
         public static bool IsExplosive(IEntity projectile) => projectile.HasExplosionRadius();
 
         /// <summary>
@@ -112,6 +143,10 @@ namespace Game
                 Transform sparks = effect.Find(SPARKS_CHILD);
                 if (sparks != null)
                     sparks.gameObject.SetActive(!flesh);
+                // Smoke only off the ground (the user, 2026-11-25): not on a monster, not on a wall.
+                Transform smoke = FindChild(effect, SMOKE_CHILD);
+                if (smoke != null)
+                    smoke.gameObject.SetActive(!SmokeOnlyOnGround || IsGround(hit, normal, flesh));
             }
 
             SpawnCrumbs(projectile, point, hit, factory);
