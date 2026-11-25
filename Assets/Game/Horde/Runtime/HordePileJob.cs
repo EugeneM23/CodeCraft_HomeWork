@@ -54,6 +54,8 @@ namespace Game.Horde
         private const float SWARM_WALL_PACE = 1.5f;
         /// <summary>A swarm's climbers run this far over the mound's line (on the bodies lying on it), m.</summary>
         private const float MOUND_SKIN = 0.25f;
+        /// <summary>A swarm's dome is this much wider than the ramp's cone of the same height.</summary>
+        private const float DOME_WIDTH = 1.1f;
         /// <summary>The crawl plays this many times its own pace up the wall and over the top.</summary>
         private const float CRAWL_PACE = 2.4f;
         /// <summary>Up the wall, higher than this over the ground, a climber slips off at this chance a second.</summary>
@@ -318,7 +320,7 @@ namespace Game.Horde
                         // A cockroach lies along the heap's surface: up its slope, tilted as it is, all alike (the user: a smooth
                         // heap, not every which way), following it smoothly as the heap grows and slumps.
                         Pose[i] = HordePilePoses.RUN;
-                        float2 g = mound && moundTop > ground + 0.3f ? MoundSlope(p.xz, normal, wallDist) : Gradient(p.xz);
+                        float2 g = mound && moundTop > ground + 0.3f ? MoundSlope(p.xz, normal, wallDist, top - ground) : Gradient(p.xz);
                         float slopeHere = math.length(g);
                         float uphill = slopeHere > 0.15f ? math.atan2(g.x, g.y) : faceDir;
                         float turn = uphill - Heading[i];
@@ -370,7 +372,7 @@ namespace Game.Horde
                         // A cockroach runs along the heap's surface, tilted with it the way it runs (no clawing, no lean).
                         Pose[i] = HordePilePoses.RUN;
                         math.sincos(Heading[i], out float hs, out float hc);
-                        float2 slopeAt = mound && moundTop > ground + 0.3f ? MoundSlope(p.xz, normal, wallDist) : Gradient(p.xz);
+                        float2 slopeAt = mound && moundTop > ground + 0.3f ? MoundSlope(p.xz, normal, wallDist, top - ground) : Gradient(p.xz);
                         float tiltTo = math.clamp(math.atan(math.dot(slopeAt, new float2(hs, hc))), -0.8f, 1.3f);
                         Pitch[i] += (tiltTo - Pitch[i]) * math.min(1f, SWARM_EASE * 2f * dt);
                         float swarmPace = math.length(Velocity[i]) / math.max(wishSpeed, 0.1f);
@@ -468,7 +470,15 @@ namespace Game.Horde
             // the heap came out square with a straight cut along the wall; it should be round).
             float atFace = math.max(0f, wallHeight - Pile.ScaleReach + 0.3f);
             float outward = math.max(0f, wallDist - Pile.BaseRow);
-            return atFace - math.sqrt(outward * outward + along * along) / math.max(Pile.RampRun, 0.1f);
+            float r = math.sqrt(outward * outward + along * along);
+            if (Pile.Swarm)
+            {
+                // A swarm's mound is a dome (the user: rounder): a flat round top, falling ever steeper to its rim.
+                float rim = DomeRim(atFace);
+                return atFace * (1f - (r / rim) * (r / rim));
+            }
+
+            return atFace - r / math.max(Pile.RampRun, 0.1f);
         }
 
         /// <summary>
@@ -511,13 +521,21 @@ namespace Game.Horde
         }
 
         /// <summary>The mound's slope (rise per metre along x and z) at <paramref name="xz"/>: up toward its middle at the wall, as steep as its ramp.</summary>
-        private float2 MoundSlope(float2 xz, float2 normal, float wallDist)
+        private float2 MoundSlope(float2 xz, float2 normal, float wallDist, float wallHeight)
         {
             float2 to = Tank.Center.xz - xz;
             float2 toMiddle = to - normal * math.dot(to, normal);
             float outward = math.max(0f, wallDist - Pile.BaseRow);
-            return math.normalizesafe(toMiddle - normal * outward, -normal) / math.max(Pile.RampRun, 0.1f);
+            float2 up = toMiddle - normal * outward;
+            float r = math.length(up);
+            float atFace = math.max(0f, wallHeight - Pile.ScaleReach + 0.3f);
+            float rim = DomeRim(atFace);
+            // The dome's slope: flat at its top, steeper toward the rim.
+            return math.normalizesafe(up, -normal) * (2f * atFace * r / (rim * rim));
         }
+
+        /// <summary>A swarm's dome as tall as <paramref name="height"/> reaches this far out from its middle, m.</summary>
+        private float DomeRim(float height) => math.max(height * math.max(Pile.RampRun, 0.1f) * DOME_WIDTH, 0.5f);
 
         /// <summary>How far along the wall (its face <paramref name="normal"/>) <paramref name="xz"/> is from the point across from the target.</summary>
         private float AlongWall(float2 xz, float2 normal)
