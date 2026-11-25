@@ -139,7 +139,7 @@ namespace Game.Horde
                     Blocked = blocked,
                     Pressure = pressure,
                     Calm = calm - patience,
-                    RampRoom = wall ? pileHere - RampLine(wallDist, top - ground) : Pile.Look,
+                    RampRoom = wall ? pileHere - RampLine(wallDist, AlongWall(p.xz, normal), top - ground) : Pile.Look,
                     AlongWall = wall ? AlongWall(p.xz, normal) : 0f
                 };
                 byte intent = CrowdRules.Evaluate(Rules, Conditions, ref facts, Fallback);
@@ -315,14 +315,18 @@ namespace Game.Horde
         }
 
         /// <summary>
-        /// The ramp's height at <paramref name="wallDist"/> from the face of a wall <paramref name="wallHeight"/> high: at the face as high as
-        /// lets the top be grabbed, falling a metre every <see cref="HordePileSettings.RampRun"/> out. Bodies lie down only under it
+        /// The ramp's height at <paramref name="wallDist"/> from the face and <paramref name="along"/> along it from the heap's middle, for a
+        /// wall <paramref name="wallHeight"/> high: at the middle as high as lets the top be grabbed, falling a metre every
+        /// <see cref="HordePileSettings.RampRun"/> away from it (a half cone). Bodies lie down only under it
         /// (the user: the heap had grown into a long ridge out from the wall, as the old rule let it lie down further the higher it was).
         /// </summary>
-        private float RampLine(float wallDist, float wallHeight)
+        private float RampLine(float wallDist, float along, float wallHeight)
         {
+            // Round: it falls with the distance from the heap's middle at the wall, out from it and along it alike (the user:
+            // the heap came out square with a straight cut along the wall; it should be round).
             float atFace = math.max(0f, wallHeight - Pile.ScaleReach + 0.3f);
-            return atFace - math.max(0f, wallDist - Pile.BaseRow) / math.max(Pile.RampRun, 0.1f);
+            float outward = math.max(0f, wallDist - Pile.BaseRow);
+            return atFace - math.sqrt(outward * outward + along * along) / math.max(Pile.RampRun, 0.1f);
         }
 
         /// <summary>How far along the wall (its face <paramref name="normal"/>) <paramref name="xz"/> is from the point across from the target.</summary>

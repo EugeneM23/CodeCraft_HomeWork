@@ -1066,9 +1066,14 @@ namespace Game.Horde
                     }
                 }
 
-                // The pile-up's pull along a wall toward the heap's middle (the last pile step's).
-                if (PileOn)
-                    wish += PileWish[i];
+                // The pile-up's pull along a wall toward the heap's middle (the last pile step's): it turns the wish, never
+                // speeds it up (added to it, the ones at the wall ran off like rockets, the user).
+                if (PileOn && math.lengthsq(PileWish[i]) > 0f)
+                {
+                    float pace = math.length(wish);
+                    float2 turned = wish + PileWish[i];
+                    wish = pace > 0.1f ? math.normalizesafe(turned) * pace : turned * 0.3f;
+                }
 
                 // Separation (a soft push within the separation radius) and contact (bodies closer than their radii
                 // added are moved apart outright). The own cell first, then ring by ring, so a dense crowd never fills

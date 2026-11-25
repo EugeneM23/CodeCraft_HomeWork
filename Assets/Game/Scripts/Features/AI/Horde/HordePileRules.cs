@@ -12,10 +12,10 @@ namespace Game.AIKit.Adapters
     /// Brain ─► Over The Top (1)   Phase Scale, Top Gap ≤ 0.35                                → Vault
     ///       ─► Across (2)         Phase Crest                                                → Vault
     ///       ─► Up The Face (3)    Phase Scale                                                → Scale
-    ///       ─► Grab The Top (4)   Crossable, Wall Distance ≤ base row, Top Gap ≤ reach        → Scale
+    ///       ─► Grab The Top (4)   Phase Ground or Climb, Crossable, Wall Distance ≤ base row, Top Gap ≤ reach        → Scale
     ///       ─► Hold (5)           Phase Pin, Calm &lt; release                                 → Pin
     ///       ─► Get Up (6)         Phase Pin                                                  → Climb
-    ///       ─► Lie Down (7)       Crossable, Blocked ≥ delay, Pressure ≥ min, Ramp Room ≤ 0 (под линией рампы), Along Wall ≤ half width → Pin
+    ///       ─► Lie Down (7)       Crossable, Blocked ≥ delay, Pressure ≥ min, Ramp Room ≤ 0 (under the ramp line), Along Wall ≤ half width → Pin
     ///       ─► Onto The Backs (8) Pile Ahead ≥ onto                                          → Climb
     ///       ─► On The Heap (9)    Phase Climb, Pile Here ≥ 0.12                              → Climb
     ///       (none)                                                                           → Walk
@@ -37,6 +37,8 @@ namespace Game.AIKit.Adapters
             Rule(g, 3, "Up The Face", HordePileIntents.SCALE,
                 Is(HordePileFacts.PHASE, CrowdCompare.Equal, HordePilePhases.SCALE));
             Rule(g, 4, "Grab The Top", HordePileIntents.SCALE,
+                // Not from inside the heap: the heap's own bodies peeling off over the top hollowed its middle out (the user: it split in two).
+                Is(HordePileFacts.PHASE, CrowdCompare.LessOrEqual, HordePilePhases.CLIMB),
                 Is(HordePileFacts.CROSSABLE, CrowdCompare.Equal, 1f),
                 Is(HordePileFacts.WALL_DIST, CrowdCompare.LessOrEqual, s.BaseRow),
                 Is(HordePileFacts.TOP_GAP, CrowdCompare.LessOrEqual, s.ScaleReach));
