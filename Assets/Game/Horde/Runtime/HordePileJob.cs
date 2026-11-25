@@ -44,6 +44,8 @@ namespace Game.Horde
         private const float CREST_BODY = 1f;
         /// <summary>Up a step too steep a climber still gets on at this share of its pace.</summary>
         private const float STEEP_SCRAMBLE = 0.3f;
+        /// <summary>A body presses on another only from this far behind it (toward where the crowd comes from), m.</summary>
+        private const float PRESSURE_BEHIND = 0.5f;
         /// <summary>A swarm's bodies in the heap: tilt spread (rad), turn spread (rad), and their legs' pace (share of the run).</summary>
         private const float SWARM_TILT = 1.6f, SWARM_TURN = 2.4f, SWARM_TWITCH = 0.6f;
         /// <summary>The crawl plays this many times its own pace up the wall and over the top.</summary>
@@ -156,7 +158,7 @@ namespace Game.Horde
                 blocked = progress < BLOCKED_PROGRESS * wishSpeed ? blocked + dt : math.max(0f, blocked - 2f * dt);
                 Blocked[i] = blocked;
 
-                float pressure = wall || phase == HordePilePhases.PIN ? Pressure(i, p) : 0f;
+                float pressure = wall || phase == HordePilePhases.PIN ? Pressure(i, p, dir) : 0f;
                 float calm = pressure < Pile.MinPressure ? Calm[i] + dt : 0f;
                 Calm[i] = calm;
                 float patience = math.frac(i * 0.7548777f + 0.31f) * Pile.ReleaseJitter;
@@ -172,7 +174,8 @@ namespace Game.Horde
                     Crossable = crossable ? 1f : 0f,
                     Blocked = blocked,
                     Pressure = pressure,
-                    Calm = calm - patience,
+                    // Round a tower the ring holds (its top holds only so many; the last up the face by themselves just fell off again).
+                    Calm = goalUp ? -patience : calm - patience,
                     RampRoom = wall ? pileHere - RampLine(wallDist, rampAlong, top - ground) : Pile.Look,
                     AlongWall = along
                 };
@@ -586,8 +589,8 @@ namespace Game.Horde
             return t > -1e8f ? math.max(0f, t) : fallback;
         }
 
-        /// <summary>The crowd still coming round <paramref name="p"/>: bodies on the ground within the pressure radius (counted up to twice the calm limit).</summary>
-        private float Pressure(int i, float3 p)
+        /// <summary>The crowd still coming behind <paramref name="p"/>: bodies on the ground within the pressure radius, further back from the wall (counted up to twice the calm limit).</summary>
+        private float Pressure(int i, float3 p, float2 dir)
         {
             float r = Pile.PressureRadius;
             float r2 = r * r;
@@ -606,9 +609,13 @@ namespace Game.Horde
                 for (int k = CellStart[ci]; k < end; k++)
                 {
                     int j = Sorted[k];
-                    if (j == i || PhaseIn[j] != HordePilePhases.GROUND)
-                        continue;
+                    if (j == i || PhaseIn[j] > HordePilePhases.CLIMB)
+                        continue; // on the ground or running up the heap behind it: the crowd still coming
                     if (math.distancesq(Position[j].xz, p.xz) > r2)
+                        continue;
+                    // Only the ones behind it (further from the wall) press on: the ones stuck at the wall beside it are no crowd
+                    // coming (counted, they kept the last of a wave from ever going up the wall by themselves, the user).
+                    if (math.dot(Position[j].xz - p.xz, dir) > -PRESSURE_BEHIND)
                         continue;
                     if (++found >= limit)
                         return found;
