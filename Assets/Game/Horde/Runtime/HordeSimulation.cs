@@ -718,7 +718,8 @@ namespace Game.Horde
                     RuleFallback = _ruleFallback,
                     PileOn = _pileRan,
                     PilePhase = _pilePhase,
-                    PileLayerGap = _pileSettings.LayerGap
+                    PileLayerGap = _pileSettings.LayerGap,
+                    PileWish = _pileWish
                 }.ScheduleBatch(Capacity, BATCH, JobHandle.CombineDependencies(hash, slots));
                 steer = SchedulePileStep(steer, heap, dt, grid, tank);
 

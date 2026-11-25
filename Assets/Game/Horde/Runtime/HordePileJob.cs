@@ -46,6 +46,8 @@ namespace Game.Horde
         public NativeArray<float> Blocked;
         public NativeArray<float> Calm;
         public NativeArray<float> Top;
+        /// <summary>Per slot: the pull toward the heap's middle the steering adds to its wish next step, m/s.</summary>
+        public NativeArray<float2> Wish;
         [ReadOnly] public NativeArray<int> CellStart;
         [ReadOnly] public NativeArray<int> Sorted;
         public int2 HashSize;
@@ -69,6 +71,7 @@ namespace Game.Horde
             {
                 HordeState state = State[i];
                 byte phase = PhaseIn[i];
+                Wish[i] = float2.zero;
                 if (state != HordeState.Walk)
                 {
                     // Dropping off the wall keeps its fall; anything else (biting, riding, down) is off the heap.
@@ -108,6 +111,12 @@ namespace Game.Horde
                 float pileHere = Heap.Sample(p.xz);
                 float pileAhead = Heap.Sample(p.xz + dir * Pile.AheadProbe);
                 float progress = math.dot(n.xz - p.xz, dir) / dt;
+                // A step up the heap steeper than it takes is no step (the move below drops it): it counts as blocked, so it
+                // lies down there and the heap grows there (counting the steering's step froze the heap).
+                bool steep = phase == HordePilePhases.CLIMB && progress > 0f
+                    && Heap.Sample(p.xz + dir * 0.5f) - pileHere > Pile.MaxSlope * 0.5f;
+                if (steep)
+                    progress = 0f;
                 float wishSpeed = kind.Speed * SpeedScale[i];
                 float blocked = Blocked[i];
                 blocked = progress < BLOCKED_PROGRESS * wishSpeed ? blocked + dt : math.max(0f, blocked - 2f * dt);
@@ -228,7 +237,7 @@ namespace Game.Horde
                     float forward = math.dot(move, dir);
                     if (forward > 0f && Heap.Sample(p.xz + dir * 0.5f) - pileHere > Pile.MaxSlope * 0.5f)
                         move -= dir * forward;
-                    float2 xz = OffFace(Gather(p.xz + move, wall, wallDist, normal, dt), p.xz, dir, wall, wallDist, standoff);
+                    float2 xz = OffFace(p.xz + move, p.xz, dir, wall, wallDist, standoff);
                     float groundNext = Grid.HeightAt(xz);
                     if (math.isnan(groundNext))
                         groundNext = ground;
@@ -236,6 +245,7 @@ namespace Game.Horde
                     float y = surface > p.y ? math.min(p.y + Pile.ClimbRate * dt, surface) : math.max(surface, p.y - 6f * dt);
                     NextPosition[i] = new float3(xz.x, y, xz.y);
                     PhaseOut[i] = HordePilePhases.CLIMB;
+                    Wish[i] = Gather(p.xz, wall, wallDist, normal);
                     if (atWall && blocked > (Pose[i] == HordePilePoses.CLAW ? 0.05f : 0.3f))
                     {
                         Pose[i] = HordePilePoses.CLAW;
@@ -256,9 +266,10 @@ namespace Game.Horde
                 }
 
                 // Walk: the steering's move on the ground (kept off the face); off a heap that went from under it, it falls.
-                float2 walk = OffFace(Gather(n.xz, wall, wallDist, normal, dt), p.xz, dir, wall, wallDist, standoff);
+                float2 walk = OffFace(n.xz, p.xz, dir, wall, wallDist, standoff);
                 NextPosition[i] = new float3(walk.x, n.y, walk.y);
                 n = NextPosition[i];
+                Wish[i] = Gather(p.xz, wall, wallDist, normal);
                 PhaseOut[i] = HordePilePhases.GROUND;
                 if (p.y > ground + 0.3f)
                 {
@@ -311,21 +322,22 @@ namespace Game.Horde
         }
 
         /// <summary>
-        /// Near a wall, <paramref name="xz"/> drawn along it toward the point across from the target (the crowd heaps up in one
-        /// place instead of spreading along the wall).
+        /// Near a wall, a pull (m/s) along it toward the point across from the target, added to the steering's wish next step (the
+        /// crowd heaps up in one place instead of spreading along the wall). As a wish, not a shift: a shift fought the steering
+        /// and the run (the user: they twitched as they ran).
         /// </summary>
-        private float2 Gather(float2 xz, bool wall, float wallDist, float2 normal, float dt)
+        private float2 Gather(float2 xz, bool wall, float wallDist, float2 normal)
         {
             if (!wall || wallDist > Pile.GatherRange)
-                return xz;
+                return float2.zero;
             float2 to = Tank.Center.xz - xz;
             float2 along = to - normal * math.dot(to, normal);
             float length = math.length(along);
             if (length < 0.3f)
-                return xz;
+                return float2.zero;
             // Harder the further out (the crowd's shoves pushed the outer ones along the wall faster than a steady pull).
             float pace = Pile.Gather * (1f + length / math.max(Pile.HeapHalfWidth, 0.5f));
-            return xz + along / length * math.min(length - 0.3f, pace * dt);
+            return along / length * (pace * math.saturate(length - 0.3f));
         }
 
         /// <summary><paramref name="xz"/> pushed back from the wall face (<paramref name="wallDist"/> ahead of <paramref name="from"/>) to <paramref name="standoff"/>.</summary>

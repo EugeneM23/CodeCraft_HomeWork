@@ -145,7 +145,7 @@ namespace Game.Horde
             MaxWallThickness = 4f,
             AheadProbe = 0.7f,
             ClimbOnto = 0.16f,
-            GatherRange = 14f,
+            GatherRange = 8f,
             Gather = 2.6f,
             HeapHalfWidth = 4.5f,
             FaceGap = 0.15f,

@@ -924,6 +924,8 @@ namespace Game.Horde
         public float PileLayerGap;
         /// <summary>Bodies on the heap push each other this much of the usual.</summary>
         private const float PILE_SHOVE = 0.35f;
+        /// <summary>Per slot: the pile step's pull toward the heap's middle, added to the wish, m/s.</summary>
+        [ReadOnly] public NativeArray<float2> PileWish;
 
         /// <summary>Within this far round the ring it heads straight for its place; further, it walks round the ring, m.</summary>
         private const float RING_DIRECT = 1f;
@@ -1063,6 +1065,10 @@ namespace Game.Horde
                         }
                     }
                 }
+
+                // The pile-up's pull along a wall toward the heap's middle (the last pile step's).
+                if (PileOn)
+                    wish += PileWish[i];
 
                 // Separation (a soft push within the separation radius) and contact (bodies closer than their radii
                 // added are moved apart outright). The own cell first, then ring by ring, so a dense crowd never fills
