@@ -15,7 +15,7 @@ namespace Game.AIKit.Adapters
     ///       ─► Grab The Top (4)   Crossable, Wall Distance ≤ base row, Top Gap ≤ reach        → Scale
     ///       ─► Hold (5)           Phase Pin, Calm &lt; release                                 → Pin
     ///       ─► Get Up (6)         Phase Pin                                                  → Climb
-    ///       ─► Lie Down (7)       Crossable, Blocked ≥ delay, Pressure ≥ min, Ramp Room ≤ 0  → Pin
+    ///       ─► Lie Down (7)       Crossable, Blocked ≥ delay, Pressure ≥ min, Ramp Room ≤ 0, Along Wall ≤ half width → Pin
     ///       ─► Onto The Backs (8) Pile Ahead ≥ onto                                          → Climb
     ///       ─► On The Heap (9)    Phase Climb, Pile Here ≥ 0.12                              → Climb
     ///       (none)                                                                           → Walk
@@ -49,7 +49,8 @@ namespace Game.AIKit.Adapters
                 Is(HordePileFacts.CROSSABLE, CrowdCompare.Equal, 1f),
                 Is(HordePileFacts.BLOCKED, CrowdCompare.GreaterOrEqual, s.PinDelay),
                 Is(HordePileFacts.PRESSURE, CrowdCompare.GreaterOrEqual, s.MinPressure),
-                Is(HordePileFacts.RAMP_ROOM, CrowdCompare.LessOrEqual, 0f));
+                Is(HordePileFacts.RAMP_ROOM, CrowdCompare.LessOrEqual, 0f),
+                Is(HordePileFacts.ALONG_WALL, CrowdCompare.LessOrEqual, s.HeapHalfWidth));
             Rule(g, 8, "Onto The Backs", HordePileIntents.CLIMB,
                 Is(HordePileFacts.PILE_AHEAD, CrowdCompare.GreaterOrEqual, s.ClimbOnto));
             Rule(g, 9, "On The Heap", HordePileIntents.CLIMB,

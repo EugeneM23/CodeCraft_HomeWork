@@ -44,18 +44,19 @@ namespace Game.Horde
         public const int PRESSURE = 8;       // the crowd still coming on the ground round it (bodies)
         public const int CALM = 9;           // seconds without that pressure (less its own patience), for a body in the heap
         public const int RAMP_ROOM = 10;     // how far it stands beyond the heap's foot, m (≤ 0: on the ramp's run)
+        public const int ALONG_WALL = 11;     // how far along the wall it stands from the point across from the target, m (the heap's middle)
 
         public static readonly string[] Names =
         {
             "Phase", "Pile Here", "Pile Ahead", "Wall Ahead", "Wall Distance", "Top Gap", "Crossable", "Blocked",
-            "Pressure", "Calm", "Ramp Room"
+            "Pressure", "Calm", "Ramp Room", "Along Wall"
         };
     }
 
     /// <summary>One monster's pile facts in the pile step.</summary>
     internal struct HordePileFactRow : ICrowdFacts
     {
-        public float Phase, PileHere, PileAhead, WallAhead, WallDist, TopGap, Crossable, Blocked, Pressure, Calm, RampRoom;
+        public float Phase, PileHere, PileAhead, WallAhead, WallDist, TopGap, Crossable, Blocked, Pressure, Calm, RampRoom, AlongWall;
 
         public float Get(int fact) => fact switch
         {
@@ -70,6 +71,7 @@ namespace Game.Horde
             HordePileFacts.PRESSURE => Pressure,
             HordePileFacts.CALM => Calm,
             HordePileFacts.RAMP_ROOM => RampRoom,
+            HordePileFacts.ALONG_WALL => AlongWall,
             _ => 0f
         };
     }
@@ -98,6 +100,8 @@ namespace Game.Horde
         public float ClimbOnto;
         /// <summary>Within this of a wall the crowd is drawn along it toward the point across from the target, at this pace (m/s): it heaps up in one place.</summary>
         public float GatherRange, Gather;
+        /// <summary>Bodies lie down in the heap only within this along the wall from its middle (beyond it they are drawn in).</summary>
+        public float HeapHalfWidth;
         /// <summary>The body stays its radius plus this off the wall's face (its arms and the clawing reach forward).</summary>
         public float FaceGap;
         /// <summary>Within this of the wall's face it stands at the wall.</summary>
@@ -143,6 +147,7 @@ namespace Game.Horde
             ClimbOnto = 0.16f,
             GatherRange = 14f,
             Gather = 2.6f,
+            HeapHalfWidth = 4.5f,
             FaceGap = 0.15f,
             BaseRow = 1.0f,
             RampRun = 1.3f,

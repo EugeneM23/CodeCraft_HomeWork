@@ -130,7 +130,8 @@ namespace Game.Horde
                     Blocked = blocked,
                     Pressure = pressure,
                     Calm = calm - patience,
-                    RampRoom = wall ? wallDist - (Pile.BaseRow + pileHere * Pile.RampRun) : Pile.Look
+                    RampRoom = wall ? wallDist - (Pile.BaseRow + pileHere * Pile.RampRun) : Pile.Look,
+                    AlongWall = wall ? AlongWall(p.xz, normal) : 0f
                 };
                 byte intent = CrowdRules.Evaluate(Rules, Conditions, ref facts, Fallback);
 
@@ -302,6 +303,13 @@ namespace Game.Horde
             }
         }
 
+        /// <summary>How far along the wall (its face <paramref name="normal"/>) <paramref name="xz"/> is from the point across from the target.</summary>
+        private float AlongWall(float2 xz, float2 normal)
+        {
+            float2 to = Tank.Center.xz - xz;
+            return math.length(to - normal * math.dot(to, normal));
+        }
+
         /// <summary>
         /// Near a wall, <paramref name="xz"/> drawn along it toward the point across from the target (the crowd heaps up in one
         /// place instead of spreading along the wall).
@@ -315,7 +323,9 @@ namespace Game.Horde
             float length = math.length(along);
             if (length < 0.3f)
                 return xz;
-            return xz + along / length * math.min(length - 0.3f, Pile.Gather * dt);
+            // Harder the further out (the crowd's shoves pushed the outer ones along the wall faster than a steady pull).
+            float pace = Pile.Gather * (1f + length / math.max(Pile.HeapHalfWidth, 0.5f));
+            return xz + along / length * math.min(length - 0.3f, pace * dt);
         }
 
         /// <summary><paramref name="xz"/> pushed back from the wall face (<paramref name="wallDist"/> ahead of <paramref name="from"/>) to <paramref name="standoff"/>.</summary>
