@@ -154,6 +154,12 @@ namespace Game.Horde
         public bool Swarm;
         /// <summary>Share of the heap's bodies that lie sprawled (the fall's last frame) rather than squirm.</summary>
         public float SprawlShare;
+        /// <summary>
+        /// A big horde's heap is a ridge (the user: a wider heap for 30 000): while more than <see cref="RidgePress"/> bodies are held at
+        /// the wall, its crest lengthens along the wall from the point across from the target, <see cref="RidgeRate"/> m/s each way,
+        /// up to <see cref="RidgeMax"/> each way (m); a small wave keeps a cone. Back to a cone with a new wave.
+        /// </summary>
+        public float RidgePress, RidgeRate, RidgeMax;
 
         public static HordePileSettings Default => new()
         {
@@ -191,7 +197,10 @@ namespace Game.Horde
             ReleaseCalm = 1.2f,
             ReleaseJitter = 1.6f,
             CrawlShare = 0f, // the user, 2026-11-25: no crawl for now
-            SprawlShare = 0f // the user, 2026-11-25: the still sprawled bodies stuck out of the heap like planks
+            SprawlShare = 0f, // the user, 2026-11-25: the still sprawled bodies stuck out of the heap like planks
+            RidgePress = 1000f, // held at the wall: a wave of 1200 peaks at ~500, 3500 cockroaches at ~650, 30 000 zombies at ~2600
+            RidgeRate = 1f,
+            RidgeMax = 20f
         };
     }
 

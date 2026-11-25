@@ -31,8 +31,18 @@ namespace Game.Horde
         private NativeArray<float> _pileLastHeap;
         private NativeArray<float> _pileTop;
         private NativeArray<float2> _pileWish;
+        private NativeArray<byte> _pilePressing;
+        private NativeArray<int> _pilePressed;
         private CrowdRuleTable _pileRules;
         private bool _pileRan;
+        private float _pileDt;
+        private float _pileRidge;
+
+        /// <summary>Bodies held at a crossable wall after the last step (a big crowd of them lengthens the heap's crest).</summary>
+        public int PilePressing { get; private set; }
+
+        /// <summary>How far the heap's crest runs each way along the wall from the point across from the target, m (0: a cone).</summary>
+        public float PileRidge => _pileRidge;
 
         /// <summary>The pile-up is on (<see cref="EnablePile"/>).</summary>
         public bool PileEnabled => _pileLayer != null && _pileRules != null && _pileRules.IsCreated;
@@ -85,6 +95,8 @@ namespace Game.Horde
             _pilePhaseNext = new NativeArray<byte>(capacity, Allocator.Persistent);
             _pilePose = new NativeArray<byte>(capacity, Allocator.Persistent);
             _pileWish = new NativeArray<float2>(capacity, Allocator.Persistent);
+            _pilePressing = new NativeArray<byte>(capacity, Allocator.Persistent);
+            _pilePressed = new NativeArray<int>(1, Allocator.Persistent);
         }
 
         private void ResetPile(int i)
@@ -110,6 +122,8 @@ namespace Game.Horde
             for (int i = 0; i < Capacity; i++)
                 ResetPile(i);
             _pileLayer?.Clear();
+            _pileRidge = 0f; // a new wave's heap starts as a cone
+            PilePressing = 0;
         }
 
         /// <summary>The heap's height for this step (reads the slots' positions and last phases).</summary>
@@ -126,7 +140,8 @@ namespace Game.Horde
         {
             if (!_pileRan)
                 return steer;
-            return new HordePileJob
+            _pileDt = dt;
+            JobHandle pile = new HordePileJob
             {
                 Position = _position,
                 NextPosition = _nextPosition,
@@ -165,9 +180,19 @@ namespace Game.Horde
                 Tank = tank,
                 Pile = _pileSettings,
                 Clock = _clock,
+                Ridge = _pileRidge,
+                Pressing = _pilePressing,
                 DeltaTime = dt,
                 Marker = PileMarker
             }.ScheduleBatch(Capacity, BATCH, JobHandle.CombineDependencies(steer, heap));
+            // Alongside the rest of the frame (the tally waits only for the pile step).
+            JobHandle tally = new HordePileTallyJob
+            {
+                Pressing = _pilePressing,
+                Count = _highWater,
+                Total = _pilePressed
+            }.Schedule(pile);
+            return JobHandle.CombineDependencies(pile, tally);
         }
 
         private void SwapPile()
@@ -176,6 +201,11 @@ namespace Game.Horde
                 return;
             (_pilePhase, _pilePhaseNext) = (_pilePhaseNext, _pilePhase);
             _pileRan = false;
+            // A big crowd held at the wall lengthens the heap's crest along it (the user: a wider heap for 30 000); it stays as long
+            // as it grew till a new wave.
+            PilePressing = _pilePressed[0];
+            if (PilePressing > _pileSettings.RidgePress)
+                _pileRidge = math.min(_pileSettings.RidgeMax, _pileRidge + _pileSettings.RidgeRate * _pileDt);
         }
 
         private void DisposePile()
@@ -186,6 +216,8 @@ namespace Game.Horde
             if (_pilePhaseNext.IsCreated) _pilePhaseNext.Dispose();
             if (_pilePose.IsCreated) _pilePose.Dispose();
             if (_pileWish.IsCreated) _pileWish.Dispose();
+            if (_pilePressing.IsCreated) _pilePressing.Dispose();
+            if (_pilePressed.IsCreated) _pilePressed.Dispose();
             if (_pileBlocked.IsCreated) _pileBlocked.Dispose();
             if (_pileCalm.IsCreated) _pileCalm.Dispose();
             if (_pileStall.IsCreated) _pileStall.Dispose();

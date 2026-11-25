@@ -30,6 +30,8 @@ namespace Game.Horde
         private const float HEAP_DEPTH_MIN = 0f, HEAP_DEPTH_MAX = 0.93f; // from the ground up: its bottom bodies stand on it (the heap hung in the air, the user)
         /// <summary>It follows its depth at most this fast, m/s.</summary>
         private const float SINK_RATE = 1.5f;
+        /// <summary>Held this long (s) at a crossable wall, a body counts as pressing there (the crowd a ridge lengthens for).</summary>
+        private const float PRESSING_BLOCKED = 0.5f;
         /// <summary>This share of the heap's bodies lies in its top quarter.</summary>
         private const float SKIN_SHARE = 0.3f;
         /// <summary>The target's centre stands this far over its feet (the driver lifts it a metre).</summary>
@@ -124,6 +126,8 @@ namespace Game.Horde
         [ReadOnly] public NativeArray<int> Rank;
         /// <summary>Per slot: when it lay down in its stack (the stack's order: the later ones on top).</summary>
         public NativeArray<float> Since;
+        /// <summary>Per slot: 1 when held at a crossable wall this step (the crowd the heap's crest lengthens for).</summary>
+        public NativeArray<byte> Pressing;
         public float LayerStep;
         public NativeArray<float> LastHeap;
         /// <summary>Per slot: the pull toward the heap's middle the steering adds to its wish next step, m/s.</summary>
@@ -143,6 +147,8 @@ namespace Game.Horde
         public float DeltaTime;
         /// <summary>Seconds the simulation has run (a swarm's runners' loops keep time by it).</summary>
         public float Clock;
+        /// <summary>The heap's crest runs this far each way along the wall from the point across from the target, m (0: a cone).</summary>
+        public float Ridge;
         public ProfilerMarker Marker;
 
         public void Execute(int startIndex, int count)
@@ -154,6 +160,7 @@ namespace Game.Horde
                 HordeState state = State[i];
                 byte phase = PhaseIn[i];
                 Wish[i] = float2.zero;
+                Pressing[i] = 0;
                 if (state != HordeState.Walk)
                 {
                     // Dropping off the wall keeps its fall; anything else (biting, riding, down) is off the heap.
@@ -234,6 +241,8 @@ namespace Game.Horde
                 float blocked = Blocked[i];
                 blocked = progress < BLOCKED_PROGRESS * wishSpeed ? blocked + dt : math.max(0f, blocked - 2f * dt);
                 Blocked[i] = blocked;
+                // Held at a crossable wall: counted, and a big crowd of them lengthens the heap's crest along the wall.
+                Pressing[i] = (byte)(wall && crossable && !goalUp && wallDist < Pile.GatherRange && phase <= HordePilePhases.CLIMB && blocked > PRESSING_BLOCKED ? 1 : 0);
 
                 float pressure = wall || phase == HordePilePhases.PIN ? Pressure(i, p, dir) : 0f;
                 float calm = pressure < Pile.MinPressure ? Calm[i] + dt : 0f;
@@ -698,8 +707,7 @@ namespace Game.Horde
         /// <summary>The mound's slope (rise per metre along x and z) at <paramref name="xz"/>: up toward its middle at the wall, as steep as its ramp.</summary>
         private float2 MoundSlope(float2 xz, float2 normal, float wallDist, float wallHeight)
         {
-            float2 to = Tank.Center.xz - xz;
-            float2 toMiddle = to - normal * math.dot(to, normal);
+            float2 toMiddle = ToCrest(xz, normal);
             float outward = math.max(0f, wallDist - Pile.BaseRow);
             float2 up = toMiddle - normal * outward;
             float r = math.length(up);
@@ -755,8 +763,7 @@ namespace Game.Horde
         /// </summary>
         private float2 ScurryWish(int i, float2 xz, float2 normal, float wallDist, float wallHeight, bool round)
         {
-            float2 to = Tank.Center.xz - xz;
-            float2 toMiddle = to - normal * math.dot(to, normal);
+            float2 toMiddle = ToCrest(xz, normal);
             float outward = math.max(0f, wallDist - Pile.BaseRow);
             float2 middle = xz + toMiddle - normal * outward + normal * 0.5f;
             float2 off = xz - middle;
@@ -776,17 +783,24 @@ namespace Game.Horde
         /// <summary>Up the mound at <paramref name="xz"/>: toward its middle at the wall (a unit way).</summary>
         private float2 MoundUp(float2 xz, float2 normal, float wallDist)
         {
-            float2 to = Tank.Center.xz - xz;
-            float2 toMiddle = to - normal * math.dot(to, normal);
+            float2 toMiddle = ToCrest(xz, normal);
             float outward = math.max(0f, wallDist - Pile.BaseRow);
             return math.normalizesafe(toMiddle - normal * outward, -normal);
         }
 
-        /// <summary>How far along the wall (its face <paramref name="normal"/>) <paramref name="xz"/> is from the point across from the target.</summary>
-        private float AlongWall(float2 xz, float2 normal)
+        /// <summary>How far along the wall (its face <paramref name="normal"/>) <paramref name="xz"/> is from the heap's crest (<see cref="ToCrest"/>).</summary>
+        private float AlongWall(float2 xz, float2 normal) => math.length(ToCrest(xz, normal));
+
+        /// <summary>
+        /// The way along the wall (its face <paramref name="normal"/>) from <paramref name="xz"/> to the nearest point of the heap's crest: the
+        /// stretch of the wall across from the target, <see cref="Ridge"/> each way (the point itself while the heap is a cone).
+        /// </summary>
+        private float2 ToCrest(float2 xz, float2 normal)
         {
             float2 to = Tank.Center.xz - xz;
-            return math.length(to - normal * math.dot(to, normal));
+            float2 along = to - normal * math.dot(to, normal);
+            float length = math.length(along);
+            return length > Ridge ? along * ((length - Ridge) / length) : float2.zero;
         }
 
         /// <summary>
@@ -798,8 +812,7 @@ namespace Game.Horde
         {
             if (!wall || wallDist > Pile.GatherRange)
                 return float2.zero;
-            float2 to = Tank.Center.xz - xz;
-            float2 along = to - normal * math.dot(to, normal);
+            float2 along = ToCrest(xz, normal); // to the crest's nearest point: along a ridge nobody is pulled
             float length = math.length(along);
             if (length < 0.3f)
                 return float2.zero;
@@ -1047,6 +1060,23 @@ namespace Game.Horde
             }
 
             return found;
+        }
+    }
+
+    /// <summary>The bodies held at a crossable wall this step, added up (the crowd a heap's crest lengthens for).</summary>
+    [BurstCompile(CompileSynchronously = true)]
+    internal struct HordePileTallyJob : IJob
+    {
+        [ReadOnly] public NativeArray<byte> Pressing;
+        public int Count;
+        [WriteOnly] public NativeArray<int> Total;
+
+        public void Execute()
+        {
+            int sum = 0;
+            for (int i = 0; i < Count; i++)
+                sum += Pressing[i];
+            Total[0] = sum;
         }
     }
 }
