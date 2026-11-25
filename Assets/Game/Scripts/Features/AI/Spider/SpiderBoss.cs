@@ -581,11 +581,15 @@ namespace Game.AIKit.Adapters
                 {
                     // Hanging (no surface was in reach): it grabs one as soon as there is.
                     if (Target(leg, 0f, out Vector3 at, out Vector3 n, (Time.frameCount + i) % 4 == 0))
+                    {
                         leg.Step(at, n, _up, Outward(leg, at), Duration(leg.Foot, at));
+                        leg.Loose = s_lastLoose;
+                    }
                     else
                         leg.Dangle(InTheOpen(leg, Tucked(leg)), _up, dt);
                     continue;
                 }
+                leg.PlantedFor += dt;
                 float strain = Strain(leg, still);
                 bool urgent = Torn(leg) || leg.Blocked > 0.25f;
                 if (urgent)
@@ -600,8 +604,9 @@ namespace Game.AIKit.Adapters
             if (worst >= 0)
                 Lift(_legs[worst]);
 
-            // Standing about (idling on a house): now and then a foot is shifted a little (the user: idle motions).
-            if (_halted && (_fidget -= dt) <= 0f)
+            // Standing about (idling on a house): now and then a foot is shifted a little (the user: idle motions). Not
+            // while the player drives it: stopped between keys it looked like a foot feeling about, twitching.
+            if (_halted && !Piloted && (_fidget -= dt) <= 0f)
             {
                 _fidget = Random.Range(1.2f, 3f);
                 SpiderLeg leg = _legs[Random.Range(0, _legs.Length)];
@@ -626,17 +631,27 @@ namespace Game.AIKit.Adapters
         // How strained a planted foot is, 1 and over: it should lift.
         private float Strain(SpiderLeg leg, bool still)
         {
+            // Just set down: it holds a moment whatever (the user: a foot kept looking for a hold and twitched). Torn
+            // off or through a house it still goes at once (LateUpdate adds that).
+            if (leg.PlantedFor < MIN_STANCE)
+                return 0f;
             Vector3 hip = transform.TransformPoint(leg.HipLocal);
             Vector3 local = transform.InverseTransformPoint(leg.Foot) - leg.HipLocal;
             local.y = 0f;
             float bearing = local.sqrMagnitude > 1e-4f ? Vector3.Angle(local, leg.RestDir) : 0f;
             float behind = Vector3.ProjectOnPlane(transform.TransformPoint(leg.RestLocal + leg.Jitter) - leg.Foot, _up).magnitude;
-            float strain = Mathf.Max(behind / SpiderTuning.Hold, bearing / SpiderTuning.Astray, Vector3.Distance(hip, leg.Foot) / (leg.Reach + 0.1f));
+            // On a hold found far off its bearing (the wide search) it is judged by that search's own bounds, or it
+            // lifted the moment it landed, found the same hold again and set it back down.
+            float astray = leg.Loose ? LOOSE_SECTOR + 10f : SpiderTuning.Astray;
+            float hold = leg.Loose ? SpiderTuning.Hold * 2f : SpiderTuning.Hold;
+            float strain = Mathf.Max(behind / hold, bearing / astray, Vector3.Distance(hip, leg.Foot) / (leg.Reach + 0.1f));
             // Standing still a while: feet far off their spots are tidied in.
-            if (still && _stillFor > 0.6f && !_halted && behind > REST_SETTLE * 2f)
+            if (still && _stillFor > 0.6f && !_halted && !leg.Loose && behind > REST_SETTLE * 2f)
                 strain = Mathf.Max(strain, 1f);
             return strain;
         }
+
+        private const float MIN_STANCE = 0.3f;   // s a foot stands at least once set down
 
         // Seconds ahead to aim a foot: it lands SpiderTuning.LandAhead before its rest spot, the swing's time on top.
         private float Lead(SpiderLeg leg, float swing)
@@ -671,8 +686,19 @@ namespace Game.AIKit.Adapters
             if (found)
             {
                 if (!leg.Planted || Vector3.Distance(leg.Foot, at) > 0.15f)
+                {
                     leg.Step(at, normal, _up, Outward(leg, at), duration);
+                    leg.Loose = s_lastLoose;
+                }
+                else
+                {
+                    // Its own spot is still the best there is: it stays, and is not asked again for a while.
+                    leg.PlantedFor = 0f;
+                    leg.Loose = s_lastLoose;
+                }
             }
+            else if (leg.Planted && !Torn(leg) && leg.Blocked <= 0.25f)
+                leg.PlantedFor = 0f; // nothing better: it keeps what it stands on (lifted into the air it hung, looked, stepped back - the twitching)
             else // nothing to stand on: it still swings (no snap), to hang in the air where the spot would be
                 leg.Step(InTheOpen(leg, Tucked(leg)), normal, _up, Outward(leg, at), duration, false);
         }
@@ -752,6 +778,7 @@ namespace Game.AIKit.Adapters
         /// </summary>
         private bool Target(SpiderLeg leg, float ahead, out Vector3 at, out Vector3 normal, bool thorough = false)
         {
+            s_lastLoose = false;
             // Where the body will be.
             // Turning on about its up only: a tilt (onto a wall, over a ridge) comes and goes, foreseeing it threw feet
             // under the body.
@@ -833,7 +860,10 @@ namespace Game.AIKit.Adapters
                 }
                 s_loose = false;
                 if (Pick(leg, hip, legOut, up, out at, out normal))
+                {
+                    s_lastLoose = true;
                     return true;
+                }
             }
             at = rest;
             normal = up;
@@ -845,6 +875,7 @@ namespace Game.AIKit.Adapters
         private const float LOOSE_SECTOR = 55f;   // deg off its rest bearing a hold found so may lie
         private const float LOOSE_SPAN = 0.3f;    // share of its reach a hold found so may be off the hip, at least
         private static bool s_loose;              // Consider: the wide search's looser bounds
+        private static bool s_lastLoose;          // the last Target found its spot only by the wide search
 
         // A spot the leg reaches with its plain bend first (a knee swung round a wall comes near its neighbours), then
         // any clear bend; one whose leg keeps off its neighbours' bones first (the user: the legs tangled), then any.

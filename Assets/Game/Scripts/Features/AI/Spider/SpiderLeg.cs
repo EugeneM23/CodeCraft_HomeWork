@@ -36,6 +36,12 @@ namespace Game.AIKit.Adapters
         public bool Planted;
         public bool Stepping;
 
+        /// <summary>Its foot stands on a hold found only by the wide search (far off its bearing): judged more loosely, so it does not lift at once and look again (the twitching).</summary>
+        public bool Loose;
+
+        /// <summary>Seconds the foot has stood since it last landed.</summary>
+        public float PlantedFor;
+
         private Vector3 _from, _to, _fromNormal, _toNormal, _outward;
         private float _t, _duration = 0.3f;
         private bool _land = true;
@@ -140,6 +146,7 @@ namespace Game.AIKit.Adapters
                 Normal = _toNormal;
                 Stepping = false;
                 Planted = _land; // a swing into thin air ends hanging
+                PlantedFor = 0f;
                 return _land;
             }
             // Eased at both ends, along and up alike: the foot leaves and meets the surface with no kick.
