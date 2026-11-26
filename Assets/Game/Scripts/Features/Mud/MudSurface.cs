@@ -20,21 +20,15 @@ namespace Game
     ///
     /// Also throws clumps of mud (<see cref="Throw"/>) for whatever churns it up: tracks, hits.
     /// They land on the mud's surface, not on the collider beneath it.
+    /// The geometry of the stamps and clumps is MudSurfaceUseCase's; this owns the map and meshes.
     /// </summary>
     [RequireComponent(typeof(BoxCollider))]
     public sealed class MudSurface : MonoBehaviour, ILateUpdateListener
     {
-        private const float BERM_SHARE = 0.3f;
         private const int PASS_DIG = 0;
         private const int PASS_PRESS = 1;
         private const int PASS_DENT = 2;
         private const int PASS_TREAD = 3;
-
-        /// <summary>Seconds after a clump lands that its splat is pressed into the mud.</summary>
-        private const float LANDING_LAG = 0.08f;
-
-        /// <summary>Height (m) above the mud's surface a clump starts from at least.</summary>
-        private const float SURFACE_CLEARANCE = 0.08f;
 
         private static readonly int TracksId = Shader.PropertyToID("_MudTracks");
         private static readonly int RectId = Shader.PropertyToID("_MudTracksRect");
@@ -81,12 +75,7 @@ namespace Game
         private float _surfaceHeight;
 
         // The ground shader's relief, read off its material, for SinkAt.
-        private float _thickness;
-        private float _reliefDepth;
-        private float _reliefScale;
-        private float _reliefContrast;
-        private float _puddleLevel;
-        private float _seed;
+        private MudRelief _relief;
 
         public RenderTexture Texture => _map;
 
@@ -98,9 +87,9 @@ namespace Game
             public float Size;
         }
 
-        /// <summary>One frame's stamps of one kind, drawn as one mesh.</summary>
         private bool _looped;
 
+        /// <summary>One frame's stamps of one kind, drawn as one mesh.</summary>
         private sealed class Batch
         {
             public readonly Mesh Mesh = new() { name = "MudStamps", indexFormat = IndexFormat.UInt32 };
@@ -113,6 +102,8 @@ namespace Game
             public Batch() => Mesh.MarkDynamic();
 
             public bool Empty => Vertices.Count == 0;
+
+            public MudStampBuffers Buffers => new(Vertices, Local, Params, Shape, Indices);
 
             public void Upload()
             {
@@ -147,35 +138,35 @@ namespace Game
             _presses = new Batch();
             _dents = new Batch();
 
-            if (_clumpFloor != null && _renderer != null && _renderer.sharedMaterial != null)
+            Material material = _renderer != null ? _renderer.sharedMaterial : null;
+            if (_clumpFloor != null && material != null)
             {
                 Vector3 floor = _clumpFloor.position;
-                floor.y = bounds.max.y + _renderer.sharedMaterial.GetFloat(ThicknessId) * (1f - _clumpSink);
+                floor.y = MudSurfaceUseCase.ComputeClumpFloor(bounds.max.y, material.GetFloat(ThicknessId), _clumpSink);
                 _clumpFloor.position = floor;
             }
 
             _floorHeight = _clumpFloor != null ? _clumpFloor.position.y : bounds.max.y;
-            _surfaceHeight = bounds.max.y +
-                             (_renderer != null && _renderer.sharedMaterial != null
-                                 ? _renderer.sharedMaterial.GetFloat(ThicknessId)
-                                 : 0f);
-            TakeGroundColours();
-            TakeRelief();
+            _surfaceHeight = bounds.max.y + (material != null ? material.GetFloat(ThicknessId) : 0f);
+            TakeGroundColours(material);
+            TakeRelief(material);
             CreateMap();
         }
 
-        private void TakeRelief()
+        private void TakeRelief(Material material)
         {
-            Material material = _renderer != null ? _renderer.sharedMaterial : null;
             if (material == null)
                 return;
 
-            _thickness = material.GetFloat(ThicknessId);
-            _reliefDepth = material.GetFloat("_ReliefDepth");
-            _reliefScale = material.GetFloat("_ReliefScale");
-            _reliefContrast = material.GetFloat("_ReliefContrast");
-            _puddleLevel = material.GetFloat("_PuddleLevel");
-            _seed = material.GetFloat("_Seed");
+            _relief = new MudRelief
+            {
+                Thickness = material.GetFloat(ThicknessId),
+                Depth = material.GetFloat("_ReliefDepth"),
+                Scale = material.GetFloat("_ReliefScale"),
+                Contrast = material.GetFloat("_ReliefContrast"),
+                PuddleLevel = material.GetFloat("_PuddleLevel"),
+                Seed = material.GetFloat("_Seed")
+            };
         }
 
         /// <summary>
@@ -184,86 +175,30 @@ namespace Game
         /// is twice as deep. What a track stands on sinks this far. The same sum as MudPuddleSink in
         /// Shaders/Mud/MudCommon.hlsl, which draws it; keep the two alike.
         /// </summary>
-        public float SinkAt(Vector3 point)
-        {
-            if (_thickness <= 0f)
-                return 0f;
-
-            float relief = Relief(new Vector2(point.x, point.z));
-            return Mathf.Clamp01((_puddleLevel - relief) / 0.006f) * _thickness;
-        }
-
-        // ---- MudCommon.hlsl's relief, on the CPU ----
-
-        private float Relief(Vector2 xz)
-        {
-            float n = Fbm(xz * _reliefScale + Vector2.one * (_seed * 7.31f));
-            return Mathf.Clamp((n - 0.5f) * 2f * _reliefContrast, -1f, 1f) * _reliefDepth;
-        }
-
-        private static float Frac(float v) => v - Mathf.Floor(v);
-
-        private static float Hash(Vector2 p)
-        {
-            p = new Vector2(Frac(p.x * 123.34f), Frac(p.y * 456.21f));
-            float d = Vector2.Dot(p, p + new Vector2(45.32f, 45.32f));
-            p += new Vector2(d, d);
-            return Frac(p.x * p.y);
-        }
-
-        private static float ValueNoise(Vector2 p)
-        {
-            Vector2 i = new(Mathf.Floor(p.x), Mathf.Floor(p.y));
-            Vector2 f = p - i;
-            Vector2 u = new(f.x * f.x * (3f - 2f * f.x), f.y * f.y * (3f - 2f * f.y));
-
-            float a = Hash(i);
-            float b = Hash(i + new Vector2(1f, 0f));
-            float c = Hash(i + new Vector2(0f, 1f));
-            float d = Hash(i + new Vector2(1f, 1f));
-            return Mathf.Lerp(Mathf.Lerp(a, b, u.x), Mathf.Lerp(c, d, u.x), u.y);
-        }
-
-        private static float Fbm(Vector2 p)
-        {
-            float sum = 0f;
-            float amplitude = 0.5f;
-            for (int octave = 0; octave < 3; octave++)
-            {
-                sum += ValueNoise(p) * amplitude;
-                p = p * 2.03f + new Vector2(17.1f, 17.1f);
-                amplitude *= 0.5f;
-            }
-            return sum / 0.875f;
-        }
+        public float SinkAt(Vector3 point) => MudSurfaceUseCase.ComputeSink(point, _relief);
 
         /// <summary>
         /// Clumps are the ground's own mud: their colours come from the mud material's wet and dry
         /// colours at its wetness, a little either side, so a landed clump reads as part of the floor.
         /// </summary>
-        private void TakeGroundColours()
+        private void TakeGroundColours(Material material)
         {
-            Material material = _renderer != null ? _renderer.sharedMaterial : null;
             if (material == null || !material.HasProperty(MudDryId) || !material.HasProperty(MudWetId))
                 return;
 
-            Color dry = material.GetColor(MudDryId);
-            Color wet = material.GetColor(MudWetId);
             float wetness = material.HasProperty(WetnessId) ? material.GetFloat(WetnessId) : 0.5f;
-            Color ground = Color.Lerp(dry, wet, wetness);
-            _clumpDark = Color.Lerp(ground, wet, 0.35f);
-            _clumpLight = Color.Lerp(ground, dry, 0.35f);
+            MudSurfaceUseCase.PickClumpColours(material.GetColor(MudDryId), material.GetColor(MudWetId), wetness,
+                out _clumpDark, out _clumpLight);
         }
 
         private void CreateMap()
         {
-            int width = Mathf.CeilToInt(_size.x / _texelSize);
-            int height = Mathf.CeilToInt(_size.y / _texelSize);
+            Vector2Int texels = MudSurfaceUseCase.ComputeMapSize(_size, _texelSize);
 
             if (_map != null)
                 _map.Release();
 
-            _map = new RenderTexture(width, height, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear)
+            _map = new RenderTexture(texels.x, texels.y, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear)
             {
                 name = "MudTracks",
                 filterMode = FilterMode.Bilinear,
@@ -282,7 +217,7 @@ namespace Game
                 _renderer.GetPropertyBlock(_block);
                 _block.SetTexture(TracksId, _map);
                 _block.SetVector(RectId, new Vector4(_min.x, _min.y, 1f / _size.x, 1f / _size.y));
-                _block.SetVector(TexelId, new Vector4(_size.x / width, _size.y / height, 0f, 0f));
+                _block.SetVector(TexelId, new Vector4(_size.x / texels.x, _size.y / texels.y, 0f, 0f));
                 _renderer.SetPropertyBlock(_block);
             }
         }
@@ -293,14 +228,14 @@ namespace Game
         /// with berms either side.
         /// </summary>
         public void Dig(Vector3 from, Vector3 to, float width, float amount) =>
-            AddStrip(_digs, from, to, width, amount, BERM_SHARE);
+            MudSurfaceUseCase.AddStrip(_digs.Buffers, _min, _size, from, to, width, amount, MudSurfaceUseCase.BERM_SHARE);
 
         /// <summary>
         /// Makes a strip at least <paramref name="depth"/> deep. Ground already deeper is left as
         /// it is; berms are not touched.
         /// </summary>
         public void Press(Vector3 from, Vector3 to, float width, float depth) =>
-            AddStrip(_presses, from, to, width, depth, 0f);
+            MudSurfaceUseCase.AddStrip(_presses.Buffers, _min, _size, from, to, width, depth, 0f);
 
         /// <summary>
         /// Presses an oval bowl <paramref name="amount"/> deeper at its middle: half
@@ -311,34 +246,9 @@ namespace Game
         /// breaks it up — a wandering edge, a lumpy bottom, a patchy rim — never twice the same.
         /// </summary>
         public void Dent(Vector3 centre, Vector3 forward, float halfLength, float halfWidth, float amount,
-            float exponent, float rim, float roughness = 0f)
-        {
-            if (amount <= 0f || halfLength <= 0f || halfWidth <= 0f)
-                return;
-
-            Vector2 along = new(forward.x, forward.z);
-            along = along.sqrMagnitude > 1e-8f ? along.normalized : Vector2.up;
-            Vector2 side = new(-along.y, along.x);
-            Vector2 c = new(centre.x, centre.z);
-            // A wandering edge reaches out past the oval by up to a third.
-            float reach = (1f + 2f * rim) * (1f + 0.35f * roughness);
-            float seed = Random.Range(0f, 100f);
-
-            int first = _dents.Vertices.Count;
-            for (int i = 0; i < 4; i++)
-            {
-                float u = (i is 1 or 2 ? 1f : -1f) * halfLength * reach;
-                float v = (i >= 2 ? 1f : -1f) * halfWidth * reach;
-                Vector2 world = c + along * u + side * v;
-
-                _dents.Vertices.Add(ToMap(world));
-                _dents.Local.Add(new Vector2(u, v));
-                _dents.Params.Add(new Vector4(halfLength, halfWidth, amount, 0f));
-                _dents.Shape.Add(new Vector4(exponent, rim, roughness, seed));
-            }
-
-            AddQuad(_dents, first);
-        }
+            float exponent, float rim, float roughness = 0f) =>
+            MudSurfaceUseCase.AddDent(_dents.Buffers, _min, _size, centre, forward, halfLength, halfWidth, amount, exponent,
+                rim, roughness);
 
         /// <summary>
         /// Throws <paramref name="count"/> clumps from <paramref name="position"/>, each at
@@ -350,66 +260,36 @@ namespace Game
             if (_clumps == null || count <= 0)
                 return;
 
-            // Callers give points on the collider (a track's contact, a bullet's hit), which lies
-            // under the mud. Started there, a clump flies hidden inside the mud, under its own
-            // floor, and turns up already lying on top: lift it out first.
-            position.y = Mathf.Max(position.y, _surfaceHeight + SURFACE_CLEARANCE);
+            // Points on the collider lie under the mud: a clump starts above its surface.
+            position = MudSurfaceUseCase.LiftAboveSurface(position, _surfaceHeight);
 
             ParticleSystem.EmitParams emit = new();
             for (int i = 0; i < count; i++)
             {
-                emit.position = position;
-                emit.velocity = velocity + Random.insideUnitSphere * spread;
-                // Mostly fist-to-boot-sized chunks, now and then a big slab.
-                float lump = Random.value;
-                float s = Mathf.Lerp(0.18f, 0.32f, lump) * (lump > 0.8f ? 1.5f : 1f) * size;
-                // Wet mud lands flattened: wider than it is tall.
-                emit.startSize3D = new Vector3(s * Random.Range(0.85f, 1.25f), s * Random.Range(0.5f, 0.8f),
-                    s * Random.Range(0.85f, 1.25f));
-                emit.rotation3D = new Vector3(Random.Range(-20f, 20f), Random.Range(0f, 360f), Random.Range(-20f, 20f));
-                emit.startLifetime = Random.Range(7f, 11f);
-                emit.startColor = Color.Lerp(_clumpDark, _clumpLight, Random.value);
+                float s = MudSurfaceUseCase.RollClump(position, velocity, spread, size, _clumpDark, _clumpLight, ref emit);
                 _clumps.Emit(emit, 1);
-
                 QueueLanding(emit.position, emit.velocity, s);
             }
         }
 
-        /// <summary>
-        /// Works out where and when a clump thrown from <paramref name="from"/> at
-        /// <paramref name="velocity"/> comes down on the clumps' floor (it flies a plain arc: no
-        /// drag), so the splat is pressed into the mud the moment it lands.
-        /// </summary>
+        /// <summary>Queues the splat of a clump for the moment it comes down on the clumps' floor.</summary>
         private void QueueLanding(Vector3 from, Vector3 velocity, float size)
         {
             float gravity = -Physics.gravity.y * _clumps.main.gravityModifier.constant;
-            if (gravity <= 0f)
-                return;
-
-            float drop = from.y - _floorHeight;
-            float root = velocity.y * velocity.y + 2f * gravity * drop;
-            if (root < 0f)
-                return;
-
-            float time = (velocity.y + Mathf.Sqrt(root)) / gravity;
-            Vector3 point = from + new Vector3(velocity.x, 0f, velocity.z) * time;
-            if (point.x < _min.x || point.x > _min.x + _size.x || point.z < _min.y || point.z > _min.y + _size.y)
+            if (!MudSurfaceUseCase.TryPredictLanding(from, velocity, gravity, _floorHeight, _min, _size, GameTicks.Time,
+                    out float stampTime, out Vector3 point))
                 return;
 
             _landings.Add(new Landing
             {
-                // A beat after it lands: the clump has to be seen hitting before the mud gives.
-                Time = GameTicks.Time + time + LANDING_LAG,
+                Time = stampTime,
                 Point = point,
                 Heading = new Vector3(velocity.x, 0f, velocity.z),
                 Size = size
             });
         }
 
-        /// <summary>
-        /// Presses the splats of every clump that has landed by now: a shallow, rough dent a little
-        /// longer along the way it flew, with a rim of mud pushed up round it.
-        /// </summary>
+        /// <summary>Presses the splats of every clump that has landed by now.</summary>
         private void StampLandings()
         {
             float now = GameTicks.Time;
@@ -420,58 +300,10 @@ namespace Game
                     continue;
 
                 _landings.RemoveAt(i);
-                // No bigger than the clump itself: it sits in its own splat.
-                float s = landing.Size;
-                float stretch = Mathf.Lerp(1f, 1.3f, Mathf.Clamp01(landing.Heading.magnitude / 4f));
-                Dent(landing.Point, landing.Heading, s * 0.32f * stretch, s * 0.28f, Mathf.Clamp(s * 0.35f, 0.03f, 0.12f),
-                    2f, Random.Range(0.25f, 0.45f), 0.8f);
+                MudSurfaceUseCase.RollSplat(landing.Size, landing.Heading, out float halfLength, out float halfWidth,
+                    out float amount, out float rim);
+                Dent(landing.Point, landing.Heading, halfLength, halfWidth, amount, 2f, rim, 0.8f);
             }
-        }
-
-        private void AddStrip(Batch batch, Vector3 from, Vector3 to, float width, float amount, float bermShare)
-        {
-            if (amount <= 0f || width <= 0f)
-                return;
-
-            Vector2 a = new(from.x, from.z);
-            Vector2 b = new(to.x, to.z);
-            Vector2 span = b - a;
-            float length = span.magnitude;
-            if (length < 1e-4f)
-                return;
-
-            Vector2 along = span / length;
-            Vector2 side = new(-along.y, along.x);
-            float half = width * 0.5f;
-            float outer = half * (1f + bermShare * 2f);
-            float startAlong = Vector2.Dot(a, along);
-
-            int first = batch.Vertices.Count;
-            for (int i = 0; i < 4; i++)
-            {
-                float u = i is 1 or 2 ? length : 0f;
-                float v = i >= 2 ? outer : -outer;
-                Vector2 world = a + along * u + side * v;
-
-                batch.Vertices.Add(ToMap(world));
-                batch.Local.Add(new Vector2(u, v));
-                batch.Params.Add(new Vector4(half, outer, amount, startAlong + u));
-            }
-
-            AddQuad(batch, first);
-        }
-
-        private Vector3 ToMap(Vector2 world) =>
-            new((world.x - _min.x) / _size.x, (world.y - _min.y) / _size.y, 0f);
-
-        private static void AddQuad(Batch batch, int first)
-        {
-            batch.Indices.Add(first);
-            batch.Indices.Add(first + 1);
-            batch.Indices.Add(first + 2);
-            batch.Indices.Add(first);
-            batch.Indices.Add(first + 2);
-            batch.Indices.Add(first + 3);
         }
 
         // With the app the game loop ticks the surface (it stands on pause); without it (tests) it ticks itself
