@@ -134,29 +134,8 @@ namespace Game
             int count = Physics.SphereCastNonAlloc(mount - down * CAST_LIFT, wheelRadius, down, hits,
                 maxLength + CAST_LIFT, GROUND_MASK, QueryTriggerInteraction.Ignore);
 
-            ground = default;
-            float nearest = float.MaxValue;
-
-            for (int i = 0; i < count; i++)
-            {
-                RaycastHit hit = hits[i];
-
-                // Something the sphere already overlaps at the mount: SphereCast left these out too.
-                if (hit.distance <= 0f && hit.point == Vector3.zero)
-                    continue;
-
-                Rigidbody body = hit.rigidbody;
-                if (body != null && !body.isKinematic)
-                    continue;
-
-                if (hit.distance < nearest)
-                {
-                    nearest = hit.distance;
-                    ground = hit;
-                }
-            }
-
-            if (nearest == float.MaxValue)
+            // Loose bodies are no ground; what the sphere already overlaps at the mount SphereCast left out too.
+            if (!PhysicsQueryUseCase.NearestHit(hits, count, true, out ground))
                 return false;
 
             ground.distance = Mathf.Max(0f, ground.distance - CAST_LIFT);

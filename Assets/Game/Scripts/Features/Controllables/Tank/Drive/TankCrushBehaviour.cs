@@ -100,7 +100,7 @@ namespace Game
             _skin = _body.GetComponent<VoxelizedModel>();
             _input = entity.TryGetDriveInput(out IReactiveVariable<Vector2> input) ? input : null;
             _maxSpeed = entity.TryGetMoveSpeed(out IReactiveVariable<float> speed) ? speed : null;
-            _hull = TankCrushUseCase.BiggestBox(_body);
+            _hull = PhysicsQueryUseCase.BiggestBox(_body);
             _vehicle = _body.GetComponentsInChildren<Collider>(true);
 
             _receiver.OnEntered += OnStruck;

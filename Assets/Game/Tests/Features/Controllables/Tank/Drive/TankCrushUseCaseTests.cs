@@ -269,24 +269,7 @@ namespace Game.Tests
             Assert.IsFalse(TankCrushUseCase.TryKnockDown(Enemy(), new Collider[0]));
         }
 
-        // BiggestBox, Owner, IsUnderHull
-
-        [Test]
-        public void BiggestBox_TheLargestSolidBox_NotATrigger()
-        {
-            GameObject tank = Make("Tank");
-            var body = tank.AddComponent<Rigidbody>();
-            var small = tank.AddComponent<BoxCollider>();
-            small.size = Vector3.one;
-            var big = tank.AddComponent<BoxCollider>();
-            big.size = new Vector3(2f, 1f, 4f);
-            var trigger = tank.AddComponent<BoxCollider>();
-            trigger.size = Vector3.one * 10f;
-            trigger.isTrigger = true;
-
-            Assert.AreSame(big, TankCrushUseCase.BiggestBox(body));
-            Assert.IsNull(TankCrushUseCase.BiggestBox(null));
-        }
+        // Owner, IsUnderHull
 
         [Test]
         public void Owner_IsTheRigidbodysObject_ElseTheCollidersOwn()

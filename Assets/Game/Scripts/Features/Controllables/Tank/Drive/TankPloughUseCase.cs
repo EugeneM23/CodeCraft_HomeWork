@@ -44,22 +44,8 @@ namespace Game
             int count = Physics.BoxCastNonAlloc(centre, half, velocity / speed, hits, frame.rotation, reach, GROUND_MASK,
                 QueryTriggerInteraction.Ignore);
 
-            float best = float.MaxValue;
-            for (int i = 0; i < count; i++)
-            {
-                RaycastHit hit = hits[i];
-                // Already overlapping at the start of the cast: Unity gives no point or normal to go by,
-                // so it is no hit; the missed-hit check covers it.
-                if (hit.distance <= 0f && hit.point == Vector3.zero)
-                    continue;
-                if (hit.distance < best)
-                {
-                    best = hit.distance;
-                    nearest = hit;
-                }
-            }
-
-            return best < float.MaxValue;
+            // Ground the box already overlaps at the start of the cast is no hit; the missed-hit check covers it.
+            return PhysicsQueryUseCase.NearestHit(hits, count, false, out nearest);
         }
 
         /// <summary>

@@ -23,7 +23,7 @@ namespace Game
 
         public TankSquashBehaviour(Rigidbody body) => _body = body;
 
-        public void Init(IEntity entity) => _hull = TankCrushUseCase.BiggestBox(_body);
+        public void Init(IEntity entity) => _hull = PhysicsQueryUseCase.BiggestBox(_body);
 
         public void FixedTick(IEntity entity, float deltaTime)
         {

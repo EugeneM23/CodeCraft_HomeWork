@@ -62,29 +62,6 @@ namespace Game
             public int Next;
         }
 
-        /// <summary>The hull's own box: the biggest solid box collider on the tank's body; null for no body.</summary>
-        public static BoxCollider BiggestBox(Rigidbody body)
-        {
-            BoxCollider biggest = null;
-            float volume = 0f;
-            if (body == null)
-                return null;
-            foreach (BoxCollider box in body.GetComponents<BoxCollider>())
-            {
-                if (box.isTrigger)
-                    continue;
-                Vector3 size = Vector3.Scale(box.size, box.transform.lossyScale);
-                float v = Mathf.Abs(size.x * size.y * size.z);
-                if (v > volume)
-                {
-                    volume = v;
-                    biggest = box;
-                }
-            }
-
-            return biggest;
-        }
-
         /// <summary>
         /// The hull's box stretched forward (or back, reversing) over this step's travel and a little more,
         /// and down to the ground under it; and the nose of that box, where the enemies' nearest points are taken.
@@ -200,8 +177,7 @@ namespace Game
         /// <summary>Just above the ground under the contact, where the fans start; the contact itself if no ground is found.</summary>
         public static Vector3 GroundUnder(Vector3 contact)
         {
-            if (Physics.Raycast(contact + Vector3.up * 0.5f, Vector3.down, out RaycastHit ground, GROUND_PROBE,
-                    1 << PhysicsLayers.Ground, QueryTriggerInteraction.Ignore))
+            if (PhysicsQueryUseCase.TryGetGroundBelow(contact, 0.5f, GROUND_PROBE, 1 << PhysicsLayers.Ground, out RaycastHit ground))
                 return ground.point + Vector3.up * 0.1f;
             return contact;
         }
