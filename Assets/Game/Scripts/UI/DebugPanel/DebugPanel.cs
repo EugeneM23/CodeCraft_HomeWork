@@ -158,7 +158,8 @@ namespace Game
             DebugCommands.EnsureCatalogEntries();
             _cursorLock = Cursor.lockState;
             _cursorVisible = Cursor.visible;
-            _gameplayWasOn = DebugPanelUseCase.TakeInput(AppServices.Input);
+            _gameplayWasOn = AppServices.Input.Controls.Tank.enabled;
+            ScreenNavigationUseCase.CoverGame(AppServices.Input, null, false);
 
             if (EventSystem.current == null)
             {
@@ -184,7 +185,7 @@ namespace Game
             _ownEventSystem = null;
 
             // Back as it was, unless a menu took the battle meanwhile (it owns the input and the cursor then)
-            DebugPanelUseCase.GiveBackInput(AppServices.Input, _gameplayWasOn, _cursorLock, _cursorVisible);
+            ScreenNavigationUseCase.UncoverGame(AppServices.Input, null, false, _gameplayWasOn, _cursorLock, _cursorVisible);
             EventSystem.current?.SetSelectedGameObject(null);
         }
 
@@ -208,17 +209,19 @@ namespace Game
             {
                 // A menu that closed meanwhile (the pause) turns the gameplay maps back on: they stay off while open
                 if (AppServices.Input.Controls.Tank.enabled)
-                    _gameplayWasOn = DebugPanelUseCase.TakeInput(AppServices.Input);
+                {
+                    _gameplayWasOn = true;
+                    ScreenNavigationUseCase.CoverGame(AppServices.Input, null, false);
+                }
 
                 if (_dirty)
                     Rebuild();
             }
 
             float now = Time.unscaledTime;
-            if (!DebugPanelUseCase.IsRefreshDue(now, _nextRefresh))
+            if (!TimerUseCase.TryFire(ref _nextRefresh, now, REFRESH_INTERVAL))
                 return;
 
-            _nextRefresh = now + REFRESH_INTERVAL;
             _worstMs = _worstWindow;
             _worstWindow = 0f;
 
@@ -330,8 +333,8 @@ namespace Game
                     row.Root = toggle.gameObject;
                     row.Toggle = toggle;
                     row.Label = toggle.GetComponentInChildren<TMP_Text>(true);
-                    toggle.SetIsOnWithoutNotify(DebugPanelUseCase.ReadToggle(entry));
-                    toggle.onValueChanged.AddListener(v => DebugPanelUseCase.SetToggle(entry, v));
+                    toggle.SetIsOnWithoutNotify(DebugPanelUseCase.Read(entry.GetToggle, false));
+                    toggle.onValueChanged.AddListener(v => DebugPanelUseCase.Invoke(entry.SetToggle, v));
                     break;
                 }
                 case DebugEntryKind.Slider:
@@ -342,8 +345,8 @@ namespace Game
                     row.Slider = rect.GetComponentInChildren<Slider>(true);
                     row.Slider.minValue = entry.Min;
                     row.Slider.maxValue = entry.Max;
-                    row.Slider.SetValueWithoutNotify(DebugPanelUseCase.ReadValue(entry));
-                    row.Slider.onValueChanged.AddListener(v => DebugPanelUseCase.SetValue(entry, v));
+                    row.Slider.SetValueWithoutNotify(DebugPanelUseCase.Read(entry.GetValue, entry.Min));
+                    row.Slider.onValueChanged.AddListener(v => DebugPanelUseCase.Invoke(entry.SetValue, v));
                     break;
                 }
                 default:
@@ -385,10 +388,10 @@ namespace Game
                 }
 
                 if (row.Toggle != null)
-                    row.Toggle.SetIsOnWithoutNotify(DebugPanelUseCase.ReadToggle(entry));
+                    row.Toggle.SetIsOnWithoutNotify(DebugPanelUseCase.Read(entry.GetToggle, false));
 
                 if (row.Slider != null && !IsDragging(row.Slider))
-                    row.Slider.SetValueWithoutNotify(DebugPanelUseCase.ReadValue(entry));
+                    row.Slider.SetValueWithoutNotify(DebugPanelUseCase.Read(entry.GetValue, entry.Min));
 
                 if (row.Buttons != null && entry.ButtonText != null)
                 {
@@ -407,7 +410,7 @@ namespace Game
 
         private void Press(DebugEntry entry, int index)
         {
-            DebugPanelUseCase.Press(entry, index);
+            DebugPanelUseCase.Invoke(entry.Pressed, index);
             _nextRefresh = 0f; // show the result at once
         }
 

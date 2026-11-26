@@ -7,8 +7,8 @@ namespace Game
 {
     /// <summary>
     /// The debug panel's rules behind <see cref="DebugPanel"/>: where it is allowed, the smoothed frame time, which tab
-    /// shows, reading and changing entries without letting a broken entry break the panel, the rows' texts, and
-    /// taking the gameplay input and the cursor while the panel is open.
+    /// shows, reading and changing entries without letting a broken entry break the panel, and the rows' texts. Taking
+    /// the gameplay input and the cursor while open is <see cref="ScreenNavigationUseCase"/>.
     /// </summary>
     public static class DebugPanelUseCase
     {
@@ -42,9 +42,6 @@ namespace Game
         /// <summary>Frames per second of a frame time, ms.</summary>
         public static float Fps(float frameMs) => 1000f / Mathf.Max(0.1f, frameMs);
 
-        /// <summary>The texts are due for a refresh.</summary>
-        public static bool IsRefreshDue(float now, float nextRefresh) => now >= nextRefresh;
-
         /// <summary>The current tab while it still exists, else the first one, else none.</summary>
         public static string PickCategory(string current, IReadOnlyList<string> categories)
         {
@@ -60,29 +57,16 @@ namespace Game
             return categories.Count > 0 ? categories[0] : null;
         }
 
-        /// <summary>A toggle's state; off when it has no getter or the getter throws.</summary>
-        public static bool ReadToggle(DebugEntry entry)
+        /// <summary>An entry's value from its getter; <paramref name="fallback"/> when it has none or the getter throws.</summary>
+        public static T Read<T>(Func<T> get, T fallback)
         {
             try
             {
-                return entry.GetToggle != null && entry.GetToggle();
+                return get != null ? get() : fallback;
             }
             catch (Exception)
             {
-                return false;
-            }
-        }
-
-        /// <summary>A slider's value; its minimum when it has no getter or the getter throws.</summary>
-        public static float ReadValue(DebugEntry entry)
-        {
-            try
-            {
-                return entry.GetValue != null ? entry.GetValue() : entry.Min;
-            }
-            catch (Exception)
-            {
-                return entry.Min;
+                return fallback;
             }
         }
 
@@ -90,74 +74,23 @@ namespace Game
         public static string RowLabel(DebugEntry entry)
         {
             string label = entry.ReadLabel();
-            return entry.Kind == DebugEntryKind.Slider ? $"{label}: {ReadValue(entry):0.##}" : label;
+            return entry.Kind == DebugEntryKind.Slider ? $"{label}: {Read(entry.GetValue, entry.Min):0.##}" : label;
         }
 
         /// <summary>A button with no text is hidden.</summary>
         public static bool IsButtonShown(string text) => !string.IsNullOrEmpty(text);
 
-        /// <summary>Presses one of the row's buttons; an exception is logged, not thrown into the UI.</summary>
-        public static void Press(DebugEntry entry, int index)
+        /// <summary>Passes a press, a toggle or a slider value to the entry; an exception is logged, not thrown into the UI.</summary>
+        public static void Invoke<T>(Action<T> action, T value)
         {
             try
             {
-                entry.Pressed?.Invoke(index);
+                action?.Invoke(value);
             }
             catch (Exception e)
             {
                 Debug.LogException(e);
             }
-        }
-
-        /// <summary>Sets the toggle; an exception is logged, not thrown into the UI.</summary>
-        public static void SetToggle(DebugEntry entry, bool value)
-        {
-            try
-            {
-                entry.SetToggle?.Invoke(value);
-            }
-            catch (Exception e)
-            {
-                Debug.LogException(e);
-            }
-        }
-
-        /// <summary>Sets the slider's value; an exception is logged, not thrown into the UI.</summary>
-        public static void SetValue(DebugEntry entry, float value)
-        {
-            try
-            {
-                entry.SetValue?.Invoke(value);
-            }
-            catch (Exception e)
-            {
-                Debug.LogException(e);
-            }
-        }
-
-        /// <summary>
-        /// The panel takes the mouse: the gameplay maps go off (the mouse clicks the panel, not the cannon) and the
-        /// cursor is free. Returns true when the gameplay maps were on, i.e. were taken here.
-        /// </summary>
-        public static bool TakeInput(IGameInput input)
-        {
-            bool wasOn = input.Controls.Tank.enabled;
-            input.SetGameplayEnabled(false);
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-            return wasOn;
-        }
-
-        /// <summary>
-        /// The panel gives the input back: the gameplay maps on again when it took them (a menu that took the battle
-        /// meanwhile owns them otherwise) and the cursor as it was.
-        /// </summary>
-        public static void GiveBackInput(IGameInput input, bool gameplayWasOn, CursorLockMode cursorLock, bool cursorVisible)
-        {
-            if (gameplayWasOn)
-                input.SetGameplayEnabled(true);
-            Cursor.lockState = cursorLock;
-            Cursor.visible = cursorVisible;
         }
     }
 }
