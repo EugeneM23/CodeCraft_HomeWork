@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using Atomic.Elements;
 using Atomic.Entities;
 using UnityEngine;
-using UnityEngine.Animations;
 using UnityEngine.Playables;
 
 namespace Game
@@ -12,6 +11,7 @@ namespace Game
     /// the controller needs no state for it), stops walking, and the tank no longer bumps into it (its colliders
     /// exclude the tank's layers; shots still hit it). TankCrushBehaviour pops it once the hull is over it
     /// (<see cref="Down"/>). Left lying past <see cref="KnockdownInstaller"/>'s lie time it gets up and goes on.
+    /// The rules are <see cref="KnockdownUseCase"/>'s.
     /// </summary>
     public sealed class KnockdownBehaviour : IEntityInit, IEntityTick, IEntityLateTick, IEntityDispose
     {
@@ -70,27 +70,18 @@ namespace Game
         /// </summary>
         public bool Knock(IReadOnlyList<Collider> vehicle)
         {
-            if (IsDown || _fall == null || _animator == null)
+            if (!KnockdownUseCase.CanKnock(IsDown, _fall, _animator))
                 return false;
 
             IsDown = true;
             _lying = 0f;
             _lyingAt = _transform.position;
-            if (_entity.TryGetMoveDirection(out IReactiveVariable<Vector3> direction))
-                direction.Value = Vector3.zero;
+            KnockdownUseCase.Stop(_entity);
             // The tank rolls over it: no contacts with any of its colliders, and nothing shoves the body along.
             _vehicle = vehicle;
-            Ignore(true);
-            if (_body != null)
-            {
-                _wasKinematic = _body.isKinematic;
-                _body.isKinematic = true;
-            }
-
-            if (_graph.IsValid())
-                _graph.Destroy();
-            AnimationClipPlayable clip = AnimationPlayableUtilities.PlayClip(_animator, _fall, out _graph);
-            clip.SetDuration(_fall.length);
+            KnockdownUseCase.IgnoreVehicle(_colliders, _vehicle, true);
+            KnockdownUseCase.Pin(_body, ref _wasKinematic);
+            KnockdownUseCase.PlayFall(_animator, _fall, ref _graph);
             Down.Add(this);
             return true;
         }
@@ -99,30 +90,22 @@ namespace Game
         {
             if (!IsDown)
                 return;
-            if (entity.TryGetHealth(out Health health) && health.IsEmpty())
+            if (KnockdownUseCase.IsDead(entity))
             {
                 // Dead where it lies (popped, shot): it stays down, its death takes the pose from here.
                 Down.Remove(this);
                 return;
             }
 
-            Hold();
-            _lying += deltaTime;
-            if (_lying >= _lie)
+            KnockdownUseCase.Hold(_transform, _lyingAt);
+            if (KnockdownUseCase.LieOn(ref _lying, deltaTime, _lie))
                 GetUp();
         }
 
         public void LateTick(IEntity entity, float deltaTime)
         {
             if (IsDown)
-                Hold();
-        }
-
-        /// <summary>Keeps the body where it went down: the tank rolls onto it, nothing pushes it out of the hull's way.</summary>
-        private void Hold()
-        {
-            if (_transform != null && _transform.position != _lyingAt)
-                _transform.position = _lyingAt;
+                KnockdownUseCase.Hold(_transform, _lyingAt);
         }
 
         /// <summary>Back on its feet: its Animator plays again, the tank bumps into it again, it walks on.</summary>
@@ -130,28 +113,15 @@ namespace Game
         {
             IsDown = false;
             Down.Remove(this);
-            if (_graph.IsValid())
-                _graph.Destroy();
-            Ignore(false);
-            if (_body != null)
-                _body.isKinematic = _wasKinematic;
-        }
-
-        private void Ignore(bool ignore)
-        {
-            if (_vehicle == null)
-                return;
-            for (int i = 0; i < _colliders.Length; i++)
-                for (int k = 0; k < _vehicle.Count; k++)
-                    if (_colliders[i] != null && _vehicle[k] != null)
-                        Physics.IgnoreCollision(_colliders[i], _vehicle[k], ignore);
+            KnockdownUseCase.StopFall(ref _graph);
+            KnockdownUseCase.IgnoreVehicle(_colliders, _vehicle, false);
+            KnockdownUseCase.Unpin(_body, _wasKinematic);
         }
 
         public void Dispose(IEntity entity)
         {
             Down.Remove(this);
-            if (_graph.IsValid())
-                _graph.Destroy();
+            KnockdownUseCase.StopFall(ref _graph);
         }
     }
 }
