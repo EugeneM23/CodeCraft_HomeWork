@@ -69,16 +69,14 @@ namespace Game
         private float _speed;
         private float _turnRate;
 
-        /// <summary>Holds the stick at zero until it runs. None: always running (the tests).</summary>
-        private readonly TankEngine _engine;
+        /// <summary>Holds the stick at zero until it runs (TankAPI.TankEngine). None: always running (the tests).</summary>
+        private TankEngine _engine;
 
         public TankDriveBehaviour(float acceleration, float braking, float turnAcceleration, float pitchLean = 1f,
-            float boostMultiplier = 1f, TankEngine engine = null, float driftSpeed = float.PositiveInfinity,
-            float sideGrip = float.PositiveInfinity)
+            float boostMultiplier = 1f, float driftSpeed = float.PositiveInfinity, float sideGrip = float.PositiveInfinity)
         {
             _driftSpeed = Mathf.Max(0f, driftSpeed);
             _sideGrip = Mathf.Max(0f, sideGrip);
-            _engine = engine;
             _acceleration = acceleration;
             _braking = braking;
             _turnAcceleration = turnAcceleration;
@@ -97,6 +95,7 @@ namespace Game
             _turnSpeed = entity.GetRotationSpeed();
             _driver = entity.GetDriver();
             _health = entity.GetHealth();
+            _engine = entity.TryGetTankEngine(out TankEngine engine) ? engine : null;
         }
 
         public void FixedTick(IEntity entity, float deltaTime)

@@ -29,6 +29,14 @@ namespace Game
         private static readonly ProfilerMarker BiteMarker = new("TankPlough.Bite");
         private static readonly ProfilerMarker WarmUpMarker = new("TankPlough.WarmUp");
 
+        /// <summary>The preset at <paramref name="index"/>, round and round; null without presets.</summary>
+        public static TankPloughConfig PresetAt(TankPloughConfig[] presets, int index) =>
+            presets != null && presets.Length > 0 ? presets[index % presets.Length] : null;
+
+        /// <summary>The index of the preset after <paramref name="index"/>, round and round; unchanged without presets.</summary>
+        public static int NextPreset(TankPloughConfig[] presets, int index) =>
+            presets == null || presets.Length == 0 ? index : (index + 1) % presets.Length;
+
         /// <summary>
         /// A plough's own clock and counters, kept by its behaviour: the game time it has run, when it may next bite and
         /// next bounce, the climb cap after a bounce, what the last chunk dug, and the tallies the tests read.

@@ -197,6 +197,22 @@ namespace Game.Tests
             Assert.That(capped, Is.EqualTo(new Vector3(1f, 2f, 2f)));
         }
 
+        // PresetAt, NextPreset
+
+        [Test]
+        public void Presets_RoundAndRound_NoneWithoutAny()
+        {
+            TankPloughConfig other = ScriptableObject.CreateInstance<TankPloughConfig>();
+            _objects.Add(other);
+            var presets = new[] { _config, other };
+
+            Assert.That(TankPloughUseCase.PresetAt(presets, 3), Is.SameAs(other));
+            Assert.That(TankPloughUseCase.NextPreset(presets, 1), Is.EqualTo(0));
+            Assert.IsNull(TankPloughUseCase.PresetAt(null, 0));
+            Assert.IsNull(TankPloughUseCase.PresetAt(new TankPloughConfig[0], 0));
+            Assert.That(TankPloughUseCase.NextPreset(null, 2), Is.EqualTo(2));
+        }
+
         // Hit, TryRespond, ShouldShake, CapClimb
 
         private RaycastHit HitAhead(BoxCollider hull, float z)
