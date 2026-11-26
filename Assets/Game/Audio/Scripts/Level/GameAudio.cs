@@ -80,89 +80,35 @@ namespace Game.AudioEngine.Adapters
         #region Static API
 
         /// <summary>A 2D sound, or a 3D one at the listener-independent origin.</summary>
-        public static bool Play(string id)
-        {
-            if (!CanPlay())
-                return false;
-
-            return s_instance._system.PlayEvent(id, Vector3.zero, AudioLayout.MaxFrequency(id));
-        }
+        public static bool Play(string id) => GameAudioUseCase.Play(PlayingSystem(), id, Vector3.zero);
 
         /// <summary>A one-shot at a point.</summary>
-        public static bool Play(string id, Vector3 position)
-        {
-            if (!CanPlay())
-                return false;
-
-            return s_instance._system.PlayEvent(id, position, AudioLayout.MaxFrequency(id));
-        }
+        public static bool Play(string id, Vector3 position) => GameAudioUseCase.Play(PlayingSystem(), id, position);
 
         /// <summary>A one-shot that follows a transform, which must outlive it.</summary>
-        public static bool Play(string id, Transform follow)
-        {
-            if (follow == null)
-                return false;
-            if (!CanPlay())
-                return false;
-
-            return s_instance._system.PlayEvent(id, follow, AudioLayout.MaxFrequency(id));
-        }
+        public static bool Play(string id, Transform follow) => GameAudioUseCase.Play(PlayingSystem(), id, follow);
 
         /// <summary>Starts a sound (a loop as a rule) and hands its handle back; 2D or at the origin.</summary>
-        public static bool StartLoop(string id, out AudioEventHandle handle)
-        {
-            if (!CanPlay())
-            {
-                handle = default;
-                return false;
-            }
-
-            return s_instance._system.PlayEvent(id, Vector3.zero, out handle, AudioLayout.MaxFrequency(id));
-        }
+        public static bool StartLoop(string id, out AudioEventHandle handle) =>
+            GameAudioUseCase.StartLoop(PlayingSystem(), id, Vector3.zero, out handle);
 
         /// <summary>Starts a sound (a loop as a rule) at a point and hands its handle back; move it with SetPosition.</summary>
-        public static bool StartLoop(string id, Vector3 position, out AudioEventHandle handle)
-        {
-            if (!CanPlay())
-            {
-                handle = default;
-                return false;
-            }
-
-            return s_instance._system.PlayEvent(id, position, out handle, AudioLayout.MaxFrequency(id));
-        }
+        public static bool StartLoop(string id, Vector3 position, out AudioEventHandle handle) =>
+            GameAudioUseCase.StartLoop(PlayingSystem(), id, position, out handle);
 
         /// <summary>
         /// Starts a sound (a loop as a rule) that follows a transform and hands its handle back. The transform must
         /// outlive the sound: stop it before the object is destroyed.
         /// </summary>
-        public static bool StartLoop(string id, Transform follow, out AudioEventHandle handle)
-        {
-            if (follow == null || !CanPlay())
-            {
-                handle = default;
-                return false;
-            }
-
-            return s_instance._system.PlayEvent(id, follow, out handle, AudioLayout.MaxFrequency(id));
-        }
+        public static bool StartLoop(string id, Transform follow, out AudioEventHandle handle) =>
+            GameAudioUseCase.StartLoop(PlayingSystem(), id, follow, out handle);
 
         /// <summary>
         /// Fades a started sound out and releases it; clears the handle. Does nothing once the level is going away:
         /// the AudioSystem takes its sounds with it.
         /// </summary>
-        public static void StopLoop(ref AudioEventHandle handle, float fadeOut = 0.3f)
-        {
-            if (IsReady && handle.IsValid)
-            {
-                if (fadeOut > 0f)
-                    handle.Dispose(fadeOut);
-                else
-                    handle.Dispose();
-            }
-
-            handle = default;
-        }
+        public static void StopLoop(ref AudioEventHandle handle, float fadeOut = 0.3f) =>
+            GameAudioUseCase.StopLoop(ref handle, IsReady, fadeOut);
 
         /// <summary>Sets a float bank parameter, e.g. <see cref="AudioKeys.Tank.RPM"/>.</summary>
         public static void SetParameter(string id, float value)
@@ -171,22 +117,14 @@ namespace Game.AudioEngine.Adapters
                 s_instance._system.SetFloat(id, value);
         }
 
-        private static bool CanPlay() => IsReady && !s_instance._paused;
+        // The level's bank while it takes sounds; null while there is none or it is paused.
+        private static AudioSystem PlayingSystem() =>
+            GameAudioUseCase.CanPlay(IsReady, s_instance != null && s_instance._paused) ? s_instance._system : null;
 
         #endregion
 
         /// <summary>Freezes (or resumes) every sound of the level. Only acts on a change.</summary>
-        public void SetPaused(bool paused)
-        {
-            if (paused == _paused || _system == null)
-                return;
-
-            _paused = paused;
-            if (paused)
-                _system.Pause();
-            else
-                _system.Resume();
-        }
+        public void SetPaused(bool paused) => _paused = GameAudioUseCase.SetPaused(_system, _paused, paused);
 
         private void Awake()
         {
@@ -202,7 +140,7 @@ namespace Game.AudioEngine.Adapters
             _system = GetComponent<AudioSystem>();
             _pauseSource = CreatePauseSource();
             _signals = new GameSignalAudio();
-            Preload();
+            GameAudioUseCase.Preload(_preloadClips);
         }
 
         private void OnEnable()
@@ -286,16 +224,6 @@ namespace Game.AudioEngine.Adapters
                 return new GameLoopPauseSource(loop);
 
             return new TimeScalePauseSource();
-        }
-
-        private void Preload()
-        {
-            for (int i = 0; i < _preloadClips.Length; i++)
-            {
-                AudioClip clip = _preloadClips[i];
-                if (clip != null && clip.loadState is AudioDataLoadState.Unloaded or AudioDataLoadState.Failed)
-                    clip.LoadAudioData();
-            }
         }
 
         #region Bootstrap
