@@ -14,7 +14,7 @@ namespace Game.AIKit.Adapters.Tests
         {
             Entity tank = TankWithCrush(1.5f, out _);
 
-            Assert.AreEqual(1.5f, HordeBehaviour.CrushSpeedOf(tank));
+            Assert.AreEqual(1.5f, HordeUseCase.CrushSpeedOf(tank));
         }
 
         [Test]
@@ -24,15 +24,15 @@ namespace Game.AIKit.Adapters.Tests
 
             crush.MinSpeed = 0.75f; // tracks module (LoadoutApplyUseCase)
 
-            Assert.AreEqual(0.75f, HordeBehaviour.CrushSpeedOf(tank));
+            Assert.AreEqual(0.75f, HordeUseCase.CrushSpeedOf(tank));
         }
 
         [Test]
         public void NoVehicle_OrOneThatDoesNotCrush_CrushesNothing()
         {
-            Assert.AreEqual(HordeBehaviour.NO_CRUSH, HordeBehaviour.CrushSpeedOf(null));
-            Assert.AreEqual(HordeBehaviour.NO_CRUSH, HordeBehaviour.CrushSpeedOf(new Entity()));
-            Assert.Greater(HordeBehaviour.NO_CRUSH, 1e6f, "no speed is fast enough");
+            Assert.AreEqual(HordeUseCase.NO_CRUSH, HordeUseCase.CrushSpeedOf(null));
+            Assert.AreEqual(HordeUseCase.NO_CRUSH, HordeUseCase.CrushSpeedOf(new Entity()));
+            Assert.Greater(HordeUseCase.NO_CRUSH, 1e6f, "no speed is fast enough");
         }
 
         [Test]
@@ -41,7 +41,7 @@ namespace Game.AIKit.Adapters.Tests
             Entity tank = TankWithCrush(1.5f, out _);
             float read = 0f;
 
-            Assert.That(() => { read = HordeBehaviour.CrushSpeedOf(tank); }, NoAllocation.Constraint);
+            Assert.That(() => { read = HordeUseCase.CrushSpeedOf(tank); }, NoAllocation.Constraint);
             Assert.AreEqual(1.5f, read);
         }
 

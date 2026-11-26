@@ -29,6 +29,9 @@ namespace Game.Voxels.Tests
         [Test]
         public void ATextureInTwoColours_GivesExactlyThoseTwoColours()
         {
+            // The texture is read back through the GPU: with -nographics it comes back in one colour.
+            Assume.That(SystemInfo.graphicsDeviceType, Is.Not.EqualTo(UnityEngine.Rendering.GraphicsDeviceType.Null),
+                "needs a graphics device: run without -nographics");
             Texture2D texture = TestMeshes.TwoColours(Color.red, Color.blue);
             MeshRenderer r = TestMeshes.Add(_root.transform, "Box", TestMeshes.Box(Vector3.one * 0.001f, Vector3.one * 0.999f), Color.white, texture);
             using VoxelizerTriangles triangles = VoxelizerSource.Collect(_root.transform, new List<Renderer> { r });

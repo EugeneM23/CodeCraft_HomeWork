@@ -103,6 +103,9 @@ namespace Game.Voxels
             /// <summary>Blood soaks into the ground (GroundStains): where a drop of it landed facing up.</summary>
             public bool GroundOn;
             public NativeQueue<GroundStain>.ParallelWriter GroundHits;
+            /// <summary>Blood mist (MIST): the air's brake (1/s) and the share of gravity.</summary>
+            public float MistDrag;
+            public float MistGravity;
 
             public void Execute(int i)
             {
@@ -262,6 +265,13 @@ namespace Game.Voxels
                         cluster.Velocity.z *= damp;
                         gravity *= GOO_FALL_GRAVITY;
                     }
+                }
+
+                if (cluster.Resting == 0 && (cluster.Flags & MIST) != 0)
+                {
+                    // Blood mist: the air holds it, it hangs round the body and sinks slowly.
+                    cluster.Velocity *= math.exp(-MistDrag * DeltaTime);
+                    gravity *= MistGravity;
                 }
 
                 if (cluster.Resting == 0)

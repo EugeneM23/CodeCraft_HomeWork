@@ -226,10 +226,12 @@ namespace Game.AIKit.Adapters
             }
             _readyAt = -1f;
 
+            PlayerShot shot = GameContext.TryGetInstance(out GameContext game) ? PlayerShotsUseCase.Of(game) : null;
+
             // Our shot: it notices, and a moment later makes up its mind.
-            if (PlayerShots.TryRecent(SUPPORT_TIME, out Vector3 spot) && PlayerShots.LastTime > _handledShot)
+            if (PlayerShotsUseCase.TryRecent(shot, t, SUPPORT_TIME, out Vector3 spot) && shot.Time > _handledShot)
             {
-                _handledShot = PlayerShots.LastTime;
+                _handledShot = shot.Time;
                 if (_decideAt < 0f && t >= _supportUntil)
                     _decideAt = t + Random.Range(SUPPORT_DELAY_MIN, SUPPORT_DELAY_MAX);
             }
@@ -243,7 +245,7 @@ namespace Game.AIKit.Adapters
                     _supportUntil = t + Random.Range(THINK_MIN, THINK_MAX);
                     // Not the same gun as ours, necessarily: mostly the other way round, sometimes both.
                     float roll = Random.value;
-                    _gun = PlayerShots.LastWasMg
+                    _gun = shot != null && shot.WasMg
                         ? roll < 0.45f ? Gun.Cannon : roll < 0.75f ? Gun.Mg : Gun.Both
                         : roll < 0.45f ? Gun.Mg : roll < 0.75f ? Gun.Cannon : Gun.Both;
                 }
@@ -256,7 +258,7 @@ namespace Game.AIKit.Adapters
             }
 
             // Our shot just went: it looks there first; otherwise the way we face.
-            if (PlayerShots.TryRecent(SUPPORT_TIME, out Vector3 look))
+            if (PlayerShotsUseCase.TryRecent(shot, t, SUPPORT_TIME, out Vector3 look))
                 AimAt(look);
             else
                 AimAlong(Flat(player.forward));

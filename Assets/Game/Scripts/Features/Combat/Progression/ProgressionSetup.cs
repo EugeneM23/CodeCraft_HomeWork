@@ -7,10 +7,11 @@ namespace Game
     /// Experience orbs and run skills: what <see cref="CombatBehaviour"/> installs. The run itself (experience, levels,
     /// the skill offer and its pause) is the core's IRunService; where the level has none (the sandbox, this branch)
     /// a <see cref="LocalRunService"/> stands in, with its debug skill cards.
+    /// One per level, owned by <see cref="CombatBehaviour"/>.
     /// </summary>
-    public static class ProgressionSetup
+    public sealed class ProgressionSetup
     {
-        public static void InstallContext(GameContext context, CombatConfig config)
+        public void InstallContext(IGameContext context, CombatConfig config)
         {
             if (!context.HasEnemyDeaths())
                 context.AddEnemyDeaths(new EnemyDeaths());
@@ -33,7 +34,7 @@ namespace Game
                 context.AddBehaviour(new XpOrbField(config.Xp));
         }
 
-        public static void UninstallContext(GameContext context)
+        public void UninstallContext(IGameContext context)
         {
             // XpOrbField is left to the context: this runs inside the context's own dispose pass, which disposes it
             // next; deleting a behaviour in the middle of that pass would shift the ones after it.
@@ -44,7 +45,7 @@ namespace Game
             }
         }
 
-        public static void AttachTank(GameContext context, IEntity tank, CombatConfig config)
+        public void AttachTank(IGameContext context, IEntity tank, CombatConfig config)
         {
             // The modules' setup may have added it already (it runs first)
             if (!tank.TryGetCombatModifiers(out CombatModifiers modifiers) || modifiers == null)
@@ -65,7 +66,7 @@ namespace Game
                 field.SetTank(TransformOf(tank), modifiers);
         }
 
-        public static void DetachTank(GameContext context, IEntity tank)
+        public void DetachTank(IGameContext context, IEntity tank)
         {
             tank.DelBehaviour<SkillEffectsBehaviour>();
             tank.DelBehaviour<TankDefeatBehaviour>();

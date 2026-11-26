@@ -35,7 +35,8 @@ namespace Game.Tests
         [Test]
         public void Get_KnownKey_ReturnsItsText()
         {
-            Assert.That(UiStrings.Get("game.title"), Is.EqualTo(UiStringTable.Russian["game.title"]));
+            // The interface is in English by default since 2026-11-24 (the user).
+            Assert.That(UiStrings.Get("game.title"), Is.EqualTo(UiStringTable.English["game.title"]));
         }
 
         [Test]

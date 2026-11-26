@@ -36,6 +36,15 @@ namespace Game.AIKit.Adapters
         public bool Planted;
         public bool Stepping;
 
+        /// <summary>Its foot stands on a hold found only by the wide search (far off its bearing): judged more loosely, so it does not lift at once and look again (the twitching).</summary>
+        public bool Loose;
+
+        /// <summary>Seconds the foot has stood since it last landed.</summary>
+        public float PlantedFor;
+
+        /// <summary>When (Time.time) it was last called up onto a wall ahead: not again for a second.</summary>
+        public float WallTry = -10f;
+
         private Vector3 _from, _to, _fromNormal, _toNormal, _outward;
         private float _t, _duration = 0.3f;
         private bool _land = true;
@@ -140,6 +149,7 @@ namespace Game.AIKit.Adapters
                 Normal = _toNormal;
                 Stepping = false;
                 Planted = _land; // a swing into thin air ends hanging
+                PlantedFor = 0f;
                 return _land;
             }
             // Eased at both ends, along and up alike: the foot leaves and meets the surface with no kick.
@@ -168,6 +178,7 @@ namespace Game.AIKit.Adapters
         {
             Vector3 hip = body.TransformPoint(HipLocal);
             Vector3 legOut = body.TransformDirection(RestDir);
+            _bodyForward = body.forward;
 
             // The claw goes into the surface steeply: from the tip back out along the normal, leaning a little to the hip.
             Vector3 toHip = Vector3.ProjectOnPlane(hip - Foot, Normal);
@@ -189,6 +200,21 @@ namespace Game.AIKit.Adapters
             float want = ClearBend(hip, ankle, legOut, bodyUp, _bendWant);
             _shy = false;
             _bendWant = want;
+            // Never the knee over on the other side of the body (a foot high up a wall, a swing over the top: the user saw
+            // the legs cross): then it bends outward instead, turned to smoothly like any other bend.
+            Solve(hip, ankle, legOut, bodyUp, want, out Vector3 kneeWant);
+            Vector3 bodyRight = Vector3.Cross(bodyUp, _bodyForward);
+            if (bodyRight.sqrMagnitude > 1e-4f && Vector3.Dot(kneeWant - hip, bodyRight.normalized) * _sideSign < -KNEE_OVER)
+            {
+                Vector3 span = ankle - hip;
+                Vector3 plain = Vector3.ProjectOnPlane(Vector3.Cross(Vector3.Cross(legOut, bodyUp), span), span);
+                Vector3 outward = Vector3.ProjectOnPlane(bodyRight.normalized * _sideSign + bodyUp * 0.3f, span);
+                if (plain.sqrMagnitude > 1e-6f && outward.sqrMagnitude > 1e-6f)
+                {
+                    want = Vector3.SignedAngle(plain, outward, span);
+                    _bendWant = want;
+                }
+            }
             _bend = Mathf.SmoothDampAngle(_bend, want, ref _bendSpeed, BEND_TIME, float.PositiveInfinity, dt);
             Vector3 tibiaEnd = Solve(hip, ankle, legOut, bodyUp, _bend, out Vector3 knee);
 
@@ -214,6 +240,11 @@ namespace Game.AIKit.Adapters
         private bool _shy;                  // posing: the neighbours count as in the way too
         private readonly float _sideSign;   // +1 a right leg, -1 a left one
         private readonly int _bendSide;     // +1 a front leg (its knee may swing forward), -1 a back one, 0 a middle one
+        private Vector3 _bodyForward = Vector3.forward;   // the body's forward, as posed or as foreseen (SetBodyForward)
+        private const float KNEE_OVER = 0.3f;   // m a knee may lean over to the other side of its hip, at most
+
+        /// <summary>The body's forward the next clearance checks go by (the pose a step is aimed for).</summary>
+        public void SetBodyForward(Vector3 forward) => _bodyForward = forward;
 
         /// <summary>Seconds the leg has gone through something with every bend of its knee (0 while one is clear).</summary>
         public float Blocked { get => _blockedFor; private set => _blockedFor = value; }
@@ -253,10 +284,15 @@ namespace Game.AIKit.Adapters
                 if (_bendSide == 0)
                     return false;
                 Solve(hip, ankle, legOut, up, 0f, out Vector3 plain);
-                Vector3 forward = Vector3.Cross(legOut, up) * (_sideSign * _bendSide);
+                Vector3 forward = _bodyForward * _bendSide; // the body's own forward (from the leg's bearing it came out forward-inward: the knee went over to the other side)
                 if (Vector3.Dot(knee - plain, forward) <= 0f)
                     return false;
             }
+            // The knee stays on its own side of the body: a right leg's to the right of its hip, give or take (the user: the
+            // legs crossed - a front knee had swung over to the other side). None clear: the foot steps anew (Blocked).
+            Vector3 right = Vector3.Cross(up, _bodyForward);
+            if (right.sqrMagnitude > 1e-4f && Vector3.Dot(knee - hip, right.normalized) * _sideSign < -KNEE_OVER)
+                return false;
             return Open(hip, knee) && Open(knee, end) && (!_shy || !NearNeighbours(hip, knee, end));
         }
 
@@ -282,6 +318,25 @@ namespace Game.AIKit.Adapters
         public SpiderLeg Ahead, Behind;
 
         private const float KEEP_OFF = 0.3f;   // m a leg keeps off its neighbours' bones
+
+        private const float CROWD = 0.9f;   // m a foot keeps off its neighbours' feet
+
+        /// <summary>A foot (or ankle) at <paramref name="at"/> would stand within <see cref="CROWD"/> of a neighbour's foot.</summary>
+        public bool NearNeighbourFeet(Vector3 at) =>
+            (Ahead != null && (Ahead.Foot - at).sqrMagnitude < CROWD * CROWD) || (Behind != null && (Behind.Foot - at).sqrMagnitude < CROWD * CROWD);
+
+        /// <summary>
+        /// Standing in a neighbour's way: its foot on a neighbour's, its bones against a neighbour's, or its foot swept under
+        /// the body over to the other side (<paramref name="bodyRight"/>: the body's right).
+        /// </summary>
+        public bool Crowded(Vector3 bodyRight)
+        {
+            if (!Planted)
+                return false;
+            if (Vector3.Dot(Foot - HipAt, bodyRight) * _sideSign < -0.2f)
+                return true;
+            return NearNeighbourFeet(Foot) || NearNeighbours(HipAt, KneeAt, AnkleAt);
+        }
 
         // The bones hip (its first 0.4 m aside: the hips sit close) → knee → end come within KEEP_OFF of a neighbour's
         // bones as they were last put.

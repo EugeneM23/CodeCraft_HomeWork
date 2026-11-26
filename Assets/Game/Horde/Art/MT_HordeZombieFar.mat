@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: MT_HordeZombieFar
+  m_Shader: {fileID: 4800000, guid: d7d300daf3ef05642b4293bc40492897, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _EmissionMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _HordeVat:
+        m_Texture: {fileID: 2800000, guid: 74ba1953276f17f479dbf269b4dbd4cc, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: f9873ddcae400354f9921d1daf17b1a7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _EyeMinY: 3.88
+    - _EyeRadius: 0.1
+    - _Gloss: 0.6
+    - _HordeScale: 1
+    - _HordeSizeRange: 0
+    - _HordeVatFrames: 358
+    - _HueRange: 0
+    - _SatRange: 0.1
+    - _SelfLit: 0
+    - _SheenSpots: 0
+    - _Smoothness: 0.15
+    - _Specular: 0.25
+    m_Colors:
+    - _Ambient: {r: 0.55, g: 0.58, b: 0.62, a: 1}
+    - _Color: {r: 0.55, g: 0.9, b: 0.45, a: 1}
+    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _EyeColor: {r: 60, g: 16, b: 3, a: 1}
+    - _EyeLeft: {r: 0.395, g: 4.01, b: 1.255, a: 0}
+    - _EyeRight: {r: 0.5, g: 4.016, b: 1.259, a: 0}
+    - _EyeUV: {r: 0.074, g: 0.0095, b: 0.078, a: 0.0115}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

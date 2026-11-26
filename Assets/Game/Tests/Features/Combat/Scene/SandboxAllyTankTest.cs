@@ -142,7 +142,9 @@ namespace Game.Tests
 
                     Assert.IsTrue(fireCondition.Invoke(), "the player's cannon can fire");
                     _allyShots.Clear();
-                    float before = PlayerShots.LastTime;
+                    PlayerShot last = GameContext.TryGetInstance(out GameContext game) ? PlayerShotsUseCase.Of(game) : null;
+                    Assert.That(last, Is.Not.Null, "the player's context keeps the last shot");
+                    float before = last.Time;
                     fire.Invoke();
                     float shotAt = Time.time;
                     fired++;
@@ -163,10 +165,10 @@ namespace Game.Tests
                             response = Time.time - shotAt;
                     }
 
-                    Assert.That(PlayerShots.LastTime, Is.GreaterThan(before), "PlayerShots heard our cannon");
-                    if (PlayerShots.LastTime > shotAt + 0.2f)
-                        Debug.LogWarning($"[SandboxAllyTankTest] our cannon went {PlayerShots.LastTime - shotAt:0.00} s after FireAction");
-                    PlayerShots.TryRecent(10f, out Vector3 spot);
+                    Assert.That(last.Time, Is.GreaterThan(before), "PlayerShotsBehaviour heard our cannon");
+                    if (last.Time > shotAt + 0.2f)
+                        Debug.LogWarning($"[SandboxAllyTankTest] our cannon went {last.Time - shotAt:0.00} s after FireAction");
+                    PlayerShotsUseCase.TryRecent(last, Time.time, 10f, out Vector3 spot);
                     string line = $"shot {shot}: spot {Vector3.Distance(spot, _ally.transform.position):0.0} m from the ally, " +
                                   (response < 0f ? "no response" : $"response after {response:0.00} s") + $", ally shots {_allyShots.Count}";
                     lines.AppendLine(line);

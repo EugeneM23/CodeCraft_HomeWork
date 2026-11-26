@@ -21,6 +21,7 @@ namespace Game
             TankDebugCommands.Register();
             WorldDebugCommands.Register();
             RunDebugCommands.Register();
+            GoreDebugCommands.Register();
         }
 
         /// <summary>Entries that need the app's catalog: added on the panel's first open with the app running.</summary>

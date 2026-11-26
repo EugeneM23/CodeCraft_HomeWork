@@ -37,9 +37,6 @@ namespace Game.Voxels
         /// </summary>
         public const int STAINS_PER_FRAME = 96;
 
-        /// <summary>Share of the voxels in a drop's splat that take the blood: a speckled stain, not a disc.</summary>
-        private const float SOAK_CHANCE = 0.8f;
-
         private static readonly Unity.Profiling.ProfilerMarker s_soakMarker = new("Voxel.SoakBlood");
         private static readonly Unity.Profiling.ProfilerMarker s_splitsMarker = new("VoxelWorld.Splits");
         private static readonly Unity.Profiling.ProfilerMarker s_structuresMarker = new("VoxelWorld.Structures");
@@ -530,6 +527,8 @@ namespace Game.Voxels
                 for (int i = 0; i < _stains.Count; i++)
                 {
                     VoxelDebris.GroundStain stain = _stains[i];
+                    // Bigger and each its own (VoxelBlood.StainScale...): a size, a density and a few blots round it.
+                    stain.Radius *= VoxelBlood.StainScale * Random.Range(1f - VoxelBlood.StainJitter, 1f + VoxelBlood.StainJitter);
                     Vector3 point = stain.Point;
                     Vector3 normal = stain.Normal;
                     VoxelBody body = null;
@@ -543,13 +542,34 @@ namespace Game.Voxels
                     if (body != null)
                     {
                         // Into the voxels at the surface: the splat's middle a little under where the drop touched.
-                        if (body.PaintBlood(point - normal * (body.VoxelSize * 0.5f), stain.Radius, stain.Shade, 0, SOAK_CHANCE) > 0 ||
-                            body.TryGetBlood(point - normal * (body.VoxelSize * 0.5f), out _, out _))
+                        Vector3 under = point - normal * (body.VoxelSize * 0.5f);
+                        float solid = Random.Range(VoxelBlood.StainSolidMin, VoxelBlood.StainSolidMax);
+                        if (body.PaintBlood(under, stain.Radius, stain.Shade, 0, solid) > 0 || body.TryGetBlood(under, out _, out _))
+                        {
+                            PaintBlots(body, under, normal, stain.Radius, stain.Shade, solid);
                             continue;
+                        }
                     }
 
                     Debris.LayStain(stain);
                 }
+            }
+        }
+
+        /// <summary>
+        /// A few smaller blots round a stain, along the surface (VoxelBlood.StainBlots): a ragged edge, an oval, a spatter,
+        /// so no two stains look alike.
+        /// </summary>
+        private static void PaintBlots(VoxelBody body, Vector3 centre, Vector3 normal, float radius, int shade, float solid)
+        {
+            int blots = Random.Range(0, VoxelBlood.StainBlots + 1);
+            for (int b = 0; b < blots; b++)
+            {
+                Vector3 way = Vector3.ProjectOnPlane(Random.onUnitSphere, normal);
+                if (way.sqrMagnitude < 1e-4f)
+                    continue;
+                Vector3 at = centre + way.normalized * (radius * Random.Range(0.5f, VoxelBlood.StainBlotReach));
+                body.PaintBlood(at, radius * Random.Range(0.3f, 0.75f), shade, 0, solid);
             }
         }
 

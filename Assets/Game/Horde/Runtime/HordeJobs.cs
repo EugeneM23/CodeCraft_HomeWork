@@ -915,6 +915,32 @@ namespace Game.Horde
         [ReadOnly] public NativeArray<AIKit.Crowd.CrowdCondition> RuleConditions;
         public byte RuleFallback;
 
+        /// <summary>The pile-up is on (HordeSimulation.Pile): bodies in the heap, up the wall or over it are not steered
+        /// here (the pile step moves them), and bodies on different layers of the heap do not push each other.</summary>
+        public bool PileOn;
+        /// <summary>Per slot: the pile phase as of the last step (HordePilePhases).</summary>
+        [ReadOnly] public NativeArray<byte> PilePhase;
+        /// <summary>Two bodies on the heap push each other only this close in height, m.</summary>
+        public float PileLayerGap;
+        /// <summary>Bodies on the heap push each other this much of the usual.</summary>
+        private const float PILE_SHOVE = 0.35f;
+        /// <summary>Per slot: the pile step's pull toward the heap's middle, added to the wish, m/s.</summary>
+        [ReadOnly] public NativeArray<float2> PileWish;
+        /// <summary>With the pile-up on, one on the ground touching a body ahead (within this share of their radii added) queues behind it.</summary>
+        private const float QUEUE_TOUCH = 1.1f;
+        /// <summary>Per slot: seconds it has hardly got on toward the target (the pile step's, last step), read for the ones it touches.</summary>
+        [ReadOnly] public NativeArray<float> PileBlocked;
+        /// <summary>A body held up this long (s) is queued behind; one that runs on is not.</summary>
+        private const float QUEUE_HELD = 0.5f;
+        /// <summary>
+        /// Per slot (<see cref="HordeSettings.StraightWhenClear"/>): 1 while the straight way at the tank was clear when last looked
+        /// at (every <see cref="STRAIGHT_EVERY"/> steps, each on its own step).
+        /// </summary>
+        public NativeArray<byte> Straight;
+        private const int STRAIGHT_EVERY = 8;
+        /// <summary>The flow field's way may turn this far off the straight one (cos 50°) and it still runs straight.</summary>
+        private const float STRAIGHT_COS = 0.643f;
+
         /// <summary>Within this far round the ring it heads straight for its place; further, it walks round the ring, m.</summary>
         private const float RING_DIRECT = 1f;
         /// <summary>It stands this close to its place, m.</summary>
@@ -953,12 +979,22 @@ namespace Game.Horde
                     continue;
                 }
 
+                byte pilePhase = PileOn ? PilePhase[i] : HordePilePhases.GROUND;
+                if (pilePhase >= HordePilePhases.PIN)
+                {
+                    // Lying in the heap, up the wall or on its top: the pile step moves it.
+                    NextPosition[i] = p;
+                    Velocity[i] = float2.zero;
+                    continue;
+                }
+
                 HordeKind kind = Kinds[Kind[i]];
                 float2 xz = p.xz;
                 int2 cell = Grid.CellOf(xz);
 
                 float2 wish = float2.zero;
                 float2 toTank = float2.zero;
+                bool atHull = false;
                 // A weaver (a share of the kind) snakes along at a steady run: only its path bends, it never freezes
                 // (the user: the snake is the trajectory on the ground, not stopping in the chase).
                 bool weaver = kind.Weave > 0f && math.frac(i * 0.5698403f + 0.7713f) < kind.Weave;
@@ -1036,6 +1072,9 @@ namespace Game.Horde
                             float2 dir = Grid.FlowOf(cell);
                             if (math.lengthsq(dir) < 0.25f || hull < DIRECT_RANGE)
                                 dir = math.normalizesafe(toTank);
+                            else if (Settings.StraightWhenClear && StraightClear(i, xz, dir, toTank))
+                                dir = math.normalizesafe(toTank); // nothing in the way: straight at it, not the flow's eight ways
+                            atHull = hull < Settings.AttackReach;
                             float slow = math.saturate((hull - Settings.AttackReach) / math.max(Settings.SlowRadius, 0.01f));
                             speed *= math.lerp(0.3f, 1f, slow);
                             if (state == HordeState.Attack)
@@ -1045,12 +1084,30 @@ namespace Game.Horde
                     }
                 }
 
+                // The pile-up's pull along a wall toward the heap's middle (the last pile step's): it turns the wish, never
+                // speeds it up (added to it, the ones at the wall ran off like rockets, the user).
+                if (PileOn && math.lengthsq(PileWish[i]) > 0f)
+                {
+                    float pace = math.length(wish);
+                    float2 turned = wish + PileWish[i];
+                    // One standing at the wall still edges in toward the middle (at 0.3 the crowd's shoves left it out at the side).
+                    wish = pace > 0.1f ? math.normalizesafe(turned) * pace : turned * 0.8f;
+                }
+
                 // Separation (a soft push within the separation radius) and contact (bodies closer than their radii
                 // added are moved apart outright). The own cell first, then ring by ring, so a dense crowd never fills
                 // the neighbour budget with far ones before the near.
                 float2 push = float2.zero;
                 float2 contact = float2.zero;
                 int seen = 0;
+                int touching = 0;
+                // In a crush (the crowd at its target, on a tower's top) the ones behind pressed on into the ones ahead for good and
+                // the contacts threw them about every step (the user: strong jitter at the cylinder). With the pile-up on, one on
+                // the ground queues: no wish into a body it touches ahead, only past it - a body held up there (biting the target, or
+                // hardly getting on for a while: the pile step's Blocked). Behind one that runs on it runs on: queued behind every
+                // body it touched, a running crowd stopped and went (the user: the ones over the wall pooled behind it).
+                bool queue = PileOn && pilePhase == HordePilePhases.GROUND;
+                var ahead = new FixedList128Bytes<float2>();
                 int2 hashCell = math.clamp((int2)math.floor((xz - HashOrigin) / HashCell), 0, HashSize - 1);
                 for (int ring = 0; ring <= rings && seen < Settings.MaxNeighbours; ring++)
                 for (int dz = -ring; dz <= ring && seen < Settings.MaxNeighbours; dz++)
@@ -1067,6 +1124,8 @@ namespace Game.Horde
                     {
                         int j = Sorted[k];
                         if (j == i)
+                            continue;
+                        if (PileOn && !PileTouch(pilePhase, PilePhase[j], p.y, Position[j].y))
                             continue;
                         float2 d = xz - Position[j].xz;
                         float d2 = math.lengthsq(d);
@@ -1086,7 +1145,14 @@ namespace Game.Horde
                         if (dist < radius)
                             push += away * (1f - dist / radius);
                         if (dist < touch)
+                        {
                             contact += away * ((touch - dist) * 0.5f);
+                            touching++;
+                        }
+                        if (queue && dist < touch * QUEUE_TOUCH && ahead.Length < ahead.Capacity
+                            && (State[j] == HordeState.Attack || PileBlocked[j] >= QUEUE_HELD))
+                            ahead.Add(-away);
+
                         seen++;
                     }
                 }
@@ -1118,7 +1184,23 @@ namespace Game.Horde
                 }
 
                 float2 intent = wish; // where it means to go, before the crowd shoves it about
-                wish += push * Settings.SeparationStrength;
+                // On the heap bodies shove each other less (they climb over, not apart): full shoves made them jitter.
+                float shove = pilePhase == HordePilePhases.CLIMB ? PILE_SHOVE : 1f;
+                wish += push * (Settings.SeparationStrength * shove);
+                if (queue)
+                {
+                    // Queued: neither its own wish nor the shoves of the ones behind go on into a body it touches, nor into the
+                    // hull it bites (passed on, they crushed the front ones against it).
+                    if (atHull && ahead.Length < ahead.Capacity && math.lengthsq(toTank) > 1e-4f)
+                        ahead.Add(math.normalize(toTank));
+                    for (int pass = 0; pass < 2; pass++)
+                    for (int a = 0; a < ahead.Length; a++)
+                    {
+                        float into = math.dot(wish, ahead[a]);
+                        if (into > 0f)
+                            wish -= ahead[a] * into;
+                    }
+                }
 
                 float2 v = math.lerp(Velocity[i], wish, blend);
 
@@ -1143,7 +1225,11 @@ namespace Game.Horde
 
                 // Move by the grid's step rule. The contact correction is capped, and by time rather than per frame (a
                 // crowd squeezed hard spreads smoothly over a few tenths of a second instead of jittering apart).
-                float2 shift = contact * Settings.ContactStiffness;
+                float2 shift = contact * (Settings.ContactStiffness * shove);
+                // With the pile-up on, the contacts are shared out: in a crush every neighbour pushed in full at once, the step
+                // overshot and the bodies rocked to and fro at the cap every step (the jitter at the cylinder's top, the user).
+                if (PileOn && touching > 2)
+                    shift *= 2f / touching;
                 float shiftLength = math.length(shift);
                 float maxShift = kind.Radius * math.min(0.5f, 15f * DeltaTime); // 5 jammed the streams in the holes (the user)
                 if (shiftLength > maxShift)
@@ -1214,6 +1300,19 @@ namespace Game.Horde
         }
 
         /// <summary>
+        /// Two bodies push each other in the pile-up: on the ground with the ground and with the heap's bottom row; on the
+        /// heap only with the others on it at about its height; never with one up the wall or over it.
+        /// </summary>
+        private bool PileTouch(byte self, byte other, float selfY, float otherY)
+        {
+            if (other >= HordePilePhases.SCALE)
+                return false;
+            if (self == HordePilePhases.GROUND)
+                return other == HordePilePhases.GROUND || (other == HordePilePhases.PIN && otherY < selfY + PileLayerGap);
+            return other == HordePilePhases.CLIMB && math.abs(selfY - otherY) < PileLayerGap;
+        }
+
+        /// <summary>
         /// Wish toward the ring point at arc length <paramref name="target"/> of the ring <paramref name="standoff"/> off
         /// the hull: round the ring the shorter way while it is far along it, slowing down near the point, zero on it.
         /// </summary>
@@ -1226,6 +1325,41 @@ namespace Game.Horde
                 return float2.zero;
             float2 world = math.rotate(Tank.Rotation, new float3(to.x, 0f, to.y)).xz;
             return math.normalizesafe(world) * (speed * math.saturate(d / RING_SLOW));
+        }
+
+        /// <summary>
+        /// The straight way at the tank is clear (<see cref="HordeSettings.StraightWhenClear"/>): within 50° of the flow field's way
+        /// <paramref name="flow"/>, and walkable by the grid's step rule for <see cref="HordeSettings.StraightLook"/> m. Looked at
+        /// every <see cref="STRAIGHT_EVERY"/> steps (each on its own step), kept in <see cref="Straight"/> between.
+        /// </summary>
+        private bool StraightClear(int i, float2 xz, float2 flow, float2 toTank)
+        {
+            if (((i + (int)(Clock * 60f)) % STRAIGHT_EVERY) != 0)
+                return Straight[i] != 0;
+            float dist = math.length(toTank);
+            float2 way = toTank / math.max(dist, 1e-4f);
+            bool clear = math.dot(way, flow) >= STRAIGHT_COS && WalkLine(xz, xz + way * math.min(Settings.StraightLook, dist));
+            Straight[i] = clear ? (byte)1 : (byte)0;
+            return clear;
+        }
+
+        /// <summary>Every cell on the straight line from <paramref name="from"/> to <paramref name="to"/> is entered from the one before by the grid's step rule.</summary>
+        private bool WalkLine(float2 from, float2 to)
+        {
+            float2 d = to - from;
+            int steps = (int)math.ceil(math.length(d) / (Grid.CellSize * 0.5f));
+            int2 cell = Grid.CellOf(from);
+            for (int s = 1; s <= steps; s++)
+            {
+                int2 next = Grid.CellOf(from + d * ((float)s / steps));
+                if (math.all(next == cell))
+                    continue;
+                if (!Grid.CanEnter(cell, next))
+                    return false;
+                cell = next;
+            }
+
+            return true;
         }
 
         // ---- Climbers (the cockroaches, the user): with no place at the hull they run straight over the houses ----
@@ -1493,6 +1627,9 @@ namespace Game.Horde
         public HordeGridView Grid;
         public HordeSettings Settings;
         public HordeTank Tank;
+        /// <summary>The pile phase this step wrote (with the pile-up on): one on a heap is off the hull.</summary>
+        [ReadOnly] public NativeArray<byte> PilePhase;
+        public bool PileOn;
         public float DeltaTime;
         public ProfilerMarker Marker;
 
@@ -1651,7 +1788,10 @@ namespace Game.Horde
                         continue;
                     }
 
-                    if (!emerging)
+                    // On a heap (lying in it, running over it: the pile step keeps it off the target) it neither bites the hull nor is
+                    // pushed off it: pushed out to the ground it fell out of the heap round the target (the cockroaches heap up round it).
+                    bool onHeap = PileOn && PilePhase[i] != HordePilePhases.GROUND;
+                    if (!emerging && !onHeap)
                     {
                         if (level && q.x < r && q.y < r)
                         {
@@ -1932,6 +2072,8 @@ namespace Game.Horde
     [BurstCompile(CompileSynchronously = true)]
     internal struct HordeRenderJob : IJobParallelForBatch
     {
+        /// <summary>A pitched body is culled by a sphere at least this big, m (its length off its feet).</summary>
+        private const float PITCHED_CULL_RADIUS = 2f;
         private const float IDLE_SPEED_SQ = 0.3f * 0.3f;
 
         [ReadOnly] public NativeArray<float3> Position;
@@ -1954,6 +2096,8 @@ namespace Game.Horde
         [ReadOnly] public NativeArray<float> Pitch;
         /// <summary>The fall (not looped): a knocked-down monster plays it once and lies in its last frame.</summary>
         public HordeClip Fall;
+        /// <summary>Per slot: the clip the pile-up shows instead (HordePilePoses; 0: the usual one).</summary>
+        [ReadOnly] public NativeArray<byte> PilePose;
         public bool Cull;
         public float EmergeTime;
         /// <summary>Height of the bounding sphere centre over the feet, and its radius (at render scale 1).</summary>
@@ -1980,6 +2124,10 @@ namespace Game.Horde
                 {
                     float3 c = p + new float3(0f, CullSphere.x * kind.RenderScale * BodyScale, 0f);
                     float radius = CullSphere.y * kind.RenderScale * BodyScale;
+                    // A pitched body (up a wall, tilted in a heap) reaches its length off its feet: a long low one (the cockroach,
+                    // its sphere a third of a metre) vanished at the screen's edge while still in view (the user).
+                    if (Pitch[i] != 0f)
+                        radius = math.max(radius, PITCHED_CULL_RADIUS);
                     bool visible = true;
                     for (int k = 0; k < Planes.Length; k++)
                     {
@@ -1999,7 +2147,12 @@ namespace Game.Horde
                     p.y -= kind.EmergeDepth * BodyScale * math.saturate(StateTime[i] / math.max(EmergeTime, 0.01f));
 
                 // A crawler stays down: the crawl clip, frozen where it stopped (its time moves with its speed).
-                HordeClip clip = state == HordeState.Knocked ? Fall
+                byte pose = PilePose[i];
+                HordeClip clip = pose == HordePilePoses.CRAWL ? Crawl
+                    : pose == HordePilePoses.CLAW ? Attack
+                    : pose == HordePilePoses.SPRAWL || pose == HordePilePoses.FALL ? Fall
+                    : pose == HordePilePoses.RUN ? Run
+                    : state == HordeState.Knocked ? Fall
                     : state == HordeState.Attack ? Attack
                     : Crawling[i] != 0 && state != HordeState.Emerging ? Crawl
                     : state == HordeState.Emerging || math.lengthsq(Velocity[i]) < IDLE_SPEED_SQ ? Idle : Run;

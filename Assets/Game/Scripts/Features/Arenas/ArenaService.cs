@@ -83,7 +83,7 @@ namespace Game
         {
             Register();
             HookRun();
-            if (_run != null || !_buildOnStart || IsBuilt || _chapter == null || _chapter.At(1) == null)
+            if (!ArenaUseCase.CanBuildOnStart(_run != null, _buildOnStart, IsBuilt, _chapter))
                 yield break;
 
             // The sandbox's camera orbit takes the camera's offset from the tank on its second frame:
@@ -93,7 +93,7 @@ namespace Game
             // The run may have come into the context meanwhile: then the core builds.
             HookRun();
             if (_run == null && !IsBuilt)
-                Build(_chapter.At(1), _seed != 0 ? _seed : Environment.TickCount & 0x7FFFFFFF);
+                Build(_chapter.At(1), ArenaUseCase.StartSeed(_seed));
         }
 
         private void OnDestroy()
@@ -132,15 +132,14 @@ namespace Game
                 TakeDown();
 
                 _plan = ArenaPlanner.Plan(definition, seed);
-                _random = new System.Random(seed ^ 0x5bd1e995);
+                _random = ArenaUseCase.BurrowRandom(seed);
                 _opened.Clear();
                 for (int i = 0; i < _plan.Burrows.Count; i++)
                     _opened.Add(false);
 
                 _root = ArenaBuilder.Build(_plan, transform, _tank, _backdrop, out _gate);
                 _gate.Passed += OnGatePassed;
-                _area = _plan.Bounds;
-                _area.Expand(new Vector3(ArenaPlan.MARGIN * 2f + 10f, 20f, ArenaPlan.MARGIN * 2f + 10f));
+                _area = ArenaUseCase.LooseArea(_plan.Bounds);
 
                 PlaceTank();
             }
@@ -152,31 +151,7 @@ namespace Game
         public bool TryPickBurrow(Vector3 tank, out int burrow)
         {
             burrow = -1;
-            if (_plan == null)
-                return false;
-
-            const float far = ArenaPlan.BURROW_MIN_DISTANCE * ArenaPlan.BURROW_MIN_DISTANCE;
-            List<Vector3> points = _plan.Burrows;
-            int count = 0;
-            for (int i = 0; i < points.Count; i++)
-                if (FlatDistanceSq(points[i], tank) >= far)
-                    count++;
-            if (count == 0)
-                return false;
-
-            int pick = _random.Next(count);
-            for (int i = 0; i < points.Count; i++)
-            {
-                if (FlatDistanceSq(points[i], tank) < far)
-                    continue;
-                if (pick-- == 0)
-                {
-                    burrow = i;
-                    return true;
-                }
-            }
-
-            return false;
+            return _plan != null && ArenaUseCase.PickBurrow(_plan.Burrows, tank, _random, out burrow);
         }
 
         public Vector3 OpenBurrow(int burrow)
@@ -259,11 +234,7 @@ namespace Game
                 for (int i = bodies.Count - 1; i >= 0; i--)
                 {
                     VoxelBody body = bodies[i];
-                    if (body == null || body.transform.parent != null || body.IsStatic)
-                        continue;
-                    if (_tank != null && body.transform.IsChildOf(_tank.transform))
-                        continue;
-                    if (_area.Intersects(body.WorldBounds))
+                    if (ArenaUseCase.IsLooseInArea(body, _tank, _area))
                         Destroy(body.gameObject);
                 }
 
@@ -280,9 +251,8 @@ namespace Game
             if (_tank == null)
                 return;
 
-            Vector3 at = _plan.Entry + Vector3.up * 0.6f;
+            ArenaUseCase.EntryPose(_plan.Entry, out Vector3 at, out Quaternion facing);
             Vector3 moved = at - _tank.position;
-            Quaternion facing = Quaternion.LookRotation(Vector3.forward, Vector3.up);
             _tank.linearVelocity = Vector3.zero;
             _tank.angularVelocity = Vector3.zero;
             _tank.transform.SetPositionAndRotation(at, facing);
@@ -294,13 +264,6 @@ namespace Game
             if (GameContext.TryGetInstance(out GameContext context) && context.TryGetPlayerContext(out PlayerContext player)
                 && player != null && player.TryGetCameraRoot(out Transform rig) && rig != null)
                 rig.position += moved;
-        }
-
-        private static float FlatDistanceSq(Vector3 a, Vector3 b)
-        {
-            float dx = a.x - b.x;
-            float dz = a.z - b.z;
-            return dx * dx + dz * dz;
         }
     }
 }

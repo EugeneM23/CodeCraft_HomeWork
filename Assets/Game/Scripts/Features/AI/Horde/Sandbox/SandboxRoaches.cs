@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Atomic.Entities;
 using Game.Horde;
 using Unity.Mathematics;
@@ -10,17 +11,15 @@ namespace Game.AIKit.Adapters
     /// <summary>
     /// Cockroaches (the user: the same zombies, another look): a second horde in the sandbox with the roach art
     /// (SandboxHordeConfig.roachArt, Tools/Horde/Bake Roach VAT) - low, quick, many, a weaker bite, the same simulation,
-    /// targets, crush and deaths as the zombies. Y lets a swarm out round the zombies' spawn point.
+    /// targets, crush and deaths as the zombies (<see cref="RoachSwarmUseCase"/>). Y lets a swarm out round the zombies'
+    /// spawn point. Their sounds: <see cref="RoachSoundUseCase"/>.
     /// </summary>
     public sealed class SandboxRoaches : MonoBehaviour, IUpdateListener
     {
-        private const int SWARM = 80;
-        private const float RADIUS = 8f;
-        private const int TRIES = 6;
-
         private SandboxHordeConfig _config;
         private HordeBehaviour _horde;
         private Unity.Mathematics.Random _random = new(977);
+        private readonly List<float> _heights = new(25);
         private bool _looped;
 
         /// <summary>The sandbox's roach horde (the debug panel's button).</summary>
@@ -39,39 +38,7 @@ namespace Game.AIKit.Adapters
                 return;
             }
 
-            var options = JsonUtility.FromJson<HordeOptions>(JsonUtility.ToJson(config.horde ?? new HordeOptions()));
-            // A roach: about a metre long at render scale 1, shown at 0.7, fast, a little weaker than a zombie, a smaller bite.
-            options.crawler.renderScale = 0.7f; // the user: 30 % smaller
-            options.crawler.speed = 6f;
-            options.crawler.radius = 0.28f;
-            options.crawler.health = 12f;
-            options.crawler.biteDps = 3f;
-            options.crawler.jerk = 0f; // a smooth, steady run (the user: they ran in jerks, take it out; was 1: dash, freeze, dash)
-            // They climb (the user): those with no place at the tank run straight over the houses in the way - up the wall,
-            // over the roof, down the other side - instead of round them; the swarm pours over the town.
-            options.crawler.climbSpeed = 4.5f;
-            options.crawler.overrun = 0.85f;
-            options.crawler.weave = 0.4f; // the user: some snake along in wide swings, breaking up the swarm's outline
-            options.crawlShare = 0f;
-            // What spills from a crushed or shot one: a pale yellowish goo, not blood (the user: more repulsive).
-            // A yellowish slime as dark as the zombies' blood, so it does not stand out (the user; was a pale cream).
-            options.bloodPalette = new[] { new Color(0.42f, 0.37f, 0.09f), new Color(0.31f, 0.27f, 0.06f), new Color(0.52f, 0.46f, 0.14f) };
-            options.capacity = 4096;
-            // They climb onto the tank (the user), the zombies do not: this horde leaps whatever the game's switch says.
-            options.riders.enabled = true;
-            options.riders.alwaysLeap = true;
-            HordeRidingSettings ride = options.riders.Settings;
-            ride.MaxRiders = 48;          // the user: they cover the whole tank
-            ride.LeapGap = 0.06f;         // one after another, quickly
-            ride.LeapRange = 3f;
-            ride.LeapChance = 1f;
-            ride.MaxLeapTankSpeed = 12f;
-            // Onto a tank pivoting on the spot too, and they hold on while it turns (the user: they could not get on).
-            ride.MaxLeapYawRate = 6f;     // rad/s: about any turn
-            ride.TurnThreshold = 3f;      // rad/s before a turn starts to shake them off (the zombies': 0.8)
-            ride.Scurriers = 14;          // the user: those with no place run about over the others, a few, not the swarm
-            options.riders.settings = ride;
-            HordeInstaller installer = HordeSpawn.CreateInScene(config.roachArt, options);
+            HordeInstaller installer = HordeSpawn.CreateInScene(config.roachArt, RoachSwarmUseCase.OptionsOf(config.horde));
             installer.gameObject.name = "[SandboxRoaches]";
             _horde = installer.Behaviour;
             Active = this;
@@ -103,14 +70,7 @@ namespace Game.AIKit.Adapters
 
         public void OnUpdate(float deltaTime) => Sounds(deltaTime);
 
-        // ---- Their sounds (the user: more repulsive), made from noise here, the project has none: a dry rustle of
-        // shells and legs that swells with how many are about the tank, a hiss now and then (the hissing cockroach), and
-        // a crunch for each one that dies by the tank. ----
-        private const float NEAR = 9f;          // m round the tank that counts for the rustle
-        private const int RUSTLE_FULL = 40;     // this many about it: the rustle at full
-        private const float RUSTLE_VOLUME = 0.55f;
-        private const float HISS_VOLUME = 0.7f;
-        private const float CRUNCH_VOLUME = 0.9f;
+        // ---- Their sounds: what plays and how loud is RoachSoundUseCase's; here the sources follow the tank and play it. ----
         private AudioSource _rustle;
         private AudioSource _voice;
         private AudioClip _hiss;
@@ -131,39 +91,32 @@ namespace Game.AIKit.Adapters
             float t = Time.time;
             _player.Refresh();
             Transform tank = _player.Transform;
-            if (t >= _countAt)
+            if (TimerUseCase.TryFire(ref _countAt, t, RoachSoundUseCase.COUNT_EVERY))
             {
-                _countAt = t + 0.25f;
-                _near = 0;
                 HordeSimulation sim = _horde.Simulation;
-                if (sim != null && tank != null)
-                    for (int i = 0; i < sim.HighWater && _near < RUSTLE_FULL; i++)
-                        if (sim.IsSlotLive(i) && math.distancesq(sim.GetTargetPosition(i), (float3)tank.position) < NEAR * NEAR)
-                            _near++;
+                _near = sim != null && tank != null ? RoachSoundUseCase.CountNear(sim, tank.position) : 0;
             }
             if (tank != null)
             {
                 _rustle.transform.position = tank.position;
                 _voice.transform.position = tank.position;
             }
-            float want = RUSTLE_VOLUME * Mathf.Clamp01(_near / (float)RUSTLE_FULL);
-            _rustle.volume = Mathf.MoveTowards(_rustle.volume, want, deltaTime * 0.8f);
+            _rustle.volume = RoachSoundUseCase.RustleVolume(_rustle.volume, _near, deltaTime);
 
             // A hiss now and then from the crowd at the tank.
-            if (_near > 3 && t >= _hissAt)
+            if (RoachSoundUseCase.HissDue(_near, t, _hissAt))
             {
-                _hissAt = t + UnityEngine.Random.Range(1.5f, 4.5f) * (RUSTLE_FULL / (float)Mathf.Max(_near, 8)) * 0.5f;
+                _hissAt = t + RoachSoundUseCase.HissGap(_near, UnityEngine.Random.Range(1.5f, 4.5f));
                 _voice.pitch = UnityEngine.Random.Range(0.8f, 1.25f);
-                _voice.PlayOneShot(_hiss, HISS_VOLUME * UnityEngine.Random.Range(0.6f, 1f));
+                _voice.PlayOneShot(_hiss, RoachSoundUseCase.HISS_VOLUME * UnityEngine.Random.Range(0.6f, 1f));
             }
 
             // One fewer about the tank: a crunch (a few at most a second).
             int alive = _horde.AliveCount;
-            if (alive < _lastAlive && _near > 0 && t >= _crunchAt)
+            if (RoachSoundUseCase.CrunchDue(alive, _lastAlive, _near, t, ref _crunchAt))
             {
-                _crunchAt = t + 0.07f;
                 _voice.pitch = UnityEngine.Random.Range(0.85f, 1.2f);
-                _voice.PlayOneShot(_crunches[UnityEngine.Random.Range(0, _crunches.Length)], CRUNCH_VOLUME);
+                _voice.PlayOneShot(_crunches[UnityEngine.Random.Range(0, _crunches.Length)], RoachSoundUseCase.CRUNCH_VOLUME);
             }
             _lastAlive = alive;
         }
@@ -186,89 +139,20 @@ namespace Game.AIKit.Adapters
                 return s;
             }
             _rustle = Source("RoachRustle");
-            _rustle.clip = Rustle();
+            _rustle.clip = Clip("RoachRustle", RoachSoundUseCase.RustleSamples());
             _rustle.loop = true;
             _rustle.volume = 0f;
             _rustle.Play();
             _voice = Source("RoachVoice");
-            _hiss = Hiss();
+            _hiss = Clip("RoachHiss", RoachSoundUseCase.HissSamples());
             _crunches = new[] { Crunch(1), Crunch(2), Crunch(3) };
         }
 
-        private const int RATE = 44100;
+        private static AudioClip Crunch(uint seed) => Clip("RoachCrunch" + seed, RoachSoundUseCase.CrunchSamples(seed));
 
-        // Dry clicks of shells and claws, scattered: sparse sharp ticks over a faint scratchy hiss, two seconds, looped.
-        private static AudioClip Rustle()
+        private static AudioClip Clip(string name, float[] data)
         {
-            var rng = new Unity.Mathematics.Random(31);
-            int length = RATE * 2;
-            var data = new float[length];
-            float last = 0f;
-            for (int i = 0; i < length; i++)
-            {
-                float white = rng.NextFloat(-1f, 1f);
-                float high = white - last; // a crude high-pass: scratchy
-                last = white;
-                data[i] = high * 0.05f;
-            }
-            for (int k = 0; k < 900; k++)
-            {
-                int at = rng.NextInt(0, length - 400);
-                float amp = rng.NextFloat(0.1f, 0.45f);
-                int len = rng.NextInt(60, 300);
-                for (int j = 0; j < len; j++)
-                    data[at + j] += rng.NextFloat(-1f, 1f) * amp * math.exp(-j / (len * 0.25f));
-            }
-            AudioClip clip = AudioClip.Create("RoachRustle", length, 1, RATE, false);
-            clip.SetData(data, 0);
-            return clip;
-        }
-
-        // The hissing cockroach's hiss: breathy noise, a quick swell and a long fade, a little rough.
-        private static AudioClip Hiss()
-        {
-            var rng = new Unity.Mathematics.Random(77);
-            int length = (int)(RATE * 0.9f);
-            var data = new float[length];
-            float a = 0f, b = 0f;
-            for (int i = 0; i < length; i++)
-            {
-                float t = i / (float)length;
-                float env = math.saturate(t / 0.08f) * math.pow(1f - t, 1.6f);
-                float white = rng.NextFloat(-1f, 1f);
-                a = math.lerp(a, white, 0.6f);          // a soft low-pass...
-                float band = white - a;                // ...taken off: the breathy middle and top
-                b = math.lerp(b, band, 0.5f);
-                float rough = 0.75f + 0.25f * math.sin(i * 0.0021f) * math.sin(i * 0.013f);
-                data[i] = b * env * rough * 0.9f;
-            }
-            AudioClip clip = AudioClip.Create("RoachHiss", length, 1, RATE, false);
-            clip.SetData(data, 0);
-            return clip;
-        }
-
-        // A crunch: a cracking shell - a burst of hard clicks over a short wet squelch.
-        private static AudioClip Crunch(uint seed)
-        {
-            var rng = new Unity.Mathematics.Random(seed * 101u + 7u);
-            int length = (int)(RATE * 0.22f);
-            var data = new float[length];
-            float low = 0f;
-            for (int i = 0; i < length; i++)
-            {
-                float t = i / (float)length;
-                float white = rng.NextFloat(-1f, 1f);
-                low = math.lerp(low, white, 0.08f);
-                data[i] = low * 1.6f * math.exp(-t * 9f); // the squelch
-            }
-            for (int k = 0; k < 14; k++)
-            {
-                int at = rng.NextInt(0, length / 2);
-                float amp = rng.NextFloat(0.4f, 1f) * (1f - at / (float)length);
-                for (int j = 0; j < 90 && at + j < length; j++)
-                    data[at + j] += rng.NextFloat(-1f, 1f) * amp * math.exp(-j / 18f);
-            }
-            AudioClip clip = AudioClip.Create("RoachCrunch" + seed, length, 1, RATE, false);
+            AudioClip clip = AudioClip.Create(name, data.Length, 1, RoachSoundUseCase.RATE, false);
             clip.SetData(data, 0);
             return clip;
         }
@@ -279,23 +163,7 @@ namespace Game.AIKit.Adapters
             HordeNavGrid grid = _horde?.Grid;
             if (grid == null)
                 return 0;
-            float3 centre = SandboxHordeBehaviour.SpawnCentre(_config);
-            float baseHeight = SandboxHordeBehaviour.GroundHeight(grid, centre, _config.spawnRadius);
-            int spawned = 0;
-            for (int n = 0; n < SWARM; n++)
-                for (int attempt = 0; attempt < TRIES; attempt++)
-                {
-                    float2 offset = _random.NextFloat2Direction() * (RADIUS * math.sqrt(_random.NextFloat()));
-                    var at = new float3(centre.x + offset.x, baseHeight, centre.z + offset.y);
-                    float h = grid.HeightAt(at);
-                    if (float.IsNaN(h) || h > baseHeight + 1.5f || h < baseHeight - 2f)
-                        continue;
-                    at.y = h;
-                    if (_horde.Spawn(EnemyKind.Crawler, at, 1f, 1f))
-                        spawned++;
-                    break;
-                }
-            return spawned;
+            return RoachSwarmUseCase.Release(_horde, grid, HordeGroupUseCase.SpawnCentre(_config.spawnCenter), _config.spawnRadius, _heights, ref _random);
         }
     }
 }

@@ -45,6 +45,19 @@ namespace Game.Tests
             Object.DestroyImmediate(_poolsParent);
             Object.DestroyImmediate(_prefab.gameObject);
             Object.DestroyImmediate(_firePointObject);
+
+            foreach (Object extra in _extra)
+                if (extra != null)
+                    Object.DestroyImmediate(extra);
+            _extra.Clear();
+        }
+
+        private readonly System.Collections.Generic.List<Object> _extra = new();
+
+        private T Extra<T>(T item) where T : Object
+        {
+            _extra.Add(item);
+            return item;
         }
 
         private IEntity Weapon(int damage, float spread = 0f)
@@ -103,6 +116,164 @@ namespace Game.Tests
 
             Assert.That(_factory.Pools[BulletId].Count, Is.EqualTo(1));
             Assert.That(MonoEntity.Cast(bullet).gameObject.activeSelf, Is.False);
+        }
+
+        // ---- SpawnCharacter ----
+
+        /// <summary>
+        /// A character prefab whose pool holds one instance that carries its Transform value (the character
+        /// installer's job), so SpawnCharacter's Create rents it back.
+        /// </summary>
+        private MonoEntity PooledCharacter(out IEntity pooled)
+        {
+            MonoEntity prefab = MonoEntity.Create<MonoEntity>(name: "Character");
+            Extra(prefab.gameObject);
+
+            pooled = _factory.Create(prefab);
+            pooled.AddEntityID("Character");
+            pooled.AddTransform(MonoEntity.Cast(pooled).transform);
+            _factory.Destroy(pooled);
+            return prefab;
+        }
+
+        [Test]
+        public void SpawnCharacter_PlacesItAtTheSpawnPoint_AndAddsItToTheWorld()
+        {
+            MonoEntity prefab = PooledCharacter(out IEntity pooled);
+            var world = new EntityWorld();
+            Transform spawnPoint = _firePointObject.transform;
+
+            SpawnUseCase.SpawnCharacter(prefab, spawnPoint, world, _factory);
+
+            Assert.That(world.Count, Is.EqualTo(1));
+            Assert.That(world.Contains(pooled), Is.True);
+            Assert.That(Vector3.Distance(pooled.GetTransform().position, spawnPoint.position), Is.LessThan(1e-4f));
+            Assert.That(MonoEntity.Cast(pooled).gameObject.activeSelf, Is.True);
+        }
+
+        [Test]
+        public void SpawnCharacter_TakesOnlyThePosition_NotTheRotation()
+        {
+            MonoEntity prefab = PooledCharacter(out IEntity pooled);
+            pooled.GetTransform().rotation = Quaternion.identity;
+
+            SpawnUseCase.SpawnCharacter(prefab, _firePointObject.transform, new EntityWorld(), _factory);
+
+            Assert.That(Quaternion.Angle(pooled.GetTransform().rotation, Quaternion.identity), Is.LessThan(1e-3f));
+        }
+
+        [Test]
+        public void SpawnCharacter_IntoAWorldThatAlreadyHasEntities_AddsOneMore()
+        {
+            MonoEntity prefab = PooledCharacter(out IEntity pooled);
+            var world = new EntityWorld();
+            world.Add(new Entity());
+
+            SpawnUseCase.SpawnCharacter(prefab, _firePointObject.transform, world, _factory);
+
+            Assert.That(world.Count, Is.EqualTo(2));
+            Assert.That(world.Contains(pooled), Is.True);
+        }
+
+        // ---- SpawnShell ----
+
+        private Transform ShellPoint()
+        {
+            GameObject point = Extra(new GameObject("ShellPoint"));
+            point.transform.SetPositionAndRotation(new Vector3(-4f, 1.5f, 2f), Quaternion.Euler(10f, 45f, 0f));
+            return point.transform;
+        }
+
+        /// <summary>
+        /// A weapon whose casing prefab's pool holds one casing with a rigidbody, carrying the values the
+        /// casing installer gives it; <paramref name="spin"/> above zero adds a ShellSpin.
+        /// </summary>
+        private IEntity ShellWeapon(float spin, out IEntity pooled)
+        {
+            MonoEntity prefab = MonoEntity.Create<MonoEntity>(name: "Casing");
+            Extra(prefab.gameObject);
+            Rigidbody prefabBody = prefab.gameObject.AddComponent<Rigidbody>();
+            prefabBody.useGravity = false;
+
+            pooled = _factory.Create(prefab);
+            MonoEntity casing = MonoEntity.Cast(pooled);
+            pooled.AddEntityID("Casing");
+            pooled.AddTransform(casing.transform);
+            pooled.AddRiggedBody(casing.GetComponent<Rigidbody>());
+            if (spin > 0f)
+                pooled.AddShellSpin(spin);
+            _factory.Destroy(pooled);
+
+            IEntity weapon = new Entity();
+            weapon.AddShellPrefab(prefab);
+            return weapon;
+        }
+
+        [Test]
+        public void SpawnShell_PlacesTheCasingAndItsBodyAtTheShellPoint()
+        {
+            IEntity weapon = ShellWeapon(0f, out IEntity pooled);
+            Transform point = ShellPoint();
+
+            SpawnUseCase.SpawnShell(_factory, weapon, point, 0f);
+
+            Transform casing = pooled.GetTransform();
+            Rigidbody body = pooled.GetRiggedBody();
+            Assert.That(Vector3.Distance(casing.position, point.position), Is.LessThan(1e-4f));
+            Assert.That(Quaternion.Angle(casing.rotation, point.rotation), Is.LessThan(1e-2f));
+            Assert.That(Vector3.Distance(body.position, point.position), Is.LessThan(1e-4f));
+            Assert.That(Quaternion.Angle(body.rotation, point.rotation), Is.LessThan(1e-2f));
+        }
+
+        [Test]
+        public void SpawnShell_NoImpulse_LeavesNoOldVelocity()
+        {
+            IEntity weapon = ShellWeapon(0f, out IEntity pooled);
+            Transform point = ShellPoint();
+
+            SpawnUseCase.SpawnShell(_factory, weapon, point, 0f);
+            pooled.GetRiggedBody().linearVelocity = new Vector3(3f, -7f, 1f);
+            _factory.Destroy(pooled);
+
+            SpawnUseCase.SpawnShell(_factory, weapon, point, 0f);
+
+            Assert.That(pooled.GetRiggedBody().linearVelocity.magnitude, Is.LessThan(1e-4f));
+        }
+
+        [Test]
+        public void SpawnShell_WithoutSpin_LeavesStill()
+        {
+            IEntity weapon = ShellWeapon(0f, out IEntity pooled);
+
+            SpawnUseCase.SpawnShell(_factory, weapon, ShellPoint(), 2f);
+
+            Assert.That(pooled.GetRiggedBody().angularVelocity.magnitude, Is.LessThan(1e-4f));
+        }
+
+        [Test]
+        public void SpawnShell_WithSpin_TumblesAtTheSpin_NeverAboutItsLength()
+        {
+            // Under the default max angular velocity (7 rad/s).
+            IEntity weapon = ShellWeapon(5f, out IEntity pooled);
+            Transform point = ShellPoint();
+
+            SpawnUseCase.SpawnShell(_factory, weapon, point, 0f);
+
+            Vector3 spin = pooled.GetRiggedBody().angularVelocity;
+            Assert.That(spin.magnitude, Is.EqualTo(5f).Within(1e-3f));
+            Assert.That(Mathf.Abs(Vector3.Dot(spin.normalized, point.forward)), Is.LessThan(1e-3f));
+            Assert.That(Vector3.Dot(spin.normalized, point.up), Is.GreaterThan(0.8f), "mostly about the point's up");
+        }
+
+        [Test]
+        public void SpawnShell_ZeroOrNegativeSpin_LeavesStill()
+        {
+            IEntity weapon = ShellWeapon(0f, out IEntity pooled);
+            pooled.AddShellSpin(-3f);
+
+            SpawnUseCase.SpawnShell(_factory, weapon, ShellPoint(), 0f);
+
+            Assert.That(pooled.GetRiggedBody().angularVelocity.magnitude, Is.LessThan(1e-4f));
         }
     }
 }
