@@ -14,7 +14,7 @@ namespace Game.AIKit.Adapters
     /// read from the scene's colliders — as <see cref="waves"/>, each its own simulation with its pile-up on
     /// (HordeSimulation.EnablePile, the rules of <see cref="HordePileRules"/>), its flow field to its target, and its count of
     /// zombies poured in from its spawn rect.
-    /// <para>Keys: R — the waves again; 1..6 — the views; H — the counters.</para>
+    /// <para>Keys: R — the waves again; 1..7 — the views; H — the counters.</para>
     /// No managed allocations per frame (the counters' text, when shown, is rebuilt twice a second).
     /// </summary>
     public sealed class ZombiePileWall : MonoBehaviour
@@ -239,6 +239,7 @@ namespace Game.AIKit.Adapters
             if (k.digit4Key.wasPressedThisFrame) View(3);
             if (k.digit5Key.wasPressedThisFrame) View(4);
             if (k.digit6Key.wasPressedThisFrame) View(5);
+            if (k.digit7Key.wasPressedThisFrame) View(6);
         }
 
         /// <summary>Puts the camera at view <paramref name="index"/> of <see cref="cameraViews"/>.</summary>

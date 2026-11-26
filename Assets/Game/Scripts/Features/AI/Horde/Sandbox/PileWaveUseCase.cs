@@ -242,7 +242,7 @@ namespace Game.AIKit.Adapters
                         $"in heap {pinned}   up wall {scale}   over {over}   done {done}\n";
             }
 
-            return text + "R waves again   1-6 views   H hide";
+            return text + "R waves again   1-7 views   H hide";
         }
 
         /// <summary>The frame rate eased toward this frame's (<paramref name="unscaledDeltaTime"/>, s; none while it is 0).</summary>

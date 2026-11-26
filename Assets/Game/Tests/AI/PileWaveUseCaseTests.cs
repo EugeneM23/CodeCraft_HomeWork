@@ -318,7 +318,7 @@ namespace Game.AIKit.Adapters.Tests
                 string text = PileWaveUseCase.DescribeCounters(new[] { wave }, 60f, 20f);
                 StringAssert.StartsWith("60 fps\n", text);
                 StringAssert.Contains("Test wave: 3/4   ground 2   on heap 0   in heap 0   up wall 0   over 0   done 1", text);
-                StringAssert.EndsWith("R waves again   1-6 views   H hide", text);
+                StringAssert.EndsWith("R waves again   1-7 views   H hide", text);
             }
             finally
             {
