@@ -18,5 +18,9 @@ namespace Game
             entity.AddDeathTakenEvent(new Event<TakeDamageArgs>());
             return health;
         }
+
+        /// <summary>Health left: a dead body has been disposed (DeathBehaviour), or at least has none.</summary>
+        public static bool IsAlive(IEntity entity) =>
+            entity.TryGetHealth(out Health health) && !health.IsEmpty();
     }
 }

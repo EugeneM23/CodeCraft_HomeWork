@@ -205,7 +205,7 @@ namespace Game
             KillMarker.Begin();
             DamageUseCase.TakeDamage(victim, _crush);
             KillMarker.End();
-            if (TankCrushUseCase.IsAlive(victim))
+            if (HealthUseCase.IsAlive(victim))
                 return;
             GameSignals.RaiseCrushed(point, speed);
 
@@ -237,7 +237,7 @@ namespace Game
                     continue;
                 KnockdownBehaviour body = down[i];
                 if (!TankCrushUseCase.IsUnderHull(frame, _hull.center, half, body.Position) ||
-                    !TankCrushUseCase.IsAlive(body.Entity))
+                    !HealthUseCase.IsAlive(body.Entity))
                     continue;
                 // Its voxel death reads this at once (GibRules.ReadHit, KillingHit.UnderHull): flesh and blood out low, from under the tracks.
                 KillingHit.CrushingUnderHull = true;
@@ -262,7 +262,7 @@ namespace Game
             KillMarker.Begin();
             DamageUseCase.TakeDamage(victim, _crush);
             KillMarker.End();
-            if (TankCrushUseCase.IsAlive(victim))
+            if (HealthUseCase.IsAlive(victim))
                 return;
             GameSignals.RaiseCrushed(point, speed);
 

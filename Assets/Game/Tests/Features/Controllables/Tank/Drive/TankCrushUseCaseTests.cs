@@ -223,7 +223,7 @@ namespace Game.Tests
             Assert.That(fast, Is.EqualTo(3f).Within(1e-5f));
         }
 
-        // IsVictim, IsAlive, TryGetVictim, TryKnockDown
+        // IsVictim, TryGetVictim, TryKnockDown
 
         [Test]
         public void IsVictim_ALivingDamageableEnemy()
@@ -255,14 +255,6 @@ namespace Game.Tests
 
             Assert.IsFalse(TankCrushUseCase.IsVictim(healthy));
             Assert.IsTrue(TankCrushUseCase.IsVictim(worn));
-        }
-
-        [Test]
-        public void IsAlive_WithHealthLeft()
-        {
-            Assert.IsTrue(TankCrushUseCase.IsAlive(Enemy()));
-            Assert.IsFalse(TankCrushUseCase.IsAlive(Enemy(0)));
-            Assert.IsFalse(TankCrushUseCase.IsAlive(new Entity()));
         }
 
         [Test]

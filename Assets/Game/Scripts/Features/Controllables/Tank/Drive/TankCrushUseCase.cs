@@ -139,10 +139,6 @@ namespace Game
             return CrushRuleUseCase.IsCrushable(health.GetPercent(), mark);
         }
 
-        /// <summary>A dead body has been disposed (DeathBehaviour), or at least has no health left.</summary>
-        public static bool IsAlive(IEntity entity) =>
-            entity.TryGetHealth(out Health health) && !health.IsEmpty();
-
         /// <summary>
         /// Running into the enemy: how fast the tank closes on it at the point of contact. The contact's normal
         /// points back at the tank: against it is the tank closing in.
