@@ -77,16 +77,16 @@ namespace Game.EditorTools
             }
 
             SerializedObject so = new(config);
-            Fill(so.FindProperty("_skills"), Skills);
-            Fill(so.FindProperty("_slots"), Slots);
-            Fill(so.FindProperty("_modules"), Modules);
+            Fill(so.FindProperty("_skills"), Skills, "skill");
+            Fill(so.FindProperty("_slots"), Slots, "slot");
+            Fill(so.FindProperty("_modules"), Modules, "module");
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
             return config;
         }
 
-        private static void Fill(SerializedProperty list, string[,] table)
+        private static void Fill(SerializedProperty list, string[,] table, string kind)
         {
             int count = table.GetLength(0);
             list.arraySize = count;
@@ -94,7 +94,7 @@ namespace Game.EditorTools
             {
                 SerializedProperty entry = list.GetArrayElementAtIndex(i);
                 entry.FindPropertyRelative("id").stringValue = table[i, 0];
-                entry.FindPropertyRelative("sprite").objectReferenceValue = UiPackSprites.Icon(table[i, 1]);
+                entry.FindPropertyRelative("sprite").objectReferenceValue = UiVoxelIcons.Icon(kind, table[i, 0], table[i, 1]);
             }
         }
     }

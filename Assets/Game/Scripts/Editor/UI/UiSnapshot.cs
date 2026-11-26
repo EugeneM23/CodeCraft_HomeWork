@@ -18,6 +18,13 @@ namespace Game.EditorTools
         private const int WIDTH = 1920;
         private const int HEIGHT = 1080;
 
+        /// <summary>Rebuilds every UI asset (UiAllBuilder) and then renders the jobs: one batch-mode call.</summary>
+        public static void BuildAndRun()
+        {
+            UiAllBuilder.Build();
+            Run();
+        }
+
         public static void Run()
         {
             string jobs = System.Environment.GetEnvironmentVariable("UI_SNAPSHOT_JOBS");
