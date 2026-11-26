@@ -44,11 +44,14 @@ namespace Game
         /// </summary>
         public static bool BounceOffStops(ref float x, ref float v, float limit, float keep)
         {
-            if (x <= limit && x >= -limit)
-                return false;
-            x = Mathf.Clamp(x, -limit, limit);
-            v = -v * keep;
-            return true;
+            if (x > limit || x < -limit)
+            {
+                x = Mathf.Clamp(x, -limit, limit);
+                v = -v * keep;
+                return true;
+            }
+
+            return false;
         }
 
         /// <summary>

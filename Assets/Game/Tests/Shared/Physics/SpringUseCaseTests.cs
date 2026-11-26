@@ -77,6 +77,14 @@ namespace Game.Tests
         }
 
         [Test]
+        public void BounceOffStops_NaN_IsLeftAlone()
+        {
+            float x = float.NaN, v = 1f;
+            Assert.IsFalse(SpringUseCase.BounceOffStops(ref x, ref v, 1f, 0.4f), "as the old check: NaN is not past a stop");
+            Assert.AreEqual(1f, v);
+        }
+
+        [Test]
         public void SmoothFactor_SameEaseWhateverTheFrameRate()
         {
             float one = SpringUseCase.SmoothFactor(0.1f, 0.2f);
