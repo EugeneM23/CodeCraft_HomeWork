@@ -34,5 +34,14 @@ namespace Game.Tests
             Assert.IsTrue(TimerUseCase.Elapse(ref elapsed, 1f, 2.5f));
             Assert.AreEqual(4f, elapsed);
         }
+
+        [Test]
+        public void Progress_IsTheSharePassed_ClampedAndZeroDurationIsDone()
+        {
+            Assert.AreEqual(0.5f, TimerUseCase.Progress(0.45f, 0.9f), 1e-5f);
+            Assert.AreEqual(1f, TimerUseCase.Progress(2f, 0.9f));
+            Assert.AreEqual(0f, TimerUseCase.Progress(-1f, 1f));
+            Assert.AreEqual(1f, TimerUseCase.Progress(0f, 0f));
+        }
     }
 }
