@@ -161,7 +161,7 @@ namespace Game
             {
                 if (box.isTrigger || !box.enabled || (body != null && box.attachedRigidbody != body))
                     continue;
-                Bounds local = ToRootSpace(root, box.transform, new Bounds(box.center, box.size));
+                Bounds local = BoundsUseCase.ToSpace(root, box.transform, new Bounds(box.center, box.size));
                 float volume = local.size.x * local.size.y * local.size.z;
                 if (volume <= bestVolume)
                     continue;
@@ -192,7 +192,7 @@ namespace Game
                     continue;
                 if (turretVisual != null && filter.transform.IsChildOf(turretVisual))
                     continue;
-                Bounds b = ToRootSpace(root, filter.transform, filter.sharedMesh.bounds);
+                Bounds b = BoundsUseCase.ToSpace(root, filter.transform, filter.sharedMesh.bounds);
                 if (b.max.x <= minX || b.min.x >= maxX || b.max.z <= minZ || b.min.z >= maxZ)
                     continue;
                 if (Mathf.Abs(b.min.y - hullTop) > LIE_TOLERANCE || b.max.y > hullTop + MAX_DETAIL)
@@ -211,21 +211,6 @@ namespace Game
                 if (renderer is MeshRenderer && renderer.sharedMaterial != null)
                     return renderer.sharedMaterial;
             return null;
-        }
-
-        private static Bounds ToRootSpace(Transform root, Transform from, Bounds bounds)
-        {
-            Vector3 c = bounds.center;
-            Vector3 e = bounds.extents;
-            var result = new Bounds(root.InverseTransformPoint(from.TransformPoint(c - e)), Vector3.zero);
-            for (int k = 1; k < 8; k++)
-            {
-                var corner = new Vector3((k & 1) == 0 ? -e.x : e.x, (k & 2) == 0 ? -e.y : e.y,
-                    (k & 4) == 0 ? -e.z : e.z);
-                result.Encapsulate(root.InverseTransformPoint(from.TransformPoint(c + corner)));
-            }
-
-            return result;
         }
     }
 }
