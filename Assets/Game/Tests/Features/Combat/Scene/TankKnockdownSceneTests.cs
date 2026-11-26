@@ -32,7 +32,6 @@ namespace Game.Tests
         [TearDown]
         public void TearDown()
         {
-            Application.onBeforeRender -= Drive;
             if (_zombie != null)
                 Object.Destroy(_zombie);
             _zombie = null;
@@ -97,12 +96,19 @@ namespace Game.Tests
             Physics.SyncTransforms();
             float standing = head.position.y - at.y;
 
-            Application.onBeforeRender += Drive;
+            // The player's drive controller writes the (idle) stick into DriveInput every LateTick, after anything the
+            // test writes; Application.onBeforeRender, which would land after it, does not run in batchmode (nothing
+            // renders). Without the controller the test's stick holds: Drive runs after every frame below.
+            Assert.IsTrue(GameContext.Instance.TryGetPlayerContext(out PlayerContext player) && player != null,
+                "the sandbox has a player context");
+            player.DelBehaviour<ControllableDriveController>();
+            Drive();
             float knockedAhead = float.NaN, poppedAhead = float.NaN, lowest = standing, drift = 0f;
             float until = Time.time + 6f;
             while (Time.time < until)
             {
                 yield return null;
+                Drive();
                 float ahead = Vector3.Dot(at - tank.transform.position, _forward);
                 if (knockdown.IsDown && float.IsNaN(knockedAhead))
                     knockedAhead = ahead;
@@ -119,7 +125,7 @@ namespace Game.Tests
                 }
             }
 
-            Application.onBeforeRender -= Drive;
+            _drive.Value = Vector2.zero;
             Debug.Log($"[Knockdown] knocked {knockedAhead:F2} m ahead of the tank's centre, popped {poppedAhead:F2} m; head {standing:F2} -> {lowest:F2} m");
             Assert.IsFalse(float.IsNaN(knockedAhead), "driving into it knocks it down");
             Assert.IsFalse(float.IsNaN(poppedAhead), "the hull over it pops it");
