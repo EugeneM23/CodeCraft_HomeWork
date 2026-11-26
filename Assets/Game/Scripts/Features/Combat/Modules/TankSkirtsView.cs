@@ -38,7 +38,7 @@ namespace Game
                 return false;
 
             Transform parent = tank.TryGetHullVisual(out Transform hull) && hull != null ? hull : body.transform;
-            BoxCollider box = BiggestBox(body);
+            BoxCollider box = PhysicsQueryUseCase.BiggestBox(body);
             if (box == null)
                 return false;
 
@@ -91,27 +91,6 @@ namespace Game
         {
             MeshRenderer renderer = hull.GetComponentInChildren<MeshRenderer>(true);
             return renderer != null ? renderer.sharedMaterial : null;
-        }
-
-        /// <summary>The hull's own box: the biggest solid box collider on the tank's body (as TankCrushBehaviour has it).</summary>
-        private static BoxCollider BiggestBox(Rigidbody body)
-        {
-            BoxCollider biggest = null;
-            float volume = 0f;
-            foreach (BoxCollider box in body.GetComponents<BoxCollider>())
-            {
-                if (box.isTrigger)
-                    continue;
-                Vector3 size = Vector3.Scale(box.size, box.transform.lossyScale);
-                float v = Mathf.Abs(size.x * size.y * size.z);
-                if (v > volume)
-                {
-                    volume = v;
-                    biggest = box;
-                }
-            }
-
-            return biggest;
         }
     }
 }

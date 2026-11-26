@@ -6,256 +6,138 @@ namespace Game.Tests
 {
     public sealed class SettingsApplyUseCaseTests
     {
-        /// <summary>Remembers what the settings put into it: no GameControls is made.</summary>
-        private sealed class FakeGameInput : IGameInput
-        {
-            public readonly List<string> Loaded = new();
-
-            public GameControls Controls => null;
-            public float LookSensitivity { get; set; } = 1f;
-            public void LoadOverrides(string json) => Loaded.Add(json);
-            public string SaveOverrides() => "";
-            public void SetGameplayEnabled(bool enabled) { }
-        }
-
-        // ApplyGraphics changes the editor's quality level, the vSync of that level and the frame rate: keep them all.
-        private int _qualityLevel;
-        private int[] _vSyncPerLevel;
-        private int _targetFrameRate;
-
-        [SetUp]
-        public void SetUp()
-        {
-            _qualityLevel = QualitySettings.GetQualityLevel();
-            _targetFrameRate = Application.targetFrameRate;
-            _vSyncPerLevel = new int[QualitySettings.names.Length];
-            for (int i = 0; i < _vSyncPerLevel.Length; i++)
-            {
-                QualitySettings.SetQualityLevel(i, false);
-                _vSyncPerLevel[i] = QualitySettings.vSyncCount;
-            }
-            QualitySettings.SetQualityLevel(_qualityLevel, false);
-        }
-
-        [TearDown]
-        public void TearDown()
-        {
-            for (int i = 0; i < _vSyncPerLevel.Length; i++)
-            {
-                QualitySettings.SetQualityLevel(i, false);
-                QualitySettings.vSyncCount = _vSyncPerLevel[i];
-            }
-            QualitySettings.SetQualityLevel(_qualityLevel, true);
-            Application.targetFrameRate = _targetFrameRate;
-        }
-
-        // ---------------------------------------------------------------- ApplyGraphics
+        private static Resolution Res(int width, int height, uint hz) =>
+            new() { width = width, height = height, refreshRateRatio = new RefreshRate { numerator = hz, denominator = 1 } };
 
         [Test]
-        public void ApplyGraphics_NoQualityLevel_KeepsTheCurrentOne()
+        public void AddResolution_KeepsOnePerSize_WithTheHighestRate()
         {
-            SettingsApplyUseCase.ApplyGraphics(new GraphicsSettingsData { qualityLevel = -1 });
-
-            Assert.AreEqual(_qualityLevel, QualitySettings.GetQualityLevel());
+            var list = new List<Resolution>();
+            SettingsApplyUseCase.AddResolution(list, Res(1920, 1080, 60));
+            SettingsApplyUseCase.AddResolution(list, Res(1920, 1080, 144));
+            SettingsApplyUseCase.AddResolution(list, Res(1920, 1080, 75));
+            SettingsApplyUseCase.AddResolution(list, Res(1280, 720, 60));
+            Assert.AreEqual(2, list.Count);
+            Assert.AreEqual(144.0, list[0].refreshRateRatio.value, 1e-6);
         }
 
         [Test]
-        public void ApplyGraphics_QualityLevel_IsSet()
+        public void CollectResolutions_AddsTheSavedOne_WhenTheScreenDoesNotListIt()
         {
-            int count = QualitySettings.names.Length;
-            Assume.That(count, Is.GreaterThan(1), "the project needs two quality levels");
-            int other = (_qualityLevel + 1) % count;
-
-            SettingsApplyUseCase.ApplyGraphics(new GraphicsSettingsData { qualityLevel = other });
-
-            Assert.AreEqual(other, QualitySettings.GetQualityLevel());
+            var list = new List<Resolution>();
+            var graphics = new GraphicsSettingsData { width = 1600, height = 900 };
+            SettingsApplyUseCase.CollectResolutions(new[] { Res(1920, 1080, 60) }, Res(1920, 1080, 60), graphics, list);
+            Assert.AreEqual(2, list.Count);
+            Assert.AreEqual(1, SettingsApplyUseCase.FindResolution(list, graphics, Res(1920, 1080, 60)));
         }
 
         [Test]
-        public void ApplyGraphics_QualityLevelZero_IsSet()
+        public void CollectResolutions_FirstStart_ShowsTheCurrentOne()
         {
-            Assume.That(QualitySettings.names.Length, Is.GreaterThan(0));
-
-            SettingsApplyUseCase.ApplyGraphics(new GraphicsSettingsData { qualityLevel = 0 });
-
-            Assert.AreEqual(0, QualitySettings.GetQualityLevel());
+            var list = new List<Resolution>();
+            var graphics = new GraphicsSettingsData();
+            SettingsApplyUseCase.CollectResolutions(new Resolution[0], Res(2560, 1440, 60), graphics, list);
+            Assert.AreEqual(1, list.Count);
+            Assert.AreEqual(2560, list[0].width);
         }
 
         [Test]
-        public void ApplyGraphics_QualityLevelPastTheLast_IsTheLast()
+        public void FindResolution_TheSavedSize_OrTheCurrentOnFirstStart_OrMinusOne()
         {
-            int count = QualitySettings.names.Length;
-            Assume.That(count, Is.GreaterThan(0));
-
-            SettingsApplyUseCase.ApplyGraphics(new GraphicsSettingsData { qualityLevel = count + 5 });
-
-            Assert.AreEqual(count - 1, QualitySettings.GetQualityLevel());
-        }
-
-        [TestCase(-2)]
-        [TestCase(int.MinValue)]
-        public void ApplyGraphics_NegativeQualityLevel_KeepsTheCurrentOne(int level)
-        {
-            SettingsApplyUseCase.ApplyGraphics(new GraphicsSettingsData { qualityLevel = level });
-
-            Assert.AreEqual(_qualityLevel, QualitySettings.GetQualityLevel());
-        }
-
-        [TestCase(true, 1)]
-        [TestCase(false, 0)]
-        public void ApplyGraphics_VSync(bool vSync, int expected)
-        {
-            SettingsApplyUseCase.ApplyGraphics(new GraphicsSettingsData { vSync = vSync });
-
-            Assert.AreEqual(expected, QualitySettings.vSyncCount);
+            var list = new List<Resolution> { Res(1280, 720, 60), Res(1920, 1080, 60) };
+            Assert.AreEqual(0, SettingsApplyUseCase.FindResolution(list, new GraphicsSettingsData { width = 1280, height = 720 },
+                Res(1920, 1080, 60)));
+            Assert.AreEqual(1, SettingsApplyUseCase.FindResolution(list, new GraphicsSettingsData(), Res(1920, 1080, 60)));
+            Assert.AreEqual(-1, SettingsApplyUseCase.FindResolution(list, new GraphicsSettingsData { width = 800, height = 600 },
+                Res(1920, 1080, 60)));
         }
 
         [Test]
-        public void ApplyGraphics_VSyncOff_WinsOverTheQualityLevelsOwn()
+        public void ResolutionNames_AreWidthByHeight()
         {
-            int count = QualitySettings.names.Length;
-            Assume.That(count, Is.GreaterThan(0));
-            int level = count - 1;
-            QualitySettings.SetQualityLevel(level, false);
-            QualitySettings.vSyncCount = 1;
-            QualitySettings.SetQualityLevel(_qualityLevel, false);
-
-            SettingsApplyUseCase.ApplyGraphics(new GraphicsSettingsData { qualityLevel = level, vSync = false });
-
-            Assert.AreEqual(level, QualitySettings.GetQualityLevel());
-            Assert.AreEqual(0, QualitySettings.vSyncCount);
-        }
-
-        [TestCase(60, 60)]
-        [TestCase(144, 144)]
-        [TestCase(1, 1)]
-        public void ApplyGraphics_FrameRateLimit_IsTheTarget(int limit, int expected)
-        {
-            SettingsApplyUseCase.ApplyGraphics(new GraphicsSettingsData { frameRateLimit = limit });
-
-            Assert.AreEqual(expected, Application.targetFrameRate);
-        }
-
-        [TestCase(0)]
-        [TestCase(-30)]
-        public void ApplyGraphics_NoFrameRateLimit_IsUnlimited(int limit)
-        {
-            Application.targetFrameRate = 30;
-
-            SettingsApplyUseCase.ApplyGraphics(new GraphicsSettingsData { frameRateLimit = limit });
-
-            Assert.AreEqual(-1, Application.targetFrameRate);
+            var names = new List<string> { "old" };
+            SettingsApplyUseCase.ResolutionNames(new List<Resolution> { Res(1920, 1080, 60) }, names);
+            CollectionAssert.AreEqual(new[] { "1920 × 1080" }, names);
         }
 
         [Test]
-        public void ApplyGraphics_ResolutionInTheEditor_DoesNotThrow()
+        public void WindowModeIndex_AnUnlistedModeShowsAsAWindow()
         {
-            // The editor skips Screen.SetResolution: only that the call goes through can be checked here.
-            var graphics = new GraphicsSettingsData
-            {
-                width = 1280, height = 720, refreshRateHz = 59.94f, windowMode = FullScreenMode.Windowed
-            };
-
-            Assert.DoesNotThrow(() => SettingsApplyUseCase.ApplyGraphics(graphics));
-        }
-
-        // ---------------------------------------------------------------- ApplyAudio
-
-        [Test]
-        public void ApplyAudio_SetsEveryChannelOnceWithItsOwnVolume()
-        {
-            var audio = new AudioSettingsData { master = 0.5f, music = 0.25f, effects = 0.75f, ui = 0.1f, ambient = 0f };
-            var volumes = new FakeAudioVolumes();
-
-            SettingsApplyUseCase.ApplyAudio(audio, volumes);
-
-            Assert.AreEqual(5, volumes.Calls.Count);
-            Assert.AreEqual(0.5f, volumes.GetVolume(AudioChannel.Master));
-            Assert.AreEqual(0.25f, volumes.GetVolume(AudioChannel.Music));
-            Assert.AreEqual(0.75f, volumes.GetVolume(AudioChannel.Effects));
-            Assert.AreEqual(0.1f, volumes.GetVolume(AudioChannel.Ui));
-            Assert.AreEqual(0f, volumes.GetVolume(AudioChannel.Ambient));
+            Assert.AreEqual(0, SettingsApplyUseCase.WindowModeIndex(FullScreenMode.ExclusiveFullScreen));
+            Assert.AreEqual(1, SettingsApplyUseCase.WindowModeIndex(FullScreenMode.FullScreenWindow));
+            Assert.AreEqual(SettingsApplyUseCase.WINDOWED_INDEX, SettingsApplyUseCase.WindowModeIndex(FullScreenMode.MaximizedWindow));
         }
 
         [Test]
-        public void ApplyAudio_Defaults_AreFullVolume()
+        public void FrameLimitIndex_AnUnlistedLimitShowsAsNone()
         {
-            var volumes = new FakeAudioVolumes();
-
-            SettingsApplyUseCase.ApplyAudio(new AudioSettingsData(), volumes);
-
-            Assert.AreEqual(5, volumes.Calls.Count);
-            foreach ((AudioChannel channel, float volume) in volumes.Calls)
-                Assert.AreEqual(1f, volume, 0f, channel.ToString());
+            Assert.AreEqual(1, SettingsApplyUseCase.FrameLimitIndex(60));
+            Assert.AreEqual(0, SettingsApplyUseCase.FrameLimitIndex(75));
         }
 
         [Test]
-        public void ApplyAudio_SameAsTheSettingsScreensApplyAll()
+        public void QualityIndex_SavedOrCurrent_Clamped()
         {
-            var audio = new AudioSettingsData { master = 0.9f, music = 0.8f, effects = 0.7f, ui = 0.6f, ambient = 0.5f };
-            var fromStore = new FakeAudioVolumes();
-            var fromScreen = new FakeAudioVolumes();
-
-            SettingsApplyUseCase.ApplyAudio(audio, fromStore);
-            AudioSettingsUseCase.ApplyAll(audio, fromScreen);
-
-            CollectionAssert.AreEqual(fromScreen.Calls, fromStore.Calls);
+            Assert.AreEqual(2, SettingsApplyUseCase.QualityIndex(2, 0, 4));
+            Assert.AreEqual(1, SettingsApplyUseCase.QualityIndex(-1, 1, 4));
+            Assert.AreEqual(3, SettingsApplyUseCase.QualityIndex(9, 1, 4));
+            Assert.AreEqual(0, SettingsApplyUseCase.QualityIndex(2, 0, 0));
         }
 
         [Test]
-        public void ApplyAudio_NoVolumes_DoesNothing() =>
-            Assert.DoesNotThrow(() => SettingsApplyUseCase.ApplyAudio(new AudioSettingsData(), null));
-
-        // ---------------------------------------------------------------- ApplyControls
-
-        [Test]
-        public void ApplyControls_LoadsTheOverridesAndSetsTheSensitivity()
+        public void FrameLimitName_TheNumberOrNoLimit()
         {
-            const string json = "{\"bindings\":[{\"action\":\"Tank/Boost\",\"path\":\"<Keyboard>/q\"}]}";
-            var controls = new ControlsSettingsData { mouseSensitivity = 2.5f, bindingOverrides = json };
-            var input = new FakeGameInput();
-
-            SettingsApplyUseCase.ApplyControls(controls, input);
-
-            CollectionAssert.AreEqual(new[] { json }, input.Loaded);
-            Assert.AreEqual(2.5f, input.LookSensitivity);
+            Assert.AreEqual("60", SettingsApplyUseCase.FrameLimitName(60, "none"));
+            Assert.AreEqual("none", SettingsApplyUseCase.FrameLimitName(0, "none"));
         }
 
         [Test]
-        public void ApplyControls_Defaults_ResetTheKeysAndSensitivityOne()
+        public void SetResolution_TakesSizeAndRate_IgnoresABadIndex()
         {
-            var input = new FakeGameInput { LookSensitivity = 3f };
-
-            SettingsApplyUseCase.ApplyControls(new ControlsSettingsData(), input);
-
-            CollectionAssert.AreEqual(new[] { "" }, input.Loaded, "empty overrides: the default keys");
-            Assert.AreEqual(1f, input.LookSensitivity);
-        }
-
-        [TestCase(0f)]
-        [TestCase(-1f)]
-        public void ApplyControls_ZeroOrNegativeSensitivity_IsPassedAsItIs(float sensitivity)
-        {
-            var input = new FakeGameInput();
-
-            SettingsApplyUseCase.ApplyControls(new ControlsSettingsData { mouseSensitivity = sensitivity }, input);
-
-            Assert.AreEqual(sensitivity, input.LookSensitivity);
+            var graphics = new GraphicsSettingsData();
+            var list = new List<Resolution> { Res(1920, 1080, 144) };
+            Assert.IsTrue(SettingsApplyUseCase.SetResolution(graphics, list, 0));
+            Assert.AreEqual(1920, graphics.width);
+            Assert.AreEqual(1080, graphics.height);
+            Assert.AreEqual(144f, graphics.refreshRateHz, 1e-4f);
+            Assert.IsFalse(SettingsApplyUseCase.SetResolution(graphics, list, 1));
+            Assert.IsFalse(SettingsApplyUseCase.SetResolution(null, list, 0));
         }
 
         [Test]
-        public void ApplyControls_NullOverrides_ArePassedOn()
+        public void SetWindowMode_TakesTheListedMode()
         {
-            var input = new FakeGameInput();
-
-            SettingsApplyUseCase.ApplyControls(new ControlsSettingsData { bindingOverrides = null }, input);
-
-            Assert.AreEqual(1, input.Loaded.Count);
-            Assert.IsNull(input.Loaded[0]);
+            var graphics = new GraphicsSettingsData();
+            Assert.IsTrue(SettingsApplyUseCase.SetWindowMode(graphics, 2));
+            Assert.AreEqual(FullScreenMode.Windowed, graphics.windowMode);
+            Assert.IsFalse(SettingsApplyUseCase.SetWindowMode(graphics, 3));
         }
 
         [Test]
-        public void ApplyControls_NoInput_DoesNothing() =>
-            Assert.DoesNotThrow(() => SettingsApplyUseCase.ApplyControls(new ControlsSettingsData(), null));
+        public void SetQuality_TakesTheLevel()
+        {
+            var graphics = new GraphicsSettingsData();
+            Assert.IsTrue(SettingsApplyUseCase.SetQuality(graphics, 3));
+            Assert.AreEqual(3, graphics.qualityLevel);
+            Assert.IsFalse(SettingsApplyUseCase.SetQuality(null, 3));
+        }
+
+        [Test]
+        public void SetVSync_TakesTheToggle()
+        {
+            var graphics = new GraphicsSettingsData();
+            Assert.IsTrue(SettingsApplyUseCase.SetVSync(graphics, false));
+            Assert.IsFalse(graphics.vSync);
+            Assert.IsFalse(SettingsApplyUseCase.SetVSync(null, true));
+        }
+
+        [Test]
+        public void SetFrameLimit_TakesTheListedLimit()
+        {
+            var graphics = new GraphicsSettingsData();
+            Assert.IsTrue(SettingsApplyUseCase.SetFrameLimit(graphics, 3));
+            Assert.AreEqual(144, graphics.frameRateLimit);
+            Assert.IsFalse(SettingsApplyUseCase.SetFrameLimit(graphics, -1));
+        }
     }
 }

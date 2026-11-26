@@ -35,12 +35,6 @@ namespace Game
     /// </summary>
     public sealed class TankDriveBehaviour : IEntityInit, IEntityFixedTick
     {
-        /// <summary>How far (m/s) the wanted speed may stay above the speed the hull makes against an obstacle.</summary>
-        private const float STALL_MARGIN = 2f;
-
-        /// <summary>Most the tracks pull along the hull (m/s²): enough to climb out of a crater or onto a ramp.</summary>
-        private const float TRACTION = 16f;
-
         private readonly float _acceleration;
         private readonly float _braking;
         private readonly float _turnAcceleration;
@@ -75,16 +69,14 @@ namespace Game
         private float _speed;
         private float _turnRate;
 
-        /// <summary>Holds the stick at zero until it runs. None: always running (the tests).</summary>
-        private readonly TankEngine _engine;
+        /// <summary>Holds the stick at zero until it runs (TankAPI.TankEngine). None: always running (the tests).</summary>
+        private TankEngine _engine;
 
         public TankDriveBehaviour(float acceleration, float braking, float turnAcceleration, float pitchLean = 1f,
-            float boostMultiplier = 1f, TankEngine engine = null, float driftSpeed = float.PositiveInfinity,
-            float sideGrip = float.PositiveInfinity)
+            float boostMultiplier = 1f, float driftSpeed = float.PositiveInfinity, float sideGrip = float.PositiveInfinity)
         {
             _driftSpeed = Mathf.Max(0f, driftSpeed);
             _sideGrip = Mathf.Max(0f, sideGrip);
-            _engine = engine;
             _acceleration = acceleration;
             _braking = braking;
             _turnAcceleration = turnAcceleration;
@@ -103,6 +95,7 @@ namespace Game
             _turnSpeed = entity.GetRotationSpeed();
             _driver = entity.GetDriver();
             _health = entity.GetHealth();
+            _engine = entity.TryGetTankEngine(out TankEngine engine) ? engine : null;
         }
 
         public void FixedTick(IEntity entity, float deltaTime)
@@ -113,87 +106,34 @@ namespace Game
                 return;
 
             // Stunned (the elite's leap): the stick counts as let go, so the hull brakes to a stop.
-            bool engine = (_engine == null || _engine.Running) && !TankStunUseCase.IsStunned(_entity);
-            Vector2 input = engine && _driver.Value != null && _health.Exists() ? _input.Value : Vector2.zero;
-            input.x = Mathf.Clamp(input.x, -1f, 1f);
-            input.y = Mathf.Clamp(input.y, -1f, 1f);
+            bool canDrive = (_engine == null || _engine.Running) && !TankStunUseCase.IsStunned(_entity) &&
+                            _driver.Value != null && _health.Exists();
+            Vector2 input = TankDriveUseCase.Stick(canDrive, canDrive ? _input.Value : Vector2.zero);
 
             Vector3 ground = _suspension.GroundNormal;
-            Vector3 forward = Vector3.ProjectOnPlane(_body.rotation * Vector3.forward, ground);
-            forward = forward.sqrMagnitude > 1e-6f ? forward.normalized : _body.rotation * Vector3.forward;
-
-            // A speed the hull is not making (nosed into a ramp, a crater wall) is dropped to what it makes plus a
-            // margin: the tracks keep pulling against the obstacle instead of starting from rest every step,
-            // which left a tank in a crater pushing with almost nothing and stuck for good.
-            // Reared up past 35° (nosed up a house wall) the margin fades out by 50°: tanks climb ramps and craters,
-            // not walls.
+            Vector3 forward = TankDriveUseCase.Forward(_body.rotation, ground);
             float actual = Vector3.Dot(_body.linearVelocity, forward);
-            float pitch = Vector3.Angle(_body.rotation * Vector3.up, Vector3.up);
-            float margin = STALL_MARGIN * Mathf.InverseLerp(50f, 35f, pitch);
-            if (Mathf.Abs(actual) < Mathf.Abs(_speed))
-                _speed = actual + Mathf.Clamp(_speed - actual, -margin, margin);
+            _speed = TankDriveUseCase.HoldStall(_speed, actual, _body.rotation);
 
-            // Shift: a stronger engine, not a shove. Whatever the stick asks for comes quicker and goes
-            // further — the speed and the turn rate both, and how fast each is reached — so a boosted
-            // turn traces the same arc, only faster. With the stick centred Shift asks for nothing.
-            float boost = _boost != null && _boost.Value && input != Vector2.zero ? _boostMultiplier : 1f;
-            _speed = TankDriveMath.Approach(_speed, input.y * _maxSpeed.Value * boost, _acceleration * boost, _braking,
-                deltaTime);
-            _turnRate = Mathf.MoveTowards(_turnRate, input.x * _turnSpeed.Value * boost,
-                _turnAcceleration * boost * deltaTime);
+            float boost = TankDriveUseCase.Boost(_boost != null && _boost.Value, input, _boostMultiplier);
+            _speed = TankDriveUseCase.Speed(_speed, input.y, _maxSpeed.Value, boost, _acceleration, _braking, deltaTime);
+            _turnRate = TankDriveUseCase.TurnRate(_turnRate, input.x, _turnSpeed.Value, boost, _turnAcceleration, deltaTime);
 
             float grip = _suspension.Grip;
             if (grip <= 0f || deltaTime <= 0f)
                 return;
 
-            // Along the ground: the wanted velocity, minus what the hull already has in that plane.
-            Vector3 planar = Vector3.ProjectOnPlane(_body.linearVelocity, ground);
-            Vector3 change = (forward * _speed - planar) * grip;
-
-            // At high speed the tracks hold sideways only up to _sideGrip: a sharp turn slides out by the
-            // excess. Below the drift speed the limit climbs with (driftSpeed / speed)², so a drift that
-            // slows past it grips back smoothly instead of snapping straight in one step.
-            _drifting = false;
-            Vector3 side = Vector3.Cross(ground, forward);
-            float moving = Mathf.Abs(actual);
-            if (!float.IsPositiveInfinity(_sideGrip) && moving > 0.5f * _driftSpeed && side.sqrMagnitude > 1e-6f)
-            {
-                side.Normalize();
-                float lateral = Vector3.Dot(change, side);
-                float ratio = Mathf.Max(1f, _driftSpeed / moving);
-                float hold = _sideGrip * ratio * ratio * grip * deltaTime;
-                if (Mathf.Abs(lateral) > hold)
-                {
-                    _drifting = true;
-                    change += side * (Mathf.Clamp(lateral, -hold, hold) - lateral);
-                }
-            }
-
-            // The tracks' pull along the hull is an engine's, not a wall's: capped at TRACTION. Normal driving
-            // asks far less; against an obstacle the margin above asks a lot, and this is what it gets.
-            float pull = Vector3.Dot(change, forward);
-            float maxPull = TRACTION * grip * deltaTime;
-            if (Mathf.Abs(pull) > maxPull)
-                change -= forward * (pull - Mathf.Clamp(pull, -maxPull, maxPull));
-
+            Vector3 change = TankDriveUseCase.TrackChange(forward, ground, _speed,
+                Vector3.ProjectOnPlane(_body.linearVelocity, ground), actual, grip, _driftSpeed, _sideGrip, deltaTime, out _drifting);
             Vector3 push = change * (_body.mass / deltaTime);
             _body.AddForceAtPosition(push, _suspension.ContactCentre, ForceMode.Force);
 
             Vector3 up = _body.rotation * Vector3.up;
-
-            // The rest of the squat and the dip: the same push along the hull, from a lever
-            // (_pitchLean - 1) times as long again below the centre of mass.
             float drop = Vector3.Dot(_body.worldCenterOfMass - _suspension.ContactCentre, up);
-            if (drop > 0f && !Mathf.Approximately(_pitchLean, 1f))
-            {
-                Vector3 along = forward * Vector3.Dot(push, forward);
-                _body.AddTorque(Vector3.Cross(-up * (drop * (_pitchLean - 1f)), along), ForceMode.Force);
-            }
+            if (TankDriveUseCase.TryGetPitchLean(push, forward, up, drop, _pitchLean, out Vector3 torque))
+                _body.AddTorque(torque, ForceMode.Force);
 
-            // Spin about the hull's own up; pitch and roll stay the springs' business.
-            Vector3 spin = _body.angularVelocity;
-            float yaw = Vector3.Dot(spin, up);
-            _body.angularVelocity = spin + up * ((_turnRate * Mathf.Deg2Rad - yaw) * grip);
+            _body.angularVelocity = TankDriveUseCase.Spin(_body.angularVelocity, up, _turnRate, grip);
         }
     }
 }

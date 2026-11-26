@@ -142,13 +142,13 @@ namespace Game
         private string HudLine()
         {
             float now = Time.unscaledTime;
-            if (_hudText != null && _hudOn == _on && now < _hudRefreshTime)
+            if (!AirStrikeUseCase.NeedsHudRefresh(_hudText, _hudOn, _on, now, _hudRefreshTime))
                 return _hudText;
 
             _hudOn = _on;
             _hudRefreshTime = now + HUD_REFRESH;
             string key = AppServices.Input.Controls.Sandbox.AirStrike.GetBindingDisplayString();
-            _hudText = $"{key} — air strikes on / off (now {(_on ? "on" : "off")})";
+            _hudText = AirStrikeUseCase.FormatHudLine(key, _on);
             return _hudText;
         }
 
@@ -164,14 +164,10 @@ namespace Game
 
         private void Update() // perf-ok: the toggle key reads input every frame; the strikes tick from the game loop with the app
         {
-            if (AppServices.Input.Controls.Sandbox.AirStrike.WasPressedThisFrame())
-            {
-                _on = !_on;
-                if (_on) GameSignals.RaiseAirStrikeCalled();
-                // Back on: the next bomb a moment later, not at once and not a whole interval on.
-                if (_on)
-                    _next = GameTicks.Time + _resumeDelay;
-            }
+            // Back on: the next bomb a moment later, not at once and not a whole interval on.
+            if (AppServices.Input.Controls.Sandbox.AirStrike.WasPressedThisFrame()
+                && AirStrikeUseCase.ToggleStrikes(ref _on, ref _next, GameTicks.Time, _resumeDelay))
+                GameSignals.RaiseAirStrikeCalled();
 
             if (!_looped)
                 OnUpdate(Time.deltaTime);
@@ -180,22 +176,14 @@ namespace Game
         // On the game loop with the app: no bombs fall and none move while the game is paused
         public void OnUpdate(float deltaTime)
         {
-            if (_on && !TimerSuppressed && _target != null && GameTicks.Time >= _next)
-            {
-                _next = GameTicks.Time + _interval;
+            if (AirStrikeUseCase.TryFireTimer(ref _next, GameTicks.Time, _interval, _on, TimerSuppressed, _target != null))
                 Drop();
-            }
 
             Fall(deltaTime);
             Fade(deltaTime);
         }
 
-        private void Drop()
-        {
-            Vector2 ring = Random.insideUnitCircle.normalized * Random.Range(_minDistance, _maxDistance);
-            Vector3 aim = _target.position + new Vector3(ring.x, 0f, ring.y);
-            DropAt(aim, 0f, 0f, 0f);
-        }
+        private void Drop() => DropAt(AirStrikeUseCase.PickDropPoint(_target.position, _minDistance, _maxDistance), 0f, 0f, 0f);
 
         /// <summary>A bomb falls on the point (it lands on whatever is below it) and goes off as the prototype's do.</summary>
         public void Strike(Vector3 point) => DropAt(point, 0f, 0f, 0f);
@@ -212,9 +200,7 @@ namespace Game
         private void DropAt(Vector3 aim, float damage, float damageRadius, float minFactor)
         {
             // It comes in on a slant from a random side, so it is seen falling.
-            Vector2 side = Random.insideUnitCircle.normalized * _slant;
-            Vector3 start = aim + new Vector3(side.x, _dropHeight, side.y);
-            Vector3 velocity = (aim - start).normalized * _startSpeed;
+            AirStrikeUseCase.AimBomb(aim, _slant, _dropHeight, _startSpeed, out Vector3 start, out Vector3 velocity);
 
             Bomb bomb = _freeBombData.Count > 0 ? _freeBombData.Pop() : new Bomb();
             bomb.Transform = RentBomb(start);
@@ -270,14 +256,9 @@ namespace Game
                     continue;
                 }
 
-                Vector3 from = bomb.Transform.position;
-                bomb.Velocity += Physics.gravity * dt;
-                Vector3 step = bomb.Velocity * dt;
-
-                if (Physics.Raycast(from, step, out RaycastHit hit, step.magnitude + 0.1f, ~0,
-                        QueryTriggerInteraction.Ignore) || from.y < -50f)
+                if (AirStrikeUseCase.StepBomb(bomb.Transform.position, ref bomb.Velocity, dt, out Vector3 next,
+                        out Vector3 point))
                 {
-                    Vector3 point = hit.collider != null ? hit.point : from;
                     float damage = bomb.Damage;
                     float damageRadius = bomb.DamageRadius;
                     float minFactor = bomb.MinFactor;
@@ -285,19 +266,13 @@ namespace Game
                     _bombs.RemoveAt(i);
                     Explode(point);
                     if (damage > 0f)
-                        DamageTargets(point, damage, damageRadius, minFactor);
+                        AirStrikeUseCase.DamageTargets(point, damage, damageRadius, minFactor);
                     continue;
                 }
 
-                bomb.Transform.position = from + step;
-                bomb.Transform.rotation = Quaternion.LookRotation(bomb.Velocity.normalized) * Quaternion.Euler(-90f, 0f, 0f);
+                bomb.Transform.position = next;
+                bomb.Transform.rotation = AirStrikeUseCase.OrientBomb(bomb.Velocity);
             }
-        }
-
-        private static void DamageTargets(Vector3 point, float damage, float radius, float minFactor)
-        {
-            if (GameContext.TryGetInstance(out GameContext context) && context.TryGetEnemyTargets(out IEnemyTargets targets))
-                targets.DamageArea(point, radius, damage, minFactor);
         }
 
         private void Explode(Vector3 point)
@@ -328,13 +303,10 @@ namespace Game
             for (int i = 0; i < _fireballs; i++)
             {
                 // One in the middle, the rest round it and climbing: one fireball the size of the crater.
-                Vector3 offset = i == 0
-                    ? Vector3.zero
-                    : new Vector3(Random.Range(-1f, 1f) * _blastRadius * 0.6f, Random.Range(0.5f, 3.5f),
-                        Random.Range(-1f, 1f) * _blastRadius * 0.6f);
+                Vector3 offset = AirStrikeUseCase.PickFireballOffset(i, _blastRadius);
                 IEntity vfx = factory.Create(_explosionVfx);
                 Transform fireball = vfx.GetTransform();
-                fireball.SetPositionAndRotation(point + offset, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+                fireball.SetPositionAndRotation(point + offset, AirStrikeUseCase.PickRandomYaw());
 
                 // One fireball's own flash is enough next to the big one: each is a per-pixel
                 // light that draws everything within 12 m again. The pooled effect lights up
@@ -355,9 +327,7 @@ namespace Game
             if (_flash == null || _flashTime >= 1f)
                 return;
 
-            _flashTime += dt / 0.35f;
-            float fade = 1f - Mathf.Clamp01(_flashTime);
-            float intensity = _flashIntensity * fade * fade;
+            float intensity = AirStrikeUseCase.FadeFlash(ref _flashTime, dt, _flashIntensity);
             _flash.intensity = LightIntensity.FromBuiltIn(intensity);
             _flash.enabled = _flashTime < 1f;
 
@@ -371,11 +341,8 @@ namespace Game
         {
             Camera camera = Camera.main;
             float distance = camera != null ? Vector3.Distance(camera.transform.position, point) : 0f;
-            float share = 1f - Mathf.Clamp01(distance / _shakeReach);
-            if (share <= 0.05f)
-                return;
-
-            CameraShakeUseCase.ShakePlayerCamera(new CameraShakeArgs(_shakeDuration, _shakeStrength * share));
+            if (AirStrikeUseCase.TryShakeShare(distance, _shakeReach, out float share))
+                CameraShakeUseCase.ShakePlayerCamera(new CameraShakeArgs(_shakeDuration, _shakeStrength * share));
         }
 
         private void ShoveTarget(Vector3 point)
@@ -384,15 +351,10 @@ namespace Game
             if (body == null || body.isKinematic)
                 return;
 
-            Vector3 away = body.worldCenterOfMass - point;
-            float distance = away.magnitude;
-            float share = 1f - Mathf.Clamp01((distance - _blastRadius) / (_shoveReach - _blastRadius));
-            if (share <= 0f)
-                return;
-
-            away.y = Mathf.Max(away.y, distance * 0.5f);
             // A push only, no spin: a random twist yanked the hull, and the camera with it.
-            body.AddForce(away.normalized * (_shove * share), ForceMode.VelocityChange);
+            if (AirStrikeUseCase.TryComputeShove(body.worldCenterOfMass, point, _blastRadius, _shoveReach, _shove,
+                    out Vector3 push))
+                body.AddForce(push, ForceMode.VelocityChange);
         }
 
         /// <summary>A dark green finned bomb out of primitives: nose at −Y, fins at +Y.</summary>

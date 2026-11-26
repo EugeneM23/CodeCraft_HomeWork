@@ -112,7 +112,7 @@ namespace Game
             // A level-up offered before this UI subscribed: shown like SkillOffered, even while the game flow
             // is still finishing the load (the cards wait for it before they take a click).
             IReadOnlyList<SkillOffer> pending = _run.PendingOffer;
-            if (!_finished && _offerQueue.Arrive(pending, OnBareHud))
+            if (!_finished && _offerQueue.Arrive(pending, IsOnBareHud()))
                 ShowSkillChoice(pending);
         }
 
@@ -120,11 +120,7 @@ namespace Game
         private void OnDestroy()
         {
             PauseHotkey.Enabled = true;
-            if (_gameStopped)
-                AppServices.Pause.Resume();
-            _input.SetGameplayEnabled(true);
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            ScreenNavigationUseCase.UncoverGame(_input, AppServices.Pause, _gameStopped, true, CursorLockMode.None, true);
             _hud.SetRun(null);
             _flow.Dispose();
             if (_run != null)
@@ -146,12 +142,12 @@ namespace Game
         // push, pop or start another load.
         private bool Busy => _run == null || AppServices.GameFlow.IsBusy;
 
-        private bool OnBareHud => _flow.Stack.Count == 1 && ReferenceEquals(_flow.Stack.Top, _hud);
+        private bool IsOnBareHud() => ScreenNavigationUseCase.IsOnly(_flow.Stack, _hud);
 
         private void HandlePauseKey(InputAction.CallbackContext _)
         {
             // The Esc that closed the pause (UI.Cancel, gameplay maps back on) must not reopen it.
-            if (Busy || _finished || !OnBareHud || Time.frameCount == _pauseClosedFrame)
+            if (!BattleUseCase.CanOpenPause(Busy, _finished, IsOnBareHud(), Time.frameCount, _pauseClosedFrame))
                 return;
 
             _pauseOpenedFrame = Time.frameCount;
@@ -164,15 +160,13 @@ namespace Game
 
         private void HandleCancel(InputAction.CallbackContext _)
         {
-            if (Busy || ReferenceEquals(_flow.Stack.Top, _hud) || Time.frameCount == _pauseOpenedFrame)
-                return;
-
-            _flow.Back();
+            if (BattleUseCase.CanCancel(Busy, ReferenceEquals(_flow.Stack.Top, _hud), Time.frameCount, _pauseOpenedFrame))
+                _flow.Back();
         }
 
         private void HandleStackChanged()
         {
-            if (_finished || !OnBareHud || !_gameStopped)
+            if (!BattleUseCase.IsBackOnHud(_finished, IsOnBareHud(), _gameStopped))
                 return;
 
             if (_pauseShown)
@@ -193,25 +187,10 @@ namespace Game
             ResumeGame();
         }
 
-        private void StopGame()
-        {
-            if (!_gameStopped)
-                AppServices.Pause.Pause();
-            _gameStopped = true;
-            _input.SetGameplayEnabled(false);
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-        }
+        private void StopGame() => _gameStopped = ScreenNavigationUseCase.CoverGame(_input, AppServices.Pause, _gameStopped);
 
-        private void ResumeGame()
-        {
-            if (_gameStopped)
-                AppServices.Pause.Resume();
-            _gameStopped = false;
-            _input.SetGameplayEnabled(true);
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-        }
+        private void ResumeGame() => _gameStopped =
+            ScreenNavigationUseCase.UncoverGame(_input, AppServices.Pause, _gameStopped, true, CursorLockMode.Locked, false);
 
         // ---------- Pause ----------
 
@@ -232,8 +211,7 @@ namespace Game
             if (Busy)
                 return;
 
-            _flow.Ask(UiStrings.Get("run.pause_exit_title"), UiStrings.Get("run.pause_exit_text"),
-                UiStrings.Get("run.pause_exit_yes"), UiStrings.Get("common.cancel"), yes =>
+            ScreenNavigationUseCase.Ask(_flow, "run.pause_exit_title", "run.pause_exit_text", "run.pause_exit_yes", yes =>
             {
                 if (yes && !Busy)
                     _run.ExitToHangar(); // ends the run (RunEnded, Abandoned) and goes to the hangar itself
@@ -251,7 +229,7 @@ namespace Game
             if (_finished || _run == null)
                 return;
 
-            if (_offerQueue.Arrive(offers, OnBareHud))
+            if (_offerQueue.Arrive(offers, IsOnBareHud()))
                 ShowSkillChoice(offers);
         }
 
@@ -265,7 +243,7 @@ namespace Game
 
         private void HandleSkillChosen(int index)
         {
-            if (Busy || !ReferenceEquals(_flow.Stack.Top, _skillChoice))
+            if (!BattleUseCase.CanChooseSkill(Busy, _flow.Stack.Top, _skillChoice))
                 return;
 
             _run.ChooseSkill(index); // may offer the next pending level-up at once: it waits in the queue
@@ -290,10 +268,8 @@ namespace Game
 
             _results.Setup(summary);
             StopGame();
-            while (_flow.Stack.Count > 1)
-                _flow.Stack.Pop();
-            _flow.Stack.Replace(_results);
-            AppServices.UiSounds.Play(summary.Victory ? UiSound.Victory : UiSound.Defeat);
+            ScreenNavigationUseCase.ReplaceAll(_flow.Stack, _results);
+            AppServices.UiSounds.Play(BattleUseCase.ResultSound(summary.Victory));
         }
 
         private void HandleHangar()

@@ -39,7 +39,7 @@ namespace Game
     /// click in the game takes the cursor back. Double-click the middle button to put the camera back.
     ///
     /// The game's follow is left to do the following: this only turns its offset (the player
-    /// context's CameraOffset) and tilts the rig by the same rotation.
+    /// context's CameraOffset) and tilts the rig by the same rotation. The camera's math is SandboxOrbitUseCase's.
     /// </summary>
     [DefaultExecutionOrder(9000)] // LateUpdate after the follow (TickableManager), which sets the camera's turn first
     public sealed class VoxelSandboxOrbit : MonoBehaviour
@@ -178,56 +178,38 @@ namespace Game
                 yield break;
             }
 
-            // As the scene shows it: from the tank's camera point, which the follow keeps the rig
-            // round, to where the rig stood. The installer's offset stays the fallback.
+            TakeScenePose();
+            Hold();
+        }
+
+        // As the scene shows it: from the tank's camera point, which the follow keeps the rig round, to where the rig
+        // stood; the installer's offset stays the fallback. The rig is not turned by anything else.
+        private void TakeScenePose()
+        {
             _baseOffset = _offset.Value;
             VoxelSandboxStart start = GetComponent<VoxelSandboxStart>();
             if (_sceneRig == _rig && start != null && start.Vehicle != null
                 && start.Vehicle.TryGetCameraPoint(out Transform point) && point != null)
                 _baseOffset = _sceneRigPosition - point.position;
 
-            // The rig is not turned by anything else.
             _baseRotation = _rig.rotation;
-
-            // Forward is taken once, flat, from the scene's view (else from the camera towards the
-            // tank). Taken from the tilted rig every frame, it turned round once the rig, already
-            // 70° down, tilted past straight down.
-            Vector3 facing = _baseRotation * Vector3.forward;
-            facing.y = 0f;
-            if (facing.sqrMagnitude < 1e-4f)
-                facing = new Vector3(-_baseOffset.x, 0f, -_baseOffset.z);
-            if (facing.sqrMagnitude > 1e-6f)
-                _baseFacing = facing.normalized;
-
-            // The circle (not tilting): the camera's spot from the tank's camera point, and the step ahead along the
-            // view, both in the rig's frame, so turning the rig turns them round the tank.
+            _baseFacing = SandboxOrbitUseCase.PickBaseFacing(_baseRotation, _baseOffset, _baseFacing);
             if (_cameraChild != null)
-            {
-                Quaternion toRig = Quaternion.Inverse(_baseRotation);
-                // From the tank's middle, where the rig stands now: the scene's pose stays where the user put it.
-                _childOrbit = toRig * (_baseOffset - ToTankMiddle()) + _childRest;
-                _childLead = toRig * _baseFacing;
-                _childRight = toRig * Vector3.Cross(Vector3.up, _baseFacing);
-            }
+                SandboxOrbitUseCase.FrameChild(_baseRotation, _baseOffset, ToTankMiddle(), _childRest, _baseFacing,
+                    out _childOrbit, out _childLead, out _childRight);
 
             // Tilting back must not take the camera over the top of the tank.
-            float elevation = Mathf.Atan2(_baseOffset.y, new Vector2(_baseOffset.x, _baseOffset.z).magnitude) * Mathf.Rad2Deg;
-            _maxPitch = Mathf.Clamp(Mathf.Min(_tiltBack, 88f - elevation), 0f, _tiltBack);
-
-            Hold();
+            _maxPitch = SandboxOrbitUseCase.LimitPitch(_baseOffset, _tiltBack);
         }
 
         private void OnDisable() => Release();
 
-        // The peek's nod (the user): pushed towards the bottom of the screen the camera turns down to it, up to
-        // _nodDown degrees at the disc's edge; towards the top, up by as much as _nodUp; a gradient between, none in the
-        // middle. On top of the turn the follow gave the camera this frame (it writes it whole every frame).
+        // The peek's nod (the user), on top of the turn the follow gave the camera this frame (it writes it whole every frame).
         private void LateUpdate()
         {
             if (!NOD_ON || _offset == null || _tiltWithMouse || _cameraChild == null || _peekRadius <= 0f)
                 return;
-            float t = Mathf.Clamp(_shownPeek.y / _peekRadius, -1f, 1f);
-            float nod = t < 0f ? -t * _nodDown : -t * _nodUp;
+            float nod = SandboxOrbitUseCase.ComputeNod(Tuning(), _shownPeek);
             _cameraChild.localRotation *= Quaternion.Euler(nod, 0f, 0f);
             _debugNod = nod;
         }
@@ -237,9 +219,38 @@ namespace Game
             if (_offset == null)
                 return;
 
+            ReadButtons();
+            // Only a held cursor turns the camera: a free one is aiming, or off in another window.
+            bool held = Cursor.lockState == CursorLockMode.Locked;
+            SandboxOrbitTuning tuning = Tuning();
+            SandboxOrbitUseCase.Steer(tuning, held, held ? _input.Look : Vector2.zero, _maxPitch, ref _yaw, ref _pitch, ref _peek);
+
+            float blend = SpringUseCase.SmoothRate(Time.unscaledDeltaTime, _ease);
+            _shownYaw = Mathf.LerpAngle(_shownYaw, _yaw, blend);
+            _shownPitch = Mathf.Lerp(_shownPitch, _pitch, blend);
+            // No look ahead while not tilting: it moved the camera off the scene's spot.
+            _ahead = Mathf.Lerp(_ahead, held && _tiltWithMouse ? 1f : 0f, blend);
+            SandboxOrbitPose pose = SandboxOrbitUseCase.ComputePose(tuning, _shownYaw, _shownPitch, _maxPitch, _ahead,
+                _baseFacing, _baseRotation, _baseOffset);
+
+            // The wheel brings the camera in and out along its offset (the user).
+            Mouse mouse = Mouse.current;
+            float wheel = mouse != null ? mouse.scroll.ReadValue().y : 0f;
+            _zoom = SandboxOrbitUseCase.StepZoom(_zoom, wheel, _zoomPerNotch, _zoomMin, _zoomMax);
+            _shownZoom = Mathf.Lerp(_shownZoom, _zoom, blend);
+
+            if (!_tiltWithMouse && _cameraChild != null)
+                FollowOnCircle(tuning, pose, blend);
+            else
+                FollowTilted(tuning, pose);
+        }
+
+        // Double-click the middle button to put the camera back; Esc lets the cursor go, a click takes it back.
+        private void ReadButtons()
+        {
             if (_input.ResetLookPressed)
             {
-                if (Time.unscaledTime - _lastClick < 0.3f)
+                if (SandboxOrbitUseCase.IsDoubleClick(Time.unscaledTime, _lastClick, SandboxOrbitUseCase.DOUBLE_CLICK))
                 {
                     _yaw = _pitch = 0f;
                     _peek = Vector2.zero;
@@ -252,98 +263,38 @@ namespace Game
             else if (Cursor.lockState != CursorLockMode.Locked && Application.isFocused
                      && _input.HoldCursorPressed)
                 Hold();
+        }
 
-            // Only a held cursor turns the camera: a free one is aiming, or off in another window.
-            bool held = Cursor.lockState == CursorLockMode.Locked;
-            // Not tilting (the user): the scene's angle and spot stay, only the swing round the tank is the mouse's.
-            if (!_tiltWithMouse)
-                _pitch = 0f;
-            if (held)
-            {
-                Vector2 look = _input.Look;
-                if (_tiltWithMouse || _peekRadius <= 0f)
-                    _yaw += look.x * _turnSpeed * 10f;
-                else
-                {
-                    // Peek (the user): the mouse moves the view's middle about the tank within the disc; pushed on past
-                    // its edge sideways, it turns the camera round the tank as before.
-                    float degrees = _turnSpeed * 10f;
-                    Vector2 peek = _peek + look * (degrees * _peekPerDegree);
-                    if (peek.magnitude > _peekRadius)
-                    {
-                        Vector2 inside = peek.normalized * _peekRadius;
-                        float overX = peek.x - inside.x;
-                        _yaw += overX / _peekPerDegree;
-                        peek = inside;
-                    }
-                    _peek = peek;
-                }
-                // Mouse up tilts the camera towards the horizon; mouse down, up over the tank. With the
-                // view not turning, up has nothing to do past the start.
-                float lowest = _turnView ? -_tiltAhead : 0f;
-                if (_tiltWithMouse)
-                    _pitch = Mathf.Clamp(_pitch - look.y * _turnSpeed * 10f, lowest, _maxPitch);
-            }
+        // On a circle round the tank (the user): the rig stands on the tank's middle (not on its camera point a metre
+        // ahead of the hull) and only follows it; the camera under it holds the whole distance, so the mouse's swing
+        // turns it round the tank at once, not along the follow's straight easing. The wheel changes the radius.
+        private void FollowOnCircle(in SandboxOrbitTuning tuning, in SandboxOrbitPose pose, float blend)
+        {
+            _offset.Value = ToTankMiddle() / CameraDistance();
+            _shownPeek = Vector2.Lerp(_shownPeek, _peek, blend);
+            _cameraChild.localPosition = SandboxOrbitUseCase.PlaceChild(tuning, _childOrbit, _childLead, _childRight,
+                _shownZoom, _shownPeek);
+            _rig.rotation = pose.Yaw * _baseRotation;
+            DrawDebug();
+        }
 
-            float blend = 1f - Mathf.Exp(-_ease * Time.unscaledDeltaTime);
-            _shownYaw = Mathf.LerpAngle(_shownYaw, _yaw, blend);
-            _shownPitch = Mathf.Lerp(_shownPitch, _pitch, blend);
-            // No look ahead while not tilting: it moved the camera off the scene's spot.
-            _ahead = Mathf.Lerp(_ahead, held && _tiltWithMouse ? 1f : 0f, blend);
-
-            // Swing round the vertical, then tilt about the camera's own right axis: the offset and
-            // the rig turn together, so the view stays on the target.
-            Quaternion yaw = Quaternion.Euler(0f, _shownYaw, 0f);
-            Vector3 facing = yaw * _baseFacing;
-            Vector3 right = Vector3.Cross(Vector3.up, facing);
-            // Not turning the view, the camera does not swing up round the tank either: swung up with
-            // the view kept, it looked past the tank, which slid to the bottom of the screen.
-            Quaternion tilt = _turnView ? Quaternion.AngleAxis(_shownPitch, right) : Quaternion.identity;
-            Quaternion orbit = tilt * yaw;
-            Quaternion rig = orbit * _baseRotation;
-
-            // Tilted back, the camera also steps back, away from the view, and up, as far as it is tilted.
-            float tiltedBack = _maxPitch > 0f ? Mathf.Clamp01(_shownPitch / _maxPitch) : 0f;
-
-            // Looking ahead: forward along the view, flat on the ground, a step further out, and
-            // the view turned up about its own right axis.
-            Vector3 offset = orbit * _baseOffset * (1f + _pullBack * _ahead)
-                             + facing * (_lookAhead * _ahead - _backShift * tiltedBack)
-                             + Vector3.up * (_backRise * tiltedBack);
-
-            // The wheel brings the camera in and out along its offset (the user).
-            Mouse mouse = Mouse.current;
-            float wheel = mouse != null ? mouse.scroll.ReadValue().y : 0f;
-            if (Mathf.Abs(wheel) > 0.01f)
-                // By the sign only: the Input System gives ±1 or ±120 a notch depending on the platform and version.
-                _zoom = Mathf.Clamp(_zoom * (wheel > 0f ? 1f - _zoomPerNotch : 1f / (1f - _zoomPerNotch)), _zoomMin, _zoomMax);
-            _shownZoom = Mathf.Lerp(_shownZoom, _zoom, blend);
-
-            if (!_tiltWithMouse && _cameraChild != null)
-            {
-                // On a circle round the tank (the user): the rig stands on the tank's camera point and only follows it;
-                // the camera under it holds the whole distance, so the mouse's swing turns it round the tank at once,
-                // not along the follow's straight easing. The view's middle is ahead of the tank by the lead, the way
-                // the camera faces: more of the side the player looks to is on screen. The wheel changes the radius.
-                // The rig on the tank's middle (the user), not on its camera point a metre ahead of the hull: the circle and
-                // the peek's disc go round the tank itself.
-                _offset.Value = ToTankMiddle() / CameraDistance();
-                _shownPeek = Vector2.Lerp(_shownPeek, _peek, blend);
-                _cameraChild.localPosition = _childOrbit * _shownZoom + _childLead * (_lookLead + _shownPeek.y)
-                                             + _childRight * _shownPeek.x;
-                _rig.rotation = yaw * _baseRotation;
-                DrawDebug();
-                return;
-            }
-
-            // The follow scales the offset by the vehicle's CameraDistance; dividing it out here
-            // keeps the camera the scene's offset away.
-            _offset.Value = offset * (_cameraChild != null ? 1f : _shownZoom) / CameraDistance();
+        // The follow scales the offset by the vehicle's CameraDistance; dividing it out here keeps the camera the
+        // scene's offset away.
+        private void FollowTilted(in SandboxOrbitTuning tuning, in SandboxOrbitPose pose)
+        {
+            _offset.Value = pose.Offset * (_cameraChild != null ? 1f : _shownZoom) / CameraDistance();
             if (_cameraChild != null)
                 _cameraChild.localPosition = _childRest;
-            float lookTilt = _turnView ? _lookTilt : 0f;
-            _rig.rotation = Quaternion.AngleAxis(-lookTilt * _ahead, right) * rig;
+            _rig.rotation = SandboxOrbitUseCase.TiltRig(tuning, pose, _ahead);
         }
+
+        private SandboxOrbitTuning Tuning() => new()
+        {
+            TurnSpeed = _turnSpeed, TiltAhead = _tiltAhead, BackShift = _backShift, BackRise = _backRise,
+            TurnView = _turnView, TiltWithMouse = _tiltWithMouse, LookLead = _lookLead, PeekRadius = _peekRadius,
+            PeekPerDegree = _peekPerDegree, NodDown = _nodDown, NodUp = _nodUp, LookAhead = _lookAhead,
+            PullBack = _pullBack, LookTilt = _lookTilt,
+        };
 
         // ---- Temporary debug (the user): the camera's circle round the tank on the ground, and a lead slider ----
 
@@ -351,6 +302,8 @@ namespace Game
         private const int CIRCLE_POINTS = 64;
         private LineRenderer _circle;
         private LineRenderer _leadLine;
+        private LineRenderer _peekDisc;
+        private LineRenderer _peekMiddle;
         private float _debugRadius;
         private float _debugHeight;
         private float _debugAhead;
@@ -361,27 +314,20 @@ namespace Game
             if (!DEBUG_CIRCLE || _cameraChild == null)
                 return;
 
-            _circle ??= MakeLine("[CameraCircle]", new Color(1f, 0.85f, 0.1f), true);
             _leadLine ??= MakeLine("[CameraLead]", new Color(0.2f, 1f, 0.9f), false);
 
             // The circle the camera goes round: on the ground under the rig (the tank's camera point), as wide as the
             // camera stands from it flat.
             // The peek shifts the whole circle off the tank; the blue disc is how far it may go, the red ring its middle.
             Vector3 tank = _rig.position;
-            Vector3 peekWorld = _rig.rotation * (_childRight * _shownPeek.x + _childLead * _shownPeek.y);
-            Vector3 centre = tank + peekWorld;
+            Vector3 centre = tank + _rig.rotation * (_childRight * _shownPeek.x + _childLead * _shownPeek.y);
             Vector3 eye = _cameraChild.position;
             Vector3 flat = eye - centre;
             flat.y = 0f;
             _debugRadius = flat.magnitude;
             _debugHeight = eye.y - centre.y;
             float y = GroundY(centre) + 0.15f;
-            _circle.positionCount = CIRCLE_POINTS;
-            for (int i = 0; i < CIRCLE_POINTS; i++)
-            {
-                float a = i * Mathf.PI * 2f / CIRCLE_POINTS;
-                _circle.SetPosition(i, new Vector3(centre.x + Mathf.Cos(a) * _debugRadius, y, centre.z + Mathf.Sin(a) * _debugRadius));
-            }
+            Ring(ref _circle, "[CameraCircle]", new Color(1f, 0.85f, 0.1f), centre, _debugRadius, y);
             Ring(ref _peekDisc, "[PeekDisc]", new Color(0.3f, 0.6f, 1f), tank, _peekRadius, y);
             Ring(ref _peekMiddle, "[PeekMiddle]", new Color(1f, 0.25f, 0.2f), centre, 0.35f, y);
 
@@ -398,18 +344,12 @@ namespace Game
             _leadLine.SetPosition(1, new Vector3(middle.x, y, middle.z));
         }
 
-        private LineRenderer _peekDisc;
-        private LineRenderer _peekMiddle;
-
         private void Ring(ref LineRenderer line, string name, Color color, Vector3 centre, float radius, float y)
         {
             line ??= MakeLine(name, color, true);
             line.positionCount = CIRCLE_POINTS;
             for (int i = 0; i < CIRCLE_POINTS; i++)
-            {
-                float a = i * Mathf.PI * 2f / CIRCLE_POINTS;
-                line.SetPosition(i, new Vector3(centre.x + Mathf.Cos(a) * radius, y, centre.z + Mathf.Sin(a) * radius));
-            }
+                line.SetPosition(i, SandboxOrbitUseCase.PointOnCircle(centre, radius, y, i, CIRCLE_POINTS));
         }
 
         private static float GroundY(Vector3 above) =>
@@ -452,25 +392,16 @@ namespace Game
             if (character == null || !character.TryGetCameraPoint(out Transform point) || point == null
                 || !character.TryGetTransform(out Transform body) || body == null)
                 return Vector3.zero;
-            Vector3 middle = body.position;
-            if (body.TryGetComponent(out Rigidbody rb))
-                middle = rb.worldCenterOfMass;
-            // Back along the hull to its rear (the user): the circle and the peek's disc go round there.
-            Vector3 back = body.forward;
-            back.y = 0f;
-            if (back.sqrMagnitude > 1e-6f)
-                middle -= back.normalized * _rearShift;
-            Vector3 to = middle - point.position;
-            to.y = 0f;
-            return to;
+            Vector3 middle = body.TryGetComponent(out Rigidbody rb) ? rb.worldCenterOfMass : body.position;
+            return SandboxOrbitUseCase.MeasureToMiddle(point.position, middle, body.forward, _rearShift);
         }
 
         private float CameraDistance()
         {
             IEntity character = _character?.Value;
-            return character != null && character.TryGetCameraDistance(out float distance) && distance > 0.01f
-                ? distance
-                : 1f;
+            float distance = 0f;
+            bool found = character != null && character.TryGetCameraDistance(out distance);
+            return SandboxOrbitUseCase.PickCameraDistance(found, distance);
         }
 
         private void Hold()
