@@ -269,6 +269,113 @@ namespace Game.Tests
             Assert.IsFalse(TankCrushUseCase.TryKnockDown(Enemy(), new Collider[0]));
         }
 
+        // IsThrottled, Kill, KillUnderHull, CrushTheDown, CanStain, Spray
+
+        private static TakeDamageArgs Crusher()
+        {
+            var crusher = new Entity();
+            crusher.AddDamage(new ReactiveInt(TankCrushUseCase.CRUSH_DAMAGE));
+            return new TakeDamageArgs(crusher);
+        }
+
+        private static IEntity Mortal()
+        {
+            IEntity entity = Enemy();
+            entity.AddDamageTakenEvent(new Event<TakeDamageArgs>());
+            return entity;
+        }
+
+        private Rigidbody Tank()
+        {
+            var body = Make("Tank").AddComponent<Rigidbody>();
+            body.useGravity = false;
+            body.transform.position = Origin;
+            return body;
+        }
+
+        [Test]
+        public void IsThrottled_OnlyWithTheStickOffCentre()
+        {
+            Assert.IsTrue(TankCrushUseCase.IsThrottled(0.5f));
+            Assert.IsTrue(TankCrushUseCase.IsThrottled(-0.1f));
+            Assert.IsFalse(TankCrushUseCase.IsThrottled(0.05f));
+        }
+
+        [Test]
+        public void Kill_TheBodyDies_TheCrushIsAnnounced_NoStainWithoutASkin()
+        {
+            IEntity victim = Mortal();
+            var pending = new TankCrushUseCase.PendingStain[TankCrushUseCase.PENDING_STAINS];
+            int count = 0;
+            int crushed = 0;
+            System.Action<Vector3, float> onCrushed = (_, _) => crushed++;
+            GameSignals.Crushed += onCrushed;
+            try
+            {
+                Assert.IsTrue(TankCrushUseCase.Kill(victim, Crusher(), Origin, 5f, Tank(), null, new TankCrushConfig(),
+                    new Color32[] { Color.red }, pending, ref count));
+            }
+            finally
+            {
+                GameSignals.Crushed -= onCrushed;
+            }
+
+            Assert.IsFalse(HealthUseCase.IsAlive(victim));
+            Assert.That(crushed, Is.EqualTo(1));
+            Assert.That(count, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Kill_ABodyThatTakesNoHit_Survives()
+        {
+            IEntity victim = Enemy();
+            int count = 0;
+
+            Assert.IsFalse(TankCrushUseCase.Kill(victim, Crusher(), Origin, 5f, Tank(), null, new TankCrushConfig(),
+                new Color32[] { Color.red }, new TankCrushUseCase.PendingStain[TankCrushUseCase.PENDING_STAINS], ref count));
+            Assert.IsTrue(HealthUseCase.IsAlive(victim));
+        }
+
+        [Test]
+        public void KillUnderHull_TheBodyDies_ASurvivorDoesNot()
+        {
+            IEntity victim = Mortal();
+            var blood = new Color32[] { Color.red };
+
+            Assert.IsTrue(TankCrushUseCase.KillUnderHull(victim, Crusher(), Origin, 5f, Origin, Quaternion.identity, Vector3.one,
+                Vector3.zero, blood));
+            Assert.IsFalse(HealthUseCase.IsAlive(victim));
+            Assert.IsFalse(TankCrushUseCase.KillUnderHull(Enemy(), Crusher(), Origin, 5f, Origin, Quaternion.identity,
+                Vector3.one, Vector3.zero, blood));
+        }
+
+        [Test]
+        public void CrushTheDown_NobodyDown_PopsNothing()
+        {
+            Rigidbody tank = Tank();
+            var hull = tank.gameObject.AddComponent<BoxCollider>();
+
+            Assert.That(TankCrushUseCase.CrushTheDown(new List<KnockdownBehaviour>(), hull, tank, 1.5f, Crusher(),
+                new Color32[] { Color.red }), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void CanStain_OnlyWithASkinBloodAndSplashes()
+        {
+            var blood = new Color32[] { Color.red };
+            var skin = Make("Skin").AddComponent<VoxelizedModel>();
+
+            Assert.IsFalse(TankCrushUseCase.CanStain(null, blood, new TankCrushConfig()));
+            Assert.IsFalse(TankCrushUseCase.CanStain(skin, blood, new TankCrushConfig()), "the skin is not built yet");
+        }
+
+        [Test]
+        public void Spray_WithNoVoxelWorld_ThrowsNothing()
+        {
+            Assert.DoesNotThrow(() => TankCrushUseCase.Spray(Origin, 5f, Vector3.forward, Vector3.forward, new TankCrushConfig(),
+                new Color32[] { Color.red }));
+        }
+
         // Owner, IsUnderHull
 
         [Test]

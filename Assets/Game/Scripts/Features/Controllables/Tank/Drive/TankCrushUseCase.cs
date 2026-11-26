@@ -54,6 +54,10 @@ namespace Game
         /// <summary>A knocked-down body pops when its middle is this far (m) inside the hull's footprint: under the tank.</summary>
         public const float COVERED = 0.3f;
 
+        // The kill (damage, death, voxel gibs) and the tank's spray and stain, apart (perf debt of the crush frame).
+        private static readonly Unity.Profiling.ProfilerMarker KillMarker = new("Crush.Kill");
+        private static readonly Unity.Profiling.ProfilerMarker SprayMarker = new("Crush.SprayAndStain");
+
         /// <summary>A crush's stain still being laid: the burst in the tank's frame, its height over the ground, the next splash.</summary>
         public struct PendingStain
         {
@@ -123,6 +127,9 @@ namespace Game
         public static float ClosingSpeed(Vector3 pointVelocity, Vector3 theirVelocity, Vector3 contactNormal) =>
             Vector3.Dot(pointVelocity - theirVelocity, -contactNormal);
 
+        /// <summary>The driver gives gas (forward or back): only then does pressing against an enemy count.</summary>
+        public static bool IsThrottled(float throttle) => !(Mathf.Abs(throttle) < 0.1f);
+
         /// <summary>
         /// Pressing against an enemy too heavy to shove: the speed the driver asks for counts, while the enemy is
         /// ahead (as TankRamBehaviour does for walls). False with the stick near centre or the contact not ahead.
@@ -152,6 +159,119 @@ namespace Game
                 return false;
             if (!knockdown.IsDown)
                 knockdown.Knock(vehicle);
+            return true;
+        }
+
+        /// <summary>
+        /// The crush itself: the body takes the crusher's blow (<paramref name="crush"/>); if it dies, the crush is
+        /// announced (GameSignals.Crushed), the blood bursts from under the tracks (<see cref="Spray"/>) and a stain on
+        /// the side it burst on is queued for the skin (<see cref="EnqueueStain"/>).
+        /// </summary>
+        /// <param name="tank">The tank's body: its velocity and frame.</param>
+        /// <returns>Whether the body died.</returns>
+        public static bool Kill(IEntity victim, TakeDamageArgs crush, Vector3 point, float speed, Rigidbody tank,
+            VoxelizedModel skin, TankCrushConfig config, Color32[] blood, PendingStain[] pending, ref int pendingCount)
+        {
+            KillMarker.Begin();
+            DamageUseCase.TakeDamage(victim, crush);
+            KillMarker.End();
+            if (HealthUseCase.IsAlive(victim))
+                return false;
+            GameSignals.RaiseCrushed(point, speed);
+
+            SprayMarker.Begin();
+            Vector3 under = GroundUnder(point);
+            Spray(under, speed, tank.linearVelocity, tank.transform.forward, config, blood);
+            if (CanStain(skin, blood, config))
+                EnqueueStain(pending, ref pendingCount, tank.transform.InverseTransformPoint(point), point.y - under.y);
+            SprayMarker.End();
+            return true;
+        }
+
+        /// <summary>Whether a crush stains the tank: it has a built skin, blood to lay and splashes to lay it in.</summary>
+        public static bool CanStain(VoxelizedModel skin, Color32[] blood, TankCrushConfig config) =>
+            skin != null && skin.Bodies.Count > 0 && blood.Length > 0 && config.splashes > 0;
+
+        /// <summary>Blood bursts from under the tracks in three fans: out to either side and back along the tracks (<see cref="SprayFans"/>).</summary>
+        /// <param name="under">Where the fans start: just above the ground (<see cref="GroundUnder"/>).</param>
+        public static void Spray(Vector3 under, float speed, Vector3 tankVelocity, Vector3 hullForward, TankCrushConfig config,
+            Color32[] blood)
+        {
+            SprayFans(tankVelocity, hullForward, speed, config.slowSpray, config.fastSpray,
+                out Vector3 travel, out Vector3 side, out float slow, out float fast);
+            Vector3 inherit = tankVelocity * INHERIT;
+            float size = config.blood.dropSize;
+            int drops = config.dropsPerFan;
+            float spread = config.spread;
+
+            VoxelSpray.Burst(under, side + Vector3.up * SIDE_LIFT, drops, slow, fast, spread, blood, size, inherit);
+            VoxelSpray.Burst(under, -side + Vector3.up * SIDE_LIFT, drops, slow, fast, spread, blood, size, inherit);
+            VoxelSpray.Burst(under, -travel + Vector3.up * BACK_LIFT, drops, slow, fast, spread, blood, size, inherit);
+        }
+
+        /// <summary>
+        /// The knocked-down bodies (KnockdownBehaviour.Down) the hull is over now: popped from under the tracks, at the
+        /// tank's speed (the blood fans as in a crush), however slowly it rolls onto them.
+        /// </summary>
+        /// <param name="down">The bodies lying knocked down; a death may take one off it.</param>
+        /// <returns>Bodies popped.</returns>
+        public static int CrushTheDown(List<KnockdownBehaviour> down, BoxCollider hull, Rigidbody tank, float minSpeed,
+            TakeDamageArgs crush, Color32[] blood)
+        {
+            if (down.Count == 0)
+                return 0;
+
+            int popped = 0;
+            Transform frame = hull.transform;
+            Vector3 half = Vector3.Scale(hull.size, frame.lossyScale) * 0.5f;
+            float speed = DownSpeed(tank.linearVelocity, minSpeed);
+            for (int i = down.Count - 1; i >= 0; i--)
+            {
+                if (i >= down.Count)
+                    continue;
+                KnockdownBehaviour body = down[i];
+                if (!IsUnderHull(frame, hull.center, half, body.Position) || !HealthUseCase.IsAlive(body.Entity))
+                    continue;
+                // Its voxel death reads this at once (GibRules.ReadHit, KillingHit.UnderHull): flesh and blood out low, from under the tracks.
+                KillingHit.CrushingUnderHull = true;
+                try
+                {
+                    if (KillUnderHull(body.Entity, crush, body.Position, speed, frame.TransformPoint(hull.center), frame.rotation,
+                            half, tank.linearVelocity, blood))
+                        popped++;
+                }
+                finally
+                {
+                    KillingHit.CrushingUnderHull = false;
+                }
+            }
+
+            return popped;
+        }
+
+        /// <summary>
+        /// A knocked-down body popped under the hull: it dies (its voxel flesh stays out of sight, KillingHit.UnderHull), and
+        /// its blood and bits burst out from under the belly to every side as hard as an HE shell's hit (VoxelSpray.UnderHull):
+        /// from the footprint's edge, flat, so nothing comes up through the hull or lands on it. Only the tracks take blood.
+        /// </summary>
+        /// <returns>Whether the body died.</returns>
+        public static bool KillUnderHull(IEntity victim, TakeDamageArgs crush, Vector3 point, float speed, Vector3 hullCenter,
+            Quaternion hullRotation, Vector3 half, Vector3 tankVelocity, Color32[] blood)
+        {
+            KillMarker.Begin();
+            DamageUseCase.TakeDamage(victim, crush);
+            KillMarker.End();
+            if (HealthUseCase.IsAlive(victim))
+                return false;
+            GameSignals.RaiseCrushed(point, speed);
+
+            SprayMarker.Begin();
+            Vector3 under = GroundUnder(point);
+            VoxelSpray.UnderHull(point, hullCenter, hullRotation, half, under.y - 0.1f, VoxelSpray.UNDER_HULL_DROPS, VoxelSpray.UNDER_HULL_BITS,
+                VoxelSpray.UNDER_HULL_SPEED, blood, blood, VoxelSpray.UNDER_HULL_DROP_SIZE, VoxelSpray.UNDER_HULL_BIT_SIZE,
+                tankVelocity * INHERIT);
+            TankBloodStains.Squash(point, 0.6f);
+            SprayMarker.End();
             return true;
         }
 
