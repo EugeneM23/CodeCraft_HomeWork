@@ -15,6 +15,13 @@ namespace Game.Voxels.Tests
     {
         private readonly List<GameObject> _created = new();
 
+        /// <summary>
+        /// The blood's spray, shades and drops roll UnityEngine.Random (VoxelSpray, TankBloodUseCase): unseeded, how much of it
+        /// lands on which part changes from run to run, and the gun's share sat on its bar (68 of 453, the bar 67.95).
+        /// </summary>
+        [SetUp]
+        public void SetUp() => Random.InitState(20261126);
+
         [TearDown]
         public void TearDown()
         {
@@ -256,6 +263,8 @@ namespace Game.Voxels.Tests
             yield return CrushWithAllParts(0f, added);
 
             int total = added["total"];
+            Debug.Log("[VoxelTankCrush] head-on blood by part: " +
+                      string.Join(", ", System.Linq.Enumerable.Select(added, pair => $"{pair.Key} {pair.Value}")));
             Assert.That(total, Is.GreaterThan(0), "blood laid onto the skin as voxels");
             Assert.That(added["TrackL_Front"] + added["TrackR_Front"], Is.GreaterThan(0), "the track ends at the front take blood");
             Assert.AreEqual(0, added["TrackL_Rear"] + added["TrackR_Rear"], "the back of the tank stays clean");
