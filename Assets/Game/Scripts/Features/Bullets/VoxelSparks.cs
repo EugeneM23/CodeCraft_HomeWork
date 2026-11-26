@@ -26,10 +26,8 @@ namespace Game
         private readonly float[] _size = new float[MAX];
         private readonly Matrix4x4[] _matrices = new Matrix4x4[BATCH];
         private readonly Vector4[] _colors = new Vector4[BATCH];
-        private readonly Light[] _lights = new Light[LIGHTS];
-        private readonly float[] _lightAge = new float[LIGHTS];
+        private VfxUseCase.FlashRing _flashes = VfxUseCase.NewFlashRing(LIGHTS, VoxelSparksUseCase.FLASH_TIME);
         private int _count;
-        private int _nextLight;
         private Mesh _mesh;
         private Material _material;
         private MaterialPropertyBlock _block;
@@ -74,14 +72,13 @@ namespace Game
                 l.range = 3.5f;
                 l.shadows = LightShadows.None;
                 l.enabled = false;
-                _lights[i] = l;
-                _lightAge[i] = VoxelSparksUseCase.FLASH_TIME;
+                _flashes.Lights[i] = l;
             }
         }
 
         private void Spray(Vector3 point, Vector3 normal, Vector3 direction, int count, float power)
         {
-            VoxelSparksUseCase.Ricochet(normal, direction, out Vector3 n, out Vector3 bounce);
+            VfxUseCase.Ricochet(normal, direction, out Vector3 n, out Vector3 bounce);
             Vector3 at = VoxelSparksUseCase.SprayPoint(point, n);
             for (int k = 0; k < count; k++)
             {
@@ -91,11 +88,10 @@ namespace Game
                 _age[i] = 0f;
             }
 
-            Light light = _lights[_nextLight];
-            _lightAge[_nextLight] = 0f;
+            int flash = VfxUseCase.TakeFlash(ref _flashes, VoxelSparksUseCase.FLASH_TIME, VoxelSparksUseCase.FLASH_PEAK);
+            Light light = _flashes.Lights[flash];
             light.transform.position = VoxelSparksUseCase.FlashPoint(point, n);
             light.enabled = true;
-            _nextLight = (_nextLight + 1) % LIGHTS;
         }
 
         private void Update()
@@ -104,14 +100,7 @@ namespace Game
             if (dt <= 0f)
                 return;
 
-            for (int i = 0; i < LIGHTS; i++)
-            {
-                if (_lightAge[i] >= VoxelSparksUseCase.FLASH_TIME)
-                    continue;
-                _lightAge[i] += dt;
-                _lights[i].intensity = VfxUseCase.FadeQuadratic(VoxelSparksUseCase.FLASH_PEAK, _lightAge[i], VoxelSparksUseCase.FLASH_TIME);
-                _lights[i].enabled = _lightAge[i] < VoxelSparksUseCase.FLASH_TIME;
-            }
+            VfxUseCase.StepFadingFlashes(_flashes, dt);
 
             float damp = SpringUseCase.Decay(dt, VoxelSparksUseCase.DRAG);
             for (int i = 0; i < _count; i++)
@@ -128,7 +117,7 @@ namespace Game
                     i--;
                     continue;
                 }
-                VoxelSparksUseCase.Fly(ref _position[i], ref _velocity[i], damp, dt);
+                VfxUseCase.Fall(ref _position[i], ref _velocity[i], damp, VfxUseCase.SPARK_GRAVITY, dt);
             }
 
             if (_count > 0)
