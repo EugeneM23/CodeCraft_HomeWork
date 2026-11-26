@@ -41,6 +41,18 @@ namespace Game.Voxels
         /// </summary>
         public static System.Action<Vector3, Vector3, float> MistCloud;
 
+        /// <summary>
+        /// Bits of meat instead of the drops a death and an HE hit throw up and to the sides (the user, 2026-11-26: «просто
+        /// квадратными физиками… цвета крови и оставлять их после падения»): set by the game (MeatChunksView, physics cubes
+        /// that lie where they stop). Arguments: where, which way, how big a share of a burst (1: a whole one), the goo's
+        /// colours. True when it threw them, so the drops are not thrown as well; null or false: the drops fly as before.
+        /// </summary>
+        public static System.Func<Vector3, Vector3, float, IReadOnlyList<Color32>, bool> MeatChunks;
+
+        /// <summary>Bits of meat (<see cref="MeatChunks"/>) instead of drops: true when the game threw them.</summary>
+        public static bool Meat(Vector3 at, Vector3 direction, float share, IReadOnlyList<Color32> colors) =>
+            MeatChunks != null && MeatChunks(at, direction, share, colors);
+
         /// <summary>The older mist of fine voxel drops, besides the cloud.</summary>
         public static bool MistDropsOn = false;
 
@@ -373,6 +385,18 @@ namespace Game.Voxels
             if (world != null && world.Debris != null && world.Debris.GooSheet(at, flat, SHEET_HEIGHT, colors, sheet))
                 up = 0;
             int left = sides / 2;
+
+            // A death (sheet): what flies up and to the sides is bits of meat that lie where they stop (Meat), if the game
+            // throws them; the spray along the shot stays goo, its stain lies where the body stood.
+            bool meat = sheet > 0f && Meat(at, Vector3.up, 1f, colors);
+            if (meat)
+            {
+                Meat(at, side + Vector3.up * SideLift, 0.5f, colors);
+                Meat(at, -side + Vector3.up * SideLift, 0.5f, colors);
+                up = 0;
+                sides = 0;
+                left = 0;
+            }
 
             // The upward share hangs in the air before it falls: its drops are half the size (the same count and spread).
             int spawned = up > 0 ? Goo(at, Vector3.up, up, speed * splash, spread, colors, size * UP_DROP_SIZE, inherit, radius) : 0;
