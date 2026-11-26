@@ -28,7 +28,7 @@ namespace Game.AIKit.Adapters
         public static bool Cast(RaycastHit[] hits, Vector3 origin, Vector3 dir, float length, out RaycastHit best)
         {
             int count = Physics.RaycastNonAlloc(origin, dir, hits, length, ~0, QueryTriggerInteraction.Ignore);
-            return PhysicsQueryUseCase.NearestHit(hits, count, true, out best);
+            return PhysicsQueryUseCase.NearestHit(hits, count, true, true, out best);
         }
 
         /// <summary>The face a ray hit spans a metre and more across it: the rays either side hit it about as far off.</summary>
