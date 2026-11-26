@@ -26,8 +26,7 @@ namespace Game
             surface = null;
             ground = point;
 
-            if (!Physics.Raycast(point + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, reach + 0.5f, GROUND_MASK,
-                    QueryTriggerInteraction.Ignore))
+            if (!PhysicsQueryUseCase.TryGetGroundBelow(point, 0.5f, reach + 0.5f, GROUND_MASK, out RaycastHit hit))
                 return false;
 
             ground = hit.point;

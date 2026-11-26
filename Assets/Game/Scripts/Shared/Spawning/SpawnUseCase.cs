@@ -201,5 +201,71 @@ namespace Game
             heights.Sort();
             return heights[heights.Count / 2];
         }
+
+        // ---- A spot on the ground to put something down (the sandbox's tanks and bosses) ----
+
+        private const int SPOT_SIDES = 12;
+
+        /// <summary>The area's corners moved <paramref name="inset"/> inside.</summary>
+        public static void InsetArea(Vector2 areaMin, Vector2 areaMax, float inset, out Vector2 min, out Vector2 max)
+        {
+            min = areaMin + Vector2.one * inset;
+            max = areaMax - Vector2.one * inset;
+        }
+
+        /// <summary>
+        /// A spot round <paramref name="around"/> (none — round the world's origin), inside the area, <paramref name="lift"/>
+        /// over the ground found from <paramref name="drop"/> m up. <paramref name="randomSide"/> — from a random side (one
+        /// <c>Random.value</c>); otherwise behind it first. Twelve sides at <paramref name="distance"/>, then twelve at 0.6 of it.
+        /// </summary>
+        public static bool TryFindGroundSpot(Transform around, float distance, bool randomSide, Vector2 areaMin, Vector2 areaMax,
+            float drop, float lift, out Vector3 at, out Vector3 center)
+        {
+            center = around != null ? around.position : Vector3.zero;
+            Vector3 back = around != null ? -around.forward : Vector3.back;
+            float behind = Mathf.Atan2(back.z, back.x);
+            // Inside the area and over ground: off the map's edge it fell through the void.
+            at = default;
+            bool found = false;
+            float start = randomSide ? Random.value * Mathf.PI * 2f : behind;
+            for (int i = 0; i < SPOT_SIDES * 2 && !found; i++)
+            {
+                // Round from the start: a random side, or behind first.
+                int step = (i % SPOT_SIDES + 1) / 2 * (i % 2 == 0 ? 1 : -1);
+                float a = start + step * Mathf.PI * 2f / 12f;
+                float d = i < SPOT_SIDES ? distance : distance * 0.6f;
+                Vector3 p = center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * d;
+                if (p.x < areaMin.x || p.x > areaMax.x || p.z < areaMin.y || p.z > areaMax.y)
+                    continue;
+                if (!PhysicsQueryUseCase.TryGetGroundBelow(p, drop, drop * 2f, ~0, out RaycastHit ground))
+                    continue;
+                at = ground.point + Vector3.up * lift;
+                found = true;
+            }
+
+            return found;
+        }
+
+        /// <summary>
+        /// How a thing put at <paramref name="at"/> faces: <paramref name="towardCenter"/> — the centre; otherwise the way
+        /// <paramref name="around"/> looks. Flat; none — world forward.
+        /// </summary>
+        public static Quaternion FacingFlat(bool towardCenter, Vector3 at, Vector3 center, Transform around)
+        {
+            Vector3 look = towardCenter ? center - at : (around != null ? around.forward : Vector3.forward);
+            look.y = 0f;
+            return Quaternion.LookRotation(look.sqrMagnitude > 0.01f ? look : Vector3.forward);
+        }
+
+        /// <summary>A spot found <paramref name="lift"/> over the ground, taken back down onto it.</summary>
+        public static Vector3 OnGround(Vector3 at, float lift) => at - Vector3.up * lift;
+
+        /// <summary>A copy of <paramref name="prefab"/> at a pose, named.</summary>
+        public static T SpawnAt<T>(T prefab, Vector3 at, Quaternion rotation, string name) where T : Object
+        {
+            T copy = Object.Instantiate(prefab, at, rotation); // perf-ok: one-off spawns (the sandbox's hotkeys)
+            copy.name = name;
+            return copy;
+        }
     }
 }

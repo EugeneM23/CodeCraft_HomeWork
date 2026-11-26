@@ -11,9 +11,6 @@ namespace Game.AudioEngine.Adapters
     /// </summary>
     public sealed class TankWeaponsAudioBehaviour : IEntityInit, IEntityTick, IEntityDispose
     {
-        /// <summary>Cooldowns shorter than this (s) are a rate of fire, not a reload.</summary>
-        private const float MIN_RELOAD = 0.5f;
-
         private readonly Action<IEntity> _onPrimaryChanged;
         private readonly Action<IEntity> _onSecondaryChanged;
         private readonly Action _onPrimaryFire;
@@ -63,11 +60,11 @@ namespace Game.AudioEngine.Adapters
 
         public void Tick(IEntity entity, float deltaTime)
         {
-            if (!_awaitingReload || _cooldown == null || !_cooldown.IsExpired())
+            if (!TankAudioUseCase.IsReloadDone(_awaitingReload, _cooldown))
                 return;
 
             _awaitingReload = false;
-            GameAudio.Play(AudioKeys.Weapons.CANNON_RELOAD, MuzzleOf(_primaryMuzzle));
+            GameAudio.Play(AudioKeys.Weapons.CANNON_RELOAD, AudioPlaybackUseCase.SoundPoint(_primaryMuzzle, _hull));
         }
 
         public void Dispose(IEntity entity)
@@ -93,9 +90,8 @@ namespace Game.AudioEngine.Adapters
                 return;
 
             _primary = weapon;
-            _primaryMuzzle = FindMuzzle(weapon);
-            if (weapon.TryGetWeaponCooldown(out CooldownTimer cooldown) && cooldown.Duration >= MIN_RELOAD)
-                _cooldown = cooldown;
+            _primaryMuzzle = TankAudioUseCase.FindMuzzle(weapon);
+            _cooldown = TankAudioUseCase.ReloadCooldown(weapon);
             Listen(weapon, ref _primaryFire, _onPrimaryFire);
         }
 
@@ -108,28 +104,19 @@ namespace Game.AudioEngine.Adapters
                 return;
 
             _secondary = weapon;
-            _secondaryMuzzle = FindMuzzle(weapon);
+            _secondaryMuzzle = TankAudioUseCase.FindMuzzle(weapon);
             Listen(weapon, ref _secondaryFire, _onSecondaryFire);
         }
 
         private void OnPrimaryFire()
         {
-            GameAudio.Play(AudioKeys.Weapons.CANNON_SHOT, MuzzleOf(_primaryMuzzle));
+            GameAudio.Play(AudioKeys.Weapons.CANNON_SHOT, AudioPlaybackUseCase.SoundPoint(_primaryMuzzle, _hull));
             _awaitingReload = _cooldown != null;
         }
 
         private void OnSecondaryFire()
         {
-            GameAudio.Play(AudioKeys.Weapons.MG_SHOT, MuzzleOf(_secondaryMuzzle));
-        }
-
-        private Vector3 MuzzleOf(Transform muzzle) => muzzle != null ? muzzle.position : _hull.position;
-
-        private static Transform FindMuzzle(IEntity weapon)
-        {
-            if (weapon.TryGetFirePoint(out Transform firePoint) && firePoint != null)
-                return firePoint;
-            return weapon.TryGetTransform(out Transform transform) ? transform : null;
+            GameAudio.Play(AudioKeys.Weapons.MG_SHOT, AudioPlaybackUseCase.SoundPoint(_secondaryMuzzle, _hull));
         }
 
         private static void Listen(IEntity weapon, ref IEvent fire, Action handler)

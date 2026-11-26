@@ -26,7 +26,8 @@ namespace Game
         /// <summary>Stick past this counts as full gas.</summary>
         private const float FULL_STICK = 0.9f;
 
-        private readonly TankEngine _engine;
+        // Holds the tracks still until it runs (TankAPI.TankEngine). None: always running.
+        private TankEngine _engine;
         private readonly float _boostMultiplier;
 
         private Transform _hull;
@@ -48,14 +49,11 @@ namespace Game
         /// <summary>Shift held with the stick all the way forward or back.</summary>
         public bool FullGas { get; private set; }
 
-        public TankWheelSpinBehaviour(TankEngine engine, float boostMultiplier)
-        {
-            _engine = engine;
-            _boostMultiplier = Mathf.Max(1f, boostMultiplier);
-        }
+        public TankWheelSpinBehaviour(float boostMultiplier) => _boostMultiplier = Mathf.Max(1f, boostMultiplier);
 
         public void Init(IEntity entity)
         {
+            _engine = entity.TryGetTankEngine(out TankEngine engine) ? engine : null;
             _hull = entity.GetTransform();
             _body = entity.GetRiggedBody();
             _suspension = entity.GetSuspension();

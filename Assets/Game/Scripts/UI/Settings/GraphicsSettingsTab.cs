@@ -8,16 +8,11 @@ namespace Game
 {
     /// <summary>
     /// The Graphics tab: resolution, window mode, quality, vSync, FPS limit. Edits the GraphicsSettingsData it
-    /// is bound to (the settings screen's copy); nothing takes effect before Apply.
+    /// is bound to (the settings screen's copy); nothing takes effect before Apply. The options and the edits are
+    /// <see cref="SettingsApplyUseCase"/>.
     /// </summary>
     public sealed class GraphicsSettingsTab : MonoBehaviour
     {
-        private static readonly FullScreenMode[] WindowModes =
-            { FullScreenMode.ExclusiveFullScreen, FullScreenMode.FullScreenWindow, FullScreenMode.Windowed };
-        private static readonly string[] WindowModeKeys =
-            { "settings.window_fullscreen", "settings.window_borderless", "settings.window_windowed" };
-        private static readonly int[] FrameLimits = { 0, 60, 120, 144 };
-
         public event Action Changed;
 
         [SerializeField] private TMP_Dropdown _resolution;
@@ -37,26 +32,25 @@ namespace Game
         {
             _graphics = graphics;
 
+            Resolution current = Screen.currentResolution;
+            SettingsApplyUseCase.CollectResolutions(Screen.resolutions, current, graphics, _resolutions);
+            SettingsApplyUseCase.ResolutionNames(_resolutions, _options);
             _resolution.ClearOptions();
-            _resolution.AddOptions(BuildResolutions());
-            _resolution.SetValueWithoutNotify(FindResolution());
-            _resolution.RefreshShownValue();
+            _resolution.AddOptions(_options);
+            Show(_resolution, SettingsApplyUseCase.FindResolution(_resolutions, graphics, current));
 
             EnsureNames();
             Fill(_windowMode, _windowModeNames);
-            _windowMode.SetValueWithoutNotify(WindowModeIndex(graphics.windowMode));
-            _windowMode.RefreshShownValue();
+            Show(_windowMode, SettingsApplyUseCase.WindowModeIndex(graphics.windowMode));
 
             Fill(_quality, QualitySettings.names);
-            int quality = graphics.qualityLevel >= 0 ? graphics.qualityLevel : QualitySettings.GetQualityLevel();
-            _quality.SetValueWithoutNotify(Mathf.Clamp(quality, 0, Mathf.Max(0, QualitySettings.names.Length - 1)));
-            _quality.RefreshShownValue();
+            Show(_quality, SettingsApplyUseCase.QualityIndex(graphics.qualityLevel, QualitySettings.GetQualityLevel(),
+                QualitySettings.names.Length));
 
             _vSync.SetIsOnWithoutNotify(graphics.vSync);
 
             Fill(_frameLimit, _frameLimitNames);
-            _frameLimit.SetValueWithoutNotify(FrameLimitIndex(graphics.frameRateLimit));
-            _frameLimit.RefreshShownValue();
+            Show(_frameLimit, SettingsApplyUseCase.FrameLimitIndex(graphics.frameRateLimit));
         }
 
         // Option names from UiStrings, once (Bind may come before this tab's Awake: the tab starts switched off)
@@ -65,13 +59,16 @@ namespace Game
             if (_windowModeNames != null)
                 return;
 
-            _windowModeNames = new string[WindowModeKeys.Length];
-            for (int i = 0; i < WindowModeKeys.Length; i++)
-                _windowModeNames[i] = UiStrings.Get(WindowModeKeys[i]);
+            IReadOnlyList<string> keys = SettingsApplyUseCase.WindowModeKeys;
+            _windowModeNames = new string[keys.Count];
+            for (int i = 0; i < keys.Count; i++)
+                _windowModeNames[i] = UiStrings.Get(keys[i]);
 
-            _frameLimitNames = new string[FrameLimits.Length];
-            for (int i = 0; i < FrameLimits.Length; i++)
-                _frameLimitNames[i] = FrameLimits[i] > 0 ? FrameLimits[i].ToString() : UiStrings.Get("settings.frame_limit_none");
+            IReadOnlyList<int> limits = SettingsApplyUseCase.FrameLimits;
+            string noLimit = UiStrings.Get("settings.frame_limit_none");
+            _frameLimitNames = new string[limits.Count];
+            for (int i = 0; i < limits.Count; i++)
+                _frameLimitNames[i] = SettingsApplyUseCase.FrameLimitName(limits[i], noLimit);
         }
 
         private void OnEnable()
@@ -92,105 +89,26 @@ namespace Game
             _frameLimit.onValueChanged.RemoveListener(HandleFrameLimit);
         }
 
-        private void HandleResolution(int index)
-        {
-            if (_graphics == null || index < 0 || index >= _resolutions.Count)
-                return;
+        private void HandleResolution(int index) => Report(SettingsApplyUseCase.SetResolution(_graphics, _resolutions, index));
 
-            Resolution resolution = _resolutions[index];
-            _graphics.width = resolution.width;
-            _graphics.height = resolution.height;
-            _graphics.refreshRateHz = (float)resolution.refreshRateRatio.value;
-            Changed?.Invoke();
+        private void HandleWindowMode(int index) => Report(SettingsApplyUseCase.SetWindowMode(_graphics, index));
+
+        private void HandleQuality(int index) => Report(SettingsApplyUseCase.SetQuality(_graphics, index));
+
+        private void HandleVSync(bool isOn) => Report(SettingsApplyUseCase.SetVSync(_graphics, isOn));
+
+        private void HandleFrameLimit(int index) => Report(SettingsApplyUseCase.SetFrameLimit(_graphics, index));
+
+        private void Report(bool changed)
+        {
+            if (changed)
+                Changed?.Invoke();
         }
 
-        private void HandleWindowMode(int index)
+        private static void Show(TMP_Dropdown dropdown, int index)
         {
-            if (_graphics == null || index < 0 || index >= WindowModes.Length)
-                return;
-
-            _graphics.windowMode = WindowModes[index];
-            Changed?.Invoke();
-        }
-
-        private void HandleQuality(int index)
-        {
-            if (_graphics == null)
-                return;
-
-            _graphics.qualityLevel = index;
-            Changed?.Invoke();
-        }
-
-        private void HandleVSync(bool isOn)
-        {
-            if (_graphics == null)
-                return;
-
-            _graphics.vSync = isOn;
-            Changed?.Invoke();
-        }
-
-        private void HandleFrameLimit(int index)
-        {
-            if (_graphics == null || index < 0 || index >= FrameLimits.Length)
-                return;
-
-            _graphics.frameRateLimit = FrameLimits[index];
-            Changed?.Invoke();
-        }
-
-        // Screen.resolutions without duplicates by width × height, each with its highest refresh rate.
-        private List<string> BuildResolutions()
-        {
-            _resolutions.Clear();
-            Resolution[] all = Screen.resolutions;
-            for (int i = 0; i < all.Length; i++)
-                AddResolution(all[i]);
-
-            // The editor or an odd monitor may not list the current one: the dropdown still has to show it.
-            if (FindResolution() < 0)
-            {
-                Resolution current = Screen.currentResolution;
-                if (_graphics.width > 0 && _graphics.height > 0)
-                {
-                    current.width = _graphics.width;
-                    current.height = _graphics.height;
-                }
-                AddResolution(current);
-            }
-
-            _options.Clear();
-            for (int i = 0; i < _resolutions.Count; i++)
-                _options.Add($"{_resolutions[i].width} × {_resolutions[i].height}");
-            return _options;
-        }
-
-        private void AddResolution(Resolution resolution)
-        {
-            for (int i = 0; i < _resolutions.Count; i++)
-            {
-                if (_resolutions[i].width != resolution.width || _resolutions[i].height != resolution.height)
-                    continue;
-
-                if (resolution.refreshRateRatio.value > _resolutions[i].refreshRateRatio.value)
-                    _resolutions[i] = resolution;
-                return;
-            }
-            _resolutions.Add(resolution);
-        }
-
-        // 0 × 0 in the settings = the current resolution (first start).
-        private int FindResolution()
-        {
-            int width = _graphics.width > 0 ? _graphics.width : Screen.currentResolution.width;
-            int height = _graphics.height > 0 ? _graphics.height : Screen.currentResolution.height;
-            for (int i = 0; i < _resolutions.Count; i++)
-            {
-                if (_resolutions[i].width == width && _resolutions[i].height == height)
-                    return i;
-            }
-            return -1;
+            dropdown.SetValueWithoutNotify(index);
+            dropdown.RefreshShownValue();
         }
 
         private void Fill(TMP_Dropdown dropdown, string[] names)
@@ -200,26 +118,6 @@ namespace Game
                 _options.Add(names[i]);
             dropdown.ClearOptions();
             dropdown.AddOptions(_options);
-        }
-
-        private static int WindowModeIndex(FullScreenMode mode)
-        {
-            for (int i = 0; i < WindowModes.Length; i++)
-            {
-                if (WindowModes[i] == mode)
-                    return i;
-            }
-            return 2; // MaximizedWindow: shown as a window
-        }
-
-        private static int FrameLimitIndex(int limit)
-        {
-            for (int i = 0; i < FrameLimits.Length; i++)
-            {
-                if (FrameLimits[i] == limit)
-                    return i;
-            }
-            return 0;
         }
     }
 }
