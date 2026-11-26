@@ -6,7 +6,6 @@ using Unity.Mathematics;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Rendering;
-using Random = UnityEngine.Random;
 
 namespace Game
 {
@@ -16,6 +15,7 @@ namespace Game
     /// biggest, densest blob sits. Every cube flies from the muzzle to its place in that shape over
     /// ExtendTime, then drifts: settling, creeping apart, thinning away. A thin wisp of small cubes
     /// then keeps leaking from the barrel. Cubes stay in world space; the wisp follows the barrel.
+    /// Where the cubes go is <see cref="VoxelMuzzleSmokeUseCase"/>; their frame is VoxelMuzzleSmokeStepJob.
     /// </summary>
     public sealed class TankVoxelMuzzleSmokeBehaviour : IEntityInit, IEntityLateTick, IEntityDispose
     {
@@ -106,63 +106,19 @@ namespace Game
             VoxelMuzzleSmokeSettings s = _settings;
             _shotNumber++;
 
-            float length = Mathf.Max(0.1f, s.JetLength);
-            float tipRadius = Mathf.Max(0.01f, s.RadiusEnd);
+            float length = VoxelMuzzleSmokeUseCase.JetLength(s);
+            float tipRadius = VoxelMuzzleSmokeUseCase.TipRadius(s);
             if (s.ReactToWorld)
-            {
-                // A wall ahead: the jet ends short of it, the cap bursting against it.
-                float reach = VoxelPuffField.Reach(origin, forward, length + tipRadius * 0.6f);
-                length = Mathf.Max(0.3f, Mathf.Min(length, reach - tipRadius * 0.6f));
-            }
+                length = VoxelMuzzleSmokeUseCase.ShortenToWall(length, tipRadius,
+                    VoxelPuffField.Reach(origin, forward, VoxelMuzzleSmokeUseCase.ReachProbe(length, tipRadius)));
             for (int i = 0; i < s.Cubes; i++)
             {
-                float along; // 0 at the muzzle, 1 at the far end.
-                Vector3 local;
-                Vector3 outward; // Where it bursts to.
-                if (Random.value < s.TipShare)
-                {
-                    // The mushroom's cap: a ball round the far end, flattened along the barrel, its
-                    // centre a little short of the end. It bursts out across the axis, the brim
-                    // rolling back towards the muzzle.
-                    Vector3 ball = Random.insideUnitSphere * tipRadius;
-                    float axial = Vector3.Dot(ball, forward);
-                    Vector3 across = ball - forward * axial;
-                    local = forward * (length - tipRadius * 0.3f + axial * s.CapFlatten) + across;
-                    along = 1f;
-                    Vector3 side = across.sqrMagnitude > 1e-6f ? across.normalized
-                        : (right * Random.Range(-1f, 1f) + up * Random.Range(-1f, 1f)).normalized;
-                    // Out at the rim most (the cap's edge rolls), less in the middle.
-                    float rim = Mathf.Clamp01(across.magnitude / tipRadius);
-                    outward = (side * (1f - s.CapCurl * rim) - forward * (s.CapCurl * rim)).normalized;
-                }
-                else
-                {
-                    // The spindle: more cubes further out, its radius swelling late.
-                    along = Mathf.Pow(Random.value, 1f / (1f + Mathf.Max(0f, s.DensityToEnd)));
-                    float radius = Mathf.Lerp(s.RadiusMuzzle, tipRadius, Mathf.Pow(along, Mathf.Max(0.1f, s.Taper)));
-                    Vector2 disc = Random.insideUnitCircle * radius;
-                    local = forward * (length * along) + right * disc.x + up * disc.y;
-                    Vector3 off = right * disc.x + up * disc.y;
-                    outward = off.sqrMagnitude > 1e-6f ? off.normalized : Random.onUnitSphere;
-                }
-
-                float size = Mathf.Lerp(s.SizeMuzzle, s.SizeEnd, along) * Random.Range(0.75f, 1.25f);
-                // The far end arrives last: the jet stretches out.
-                float extend = Mathf.Max(0.02f, s.ExtendTime * Mathf.Lerp(0.25f, 1f, along) * Random.Range(0.85f, 1.15f));
-                // What it keeps afterwards: on along the jet, out from its axis.
-                Vector3 radial = local - forward * Vector3.Dot(local, forward);
-                Vector3 residual = (forward + radial.normalized * 0.6f).normalized * (s.ResidualSpeed * Random.Range(0.5f, 1.5f));
-
-                // The burst: out from the axis (from the blob's centre at the end) and up, strongest at the end.
-                float burst = Mathf.Lerp(s.BurstAtMuzzle, 1f, Mathf.Pow(along, Mathf.Max(0f, s.BurstGrowth)));
-                Vector3 burstDir = (outward * (1f - s.BurstUp) + Vector3.up * s.BurstUp).normalized;
-                residual += burstDir * (s.Burst * burst * Random.Range(0.5f, 1.3f));
-
-                int c = Spawn(origin, residual, s.Lifetime * Random.Range(0.6f, 1f), size);
+                VoxelMuzzleSmokeUseCase.JetCube cube = VoxelMuzzleSmokeUseCase.MakeJetCube(s, length, tipRadius, forward, right, up);
+                int c = Spawn(origin, cube.Velocity, cube.Life, cube.Size);
                 _start[c] = origin;
-                _offset[c] = local;
-                _extend[c] = extend;
-                _burst[c] = burst;
+                _offset[c] = cube.Local;
+                _extend[c] = cube.Extend;
+                _burst[c] = cube.Burst;
             }
 
             _wispLeft = s.WispTime;
@@ -172,16 +128,11 @@ namespace Game
         /// <summary>A cube drifting freely from the start (the jet sets its own phase after); its slot.</summary>
         private int Spawn(Vector3 position, Vector3 velocity, float life, float size)
         {
-            int i;
-            if (_count < MAX)
-                i = _count++;
-            else
-                i = Random.Range(0, MAX); // Full: a random old cube makes room.
-
+            int i = VfxUseCase.TakeSlot(ref _count, MAX);
             _position[i] = position;
             _velocity[i] = velocity;
             _age[i] = 0f;
-            _life[i] = Mathf.Max(0.05f, life);
+            _life[i] = VoxelMuzzleSmokeUseCase.ClampLife(life);
             _size[i] = size;
             _extend[i] = 0f;
             _burst[i] = 0f;
@@ -203,15 +154,12 @@ namespace Game
 
             if (_wispLeft > 0f && _firePoint != null && s.WispTime > 0f)
             {
-                float share = _wispLeft / s.WispTime;
-                _wispCarry += s.WispRate * share * deltaTime;
-                while (_wispCarry >= 1f)
+                int wisp = TimerUseCase.TakeWhole(ref _wispCarry,
+                    VoxelMuzzleSmokeUseCase.WispOwed(_wispLeft, s.WispTime, s.WispRate, deltaTime));
+                for (int k = 0; k < wisp; k++)
                 {
-                    _wispCarry -= 1f;
-                    Vector3 v = _firePoint.forward * Random.Range(0.3f, 0.9f) + Vector3.up * Random.Range(0.2f, 0.6f)
-                        + Random.insideUnitSphere * 0.15f;
-                    Spawn(_firePoint.position, v, s.Lifetime * Random.Range(0.4f, 0.7f),
-                        s.WispSize * Random.Range(0.7f, 1.3f));
+                    VoxelMuzzleSmokeUseCase.WispCube(s, _firePoint.forward, out Vector3 v, out float life, out float size);
+                    Spawn(_firePoint.position, v, life, size);
                 }
                 _wispLeft -= deltaTime;
             }
@@ -240,7 +188,7 @@ namespace Game
             new VoxelMuzzleSmokeStepJob
             {
                 DeltaTime = deltaTime,
-                Damp = Mathf.Exp(-s.Drag * deltaTime),
+                Damp = SpringUseCase.Decay(deltaTime, s.Drag),
                 Rise = new float3(0f, s.Rise * deltaTime, 0f),
                 Grid = s.Grid,
                 Creep = s.Creep,

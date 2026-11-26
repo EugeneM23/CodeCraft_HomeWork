@@ -12,6 +12,7 @@ namespace Game
     /// LateUpdate every frame, under the pause too, with the links' own mesh, material,
     /// layer, shadows and property block (a wreck's darkening).
     /// </summary>
+    // usecase-ok: a renderer (instanced draw of the tread links whose poses TankTrackView writes): no game rules, nothing decides what to draw
     public static class TankTreadDrawer
     {
         /// <summary>One track's links: their poses in the loop's space and how they are drawn.</summary>
