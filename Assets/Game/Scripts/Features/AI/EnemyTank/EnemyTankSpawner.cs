@@ -31,20 +31,29 @@ namespace Game.AIKit.Adapters
         private Vector2 _mapMin = new(-40f, -40f);
         private Vector2 _mapMax = new(40f, 40f);
 
-        /// <summary>The sandbox's spawner while the sandbox is up (the debug panel's button).</summary>
-        public static EnemyTankSpawner Active { get; private set; }
+        /// <summary>
+        /// The sandbox's spawner while the sandbox is up (the debug panel's button): the GameContext's
+        /// (AIContextAPI.EnemyTankSpawner); null without one.
+        /// </summary>
+        public static EnemyTankSpawner Active =>
+            GameContext.TryGetInstance(out GameContext game) && game.TryGetEnemyTankSpawner(out EnemyTankSpawner spawner) &&
+            spawner != null
+                ? spawner
+                : null;
 
         private void OnEnable()
         {
-            Active = this;
+            if (GameContext.TryGetInstance(out GameContext game))
+                game.SetEnemyTankSpawner(this);
             // Only GUI.* with rects below: no GUILayout, so the Layout pass (half the OnGUI calls) is skipped.
             useGUILayout = false;
         }
 
         private void OnDisable()
         {
-            if (Active == this)
-                Active = null;
+            if (GameContext.TryGetInstance(out GameContext game) && game.TryGetEnemyTankSpawner(out EnemyTankSpawner spawner) &&
+                spawner == this)
+                game.DelEnemyTankSpawner();
         }
 
         public void Init(MonoEntity prefab, Vector2 mapMin, Vector2 mapMax)
