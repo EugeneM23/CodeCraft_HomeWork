@@ -29,6 +29,8 @@ namespace Game.Voxels.Tests
     /// </summary>
     public sealed class SandboxCraterPloughTest
     {
+        private Subscription<Vector3, float> _ploughListener;
+
         private const string SCENE = "Assets/Game/Voxels/Scenes/VoxelSandbox.unity";
         private const string OUT = "Logs/CraterPlough";
         private const float RIM = 4f;
@@ -211,7 +213,7 @@ namespace Game.Voxels.Tests
 
             var probe = new GameObject("CraterPloughProbe").AddComponent<FixedStepProbe>();
             probe.Step = OnStep;
-            TankPloughEvents.Ploughed += OnPloughed;
+            _ploughListener = TankPloughEventsUseCase.Ploughed(GameContext.Instance).Subscribe(OnPloughed);
             try
             {
 
@@ -277,7 +279,7 @@ namespace Game.Voxels.Tests
             }
             finally
             {
-                TankPloughEvents.Ploughed -= OnPloughed;
+                _ploughListener.Dispose();
                 Object.Destroy(probe.gameObject);
             }
         }

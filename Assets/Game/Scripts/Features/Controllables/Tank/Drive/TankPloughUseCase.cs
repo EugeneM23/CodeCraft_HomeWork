@@ -74,11 +74,11 @@ namespace Game
         /// most every BiteInterval (<see cref="RipChunk"/>), and — if the last chunk took anything and the impact cooldown
         /// is up (<see cref="TryRespond"/>) — the hull bounces (<see cref="Bounce"/>, <see cref="HoldClimb"/>). A bounce
         /// hard enough (<see cref="Impact"/>) shakes the driver's camera (<see cref="ShouldShake"/>) and is announced
-        /// (TankPloughEvents.Ploughed).
+        /// (TankPloughEventsUseCase.Ploughed).
         /// </summary>
         /// <param name="driven">Somebody drives the tank: their camera shakes.</param>
         /// <returns>The impact, 0..1; 0 when nothing bounced or the bounce was too soft to feel.</returns>
-        public static float Hit(ref PloughState state, IEarthThrow earth, Rigidbody body, BoxCollider hull, RaycastHit hit,
+        public static float Hit(IGameContext context, ref PloughState state, IEarthThrow earth, Rigidbody body, BoxCollider hull, RaycastHit hit,
             Vector3 velocity, TankPloughConfig config, bool driven)
         {
             Transform frame = hull.transform;
@@ -109,7 +109,7 @@ namespace Game
                 return 0f;
             if (ShouldShake(driven, config))
                 CameraShakeUseCase.ShakePlayerCamera(new CameraShakeArgs(config.ShakeDuration, config.ShakeStrength * impact)); // perf-ok: once per impact (at most one per ImpactCooldown), not per step
-            TankPloughEvents.RaisePloughed(hit.point, impact);
+            TankPloughEventsUseCase.RaisePloughed(context, hit.point, impact);
             return impact;
         }
 

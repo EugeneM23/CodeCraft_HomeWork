@@ -10,7 +10,7 @@ namespace Game.AudioEngine.Adapters
     /// <summary>
     /// Sounds of the moments without an entity event: blasts, carved and broken voxels, mud hits, crushes, the
     /// air strike, the tank's nose ploughing in. Listens to the GameContext's GameSignalsUseCase and CombatSignalsUseCase.XpPicked, <see cref="VoxelSignals"/>,
-    /// the GameContext's blasts (ExplosionEventsUseCase) and <see cref="TankPloughEvents"/> while its GameAudio is
+    /// the GameContext's blasts (ExplosionEventsUseCase), TankPloughEventsUseCase while its GameAudio is
     /// enabled. Debris landing after a big carve and the bombs whistling are kept in fixed buffers: no
     /// allocation per signal or per frame.
     /// </summary>
@@ -96,11 +96,11 @@ namespace Game.AudioEngine.Adapters
                 _subscriptions.Add(GameSignalsUseCase.AirStrikeCalled(context).Subscribe(_onAirStrikeCalled));
                 _subscriptions.Add(GameSignalsUseCase.AirBombDropped(context).Subscribe(_onAirBombDropped));
                 _subscriptions.Add(CombatSignalsUseCase.XpPicked(context).Subscribe(_onXpPicked));
+                _subscriptions.Add(TankPloughEventsUseCase.Ploughed(context).Subscribe(_onPloughed));
             }
             VoxelSignals.Carved += _onCarved;
             VoxelSignals.AirBlasted += _onAirBlasted;
             VoxelSignals.Fractured += _onFractured;
-            TankPloughEvents.Ploughed += _onPloughed;
             EliteStatus.Appeared += _onEliteAppeared;
             EliteStatus.Died += _onEliteGone;
         }
@@ -117,7 +117,6 @@ namespace Game.AudioEngine.Adapters
             VoxelSignals.Carved -= _onCarved;
             VoxelSignals.AirBlasted -= _onAirBlasted;
             VoxelSignals.Fractured -= _onFractured;
-            TankPloughEvents.Ploughed -= _onPloughed;
             EliteStatus.Appeared -= _onEliteAppeared;
             EliteStatus.Died -= _onEliteGone;
 

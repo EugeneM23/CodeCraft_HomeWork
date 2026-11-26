@@ -221,7 +221,7 @@ namespace Game.Tests
             var earth = new FakeEarth();
             var state = new TankPloughUseCase.PloughState { Time = 1f, LastDug = 10 };
 
-            float impact = TankPloughUseCase.Hit(ref state, earth, body, hull, hit, new Vector3(0f, 0f, 10f), _config, true);
+            float impact = TankPloughUseCase.Hit(null, ref state, earth, body, hull, hit, new Vector3(0f, 0f, 10f), _config, true);
 
             Assert.That(impact, Is.EqualTo(0f));
             Assert.That(earth.Digs, Is.Empty);
@@ -237,7 +237,7 @@ namespace Game.Tests
             RaycastHit hit = HitAhead(hull, 4f);
             var state = new TankPloughUseCase.PloughState { Time = 1f, LastDug = 10 };
 
-            Assert.That(TankPloughUseCase.Hit(ref state, new FakeEarth(), body, hull, hit, new Vector3(0f, 0f, 1f), _config, true),
+            Assert.That(TankPloughUseCase.Hit(null, ref state, new FakeEarth(), body, hull, hit, new Vector3(0f, 0f, 1f), _config, true),
                 Is.EqualTo(0f));
             Assert.That(state.Impacts, Is.EqualTo(0));
         }
