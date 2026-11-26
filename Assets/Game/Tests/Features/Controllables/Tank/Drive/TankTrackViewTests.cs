@@ -1,3 +1,4 @@
+using System.Reflection;
 using Atomic.Entities;
 using NUnit.Framework;
 using UnityEngine;
@@ -25,6 +26,7 @@ namespace Game.Tests
         private TankWheel _right;
         private TankTrackRig _leftRig;
         private IEntity _tank;
+        private Camera _camera;
 
         [SetUp]
         public void SetUp()
@@ -61,10 +63,38 @@ namespace Game.Tests
             _tank.AddTransform(_hull.transform);
             _tank.AddRiggedBody(_body);
             _tank.AddSuspension(_suspension);
+
+            // Since 2026-11-23 (perf-150) the view poses nothing for a tank outside the main camera's view. The test
+            // runner's scene may hold a Main Camera that does not see Origin, so every test looks at
+            // the tank through its own camera.
+            _camera = new GameObject("TestCamera").AddComponent<Camera>();
+            LookAtTank(true);
+        }
+
+        private static readonly FieldInfo CameraField =
+            typeof(TankTrackView).GetField("s_camera", BindingFlags.NonPublic | BindingFlags.Static);
+
+        private static readonly FieldInfo PlanesFrameField =
+            typeof(TankTrackView).GetField("s_planesFrame", BindingFlags.NonPublic | BindingFlags.Static);
+
+        /// <summary>Makes the test camera the view's camera, looking at the tank or away from it.</summary>
+        private void LookAtTank(bool atTank)
+        {
+            Vector3 eye = Origin + new Vector3(0f, 2f, -10f);
+            _camera.transform.position = eye;
+            _camera.transform.rotation = Quaternion.LookRotation(atTank ? Origin - eye : eye - Origin);
+            CameraField.SetValue(null, _camera);
+            PlanesFrameField.SetValue(null, -1);
         }
 
         [TearDown]
-        public void TearDown() => Object.DestroyImmediate(_hull);
+        public void TearDown()
+        {
+            Object.DestroyImmediate(_hull);
+            Object.DestroyImmediate(_camera.gameObject);
+            CameraField.SetValue(null, null);
+            PlanesFrameField.SetValue(null, -1);
+        }
 
         private Transform Child(string name, Vector3 localPosition)
         {
@@ -91,6 +121,17 @@ namespace Game.Tests
 
             AssertNear(_left.Visual.position, _left.Mount.position + Vector3.down * REST_LENGTH);
             AssertNear(_right.Visual.position, _right.Mount.position + Vector3.down * REST_LENGTH);
+        }
+
+        [Test]
+        public void OutOfTheCamerasView_NothingIsPosed()
+        {
+            LookAtTank(false);
+            Vector3 before = _left.Visual.position;
+
+            CreateView().Tick(_tank, 0.02f);
+
+            AssertNear(_left.Visual.position, before);
         }
 
         [Test]
