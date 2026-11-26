@@ -433,18 +433,5 @@ namespace Game.Tests
             Assert.That(source.isPlaying, Is.False);
         }
 
-        [Test]
-        public void RandomPointInFootprint_IsInsideTheInsetFootprint_AtTheGivenHeight()
-        {
-            Random.InitState(16);
-            var bounds = new Bounds(Vector3.zero, new Vector3(10f, 4f, 6f));
-            for (int i = 0; i < 50; i++)
-            {
-                Vector3 p = CrowsUseCase.RandomPointInFootprint(bounds, 1f, 7f);
-                Assert.That(p.x, Is.InRange(-4f, 4f));
-                Assert.That(p.z, Is.InRange(-2f, 2f));
-                Assert.That(p.y, Is.EqualTo(7f));
-            }
-        }
     }
 }

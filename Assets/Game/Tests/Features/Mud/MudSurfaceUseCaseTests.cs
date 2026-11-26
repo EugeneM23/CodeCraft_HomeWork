@@ -221,18 +221,6 @@ namespace Game.Tests
         }
 
         [Test]
-        public void ComputeFbm_IsInZeroToOneAndRepeatable()
-        {
-            for (int i = 0; i < 50; i++)
-            {
-                var p = new Vector2(i * 0.37f - 5f, i * 1.13f + 2f);
-                float n = MudSurfaceUseCase.ComputeFbm(p);
-                Assert.That(n, Is.InRange(0f, 1f));
-                Assert.That(MudSurfaceUseCase.ComputeFbm(p), Is.EqualTo(n));
-            }
-        }
-
-        [Test]
         public void RollSplat_IsLongerAlongAFastFlight()
         {
             Random.InitState(3);

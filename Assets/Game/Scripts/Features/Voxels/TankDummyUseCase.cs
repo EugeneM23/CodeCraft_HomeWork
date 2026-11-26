@@ -384,16 +384,5 @@ namespace Game
                 at.y += hit.point.y - playerGround;
             return at;
         }
-
-        #region Generic
-
-        /// <summary>A direction flat on the ground (normalized) and its right: Cross(up, flat).</summary>
-        public static void FlattenAxes(Vector3 direction, out Vector3 forward, out Vector3 right)
-        {
-            forward = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
-            right = Vector3.Cross(Vector3.up, forward);
-        }
-
-        #endregion
     }
 }

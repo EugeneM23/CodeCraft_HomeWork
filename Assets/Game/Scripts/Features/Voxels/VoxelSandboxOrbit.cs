@@ -349,7 +349,7 @@ namespace Game
             line ??= MakeLine(name, color, true);
             line.positionCount = CIRCLE_POINTS;
             for (int i = 0; i < CIRCLE_POINTS; i++)
-                line.SetPosition(i, SandboxOrbitUseCase.PointOnCircle(centre, radius, y, i, CIRCLE_POINTS));
+                line.SetPosition(i, GeometryUseCase.PointOnCircle(centre, radius, y, i, CIRCLE_POINTS));
         }
 
         private static float GroundY(Vector3 above) =>

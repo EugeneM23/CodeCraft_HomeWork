@@ -97,8 +97,6 @@ namespace Game
             crow.WingR.localRotation = Quaternion.Euler(0f, 0f, -angle);
         }
 
-        #region Generic
-
         /// <summary>
         /// A velocity swung toward <paramref name="target"/>: it wants <paramref name="speed"/> m/s straight at it (slower
         /// within a third of a second of it) and turns to that at <paramref name="turn"/> (1/s).
@@ -109,7 +107,5 @@ namespace Game
             Vector3 want = to.sqrMagnitude > 1e-4f ? to.normalized * Mathf.Min(speed, to.magnitude * 3f) : Vector3.zero;
             return Vector3.Lerp(velocity, want, SpringUseCase.SmoothRate(dt, turn));
         }
-
-        #endregion
     }
 }

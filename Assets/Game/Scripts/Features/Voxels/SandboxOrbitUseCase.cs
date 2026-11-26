@@ -200,8 +200,6 @@ namespace Game
         /// <summary>The vehicle's CameraDistance the follow scales the offset by; 1 without one.</summary>
         public static float PickCameraDistance(bool found, float distance) => found && distance > 0.01f ? distance : 1f;
 
-        #region Generic
-
         /// <summary>Whether a click at <paramref name="now"/> is the second of a double click after one at <paramref name="last"/>.</summary>
         public static bool IsDoubleClick(float now, float last, float window) => now - last < window;
 
@@ -216,14 +214,5 @@ namespace Game
                 return zoom;
             return Mathf.Clamp(zoom * (wheel > 0f ? 1f - perNotch : 1f / (1f - perNotch)), min, max);
         }
-
-        /// <summary>Point <paramref name="index"/> of <paramref name="count"/> on a flat circle round <paramref name="centre"/> at height <paramref name="y"/>.</summary>
-        public static Vector3 PointOnCircle(Vector3 centre, float radius, float y, int index, int count)
-        {
-            float a = index * Mathf.PI * 2f / count;
-            return new Vector3(centre.x + Mathf.Cos(a) * radius, y, centre.z + Mathf.Sin(a) * radius);
-        }
-
-        #endregion
     }
 }

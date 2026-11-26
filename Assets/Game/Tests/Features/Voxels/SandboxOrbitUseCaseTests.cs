@@ -188,10 +188,5 @@ namespace Game.Tests
             Assert.That(SandboxOrbitUseCase.StepZoom(1f, 0.005f, 0.15f, 0.4f, 2f), Is.EqualTo(1f));
         }
 
-        [Test]
-        public void PointOnCircle_AQuarterRound()
-        {
-            AssertNear(new Vector3(1f, 0.5f, 3f), SandboxOrbitUseCase.PointOnCircle(new Vector3(1f, 0f, 1f), 2f, 0.5f, 16, 64));
-        }
     }
 }

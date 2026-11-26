@@ -395,7 +395,7 @@ namespace Game
             Bounds b = house.WorldBounds;
             for (int tries = 0; tries < 8; tries++)
             {
-                Vector3 from = RandomPointInFootprint(b, 0.6f, b.max.y + 3f);
+                Vector3 from = GeometryUseCase.RandomPointInFootprint(b, 0.6f, b.max.y + 3f);
                 if (!Physics.Raycast(from, Vector3.down, out RaycastHit hit, b.size.y + 4f, ~0, QueryTriggerInteraction.Ignore))
                     continue;
                 if (hit.collider.GetComponentInParent<VoxelBody>() != house || hit.point.y < b.min.y + 2f)
@@ -475,8 +475,6 @@ namespace Game
             return false;
         }
 
-        #region Generic
-
         /// <summary>
         /// One frame of a fade-out: the source's volume down toward 0 at a rate that takes it from full to silent in
         /// <paramref name="seconds"/>; stopped once silent.
@@ -487,14 +485,5 @@ namespace Game
             if (source.volume <= 0f)
                 source.Stop();
         }
-
-        /// <summary>
-        /// A random point over <paramref name="bounds"/>' footprint (X, Z), <paramref name="inset"/> m in from its sides, at
-        /// height <paramref name="y"/>. Draws X first, then Z.
-        /// </summary>
-        public static Vector3 RandomPointInFootprint(Bounds bounds, float inset, float y) =>
-            new(Random.Range(bounds.min.x + inset, bounds.max.x - inset), y, Random.Range(bounds.min.z + inset, bounds.max.z - inset));
-
-        #endregion
     }
 }

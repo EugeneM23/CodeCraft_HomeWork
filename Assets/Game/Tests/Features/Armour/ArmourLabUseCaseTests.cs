@@ -21,8 +21,6 @@ namespace Game.Tests
         private static void AssertVector(Vector3 actual, Vector3 expected) =>
             Assert.That((actual - expected).sqrMagnitude, Is.LessThan(EPSILON * EPSILON), $"{actual} vs {expected}");
 
-        private static readonly List<Vector3> Path = new() { Vector3.zero, new Vector3(3f, 4f, 0f), new Vector3(3f, 4f, 2f) };
-
         [Test]
         public void ShellOf_TakesTheConfigsNumbers()
         {
@@ -138,30 +136,6 @@ namespace Game.Tests
             Assert.That(ArmourLabUseCase.PickOutcomeColour(ArmourOutcome.ModuleHit), Is.EqualTo(new Color(1f, 0.3f, 0.3f)));
             Assert.That(ArmourLabUseCase.PickOutcomeColour(ArmourOutcome.Penetration), Is.EqualTo(new Color(0.4f, 1f, 0.35f)));
             Assert.That(ArmourLabUseCase.PickOutcomeColour(ArmourOutcome.SpacedPassed), Is.EqualTo(new Color(0.4f, 1f, 0.35f)));
-        }
-
-        [Test]
-        public void ComputePathLength_AddsItsLegs()
-        {
-            Assert.That(ArmourLabUseCase.ComputePathLength(Path), Is.EqualTo(7f).Within(EPSILON));
-            Assert.That(ArmourLabUseCase.ComputePathLength(new List<Vector3>()), Is.EqualTo(0f));
-        }
-
-        [Test]
-        public void SampleAlongPath_FindsThePointAndTheWayOn()
-        {
-            Assert.That(ArmourLabUseCase.SampleAlongPath(Path, 2f, out Vector3 position, out Vector3 direction), Is.True);
-            AssertVector(position, new Vector3(1.2f, 1.6f, 0f));
-            AssertVector(direction, new Vector3(0.6f, 0.8f, 0f));
-
-            ArmourLabUseCase.SampleAlongPath(Path, 6f, out position, out direction);
-            AssertVector(position, new Vector3(3f, 4f, 1f));
-            AssertVector(direction, Vector3.forward);
-
-            ArmourLabUseCase.SampleAlongPath(Path, 10f, out position, out _);
-            AssertVector(position, new Vector3(3f, 4f, 2f));
-
-            Assert.That(ArmourLabUseCase.SampleAlongPath(new List<Vector3> { Vector3.zero }, 1f, out _, out _), Is.False);
         }
 
         [Test]
