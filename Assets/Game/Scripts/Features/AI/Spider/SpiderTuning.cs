@@ -17,6 +17,7 @@ namespace Game.AIKit.Adapters
         public static float TiltPace = 0.8f;     // share of Speed left while tilting fast onto a wall or over a ridge
         public static float WallPace = 0.85f;    // share of Speed up a wall
         public static float TurnPace = 0.35f;    // share of Speed left turning hard
+        public static float EdgePace = 0.75f;     // share of Speed left for the moment it rolls over an edge (ground → wall, wall → roof): the feet get round it (the user allowed it)
         public static float UpRate = 4f;         // how fast the body's up follows the surface, 1/s
         public static float HeightRate = 8f;     // how fast it keeps its height over the surface, 1/s
         public static float FeetLean = 1.2f;     // how much the plane of the planted feet tilts the body, against the rays' 1
@@ -38,7 +39,7 @@ namespace Game.AIKit.Adapters
         private static float[] Snapshot() => new[]
         {
             BodyHeight, Speed, WalkPace, ReversePace, TurnSpeed, TurnAccel, TiltPace, WallPace, TurnPace, UpRate, HeightRate, FeetLean,
-            FeetHeight, StepMin, StepMax, StepHeight, SideArc, Hold, LandAhead, FootSpeed, Astray, MaxOff
+            FeetHeight, StepMin, StepMax, StepHeight, SideArc, Hold, LandAhead, FootSpeed, Astray, MaxOff, EdgePace
         };
 
         /// <summary>Every number back to its default.</summary>
@@ -49,7 +50,7 @@ namespace Game.AIKit.Adapters
             BodyHeight = d[i++]; Speed = d[i++]; WalkPace = d[i++]; ReversePace = d[i++]; TurnSpeed = d[i++]; TurnAccel = d[i++]; TiltPace = d[i++];
             WallPace = d[i++]; TurnPace = d[i++]; UpRate = d[i++]; HeightRate = d[i++]; FeetLean = d[i++]; FeetHeight = d[i++];
             StepMin = d[i++]; StepMax = d[i++]; StepHeight = d[i++]; SideArc = d[i++]; Hold = d[i++]; LandAhead = d[i++];
-            FootSpeed = d[i++]; Astray = d[i++]; MaxOff = (int)d[i];
+            FootSpeed = d[i++]; Astray = d[i++]; MaxOff = (int)d[i++]; EdgePace = d[i];
         }
 
         /// <summary>The numbers that differ from the defaults, one per line (for the user's notes).</summary>
@@ -60,7 +61,7 @@ namespace Game.AIKit.Adapters
             {
                 "BodyHeight", "Speed", "WalkPace", "ReversePace", "TurnSpeed", "TurnAccel", "TiltPace", "WallPace", "TurnPace", "UpRate",
                 "HeightRate", "FeetLean", "FeetHeight", "StepMin", "StepMax", "StepHeight", "SideArc", "Hold", "LandAhead",
-                "FootSpeed", "Astray", "MaxOff"
+                "FootSpeed", "Astray", "MaxOff", "EdgePace"
             };
             var text = new System.Text.StringBuilder();
             for (int i = 0; i < now.Length; i++)

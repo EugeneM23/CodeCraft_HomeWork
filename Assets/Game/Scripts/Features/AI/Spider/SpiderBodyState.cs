@@ -56,6 +56,7 @@ namespace Game.AIKit.Adapters
         public Vector3 pilotMove;
         public bool pilotRun, pilotCrouch, pilotReverse;
         public float crouch;          // 0..1, eased
+        public float edge = 1f;       // share of its pace left rolling over an edge now, eased (SpiderBodyUseCase.EdgePace)
 
         // ---- Standing about ----
         public bool halted;

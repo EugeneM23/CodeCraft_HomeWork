@@ -72,6 +72,7 @@ namespace Game.AIKit.Adapters
             Slider("Поворот, °/с", 10f, 240f, () => SpiderTuning.TurnSpeed, v => SpiderTuning.TurnSpeed = v, order++);
             Slider("Разгон поворота, °/с²", 30f, 720f, () => SpiderTuning.TurnAccel, v => SpiderTuning.TurnAccel = v, order++);
             Slider("Скорость в резком повороте (доля)", 0.1f, 1f, () => SpiderTuning.TurnPace, v => SpiderTuning.TurnPace = v, order++);
+            Slider("Скорость на перекате через ребро (доля)", 0.1f, 1f, () => SpiderTuning.EdgePace, v => SpiderTuning.EdgePace = v, order++);
             Slider("Скорость на стене (доля)", 0.2f, 1f, () => SpiderTuning.WallPace, v => SpiderTuning.WallPace = v, order++);
             Slider("Скорость при наклоне (доля)", 0.2f, 1f, () => SpiderTuning.TiltPace, v => SpiderTuning.TiltPace = v, order++);
             Slider("Высота тела, м", 0.6f, 3f, () => SpiderTuning.BodyHeight, v => SpiderTuning.BodyHeight = v, order++);

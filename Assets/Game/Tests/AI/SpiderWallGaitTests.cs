@@ -80,6 +80,29 @@ namespace Game.AIKit.Adapters.Tests
             Assert.That(Vector3.Distance(rotation * Vector3.up, Vector3.up), Is.LessThan(EPS));
         }
 
+        // ---- Rolling over an edge ----
+
+        [Test]
+        public void EdgePace_BrakesWhileItRollsOverAnEdge_EasedOnAndOff()
+        {
+            float dt = 1f / 60f;
+            float edge = SpiderBodyUseCase.EdgePace(true, 1f, dt);
+            Assert.That(edge, Is.EqualTo(1f - SpiderBodyUseCase.EDGE_RATE * dt).Within(1e-5f), "it comes on gradually");
+            for (int i = 0; i < 60; i++)
+                edge = SpiderBodyUseCase.EdgePace(true, edge, dt);
+            Assert.That(edge, Is.EqualTo(SpiderTuning.EdgePace).Within(1e-5f), "rolling over: the tuning's share");
+            for (int i = 0; i < 60; i++)
+                edge = SpiderBodyUseCase.EdgePace(false, edge, dt);
+            Assert.That(edge, Is.EqualTo(1f).Within(1e-5f), "over it: all of its pace again");
+        }
+
+        [Test]
+        public void RollsOverEdge_OnlyWhileItsUpTurnsFast()
+        {
+            Assert.IsFalse(SpiderBodyUseCase.RollsOverEdge(SpiderBodyUseCase.EDGE_TILT - 1f), "turning slowly");
+            Assert.IsTrue(SpiderBodyUseCase.RollsOverEdge(SpiderBodyUseCase.EDGE_TILT + 30f));
+        }
+
         // ---- The feet's order on a side (left: legs 0, 2, 4, 6 front to back) ----
 
         // A foot of leg i on the ground at bearing deg from its hip (forward of straight out positive).
