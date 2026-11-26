@@ -116,7 +116,7 @@ namespace Game
             out Vector3 torque)
         {
             torque = Vector3.zero;
-            if (drop <= 0f || Mathf.Approximately(pitchLean, 1f))
+            if (!(drop > 0f && !Mathf.Approximately(pitchLean, 1f)))
                 return false;
             Vector3 along = forward * Vector3.Dot(push, forward);
             torque = Vector3.Cross(-up * (drop * (pitchLean - 1f)), along);

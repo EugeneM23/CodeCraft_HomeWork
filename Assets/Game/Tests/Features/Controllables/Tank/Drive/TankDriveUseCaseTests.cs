@@ -114,6 +114,8 @@ namespace Game.Tests
             Assert.That(torque, Is.EqualTo(Vector3.zero));
             Assert.IsFalse(TankDriveUseCase.TryGetPitchLean(new Vector3(0f, 0f, 100f), Vector3.forward, Vector3.up, -0.1f, 3f,
                 out _), "the centre of mass below the contact");
+            Assert.IsFalse(TankDriveUseCase.TryGetPitchLean(new Vector3(0f, 0f, 100f), Vector3.forward, Vector3.up, float.NaN, 3f,
+                out _), "no height to go by");
         }
 
         [Test]
