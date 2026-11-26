@@ -9,6 +9,7 @@ namespace Game
     /// seconds. One shared object, made on the first hit. Spots and lights are fixed rings: under constant fire the
     /// oldest is reused, so nothing is allocated per hit and at most <see cref="LIGHTS"/> lights burn at once. The
     /// machine gun's muzzle flicker (<see cref="Flicker"/>) takes its lights from the same ring.
+    /// How it cools and where it sits is <see cref="BulletHotSpotsUseCase"/>.
     /// </summary>
     public sealed class BulletHotSpots : MonoBehaviour
     {
@@ -21,17 +22,12 @@ namespace Game
         /// <summary>Most hot-spot lights burning at once; the oldest is reused.</summary>
         public const int LIGHTS = 12;
 
-        private const float SIZE = 0.07f;
         private const float LIGHT_RANGE = 1.8f;
         private const float LIGHT_INTENSITY = 4f;
-        private const float GLOW = 12f;
         private const float FLICKER_LIFE = 0.06f;
         private const float FLICKER_INTENSITY = 6f;
 
         private static readonly int InstanceColorId = Shader.PropertyToID("_InstColor");
-        private static readonly Color WhiteHot = new(1f, 0.82f, 0.55f);
-        private static readonly Color Orange = new(1f, 0.42f, 0.08f);
-        private static readonly Color DullRed = new(0.55f, 0.05f, 0.01f);
         private static BulletHotSpots s_instance;
 
         private readonly Vector3[] _position = new Vector3[MAX];
@@ -102,14 +98,7 @@ namespace Game
         /// The glow at <paramref name="t"/> (0 just hit, 1 cold): white-orange, then orange, then dull red fading out.
         /// The alpha is the brightness (0..1) the light follows.
         /// </summary>
-        public static Color Cooling(float t)
-        {
-            t = Mathf.Clamp01(t);
-            Color c = t < 0.35f ? Color.Lerp(WhiteHot, Orange, t / 0.35f) : Color.Lerp(Orange, DullRed, (t - 0.35f) / 0.65f);
-            // Smoothstep: holds hot a moment, then cools (half bright at mid-life, out at the end).
-            c.a = 1f - t * t * (3f - 2f * t);
-            return c;
-        }
+        public static Color Cooling(float t) => BulletHotSpotsUseCase.Cooling(t);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatic()
@@ -142,15 +131,14 @@ namespace Game
 
         private void Add(Vector3 point, Vector3 normal, float power)
         {
-            Vector3 n = normal.sqrMagnitude > 1e-6f ? normal.normalized : Vector3.up;
-            // Half sunk into the surface: a glowing voxel in the hole, not a cube stuck on the wall.
-            _position[_next] = point + n * (SIZE * power * 0.15f);
+            Vector3 n = BulletHotSpotsUseCase.Normal(normal);
+            _position[_next] = BulletHotSpotsUseCase.SpotPoint(point, n, power);
             _rotation[_next] = Quaternion.LookRotation(n);
             _age[_next] = 0f;
             _scale[_next] = power;
             _next = (_next + 1) % MAX;
 
-            Ignite(point + n * (0.2f * power), LIFE, LIGHT_INTENSITY * power, LIGHT_RANGE * power);
+            Ignite(BulletHotSpotsUseCase.LightPoint(point, n, power), LIFE, LIGHT_INTENSITY * power, LIGHT_RANGE * power);
         }
 
         /// <summary>The next light of the ring, burning at <paramref name="peak"/> and cooling out over <paramref name="life"/> s.</summary>
@@ -162,7 +150,7 @@ namespace Game
             _lightPeak[_nextLight] = peak;
             light.transform.position = at;
             light.range = range;
-            light.color = Cooling(0f);
+            light.color = BulletHotSpotsUseCase.Cooling(0f);
             light.intensity = peak;
             light.enabled = true;
             _nextLight = (_nextLight + 1) % LIGHTS;
@@ -184,7 +172,7 @@ namespace Game
                     _lights[i].enabled = false;
                     continue;
                 }
-                Color c = Cooling(_lightAge[i] / _lightLife[i]);
+                Color c = BulletHotSpotsUseCase.Cooling(_lightAge[i] / _lightLife[i]);
                 _lights[i].color = c;
                 _lights[i].intensity = _lightPeak[i] * c.a;
             }
@@ -198,12 +186,9 @@ namespace Game
                 if (_age[i] >= LIFE)
                     continue;
                 float t = _age[i] / LIFE;
-                Color c = Cooling(t);
-                float size = SIZE * _scale[i] * (1f - 0.35f * t);
+                float size = BulletHotSpotsUseCase.SpotSize(_scale[i], t);
                 _matrices[n] = Matrix4x4.TRS(_position[i], _rotation[i], new Vector3(size, size, size));
-                // Bright enough to bloom while hot, a dim red ember at the end.
-                float glow = Mathf.Lerp(0.6f, GLOW, c.a);
-                _colors[n] = new Vector4(c.r * glow, c.g * glow, c.b * glow, 1f);
+                _colors[n] = BulletHotSpotsUseCase.SpotColour(BulletHotSpotsUseCase.Cooling(t));
                 n++;
             }
 
