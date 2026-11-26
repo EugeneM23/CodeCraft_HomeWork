@@ -14,6 +14,10 @@ namespace Game.Tests
     /// </summary>
     public sealed class TankCrushUseCaseTests
     {
+        private sealed class TestContext : Entity, IGameContext
+        {
+        }
+
         private const float REACH = 2.5f;
         private const float THICK_BELOW = 1.2f;
         private const float GROUND = 0f;
@@ -309,15 +313,11 @@ namespace Game.Tests
             int count = 0;
             int crushed = 0;
             System.Action<Vector3, float> onCrushed = (_, _) => crushed++;
-            GameSignals.Crushed += onCrushed;
-            try
+            var context = new TestContext();
+            using Subscription<Vector3, float> listener = GameSignalsUseCase.Crushed(context).Subscribe(onCrushed);
             {
-                Assert.IsTrue(TankCrushUseCase.Kill(victim, Crusher(), Origin, 5f, Tank(), null, new TankCrushConfig(),
+                Assert.IsTrue(TankCrushUseCase.Kill(context, victim, Crusher(), Origin, 5f, Tank(), null, new TankCrushConfig(),
                     new Color32[] { Color.red }, pending, ref count));
-            }
-            finally
-            {
-                GameSignals.Crushed -= onCrushed;
             }
 
             Assert.IsFalse(HealthUseCase.IsAlive(victim));
@@ -331,7 +331,7 @@ namespace Game.Tests
             IEntity victim = Enemy();
             int count = 0;
 
-            Assert.IsFalse(TankCrushUseCase.Kill(victim, Crusher(), Origin, 5f, Tank(), null, new TankCrushConfig(),
+            Assert.IsFalse(TankCrushUseCase.Kill(null, victim, Crusher(), Origin, 5f, Tank(), null, new TankCrushConfig(),
                 new Color32[] { Color.red }, new TankCrushUseCase.PendingStain[TankCrushUseCase.PENDING_STAINS], ref count));
             Assert.IsTrue(HealthUseCase.IsAlive(victim));
         }
@@ -342,10 +342,10 @@ namespace Game.Tests
             IEntity victim = Mortal();
             var blood = new Color32[] { Color.red };
 
-            Assert.IsTrue(TankCrushUseCase.KillUnderHull(victim, Crusher(), Origin, 5f, Origin, Quaternion.identity, Vector3.one,
+            Assert.IsTrue(TankCrushUseCase.KillUnderHull(null, victim, Crusher(), Origin, 5f, Origin, Quaternion.identity, Vector3.one,
                 Vector3.zero, blood));
             Assert.IsFalse(HealthUseCase.IsAlive(victim));
-            Assert.IsFalse(TankCrushUseCase.KillUnderHull(Enemy(), Crusher(), Origin, 5f, Origin, Quaternion.identity,
+            Assert.IsFalse(TankCrushUseCase.KillUnderHull(null, Enemy(), Crusher(), Origin, 5f, Origin, Quaternion.identity,
                 Vector3.one, Vector3.zero, blood));
         }
 
@@ -355,7 +355,7 @@ namespace Game.Tests
             Rigidbody tank = Tank();
             var hull = tank.gameObject.AddComponent<BoxCollider>();
 
-            Assert.That(TankCrushUseCase.CrushTheDown(new List<KnockdownBehaviour>(), hull, tank, 1.5f, Crusher(),
+            Assert.That(TankCrushUseCase.CrushTheDown(null, new List<KnockdownBehaviour>(), hull, tank, 1.5f, Crusher(),
                 new Color32[] { Color.red }), Is.EqualTo(0));
         }
 

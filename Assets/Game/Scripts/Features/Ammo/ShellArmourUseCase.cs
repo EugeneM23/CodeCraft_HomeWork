@@ -7,7 +7,7 @@ namespace Game
     /// <summary>
     /// An armour-piercing shell (a real one, an entity) striking an armoured tank (TankArmour): the same rules as
     /// the lab — it glances off steep plates, sticks in thick ones, or punches through and goes on inside to the
-    /// crew and modules until the far wall stops it. Every step is reported to the tank (TankArmour.Hit).
+    /// crew and modules until the far wall stops it. Every step is reported to the tank (TankArmourEventsUseCase.Hit).
     /// </summary>
     public static class ShellArmourUseCase
     {
@@ -45,7 +45,7 @@ namespace Game
         /// <summary>Radius (m) of the hole a penetration punches (tough armour halves the bite).</summary>
         public const float HOLE_RADIUS = 0.26f;
 
-        public static Step Resolve(IEntity bullet, Collider collider, Vector3 point, Vector3 contactNormal, TankAmmoConfig config,
+        public static Step Resolve(IGameContext context, IEntity bullet, Collider collider, Vector3 point, Vector3 contactNormal, TankAmmoConfig config,
             VoxelSparks sparks, ref State state)
         {
             if (AmmoUseCase.KindOf(bullet) != ShellKind.ArmourPiercing)
@@ -75,7 +75,7 @@ namespace Game
                 Point = point, Normal = normal, Direction = dir, Zone = zone, Kind = kind, Result = result, Armour = armour,
                 Body = body, Collider = collider
             };
-            armour.Report(hit);
+            armour.Report(context, hit);
 
             switch (result.Outcome)
             {

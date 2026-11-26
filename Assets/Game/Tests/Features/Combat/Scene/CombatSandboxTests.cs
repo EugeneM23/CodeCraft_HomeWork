@@ -21,6 +21,12 @@ namespace Game.Tests
     /// </summary>
     public sealed class CombatSandboxTests
     {
+        private Subscription<Transform> _bombListener;
+
+        private Subscription<Vector3, int> _xpListener;
+
+        private Subscription<Vector3, float> _blasts;
+
         private const string SCENE = "Assets/Game/Voxels/Scenes/VoxelSandbox.unity";
         private const string HORDE_ART = "Assets/Game/Horde/Art/ZombieHordeArtConfig.asset";
         private const int SKILL_TARGET = 3;
@@ -106,18 +112,18 @@ namespace Game.Tests
             _lastBlastFrame = -1;
 
             Application.onBeforeRender += WriteDrive;
-            CombatSignals.XpPicked += OnXpPicked;
-            GameSignals.AirBombDropped += OnBombDropped;
-            ExplosionEvents.Exploded += OnExploded;
+            _xpListener = CombatSignalsUseCase.XpPicked(GameContext.Instance).Subscribe(OnXpPicked);
+            _bombListener = GameSignalsUseCase.AirBombDropped(GameContext.Instance).Subscribe(OnBombDropped);
+            _blasts = ExplosionEventsUseCase.Exploded(GameContext.Instance).Subscribe(OnExploded);
         }
 
         [TearDown]
         public void TearDown()
         {
             Application.onBeforeRender -= WriteDrive;
-            CombatSignals.XpPicked -= OnXpPicked;
-            GameSignals.AirBombDropped -= OnBombDropped;
-            ExplosionEvents.Exploded -= OnExploded;
+            _xpListener.Dispose();
+            _bombListener.Dispose();
+            _blasts.Dispose();
             if (_focus != null)
                 Object.Destroy(_focus.gameObject);
             _focus = null;
@@ -513,7 +519,7 @@ namespace Game.Tests
 
             float speedBefore = speed;
             float stunAt = GameTicks.Time;
-            TankStunUseCase.Stun(_tank, 1.5f);
+            TankStunUseCase.Stun(GameContext.Instance, _tank, 1.5f);
             bool stunned = TankStunUseCase.IsStunned(_tank);
 
             // Still on the gas: the stun is what stops it.

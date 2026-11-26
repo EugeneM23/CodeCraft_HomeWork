@@ -17,6 +17,8 @@ namespace Game.Tests
     /// </summary>
     public class SandboxShellAmmoTest
     {
+        private Subscription<Vector3, float> _blastListener;
+
         private const string SCENE = "Assets/Game/Voxels/Scenes/VoxelSandbox.unity";
 
         private IEntity _cannon;
@@ -50,13 +52,13 @@ namespace Game.Tests
             Assert.That(tank.TryGetWeapon(out IReactiveVariable<IEntity> weapon) && weapon.Value != null, "the tank's cannon");
             _cannon = weapon.Value;
             _muzzle = new GameObject("TestMuzzle");
-            ExplosionEvents.Exploded += OnExploded;
+            _blastListener = ExplosionEventsUseCase.Exploded(GameContext.Instance).Subscribe(OnExploded);
         }
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
-            ExplosionEvents.Exploded -= OnExploded;
+            _blastListener.Dispose();
             if (_muzzle != null)
                 Object.Destroy(_muzzle);
             yield return null;

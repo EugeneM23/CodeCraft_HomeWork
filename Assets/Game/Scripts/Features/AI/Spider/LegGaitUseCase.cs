@@ -244,7 +244,7 @@ namespace Game.AIKit.Adapters
             && Vector3.Distance(hip, s.wallPoint) < reach * 0.9f && now - wallTry > 1f;
 
         /// <summary>How many feet stand, swing and hang.</summary>
-        internal static void CountLegs(SpiderLeg[] legs, out int planted, out int stepping, out int hanging)
+        public static void CountLegs(SpiderLeg[] legs, out int planted, out int stepping, out int hanging)
         {
             planted = stepping = hanging = 0;
             if (legs == null)

@@ -8,24 +8,23 @@ namespace Game
     /// <summary>
     /// The player is under attack (the user): their tank lost health in the last few seconds. The sandbox's eerie sounds
     /// (the whispers from the houses, the crows) keep quiet meanwhile. Polled; it watches the player's health itself, in a
-    /// <see cref="SandboxAlarmState"/> the GameContext keeps (SandboxContextAPI.SandboxAlarm). No GameContext: no alarm.
+    /// <see cref="SandboxAlarmState"/> the GameContext keeps (SandboxContextAPI.SandboxAlarm); the context is given by whoever
+    /// asks (the sandbox hands it to its sounds, music, crows and atmosphere). No GameContext: no alarm.
     /// </summary>
     public static class SandboxAlarm
     {
         private const float HOLD = 6f;      // s after the last hit it still counts as a fight
         private const float ZOMBIE_NEAR = 10f;  // m
 
-        public static bool Attacked
+        /// <summary>The player is under attack in <paramref name="game"/>'s level (null: no alarm).</summary>
+        public static bool Attacked(GameContext game)
         {
-            get
-            {
-                if (!GameContext.TryGetInstance(out GameContext game))
-                    return false;
-                if (!game.TryGetSandboxAlarm(out SandboxAlarmState state))
-                    game.AddSandboxAlarm(state = new SandboxAlarmState());
-                Refresh(state, game, Time.time, Time.frameCount);
-                return Time.time < state.Until;
-            }
+            if (game == null)
+                return false;
+            if (!game.TryGetSandboxAlarm(out SandboxAlarmState state))
+                game.AddSandboxAlarm(state = new SandboxAlarmState());
+            Refresh(state, game, Time.time, Time.frameCount);
+            return Time.time < state.Until;
         }
 
         /// <summary>Once a frame: a hit on the player's tank, or monsters near it or near an ear, holds the alarm on.</summary>

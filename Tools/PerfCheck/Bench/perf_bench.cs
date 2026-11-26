@@ -378,6 +378,10 @@ string craterStep = "";
 int ploughEvents = 0, impactsBefore = 0;
 float entrySpeed = -1f, minFarSpeed = float.MaxValue, maxAlong = float.MinValue, entryTime = -1f, exitTime = -1f;
 Action<Vector3, float> onPloughed = (pt, strength) => ploughEvents++;
+// The level's plough impacts: the GameContext's event (TankPloughEventsUseCase).
+Atomic.Elements.IEvent<Vector3, float> PloughedEvent() => Game.GameContext.TryGetInstance(out Game.GameContext g) ? Game.TankPloughEventsUseCase.Ploughed(g) : null;
+void StopHearingPlough() { var e = PloughedEvent(); if (e != null) e.OnEvent -= onPloughed; }
+void HearPlough() { var e = PloughedEvent(); if (e != null) e.OnEvent += onPloughed; }
 
 int phase = -1;
 string sub = "warmup";
@@ -397,7 +401,7 @@ void Finish(string status)
 {
     EditorApplication.update -= onUpdate;
     Application.onBeforeRender -= onRender;
-    Game.TankPloughEvents.Ploughed -= onPloughed;
+    StopHearingPlough();
     drive[0] = drive[1] = 0;
     if (driveBoost != null) driveBoost.Value = false;
     mgOn = false; cannonPending = false;
@@ -460,8 +464,8 @@ void BeginScenario()
         ploughEvents = 0;
         impactsBefore = TankPlough() != null ? TankPlough().Impacts : 0;
         entrySpeed = -1f; minFarSpeed = float.MaxValue; maxAlong = float.MinValue; entryTime = exitTime = -1f;
-        Game.TankPloughEvents.Ploughed -= onPloughed;
-        Game.TankPloughEvents.Ploughed += onPloughed;
+        StopHearingPlough();
+        HearPlough();
         drive[1] = 1;
         boostOn = true;
     }
@@ -473,7 +477,7 @@ void EndScenario()
     var (name, _) = plan[phase];
     drive[0] = drive[1] = 0;
     boostOn = false;
-    Game.TankPloughEvents.Ploughed -= onPloughed;
+    StopHearingPlough();
     sub = "read";
     ReadFrames(ProfilerDriver.lastFrameIndex);
     string[] catNames = { "", "physics", "render", "scripts" };

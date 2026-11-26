@@ -164,12 +164,12 @@ namespace Game
 
         /// <summary>
         /// The crush itself: the body takes the crusher's blow (<paramref name="crush"/>); if it dies, the crush is
-        /// announced (GameSignals.Crushed), the blood bursts from under the tracks (<see cref="Spray"/>) and a stain on
+        /// announced (GameSignalsUseCase.Crushed), the blood bursts from under the tracks (<see cref="Spray"/>) and a stain on
         /// the side it burst on is queued for the skin (<see cref="EnqueueStain"/>).
         /// </summary>
         /// <param name="tank">The tank's body: its velocity and frame.</param>
         /// <returns>Whether the body died.</returns>
-        public static bool Kill(IEntity victim, TakeDamageArgs crush, Vector3 point, float speed, Rigidbody tank,
+        public static bool Kill(IGameContext context, IEntity victim, TakeDamageArgs crush, Vector3 point, float speed, Rigidbody tank,
             VoxelizedModel skin, TankCrushConfig config, Color32[] blood, PendingStain[] pending, ref int pendingCount)
         {
             KillMarker.Begin();
@@ -177,7 +177,7 @@ namespace Game
             KillMarker.End();
             if (HealthUseCase.IsAlive(victim))
                 return false;
-            GameSignals.RaiseCrushed(point, speed);
+            GameSignalsUseCase.RaiseCrushed(context, point, speed);
 
             SprayMarker.Begin();
             Vector3 under = GroundUnder(point);
@@ -215,7 +215,7 @@ namespace Game
         /// </summary>
         /// <param name="down">The bodies lying knocked down; a death may take one off it.</param>
         /// <returns>Bodies popped.</returns>
-        public static int CrushTheDown(List<KnockdownBehaviour> down, BoxCollider hull, Rigidbody tank, float minSpeed,
+        public static int CrushTheDown(IGameContext context, List<KnockdownBehaviour> down, BoxCollider hull, Rigidbody tank, float minSpeed,
             TakeDamageArgs crush, Color32[] blood)
         {
             if (down.Count == 0)
@@ -236,7 +236,7 @@ namespace Game
                 KillingHit.CrushingUnderHull = true;
                 try
                 {
-                    if (KillUnderHull(body.Entity, crush, body.Position, speed, frame.TransformPoint(hull.center), frame.rotation,
+                    if (KillUnderHull(context, body.Entity, crush, body.Position, speed, frame.TransformPoint(hull.center), frame.rotation,
                             half, tank.linearVelocity, blood))
                         popped++;
                 }
@@ -255,7 +255,7 @@ namespace Game
         /// from the footprint's edge, flat, so nothing comes up through the hull or lands on it. Only the tracks take blood.
         /// </summary>
         /// <returns>Whether the body died.</returns>
-        public static bool KillUnderHull(IEntity victim, TakeDamageArgs crush, Vector3 point, float speed, Vector3 hullCenter,
+        public static bool KillUnderHull(IGameContext context, IEntity victim, TakeDamageArgs crush, Vector3 point, float speed, Vector3 hullCenter,
             Quaternion hullRotation, Vector3 half, Vector3 tankVelocity, Color32[] blood)
         {
             KillMarker.Begin();
@@ -263,7 +263,7 @@ namespace Game
             KillMarker.End();
             if (HealthUseCase.IsAlive(victim))
                 return false;
-            GameSignals.RaiseCrushed(point, speed);
+            GameSignalsUseCase.RaiseCrushed(context, point, speed);
 
             SprayMarker.Begin();
             Vector3 under = GroundUnder(point);

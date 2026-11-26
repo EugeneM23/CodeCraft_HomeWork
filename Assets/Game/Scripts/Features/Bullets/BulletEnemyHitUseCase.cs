@@ -15,7 +15,7 @@ namespace Game
         /// <param name="combat">The level's combat numbers (area damage, the ricochet skill's range).</param>
         /// <param name="ammo">The cannon's shell types (a bounced shell).</param>
         /// <param name="sparks">The level's hit sparks (an HE shell's burst); null throws none.</param>
-        public static bool Hit(IEntity bullet, IEnemyTargets targets, in EnemyRef target, Vector3 point,
+        public static bool Hit(IGameContext context, IEntity bullet, IEnemyTargets targets, in EnemyRef target, Vector3 point,
             GameFactory factory, CombatConfig combat, TankAmmoConfig ammo, VoxelSparks sparks)
         {
             float damage = bullet.TryGetDamage(out var value) ? value.Value : 0f;
@@ -37,7 +37,7 @@ namespace Game
                     targets.Damage(target, damage, point);
 
                 Vector3 back = bullet.TryGetMoveDirection(out var flewIn) ? -flewIn.Value : Vector3.up;
-                ExplosionUseCase.Explode(bullet, point, null, factory, combat, ammo, sparks, back, true);
+                ExplosionUseCase.Explode(context, bullet, point, null, factory, combat, ammo, sparks, back, true);
             }
             else
             {

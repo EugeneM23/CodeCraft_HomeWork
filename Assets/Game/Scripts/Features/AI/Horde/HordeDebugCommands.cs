@@ -78,8 +78,10 @@ namespace Game.AIKit.Adapters
         private static bool TryGetHorde(out IArenaHorde horde)
         {
             horde = null;
-            IEntity level = LevelAI.Current;
-            return level != null && level.TryGetLevelHorde(out horde) && horde != null;
+            // The panel has nobody to hand it a context: it takes the scene's, as DebugLookup does.
+            if (!GameContext.TryGetInstance(out GameContext game) || !LevelAIUseCase.TryGet(game, out IEntity level))
+                return false;
+            return level.TryGetLevelHorde(out horde) && horde != null;
         }
     }
 }

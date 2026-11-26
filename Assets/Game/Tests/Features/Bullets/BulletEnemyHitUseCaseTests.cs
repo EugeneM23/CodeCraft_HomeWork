@@ -76,7 +76,7 @@ namespace Game.Tests
         {
             IEntity shell = Bullet(pierce: 2, explosive: true);
 
-            Assert.That(BulletEnemyHitUseCase.Hit(shell, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.False);
+            Assert.That(BulletEnemyHitUseCase.Hit(null, shell, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.False);
 
             Assert.That(_targets.Damaged, Is.EqualTo(new[] { 40f }));
             Assert.That(_targets.LastTarget.Index, Is.EqualTo(3));
@@ -91,7 +91,7 @@ namespace Game.Tests
         {
             IEntity shell = Bullet(damage: 0, pierce: 1);
 
-            Assert.That(BulletEnemyHitUseCase.Hit(shell, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.False);
+            Assert.That(BulletEnemyHitUseCase.Hit(null, shell, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.False);
             Assert.That(_targets.Damaged, Is.EqualTo(new[] { 0f }));
         }
 
@@ -102,7 +102,7 @@ namespace Game.Tests
         {
             IEntity bullet = Bullet(damage: 7);
 
-            Assert.That(BulletEnemyHitUseCase.Hit(bullet, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.False);
+            Assert.That(BulletEnemyHitUseCase.Hit(null, bullet, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.False);
 
             Assert.That(_targets.Damaged, Is.EqualTo(new[] { 7f }));
             Assert.That(_targets.Torn, Is.Zero);
@@ -114,7 +114,7 @@ namespace Game.Tests
         {
             IEntity bullet = Bullet(damage: 7, pierce: 0);
 
-            Assert.That(BulletEnemyHitUseCase.Hit(bullet, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.False);
+            Assert.That(BulletEnemyHitUseCase.Hit(null, bullet, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.False);
             Assert.That(_targets.Damaged, Is.EqualTo(new[] { 7f }));
             Assert.That(BulletShotUseCase.GetPierce(bullet), Is.Zero);
         }
@@ -126,7 +126,7 @@ namespace Game.Tests
         {
             IEntity shell = Bullet(damage: 150, pierce: 0, explosive: true);
 
-            Assert.That(BulletEnemyHitUseCase.Hit(shell, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.True);
+            Assert.That(BulletEnemyHitUseCase.Hit(null, shell, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.True);
 
             Assert.That(_targets.Torn, Is.EqualTo(1));
             Assert.That(_targets.TearDirection, Is.EqualTo(Vector3.right));
@@ -141,7 +141,7 @@ namespace Game.Tests
             _combat.Weapons.shellAreaDamage = true;
             IEntity shell = Bullet(damage: 150, explosive: true);
 
-            Assert.That(BulletEnemyHitUseCase.Hit(shell, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.True);
+            Assert.That(BulletEnemyHitUseCase.Hit(null, shell, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.True);
 
             Assert.That(_targets.Torn, Is.EqualTo(1));
             Assert.That(_targets.Damaged, Is.Empty);
@@ -153,7 +153,7 @@ namespace Game.Tests
         {
             IEntity shell = Bullet(damage: 150, explosive: true, kind: ShellKind.HighExplosive);
 
-            Assert.That(BulletEnemyHitUseCase.Hit(shell, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.True);
+            Assert.That(BulletEnemyHitUseCase.Hit(null, shell, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.True);
 
             Assert.That(_targets.Torn, Is.EqualTo(1));
             Assert.That(_targets.Damaged, Is.Empty, "an HE shell's blast always hits the area");
@@ -165,7 +165,7 @@ namespace Game.Tests
             IEntity shell = Bullet(damage: 150, explosive: true);
             shell.DelMoveDirection();
 
-            Assert.That(BulletEnemyHitUseCase.Hit(shell, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.True);
+            Assert.That(BulletEnemyHitUseCase.Hit(null, shell, _targets, Target, Point, _factory, _combat, TankAmmoConfig.Load(), null), Is.True);
             Assert.That(_targets.TearDirection, Is.EqualTo(Vector3.zero));
         }
 

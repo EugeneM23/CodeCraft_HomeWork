@@ -19,9 +19,13 @@ namespace Game.AIKit.Adapters
         private const float FIGHT_OUT = 4f;
         private const float FIGHT_DUCK = 0f;       // the user: the fight's track instead of the background, which plays out of a fight
 
+        private GameContext _game;   // the level whose alarm hushes it (SandboxHorde.Create gives it)
         private AudioSource _source;
         private bool _playing;
         private AudioSource _fight;
+
+        /// <summary>The level whose alarm (<see cref="SandboxAlarm"/>) it listens to; null: never a fight.</summary>
+        public void Init(GameContext game) => _game = game;
 
         private void Start()
         {
@@ -73,7 +77,7 @@ namespace Game.AIKit.Adapters
 
             // A fight (the user's track, quiet): it comes in over the background, which sinks under it; after the fight it
             // fades out slowly and the background comes back.
-            bool fight = _playing && _fight != null && SandboxAlarm.Attacked;
+            bool fight = _playing && _fight != null && SandboxAlarm.Attacked(_game);
             if (_fight != null)
             {
                 if (fight && !_fight.isPlaying)

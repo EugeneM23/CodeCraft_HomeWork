@@ -124,7 +124,7 @@ namespace Game
         private void ReadPose()
         {
             // The scene's tanks are installed and listed by now: this camera wakes last (DefaultExecutionOrder).
-            if (!TryGetSceneTank(out IEntity tank, out Transform body))
+            if (!GameContext.TryGetInstance(out GameContext game) || !TryGetSceneTank(game, out IEntity tank, out Transform body))
                 return;
 
             // The camera orbits the middle of the turret (the user).
@@ -138,13 +138,11 @@ namespace Game
             _hasPose = true;
         }
 
-        // The first tank of the GameContext's (TankContextAPI.Tanks) that has a turret centre.
-        private static bool TryGetSceneTank(out IEntity tank, out Transform body)
+        // The first tank of <paramref name="game"/>'s (TankContextAPI.Tanks) that has a turret centre.
+        private static bool TryGetSceneTank(IGameContext game, out IEntity tank, out Transform body)
         {
             tank = null;
             body = null;
-            if (!GameContext.TryGetInstance(out GameContext game))
-                return false;
             IReadOnlyList<IEntity> tanks = TankRegistryUseCase.Tanks(game);
             for (int i = 0; i < tanks.Count; i++)
                 if (TankRegistryUseCase.TryGetBody(tanks[i], out body) && tanks[i].HasTurretCentre())

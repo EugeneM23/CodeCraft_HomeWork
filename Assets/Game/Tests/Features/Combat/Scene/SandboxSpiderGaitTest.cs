@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO;
 using System.Text;
+using Atomic.Entities;
 using Game.AIKit.Adapters;
 using NUnit.Framework;
 using UnityEngine;
@@ -92,9 +93,9 @@ namespace Game.Tests
 
             Random.InitState(3);
             Assert.IsTrue(OpenGround(SandboxSceneRig.TankTransform.position, out Vector3 at, out Vector3 along), "open flat ground near the tank");
-            SpiderBoss spider = SpiderBoss.Spawn(at, along);
+            MonoEntity spider = SpiderBoss.Spawn(at, along);
             _spawned = spider.gameObject;
-            FieldSet(spider, "_goal", at + along * FLAT_RUN); // the end of the strip looked at: in the map, no house on the way
+            spider.GetSpiderBody().goal = at + along * FLAT_RUN; // the end of the strip looked at: in the map, no house on the way
 
             var gait = new Gait();
             yield return Record(spider, "flat", true, gait);
@@ -123,9 +124,9 @@ namespace Game.Tests
             Random.InitState(7);
             Assert.IsTrue(HouseWall(SandboxSceneRig.TankTransform.position, out Vector3 at, out Vector3 facing, out Vector3 beyond),
                 "a house wall near the tank");
-            SpiderBoss spider = SpiderBoss.Spawn(at, facing);
+            MonoEntity spider = SpiderBoss.Spawn(at, facing);
             _spawned = spider.gameObject;
-            FieldSet(spider, "_goal", beyond);
+            spider.GetSpiderBody().goal = beyond;
 
             var gait = new Gait();
             float startY = spider.transform.position.y;
@@ -147,7 +148,7 @@ namespace Game.Tests
             Assert.That(gait.PlantedAvg, Is.GreaterThan(4.5f), "feet planted on the house on average");
             Assert.That(gait.FewFrames, Is.LessThan(gait.HouseFrames / 50), "hardly ever down to one or two feet");
             Assert.That(gait.PiercedDeep, Is.LessThan(gait.HouseFrames * 24 * 3 / 100), "bones deep inside the house: " + gait.DeepestAt);
-            float flat = SandboxSceneRig.Const<float>(typeof(SpiderBoss), "SPEED");
+            float flat = SpiderTuning.Speed;
             Assert.That(gait.HouseMeanSpeed, Is.GreaterThan(flat * 0.7f), "no stalling on the house");
         }
 
@@ -211,9 +212,9 @@ namespace Game.Tests
             return false;
         }
 
-        private static IEnumerator Record(SpiderBoss spider, string name, bool turnRound, Gait g, System.Action<SpiderBoss> each = null)
+        private static IEnumerator Record(MonoEntity spider, string name, bool turnRound, Gait g, System.Action<MonoEntity> each = null)
         {
-            var legs = (IList)SandboxSceneRig.Field(spider, "_legs");
+            var legs = (IList)spider.GetSpiderLegs();
             Assert.AreEqual(8, legs.Count, "eight legs");
             Time.captureFramerate = FPS;
             float groundY = spider.transform.position.y;
@@ -238,13 +239,13 @@ namespace Game.Tests
                 SandboxSceneRig.TendSkills();
                 each?.Invoke(spider);
                 Transform root = spider.transform;
-                Vector3 up = spider.Up;
+                Vector3 up = spider.GetSpiderBody().up;
 
                 // Halfway: a goal behind it, the sharpest turn it makes.
                 if (turnRound && !turned && frame >= RECORD * FPS / 2)
                 {
                     turned = true;
-                    FieldSet(spider, "_goal", root.position - root.forward * 40f + root.right * 4f);
+                    spider.GetSpiderBody().goal = root.position - root.forward * 40f + root.right * 4f;
                 }
 
                 for (int i = 0; i < n; i++)
@@ -257,7 +258,7 @@ namespace Game.Tests
                     bool planted = (bool)SandboxSceneRig.Field(leg, "Planted");
                     segments[i] = new[] { hip, knee, ankle, foot };
                     Vector3 lf = root.InverseTransformPoint(foot), lk = root.InverseTransformPoint(knee), lh = root.InverseTransformPoint(hip), la = root.InverseTransformPoint(ankle);
-                    csv.AppendLine($"{frame},{i},{(planted ? 1 : 0)},{((bool)SandboxSceneRig.Field(leg, "Stepping") ? 1 : 0)},{lh.x:0.00},{lh.y:0.00},{lh.z:0.00},{lk.x:0.00},{lk.y:0.00},{lk.z:0.00},{la.x:0.00},{la.y:0.00},{la.z:0.00},{lf.x:0.00},{lf.y:0.00},{lf.z:0.00},{root.position.x:0.00},{root.position.y:0.00},{root.position.z:0.00},{up.y:0.00},{root.eulerAngles.y:0.0},{spider.Goal.x:0.0},{spider.Goal.z:0.0}");
+                    csv.AppendLine($"{frame},{i},{(planted ? 1 : 0)},{((bool)SandboxSceneRig.Field(leg, "Stepping") ? 1 : 0)},{lh.x:0.00},{lh.y:0.00},{lh.z:0.00},{lk.x:0.00},{lk.y:0.00},{lk.z:0.00},{la.x:0.00},{la.y:0.00},{la.z:0.00},{lf.x:0.00},{lf.y:0.00},{lf.z:0.00},{root.position.x:0.00},{root.position.y:0.00},{root.position.z:0.00},{up.y:0.00},{root.eulerAngles.y:0.0},{spider.GetSpiderBody().goal.x:0.0},{spider.GetSpiderBody().goal.z:0.0}");
 
                     if (frame > 0)
                     {
@@ -500,13 +501,6 @@ namespace Game.Tests
                 }
             }
             return ((p1 + d1 * s) - (p2 + d2 * t)).magnitude;
-        }
-
-        private static void FieldSet(object owner, string name, object value)
-        {
-            var field = owner.GetType().GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            Assert.IsNotNull(field, $"{owner.GetType().Name}.{name} (renamed?)");
-            field.SetValue(owner, value);
         }
 
         // Camera.main from `from` at `at` into Logs/spider-shots/<name>.png; put back right after. A failed shot only logs.

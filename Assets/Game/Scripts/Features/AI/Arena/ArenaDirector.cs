@@ -9,7 +9,7 @@ namespace Game.AIKit.Adapters
     /// The arena director (GDD §13, AI milestone-1 spec §3): a behaviour of the level's AI entity, ticked by its world
     /// (the GameLoop: pause and the skill choice stop it). Sends an arena's <see cref="ArenaWaves"/> out of its burrows:
     /// <list type="bullet">
-    /// <item>a wave joins the queue when its delay (from the end of the lull) is up — <see cref="AIEvents.WaveStarted"/>;</item>
+    /// <item>a wave joins the queue when its delay (from the end of the lull) is up — <see cref="AIEventsUseCase.WaveStarted"/>;</item>
     /// <item>the queue empties while live enemies are under 70 % of the live limit, then refills up to the limit
     /// (live: the horde's, the big one included);</item>
     /// <item>each monster comes out of the burrow farthest from the tank of those at least 15 m from it, never two
@@ -18,7 +18,7 @@ namespace Game.AIKit.Adapters
     /// × (1 + 0.06·(arena − 1)) without a run;</item>
     /// <item>EliteRegax entries are the horde's big kind (<see cref="HordeKinds.BRUTE"/>): a monster like the others;</item>
     /// <item>every wave out and nothing alive: the arena is cleared once — <c>IRunService.MarkArenaCleared</c>
-    /// with a run, <see cref="AIEvents.ArenaCleared"/> without.</item>
+    /// with a run, <see cref="AIEventsUseCase.ArenaCleared"/> without.</item>
     /// </list>
     /// While an arena runs it is the level's <see cref="IArenaReinforcements"/> (<see cref="AIAPI.ArenaReinforcements"/>):
     /// summoned monsters come out of the burrows nearest the given point, over the limit if need be.
@@ -101,6 +101,12 @@ namespace Game.AIKit.Adapters
 
         /// <summary>Follows the run and the arena service of the GameContext (off in tests without a scene).</summary>
         public bool UseGameContext { get; set; } = true;
+
+        /// <summary>
+        /// Where the director's own signals go (AIEventsUseCase.WaveStarted, ArenaCleared); null: the scene's GameContext
+        /// while <see cref="UseGameContext"/>, else nowhere.
+        /// </summary>
+        public IGameContext Signals { get; set; }
 
         public bool IsRunning => _running;
 
@@ -233,7 +239,7 @@ namespace Game.AIKit.Adapters
                     if (_run != null)
                         _run.MarkArenaCleared();
                     else
-                        AIEvents.RaiseArenaCleared();
+                        AIEventsUseCase.RaiseArenaCleared(SignalsContext());
                 }
             }
         }
@@ -289,7 +295,7 @@ namespace Game.AIKit.Adapters
                 ArenaWaveUseCase.Enqueue(wave, _queue, ref _queueTail);
             }
 
-            AIEvents.RaiseWaveStarted(index);
+            AIEventsUseCase.RaiseWaveStarted(SignalsContext(), index);
             Horde?.WaveStarted();
         }
 
@@ -350,6 +356,10 @@ namespace Game.AIKit.Adapters
         }
 
         // ------------------------------------------------------------------ the run, the arena, the deaths
+
+        // A wave starts or the arena clears a few times a level: the scene's context is looked up then.
+        private IGameContext SignalsContext() =>
+            Signals ?? (UseGameContext && GameContext.TryGetInstance(out GameContext context) ? context : null);
 
         /// <summary>Hooks up to the run and the arena service as soon as the GameContext has them.</summary>
         private void BindServices()

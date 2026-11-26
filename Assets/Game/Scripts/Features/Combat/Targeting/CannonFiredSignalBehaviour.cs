@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Game
 {
     /// <summary>
-    /// Raises <see cref="CombatSignals.CannonFired"/> (muzzle, game time) on every shot of the tank's cannon, off the
+    /// Raises <see cref="CombatSignalsUseCase.CannonFired"/> of the GameContext (muzzle, game time) on every shot of the tank's cannon, off the
     /// cannon weapon's FireEvent. The elite hears it. On the tank; added by <see cref="TargetingSetup"/>.
     /// </summary>
     public sealed class CannonFiredSignalBehaviour : IEntityInit, IEntityDispose
@@ -15,9 +15,11 @@ namespace Game
         private Transform _muzzle;
         private Transform _fallback;
         private Action _onFired;
+        private IGameContext _game;
 
         public void Init(IEntity tank)
         {
+            _game = GameContext.TryGetInstance(out GameContext game) ? game : null;
             tank.TryGetTransform(out _fallback);
             if (!tank.TryGetWeapon(out IReactiveVariable<IEntity> weapon) || weapon.Value == null)
                 return;
@@ -41,7 +43,7 @@ namespace Game
         private void OnFired()
         {
             Transform from = _muzzle != null ? _muzzle : _fallback;
-            CombatSignals.RaiseCannonFired(from != null ? from.position : Vector3.zero, GameTicks.Time);
+            CombatSignalsUseCase.RaiseCannonFired(_game, from != null ? from.position : Vector3.zero, GameTicks.Time);
         }
     }
 }

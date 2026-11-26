@@ -24,7 +24,7 @@ namespace Game.AIKit.Adapters
     /// <para>
     /// For the arena director it is the level's <see cref="IArenaHorde"/> (<see cref="HordeAPI.LevelHorde"/> on the level
     /// AI entity); for combat an <see cref="IEnemyTargetSource"/> (<see cref="Targets"/>, registered in the level's
-    /// <see cref="IEnemyTargets"/> once there is one). Blasts (<see cref="ExplosionEvents.Exploded"/>) only shove: blast
+    /// <see cref="IEnemyTargets"/> once there is one). Blasts (the GameContext's blasts, <see cref="ExplosionEventsUseCase.Exploded"/>) only shove: blast
     /// damage comes from the weapons through the target source. No managed allocations per frame.
     /// </para>
     /// </summary>
@@ -53,7 +53,9 @@ namespace Game.AIKit.Adapters
         /// <summary>Monsters on the tank (HordeRiders.cs).</summary>
         private HordeRiders _riders;
 
+        private readonly IGameContext _game;   // keeps the level AI (null: none, tests)
         private IEntity _level;
+        private Subscription<Vector3, float> _blasts; // the GameContext's blasts (ExplosionEventsUseCase)
         private IReactiveVariable<int> _alive;
         private IReactiveVariable<int> _kills;
         private IReactiveVariable<int> _population;
@@ -80,7 +82,7 @@ namespace Game.AIKit.Adapters
         private HordeEliteTrack _elite = HordeEliteTrack.None;
 
         public HordeBehaviour(HordeArtConfig art, HordeOptions options, HordeRenderView renderView, HordeCorpseView corpseView,
-            HordeGoreView goreView, HordeSoundView soundView)
+            HordeGoreView goreView, HordeSoundView soundView, IGameContext game)
         {
             _art = art;
             _options = options ?? new HordeOptions();
@@ -88,7 +90,11 @@ namespace Game.AIKit.Adapters
             _corpseView = corpseView;
             _goreView = goreView;
             _soundView = soundView;
+            _game = game;
         }
+
+        /// <summary>The level's AI entity it works in (null before Init).</summary>
+        public IEntity Level => _level;
 
         public HordeSimulation Simulation => _simulation;
         public HordeNavGrid Grid => _grid;
@@ -156,19 +162,23 @@ namespace Game.AIKit.Adapters
                 rayTop = _options.rayTop,
                 rayLength = _options.rayLength
             };
-            _level = LevelAI.Ensure(navOptions);
+            _level = LevelAIUseCase.Ensure(_game, navOptions);
             _nav = _level.GetLevelNavigation();
             BindGrid();
             _riders = new HordeRiders(_options.riders, _art, _options, HordeUseCase.BodyScaleOf(_art));
 
             _level.SetLevelHorde(this);
-            ExplosionEvents.Exploded += OnExploded;
+            bool inLevel = GameContext.TryGetInstance(out GameContext game);
+            _elite.Hud = inLevel ? game : null;
+            if (inLevel)
+                _blasts = ExplosionEventsUseCase.Exploded(game).Subscribe(OnExploded);
             LevelAIEarlyUpdate.Add(this);
         }
 
         public void Dispose(IEntity entity)
         {
-            ExplosionEvents.Exploded -= OnExploded;
+            _blasts.Dispose();
+            _blasts = default;
             LevelAIEarlyUpdate.Remove(this);
             if (_registeredTargets != null)
                 _registeredTargets.Unregister(_targetsId);

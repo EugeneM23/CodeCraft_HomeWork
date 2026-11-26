@@ -37,7 +37,7 @@ namespace Game
         /// A bullet into mud: a dent a little longer along its flight, and a spit of clumps back
         /// up the way it came.
         /// </summary>
-        public static void Bullet(Collider collider, Vector3 point, Vector3 direction)
+        public static void Bullet(IGameContext context, Collider collider, Vector3 point, Vector3 direction)
         {
             if (collider == null || !collider.TryGetComponent(out MudSurface surface))
                 return;
@@ -54,18 +54,18 @@ namespace Game
 
             Vector3 back = flat.sqrMagnitude > 1e-6f ? -flat.normalized : Vector3.zero;
             surface.Throw(point, Vector3.up * 3f + back * 1f, 1.4f, Random.Range(4, 9), 0.6f);
-            GameSignals.RaiseMudHit(point, 0.1f);
+            GameSignalsUseCase.RaiseMudHit(context, point, 0.1f);
         }
 
         /// <summary>
         /// A blast of radius <paramref name="radius"/> at <paramref name="point"/>: a crater down to
         /// the bottom of the mud with a rim round it, and a fountain of clumps.
         /// </summary>
-        public static void Blast(Vector3 point, float radius)
+        public static void Blast(IGameContext context, Vector3 point, float radius)
         {
             if (!TryFindBelow(point, BLAST_REACH, out MudSurface surface, out Vector3 ground))
                 return;
-            GameSignals.RaiseMudHit(ground, radius);
+            GameSignalsUseCase.RaiseMudHit(context, ground, radius);
 
             // Weaker the higher it went off.
             float closeness = 1f - Mathf.Clamp01((point.y - ground.y) / BLAST_REACH);

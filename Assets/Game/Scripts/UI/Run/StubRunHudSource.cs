@@ -18,7 +18,7 @@ namespace Game
     ///   pending one is offered from inside ChooseSkill, as the core does.
     /// - KILLS_PER_ARENA kills clear the arena (+10 + 2·n marks); the gate opens GATE_DISTANCE ahead of the
     ///   tank and driving to it (or F6) leads into the next arena. Arena 5 cleared: victory.
-    /// - The elite comes from the AI team's EliteStatus (+40 marks, +2 samples when it dies).
+    /// - The elite comes from the AI team's EliteStatusUseCase (the GameContext's) (+40 marks, +2 samples when it dies).
     /// - The tank's health at 0: defeat. ExitToHangar: abandoned, then the game flow goes to the hangar.
     ///   Crush streak stays 0.
     /// - Arena hints: controls on arena 1, crush on 2, destroy cover on 3.
@@ -70,6 +70,9 @@ namespace Game
         private GameContext _context;
         private IEntityWorld<IEntity> _world;
         private Subscription<IEntity> _characterSubscription;
+        private Subscription _eliteAppeared;   // the level's elite bar (EliteStatusUseCase)
+        private Subscription<float> _eliteHealth;
+        private Subscription _eliteDied;
         private Health _vehicleHealth;
         private Health _characterHealth;
         private Transform _tank;
@@ -129,8 +132,8 @@ namespace Game
         public int CrushStreak => 0;
         public int ElitesKilled => _elitesKilled;
         public float ElapsedTime => _elapsed;
-        public bool EliteAlive => EliteStatus.IsAlive;
-        public float EliteHealth01 => EliteStatus.Health01;
+        public bool EliteAlive => EliteStatusUseCase.IsAlive(_context);
+        public float EliteHealth01 => EliteStatusUseCase.Health01(_context);
         public bool GateOpen => _gateOpen;
         public Vector3 GatePosition => _gatePosition;
         public IReadOnlyList<RunSkill> Skills => _skills;
@@ -234,9 +237,12 @@ namespace Game
             _world.OnRemoved += _onEntityRemoved;
             _characterSubscription = _context.GetPlayerContext().GetCharacter().Observe(_onCharacterChanged);
 
-            EliteStatus.Appeared += _onEliteAppeared;
-            EliteStatus.HealthChanged += _onEliteHealth;
-            EliteStatus.Died += _onEliteDied;
+            if (_context != null)
+            {
+                _eliteAppeared = EliteStatusUseCase.Appeared(_context).Subscribe(_onEliteAppeared);
+                _eliteHealth = EliteStatusUseCase.HealthChanged(_context).Subscribe(_onEliteHealth);
+                _eliteDied = EliteStatusUseCase.Died(_context).Subscribe(_onEliteDied);
+            }
 
             RaiseChanged();
         }
@@ -263,9 +269,12 @@ namespace Game
                 enemy.Value.OnEvent -= _onEnemyDeath;
             _enemies.Clear();
 
-            EliteStatus.Appeared -= _onEliteAppeared;
-            EliteStatus.HealthChanged -= _onEliteHealth;
-            EliteStatus.Died -= _onEliteDied;
+            _eliteAppeared.Dispose();
+            _eliteHealth.Dispose();
+            _eliteDied.Dispose();
+            _eliteAppeared = default;
+            _eliteHealth = default;
+            _eliteDied = default;
 
             _context = null;
         }

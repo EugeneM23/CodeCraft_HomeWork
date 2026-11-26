@@ -6,8 +6,8 @@ using UnityEngine;
 namespace Game.AIKit.Adapters.Tests
 {
     /// <summary>
-    /// The level's AI entity and the sandbox's tank spawner are values of the GameContext (AIContextAPI), not statics:
-    /// LevelAI and EnemyTankSpawner.Active read them there.
+    /// The level's AI entity is a value of the GameContext (AIContextAPI), not a static: whoever needs it is handed the
+    /// context and reads it there (<see cref="LevelAIUseCase"/>).
     /// </summary>
     public sealed class LevelAIContextTests
     {
@@ -42,48 +42,34 @@ namespace Game.AIKit.Adapters.Tests
         {
             GameContext game = Context();
 
-            MonoEntity level = Track(LevelAI.Ensure());
+            MonoEntity level = Track(LevelAIUseCase.Ensure(game));
 
             Assert.IsTrue(game.TryGetLevelAI(out IEntity kept));
             Assert.That(kept, Is.SameAs(level));
-            Assert.That(LevelAI.Current, Is.SameAs(level));
-            Assert.That(LevelAI.Ensure(), Is.SameAs(level), "the same one again");
+            Assert.IsTrue(LevelAIUseCase.TryGet(game, out IEntity current));
+            Assert.That(current, Is.SameAs(level));
+            Assert.That(LevelAIUseCase.Ensure(game), Is.SameAs(level), "the same one again");
         }
 
         [Test]
         public void ALevelAIDestroyedWithItsScene_IsNoLongerTheLevels()
         {
-            Context();
-            MonoEntity level = Track(LevelAI.Ensure());
+            GameContext game = Context();
+            MonoEntity level = Track(LevelAIUseCase.Ensure(game));
 
             Object.DestroyImmediate(level.gameObject);
 
-            Assert.IsNull(LevelAI.Current);
+            Assert.IsFalse(LevelAIUseCase.TryGet(game, out _));
         }
 
         [Test]
         public void WithoutAContext_EnsureFindsTheScenesOneAgain()
         {
-            MonoEntity level = Track(LevelAI.Ensure());
+            GameContext game = null;
+            MonoEntity level = Track(LevelAIUseCase.Ensure(game));
 
-            Assert.That(LevelAI.Ensure(), Is.SameAs(level));
-            Assert.IsNull(LevelAI.Current, "nothing keeps it without a GameContext");
-        }
-
-        [Test]
-        public void EnemyTankSpawner_Active_IsTheContexts()
-        {
-            Assert.IsNull(EnemyTankSpawner.Active, "no context");
-            GameContext game = Context();
-            Assert.IsNull(EnemyTankSpawner.Active, "none set");
-
-            var spawner = new GameObject("Spawner").AddComponent<EnemyTankSpawner>();
-            _objects.Add(spawner.gameObject);
-            game.SetEnemyTankSpawner(spawner);
-            Assert.That(EnemyTankSpawner.Active, Is.SameAs(spawner));
-
-            game.DelEnemyTankSpawner();
-            Assert.IsNull(EnemyTankSpawner.Active);
+            Assert.That(LevelAIUseCase.Ensure(game), Is.SameAs(level));
+            Assert.IsFalse(LevelAIUseCase.TryGet(game, out _), "nothing keeps it without a GameContext");
         }
     }
 }

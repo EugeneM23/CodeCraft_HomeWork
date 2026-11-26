@@ -15,8 +15,13 @@ namespace Game.Tests
         private static readonly Vector3 Origin = new(-3100f, 800f, 3100f);
         private const int Damage = 100;
 
+        private sealed class TestContext : Entity, IGameContext
+        {
+        }
+
         private readonly List<GameObject> _objects = new();
         private CombatConfig _combat;
+        private TestContext _context;
 
         /// <summary>The damage pass is the shell's area damage: on for these tests (it is off in the game for now).</summary>
         [SetUp]
@@ -24,6 +29,7 @@ namespace Game.Tests
         {
             _combat = CombatConfig.Load();
             _combat.Weapons.shellAreaDamage = true;
+            _context = new TestContext();
         }
 
         [TearDown]
@@ -76,7 +82,7 @@ namespace Game.Tests
         private void Explode(IEntity shell)
         {
             Physics.SyncTransforms();
-            ExplosionUseCase.Explode(shell, Origin, null, null, _combat, TankAmmoConfig.Load(), null);
+            ExplosionUseCase.Explode(_context, shell, Origin, null, null, _combat, TankAmmoConfig.Load(), null);
         }
 
         [Test]
@@ -86,17 +92,9 @@ namespace Game.Tests
             Vector3 shellPoint = Vector3.zero;
             System.Action<Vector3> onShell = point => { order.Add("shell"); shellPoint = point; };
             System.Action<Vector3, float> onBlast = (_, _) => order.Add("blast");
-            GameSignals.ShellExploded += onShell;
-            ExplosionEvents.Exploded += onBlast;
-            try
-            {
-                Explode(Shell());
-            }
-            finally
-            {
-                GameSignals.ShellExploded -= onShell;
-                ExplosionEvents.Exploded -= onBlast;
-            }
+            using Subscription<Vector3> shells = GameSignalsUseCase.ShellExploded(_context).Subscribe(onShell);
+            using Subscription<Vector3, float> blasts = ExplosionEventsUseCase.Exploded(_context).Subscribe(onBlast);
+            Explode(Shell());
 
             Assert.That(order, Is.EqualTo(new[] { "shell", "blast" }));
             Assert.That(shellPoint, Is.EqualTo(Origin));

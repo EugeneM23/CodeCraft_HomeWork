@@ -14,6 +14,12 @@ using Unity.Profiling;
 using UnityEditor;
 using UnityEngine;
 
+// The sandbox's horde and tank spawner are values of the scene's GameContext (AIContextAPI), looked up when used.
+Game.AIKit.Adapters.SandboxHordeBehaviour SandboxHordeNow() =>
+    Game.GameContext.TryGetInstance(out var hordeCtx) && Game.AIKit.Adapters.AIContextAPI.TryGetSandboxHorde(hordeCtx, out var hordeNow) ? hordeNow : null;
+Game.AIKit.Adapters.EnemyTankSpawner SpawnerNow() =>
+    Game.GameContext.TryGetInstance(out var spawnerCtx) && Game.AIKit.Adapters.AIContextAPI.TryGetEnemyTankSpawner(spawnerCtx, out var spawnerNow) && spawnerNow != null ? spawnerNow : null;
+
 var domain = AppDomain.CurrentDomain;
 if (!EditorApplication.isPlaying) return "ERROR not in Play";
 if (domain.GetData("ab_update") is EditorApplication.CallbackFunction old) EditorApplication.update -= old;
@@ -65,19 +71,19 @@ Application.onBeforeRender += onRender;
 int zBase = 0, rBase = 0;
 if (load)
 {
-    zBase = Game.AIKit.Adapters.SandboxHorde.Active?.Alive ?? 0;
+    zBase = SandboxHordeNow()?.Alive ?? 0;
     rBase = Game.AIKit.Adapters.SandboxRoaches.Active?.Horde?.AliveCount ?? 0;
     Game.AIKit.Adapters.SandboxHorde.GroupSize = 200;
-    Game.AIKit.Adapters.SandboxHorde.Active?.SpawnGroup();
+    SandboxHordeNow()?.SpawnGroup();
     Game.AIKit.Adapters.SandboxRoaches.Active?.Release();
     Game.AIKit.Adapters.SandboxRoaches.Active?.Release();
-    Game.AIKit.Adapters.EnemyTankSpawner.Active?.SpawnAlly();
-    Game.AIKit.Adapters.EnemyTankSpawner.Active?.SpawnAlly();
+    SpawnerNow()?.SpawnAlly();
+    SpawnerNow()?.SpawnAlly();
 }
 void TopUp()
 {
     if (!load) return;
-    var sh = Game.AIKit.Adapters.SandboxHorde.Active;
+    var sh = SandboxHordeNow();
     int missing = sh != null ? zBase + 200 - sh.Alive : 0;
     if (missing >= 10) { Game.AIKit.Adapters.SandboxHorde.GroupSize = missing; sh.SpawnGroup(); }
     var ro = Game.AIKit.Adapters.SandboxRoaches.Active;
@@ -138,7 +144,7 @@ upd = () =>
             for (int k = 0; k < 2; k++)
                 sb.AppendLine($"{(k == 0 ? "A on " : "B off")}: frames {dtBy[k].Count}; cpuMain {S(mainBy[k])}; frame dt {S(dtBy[k])}; batches {batchBy[k].DefaultIfEmpty().Average():F0}");
             double d = mainBy[1].DefaultIfEmpty().Average() - mainBy[0].DefaultIfEmpty().Average();
-            sb.AppendLine($"on saves {d:F2} ms cpuMain; zombies {Game.AIKit.Adapters.SandboxHorde.Active?.Alive}, roaches {Game.AIKit.Adapters.SandboxRoaches.Active?.Horde?.AliveCount}, allies {Game.AIKit.Adapters.AllyTankBrain.Alive}");
+            sb.AppendLine($"on saves {d:F2} ms cpuMain; zombies {SandboxHordeNow()?.Alive}, roaches {Game.AIKit.Adapters.SandboxRoaches.Active?.Horde?.AliveCount}, allies {Game.AIKit.Adapters.AllyTankBrain.Alive}");
             for (int k = 0; k < markerNames.Length; k++)
                 sb.AppendLine($"  marker {markerNames[k]}: A {markerSum[0][k] / Math.Max(1, dtBy[0].Count):F3} ms/frame, B {markerSum[1][k] / Math.Max(1, dtBy[1].Count):F3} ms/frame");
             Finish(sb.ToString());

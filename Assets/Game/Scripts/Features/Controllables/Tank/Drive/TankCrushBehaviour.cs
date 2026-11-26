@@ -43,6 +43,7 @@ namespace Game
         private readonly TankCrushConfig _config;
 
         private IEntity _crusher;
+        private IGameContext _game; // where a crush is announced (GameSignalsUseCase.Crushed)
 
         /// <summary>The crusher's blow, one for every crush: the same source and factor each time, so none is made per kill.</summary>
         private TakeDamageArgs _crush;
@@ -93,6 +94,7 @@ namespace Game
             _crusher.AddDamage(new ReactiveInt(TankCrushUseCase.CRUSH_DAMAGE));
             _crush = new TakeDamageArgs(_crusher);
 
+            _game = GameContext.TryGetInstance(out GameContext game) ? game : null;
             _blood = _config.blood.ToVoxels();
             _skin = _body.GetComponent<VoxelizedModel>();
             _input = entity.TryGetDriveInput(out IReactiveVariable<Vector2> input) ? input : null;
@@ -198,11 +200,11 @@ namespace Game
         private void Crush(IEntity victim, Vector3 point, float speed)
         {
             if (!TankCrushUseCase.TryKnockDown(victim, _vehicle))
-                TankCrushUseCase.Kill(victim, _crush, point, speed, _body, _skin, _config, _blood, _pending, ref _pendingCount);
+                TankCrushUseCase.Kill(_game, victim, _crush, point, speed, _body, _skin, _config, _blood, _pending, ref _pendingCount);
         }
 
         /// <summary>The knocked-down bodies the hull is over now are popped from under the tracks.</summary>
         private void CrushTheDown() =>
-            TankCrushUseCase.CrushTheDown(KnockdownBehaviour.Down, _hull, _body, _minSpeed, _crush, _blood);
+            TankCrushUseCase.CrushTheDown(_game, KnockdownBehaviour.Down, _hull, _body, _minSpeed, _crush, _blood);
     }
 }
