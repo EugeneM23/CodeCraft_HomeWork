@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Atomic.Elements;
 using Atomic.Entities;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -100,7 +101,7 @@ namespace Game
             if (!_planned)
             {
                 _planned = true;
-                Plan();
+                Plan(context);
                 return;
             }
 
@@ -119,7 +120,7 @@ namespace Game
             MakeSome();
         }
 
-        private void Plan()
+        private void Plan(IGameContext context)
         {
             // Guns already in the scene: the tank's cannon and machine gun, an enemy's weapon.
             foreach (RangeWeaponInstaller gun in
@@ -127,16 +128,17 @@ namespace Game
                 WantShotsOf(gun);
 
             // What a tank spawns besides its guns' rounds: smoke at the muzzle on every shot of the
-            // cannon, and the blast it goes up in.
-            foreach (TankInstaller tank in
-                     Object.FindObjectsByType<TankInstaller>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            // cannon, and the blast it goes up in. The tanks enabled in the scene (TankContextAPI.Tanks).
+            IReadOnlyList<IEntity> tanks = TankRegistryUseCase.Tanks(context);
+            for (int i = 0; i < tanks.Count; i++)
             {
-                RangeWeaponInstaller cannon = tank.Cannon != null
-                    ? tank.Cannon.GetComponentInChildren<RangeWeaponInstaller>(true)
-                    : null;
+                IEntity tank = tanks[i];
+                MonoEntity gun = tank.TryGetCannon(out IValue<MonoEntity> cannonValue) ? cannonValue.Value : null;
+                RangeWeaponInstaller cannon = gun != null ? gun.GetComponentInChildren<RangeWeaponInstaller>(true) : null;
 
-                Want(tank.MuzzleSmoke, cannon != null ? ShotsPerSecond(cannon) : 0f);
-                Want(tank.ExplosionVfx, 0f);
+                Want(tank.TryGetMuzzleSmokePrefab(out IFunction<MonoEntity> smoke) ? smoke.Invoke() : null,
+                    cannon != null ? ShotsPerSecond(cannon) : 0f);
+                Want(tank.TryGetWreckBlastPrefab(out IValue<MonoEntity> blast) ? blast.Value : null, 0f);
             }
 
             _done = _queue.Count == 0;

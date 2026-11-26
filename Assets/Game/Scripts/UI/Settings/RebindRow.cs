@@ -2,7 +2,6 @@ using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Utilities;
 using UnityEngine.UI;
 
 namespace Game
@@ -15,7 +14,6 @@ namespace Game
     public sealed class RebindRow : MonoBehaviour
     {
         private const float FLASH_SECONDS = 0.8f;
-        private const float MATCH_WAIT_SECONDS = 0.1f;
         private const string WAITING_TEXT = "…";
 
         /// <summary>The key changed (a rebind finished or the row was reset); the string is the key it had before.</summary>
@@ -58,7 +56,7 @@ namespace Game
 
         public void Refresh()
         {
-            if (_action == null || _bindingIndex < 0)
+            if (!KeyRebindUseCase.CanEdit(_action, _bindingIndex))
                 return;
 
             _keyText.text = KeyNameUseCase.OfBinding(_action, _bindingIndex); // the physical key, not the layout's letter
@@ -69,21 +67,14 @@ namespace Game
 
         public void StartRebind()
         {
-            if (_operation != null || _action == null || _bindingIndex < 0)
+            if (_operation != null || !KeyRebindUseCase.CanEdit(_action, _bindingIndex))
                 return;
 
             _pathBefore = _action.bindings[_bindingIndex].effectivePath;
-            DisableMaps();
+            _mapsWereEnabled = KeyRebindUseCase.DisableMaps(_action.actionMap.asset, _mapsWereEnabled);
             _keyText.text = WAITING_TEXT;
 
-            _operation = _action.PerformInteractiveRebinding(_bindingIndex)
-                .WithCancelingThrough("<Keyboard>/escape")
-                .WithControlsExcluding("<Mouse>/position")
-                .WithControlsExcluding("<Mouse>/delta")
-                .WithControlsExcluding("<Pointer>/position")
-                .OnMatchWaitForAnother(MATCH_WAIT_SECONDS)
-                .OnComplete(HandleComplete)
-                .OnCancel(HandleCancel);
+            _operation = KeyRebindUseCase.CreateRebind(_action, _bindingIndex, HandleComplete, HandleCancel);
 
             RebindStarted?.Invoke(this);
             _operation.Start();
@@ -94,7 +85,7 @@ namespace Game
         /// <summary>Back to the asset's key; the tab then swaps out a row that holds the same key.</summary>
         public void ResetToDefault()
         {
-            if (_action == null || _bindingIndex < 0 || _operation != null)
+            if (!KeyRebindUseCase.CanEdit(_action, _bindingIndex) || _operation != null)
                 return;
 
             string before = _action.bindings[_bindingIndex].effectivePath;
@@ -128,7 +119,7 @@ namespace Game
                 StopFlash();
                 return;
             }
-            _background.color = Color.Lerp(_backgroundColor, UiStyle.Accent, _flashLeft / FLASH_SECONDS);
+            _background.color = KeyRebindUseCase.FlashColor(_backgroundColor, UiStyle.Accent, _flashLeft, FLASH_SECONDS);
         }
 
         private void HandleComplete(InputActionRebindingExtensions.RebindingOperation operation)
@@ -144,33 +135,9 @@ namespace Game
         {
             _operation?.Dispose();
             _operation = null;
-            RestoreMaps();
+            KeyRebindUseCase.RestoreMaps(_action.actionMap.asset, _mapsWereEnabled);
             Refresh();
             RebindEnded?.Invoke(this);
-        }
-
-        // The rebind needs the action's map off; the other maps go off too, so the key does nothing else.
-        private void DisableMaps()
-        {
-            ReadOnlyArray<InputActionMap> maps = _action.actionMap.asset.actionMaps;
-            if (_mapsWereEnabled == null || _mapsWereEnabled.Length != maps.Count)
-                _mapsWereEnabled = new bool[maps.Count];
-
-            for (int i = 0; i < maps.Count; i++)
-            {
-                _mapsWereEnabled[i] = maps[i].enabled;
-                maps[i].Disable();
-            }
-        }
-
-        private void RestoreMaps()
-        {
-            ReadOnlyArray<InputActionMap> maps = _action.actionMap.asset.actionMaps;
-            for (int i = 0; i < maps.Count && i < _mapsWereEnabled.Length; i++)
-            {
-                if (_mapsWereEnabled[i])
-                    maps[i].Enable();
-            }
         }
 
         private void StopFlash()

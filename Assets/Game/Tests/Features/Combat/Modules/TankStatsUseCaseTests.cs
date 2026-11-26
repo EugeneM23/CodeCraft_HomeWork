@@ -228,5 +228,95 @@ namespace Game.Tests
 
             Assert.That(s.Speed, Is.EqualTo(6f * G).Within(EPS));
         }
+
+        // ---- Contains ----
+
+        [Test]
+        public void Contains_NullLoadout_False()
+        {
+            Assert.That(TankStatsUseCase.Contains(null, ModuleIds.Gun88He), Is.False);
+        }
+
+        [Test]
+        public void Contains_EmptyLoadout_False()
+        {
+            Assert.That(TankStatsUseCase.Contains(new ModuleLevel[0], ModuleIds.Gun88He), Is.False);
+        }
+
+        [Test]
+        public void Contains_AModuleInTheLoadout_True_AtAnyPositionAndLevel()
+        {
+            ModuleLevel[] loadout = { M(ModuleIds.Gun88He), M(ModuleIds.ArmorSkirts, 3), M(ModuleIds.SpecialSmoke, 2) };
+
+            Assert.That(TankStatsUseCase.Contains(loadout, ModuleIds.Gun88He), Is.True);
+            Assert.That(TankStatsUseCase.Contains(loadout, ModuleIds.ArmorSkirts), Is.True);
+            Assert.That(TankStatsUseCase.Contains(loadout, ModuleIds.SpecialSmoke), Is.True);
+        }
+
+        [Test]
+        public void Contains_AModuleNotInTheLoadout_False()
+        {
+            ModuleLevel[] loadout = { M(ModuleIds.Gun88He), M(ModuleIds.ArmorStandard) };
+
+            Assert.That(TankStatsUseCase.Contains(loadout, ModuleIds.GunArmorPiercing), Is.False);
+            Assert.That(TankStatsUseCase.Contains(loadout, ModuleIds.ArmorSkirts), Is.False);
+        }
+
+        [Test]
+        public void Contains_ComparesByIdValue_NotByInstance()
+        {
+            ModuleLevel[] loadout = { M(new ModuleId(ModuleIds.MachineGun.Value)) };
+
+            Assert.That(TankStatsUseCase.Contains(loadout, ModuleIds.MachineGun), Is.True);
+        }
+
+        [Test]
+        public void Contains_NoneModule_OnlyWhenTheLoadoutHoldsANone()
+        {
+            Assert.That(TankStatsUseCase.Contains(new[] { M(ModuleIds.Gun88He) }, default), Is.False);
+            Assert.That(TankStatsUseCase.Contains(new[] { M(default) }, default), Is.True);
+            // A null id and an empty one are the same none.
+            Assert.That(TankStatsUseCase.Contains(new[] { M(new ModuleId(null)) }, new ModuleId(string.Empty)), Is.True);
+        }
+
+        // ---- StandardModule ----
+
+        [TestCase(ModuleSlot.Gun, "Gun88He")]
+        [TestCase(ModuleSlot.MachineGun, "MachineGun")]
+        [TestCase(ModuleSlot.Armor, "ArmorStandard")]
+        [TestCase(ModuleSlot.Engine, "EngineStandard")]
+        [TestCase(ModuleSlot.Tracks, "TracksStandard")]
+        [TestCase(ModuleSlot.Special, "SpecialSmoke")]
+        public void StandardModule_OfEachSlot(ModuleSlot slot, string expected)
+        {
+            ModuleId id = expected switch
+            {
+                "Gun88He" => ModuleIds.Gun88He,
+                "MachineGun" => ModuleIds.MachineGun,
+                "ArmorStandard" => ModuleIds.ArmorStandard,
+                "EngineStandard" => ModuleIds.EngineStandard,
+                "TracksStandard" => ModuleIds.TracksStandard,
+                _ => ModuleIds.SpecialSmoke
+            };
+
+            Assert.That(TankStatsUseCase.StandardModule(slot), Is.EqualTo(id));
+            Assert.That(TankStatsUseCase.StandardModule(slot).IsNone, Is.False);
+        }
+
+        [TestCase(-1)]
+        [TestCase(6)]
+        [TestCase(99)]
+        public void StandardModule_UnknownSlot_IsNone(int slot)
+        {
+            Assert.That(TankStatsUseCase.StandardModule((ModuleSlot)slot).IsNone, Is.True);
+        }
+
+        [Test]
+        public void StandardModule_EverySlotHasADifferentOne()
+        {
+            HashSet<ModuleId> seen = new();
+            for (int slot = 0; slot < TankConfig.SLOT_COUNT; slot++)
+                Assert.That(seen.Add(TankStatsUseCase.StandardModule((ModuleSlot)slot)), Is.True);
+        }
     }
 }

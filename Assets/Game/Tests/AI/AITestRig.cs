@@ -43,6 +43,7 @@ namespace Game.AIKit.Adapters.Tests
             public Transform Transform;
             public Entity Entity;
             public ZombieChaseBehaviour Behaviour;
+            public AIAgentBehaviour Agent;
             public IReactiveVariable<Vector3> MoveDirection;
             public Health Health;
             public int Fired;
@@ -115,6 +116,18 @@ namespace Game.AIKit.Adapters.Tests
 
             zombie.Behaviour = new ZombieChaseBehaviour(Level);
             zombie.Behaviour.Init(entity);
+
+            // Since 2026-11-24 the zombie's moves are pressed by its AI Kit graph (ZombieChaseInstaller): the same
+            // agent as the installer's, joined to the level's world, which Step steps.
+            var holder = new GameObject("[AI]");
+            holder.SetActive(false);
+            holder.transform.SetParent(go.transform, false);
+            AICharacter character = holder.AddComponent<AICharacter>();
+            character.SetParts(new ZombieActuator(zombie.Behaviour, go.transform));
+            holder.SetActive(true);
+            character.SetGraph(ZombieChaseInstaller.Graph());
+            zombie.Agent = AIAgentInstaller.Install(entity, character, Level);
+            zombie.Agent.Init(entity);
             Zombies.Add(zombie);
             return zombie;
         }
@@ -142,7 +155,10 @@ namespace Game.AIKit.Adapters.Tests
         public void Dispose()
         {
             foreach (Zombie zombie in Zombies)
+            {
+                zombie.Agent?.Dispose(zombie.Entity);
                 zombie.Behaviour.Dispose(zombie.Entity);
+            }
             Zombies.Clear();
             foreach (GameObject go in _objects)
                 if (go != null)

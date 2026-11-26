@@ -41,7 +41,7 @@ namespace Game.Horde.EditorTools
             new(0.03f, 0.025f, 0.02f, 1f)    // 7 eyes: dark, glossy
         };
 
-        private struct Box
+        internal struct Box
         {
             public Vector3 Centre;
             public Quaternion Rotation;
@@ -341,7 +341,7 @@ namespace Game.Horde.EditorTools
             return parts;
         }
 
-        private static void Segment(List<Box> parts, Vector3 a, Vector3 b, float thickness, int swatch)
+        internal static void Segment(List<Box> parts, Vector3 a, Vector3 b, float thickness, int swatch)
         {
             Vector3 d = b - a;
             float length = Mathf.Max(d.magnitude, 0.01f);
@@ -359,7 +359,7 @@ namespace Game.Horde.EditorTools
         private static readonly Vector3[] FaceNormals =
             { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
 
-        private static void Build(List<Box> parts, out Vector3[] positions, out Vector3[] normals)
+        internal static void Build(List<Box> parts, out Vector3[] positions, out Vector3[] normals)
         {
             positions = new Vector3[parts.Count * 24];
             normals = new Vector3[parts.Count * 24];
@@ -385,7 +385,7 @@ namespace Game.Horde.EditorTools
             }
         }
 
-        private static int[] Indices(int boxes)
+        internal static int[] Indices(int boxes)
         {
             var indices = new int[boxes * 36];
             int i = 0;

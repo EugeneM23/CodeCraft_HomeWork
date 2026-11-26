@@ -18,13 +18,35 @@ namespace Game.Voxels
         public const int SLIME = 3;
         public const int LEVELS = 4;
 
+        /// <summary>
+        /// How a landed drop's stain is drawn (VoxelWorld.SoakBlood), tuned on the debug panel's «Враги» tab. The user,
+        /// 2026-11-25: twice as big, and no two stains alike.
+        /// </summary>
+        public static float StainScale = 2f;
+
+        /// <summary>Each stain's size is scaled by a random factor within 1 ± this.</summary>
+        public static float StainJitter = 0.45f;
+
+        /// <summary>Most extra blots round a stain (0..this, random): a ragged edge, an oval, a spatter.</summary>
+        public static int StainBlots = 3;
+
+        /// <summary>How far out (stain radii) the blots lie, at most.</summary>
+        public static float StainBlotReach = 1.8f;
+
+        /// <summary>Share of a stain's voxels that take the blood, lowest and highest: one stain solid, another speckled.</summary>
+        public static float StainSolidMin = 0.6f;
+        public static float StainSolidMax = 0.95f;
+
         /// <summary>Share of the way to <see cref="Earth"/> each churned step goes: the last step is 45 % earth.</summary>
         private const float DILUTE_STEP = 0.15f;
 
-        /// <summary>Fresh blood soaked in, dark (sRGB): wet, as the alpha says (see MeshVoxelizer.WithWetness).</summary>
+        /// <summary>
+        /// Fresh blood soaked in, very dark red (sRGB; the user, 2026-11-25: «багрово тёмное», then «темнее, слишком фиолетовая»: no blue):
+        /// wet, as the alpha says (see MeshVoxelizer.WithWetness). Was 0.27/0.018/0.014, 0.19/0.012/0.009, 0.12/0.007/0.006.
+        /// </summary>
         private static readonly Color[] Fresh =
         {
-            new(0.27f, 0.018f, 0.014f), new(0.19f, 0.012f, 0.009f), new(0.12f, 0.007f, 0.006f),
+            new(0.16f, 0.008f, 0.008f), new(0.105f, 0.005f, 0.005f), new(0.065f, 0.003f, 0.003f),
             // Slime: a dark yellowish ochre, about as dark as the blood so it does not stand out.
             new(0.36f, 0.31f, 0.07f), new(0.27f, 0.23f, 0.05f), new(0.19f, 0.16f, 0.035f)
         };

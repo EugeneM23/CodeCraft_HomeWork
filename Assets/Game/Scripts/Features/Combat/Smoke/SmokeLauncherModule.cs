@@ -114,8 +114,8 @@ namespace Game
         private void Deploy(Vector3 spot, float radius, float groundY)
         {
             spot.y = groundY;
-            if (Physics.Raycast(spot + Vector3.up * GROUND_PROBE, Vector3.down, out RaycastHit ground, GROUND_PROBE * 2f,
-                    1 << PhysicsLayers.Ground, QueryTriggerInteraction.Ignore))
+            if (PhysicsQueryUseCase.TryGetGroundBelow(spot, GROUND_PROBE, GROUND_PROBE * 2f, 1 << PhysicsLayers.Ground,
+                    out RaycastHit ground))
                 spot = ground.point;
 
             VoxelSmoke.Deploy(spot + Vector3.up * 0.1f, radius, _duration + FADE_TAIL);

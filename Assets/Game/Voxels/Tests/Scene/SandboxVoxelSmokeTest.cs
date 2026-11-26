@@ -164,10 +164,14 @@ namespace Game.Voxels.Tests
 
                 VoxelAirStrike strike = Object.FindFirstObjectByType<VoxelAirStrike>();
                 Assert.IsNotNull(strike, "the sandbox has its air strike");
-                Assert.IsTrue(strike.On, "the air strike is on from the start");
+                // The user (2026-11-22): the bombs are off at the start, only X turns them on. Turned on here the way
+                // X does it (AirStrikeUseCase.ToggleStrikes): the first bomb is dropped a resume delay later.
+                Assert.IsFalse(strike.On, "the air strike is off at the start");
+                TurnOn(strike);
+                Assert.IsTrue(strike.On, "turned on as X turns it on");
                 Assert.IsTrue(GameContext.Instance.TryGetPlayerContext(out PlayerContext _), "the game context has the player");
 
-                // Two bombs: the first at about 4.5 s, the second 5 s on.
+                // Two bombs: the first dropped 1 s on (resume delay) and going off ~1.5 s after, the second 5 s on.
                 float until = Time.time + 15f;
                 while (exploded < 2 && Time.time < until)
                     yield return null;
@@ -185,6 +189,26 @@ namespace Game.Voxels.Tests
                 ExplosionEvents.Exploded -= onExploded;
                 LogAssert.ignoreFailingMessages = false;
             }
+        }
+
+        /// <summary>What the X key does to the air strike (VoxelAirStrike.Update), without the input system.</summary>
+        private static void TurnOn(VoxelAirStrike strike)
+        {
+            const System.Reflection.BindingFlags FIELDS =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            System.Reflection.FieldInfo onField = typeof(VoxelAirStrike).GetField("_on", FIELDS);
+            System.Reflection.FieldInfo nextField = typeof(VoxelAirStrike).GetField("_next", FIELDS);
+            System.Reflection.FieldInfo resumeField = typeof(VoxelAirStrike).GetField("_resumeDelay", FIELDS);
+            Assert.IsNotNull(onField, "VoxelAirStrike._on (renamed?)");
+            Assert.IsNotNull(nextField, "VoxelAirStrike._next (renamed?)");
+            Assert.IsNotNull(resumeField, "VoxelAirStrike._resumeDelay (renamed?)");
+
+            bool on = (bool)onField.GetValue(strike);
+            float next = (float)nextField.GetValue(strike);
+            if (AirStrikeUseCase.ToggleStrikes(ref on, ref next, GameTicks.Time, (float)resumeField.GetValue(strike)))
+                GameSignals.RaiseAirStrikeCalled();
+            onField.SetValue(strike, on);
+            nextField.SetValue(strike, next);
         }
 
         /// <summary>

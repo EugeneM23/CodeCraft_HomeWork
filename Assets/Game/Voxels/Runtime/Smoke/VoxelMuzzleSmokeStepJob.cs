@@ -16,6 +16,11 @@ namespace Game.Voxels
     [BurstCompile]
     public struct VoxelMuzzleSmokeStepJob : IJob
     {
+        /// <summary>A cube swells to its full edge over this share of its life, and shrinks by half from SHRINK_FROM over SHRINK_SPAN.</summary>
+        private const float GROW_TIME = 0.25f;
+        private const float SHRINK_FROM = 0.6f;
+        private const float SHRINK_SPAN = 0.4f;
+
         public float DeltaTime;
         public float Damp;          // velocity kept this frame
         public float3 Rise;         // added to the velocity this frame
@@ -57,7 +62,6 @@ namespace Game.Voxels
         public void Execute()
         {
             float sharp = math.max(1f, EjectSharpness);
-            float fadeSpan = math.max(0.01f, 1f - FadeStart);
             float hotTime = math.max(0.001f, HotTime);
             int count = Count[0];
 
@@ -105,24 +109,19 @@ namespace Game.Voxels
                         v.x += v.x * push;
                         v.z += v.z * push;
                     }
-                    v = v * Damp + Rise;
-                    Velocity[i] = v;
-                    Position[i] += v * DeltaTime;
+                    Vector3 drifted = v;
+                    Vector3 p = Position[i];
+                    PuffCloudUseCase.Drift(ref p, ref drifted, Damp, Vector3.zero, Rise, DeltaTime);
+                    Velocity[i] = drifted;
+                    Position[i] = p;
                 }
 
                 float t = age / Life[i];
-                // Swells from 40 % to its full edge, holds, then shrinks by half as it thins.
-                float grow = Smooth(math.saturate(t / 0.25f));
-                float shrink = 1f - 0.5f * Smooth(math.saturate((t - 0.6f) / 0.4f));
-                // Bursting smoke keeps swelling over its life.
+                // Swells from 40 % to its full edge, holds, then shrinks by half as it thins; bursting smoke keeps swelling.
                 float swell = 1f + (BurstSwell - 1f) * Burst[i] * math.saturate(t * 1.5f);
-                float edge = math.lerp(0.4f, 1f, grow) * shrink * swell * Size[i];
-                float alpha = Opacity * (1f - Smooth(math.saturate((t - FadeStart) / fadeSpan)));
-
-                float3 p = Position[i];
-                if (Grid > 0.001f)
-                    p = math.round(p / Grid) * Grid;
-                Matrices[i] = new Matrix4x4 { m00 = edge, m11 = edge, m22 = edge, m03 = p.x, m13 = p.y, m23 = p.z, m33 = 1f };
+                float edge = PuffCloudUseCase.Edge(t, Size[i], GROW_TIME, SHRINK_FROM, SHRINK_SPAN, swell);
+                float alpha = PuffCloudUseCase.Alpha(t, Opacity, FadeStart);
+                Matrices[i] = PuffCloudUseCase.CubeMatrix(PuffCloudUseCase.Snap(Position[i], Grid), edge);
 
                 float3 c;
                 if (age < HotTime)
@@ -140,8 +139,5 @@ namespace Game.Voxels
 
             Count[0] = count;
         }
-
-        /// <summary>Mathf.SmoothStep(0, 1, t) for t in 0..1.</summary>
-        private static float Smooth(float t) => t * t * (3f - 2f * t);
     }
 }

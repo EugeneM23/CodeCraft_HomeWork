@@ -14,12 +14,13 @@ namespace Game.AIKit.Adapters
         private const float DISTANCE = 40f;
         private const float ALLY_DISTANCE = 10f;
         private const float SPIDER_DISTANCE = 25f;
-        private const float DROP_HEIGHT = 60f;
+        private const float MAP_INSET = 4f;       // spots stay this far inside the map's edge, m
+        private const float DROP_HEIGHT = 60f;    // m over a spot the ground is looked for from
+        private const float LIFT = 0.6f;          // a spot is this high over the ground, m
         private const float WIDTH = 260f;
         private const float HEIGHT = 34f;
         private const float MARGIN = 12f;
 
-        private const float ENEMY_HUE = 0.28f;   // green
         private MonoEntity _prefab;
         private readonly PlayerTank _player = new();
         private GUIStyle _style;
@@ -30,27 +31,35 @@ namespace Game.AIKit.Adapters
         private Vector2 _mapMin = new(-40f, -40f);
         private Vector2 _mapMax = new(40f, 40f);
 
-        /// <summary>The sandbox's spawner while the sandbox is up (the debug panel's button).</summary>
-        public static EnemyTankSpawner Active { get; private set; }
+        /// <summary>
+        /// The sandbox's spawner while the sandbox is up (the debug panel's button): the GameContext's
+        /// (AIContextAPI.EnemyTankSpawner); null without one.
+        /// </summary>
+        public static EnemyTankSpawner Active =>
+            GameContext.TryGetInstance(out GameContext game) && game.TryGetEnemyTankSpawner(out EnemyTankSpawner spawner) &&
+            spawner != null
+                ? spawner
+                : null;
 
         private void OnEnable()
         {
-            Active = this;
+            if (GameContext.TryGetInstance(out GameContext game))
+                game.SetEnemyTankSpawner(this);
             // Only GUI.* with rects below: no GUILayout, so the Layout pass (half the OnGUI calls) is skipped.
             useGUILayout = false;
         }
 
         private void OnDisable()
         {
-            if (Active == this)
-                Active = null;
+            if (GameContext.TryGetInstance(out GameContext game) && game.TryGetEnemyTankSpawner(out EnemyTankSpawner spawner) &&
+                spawner == this)
+                game.DelEnemyTankSpawner();
         }
 
         public void Init(MonoEntity prefab, Vector2 mapMin, Vector2 mapMax)
         {
             _prefab = prefab;
-            _mapMin = mapMin + Vector2.one * 4f;
-            _mapMax = mapMax - Vector2.one * 4f;
+            SpawnUseCase.InsetArea(mapMin, mapMax, MAP_INSET, out _mapMin, out _mapMax);
             AllyTankBrain.MapMin = _mapMin;
             AllyTankBrain.MapMax = _mapMax;
             WormPrototype.MapMin = _mapMin;
@@ -90,7 +99,7 @@ namespace Game.AIKit.Adapters
         {
             if (SpawnSwitch.Off || !TryFindSpot(SPIDER_DISTANCE, true, out Vector3 at, out Vector3 center))
                 return null;
-            return CentipedeBoss.Spawn(at - Vector3.up * 0.6f, center - at);
+            return CentipedeBoss.Spawn(SpawnUseCase.OnGround(at, LIFT), center - at);
         }
 
         public SpiderBoss SpawnSpider()
@@ -102,7 +111,7 @@ namespace Game.AIKit.Adapters
                 Debug.LogWarning("EnemyTankSpawner: no ground round the player to put the spider on.");
                 return null;
             }
-            return SpiderBoss.Spawn(at - Vector3.up * 0.6f, center - at);
+            return SpiderBoss.Spawn(SpawnUseCase.OnGround(at, LIFT), center - at);
         }
 
         private T Place<T>(string name, float distance, bool randomSide) where T : TankAIBrain
@@ -121,49 +130,16 @@ namespace Game.AIKit.Adapters
                 return null;
             }
 
-            Transform player = _player.Transform;
-            Vector3 look = randomSide ? center - at : (player != null ? player.forward : Vector3.forward);
-            look.y = 0f;
-            MonoEntity tank = Instantiate(_prefab, at, Quaternion.LookRotation(look.sqrMagnitude > 0.01f ? look : Vector3.forward));
-            tank.name = name;
-            // Enemies in green (the user), the player and allies keep the steel blue-grey; painted before the skin is built.
-            if (typeof(T) == typeof(EnemyTankBrain))
-                foreach (Game.Voxels.VoxelizedModel model in tank.GetComponentsInChildren<Game.Voxels.VoxelizedModel>(true))
-                    model.RepaintHue = ENEMY_HUE;
-            // Lamps (the user): enemies headlights and brake lights, allies a searchlight too.
-            tank.gameObject.AddComponent<TankLamps>().Init(typeof(T) != typeof(EnemyTankBrain));
-            return tank.gameObject.AddComponent<T>();
+            Quaternion facing = SpawnUseCase.FacingFlat(randomSide, at, center, _player.Transform);
+            return TankAIUseCase.Equip<T>(SpawnUseCase.SpawnAt(_prefab, at, facing, name));
         }
 
         // A spot round the player, inside the map, 0.6 m over the ground.
         private bool TryFindSpot(float distance, bool randomSide, out Vector3 at, out Vector3 center)
         {
             _player.Refresh();
-            Transform player = _player.Transform;
-            center = player != null ? player.position : Vector3.zero;
-            Vector3 back = player != null ? -player.forward : Vector3.back;
-            float behind = Mathf.Atan2(back.z, back.x);
-            // Inside the map and over ground: off the map's edge it fell through the void.
-            at = default;
-            bool found = false;
-            float start = randomSide ? Random.value * Mathf.PI * 2f : behind;
-            for (int i = 0; i < 24 && !found; i++)
-            {
-                // Round from the start: a random side for the enemy, behind the player first for the ally.
-                int step = (i % 12 + 1) / 2 * (i % 2 == 0 ? 1 : -1);
-                float a = start + step * Mathf.PI * 2f / 12f;
-                float d = i < 12 ? distance : distance * 0.6f;
-                Vector3 p = center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * d;
-                if (p.x < _mapMin.x || p.x > _mapMax.x || p.z < _mapMin.y || p.z > _mapMax.y)
-                    continue;
-                if (!Physics.Raycast(p + Vector3.up * DROP_HEIGHT, Vector3.down, out RaycastHit ground, DROP_HEIGHT * 2f,
-                        ~0, QueryTriggerInteraction.Ignore))
-                    continue;
-                at = ground.point + Vector3.up * 0.6f;
-                found = true;
-            }
-
-            return found;
+            return SpawnUseCase.TryFindGroundSpot(_player.Transform, distance, randomSide, _mapMin, _mapMax, DROP_HEIGHT, LIFT, out at,
+                out center);
         }
 
         private void OnGUI()

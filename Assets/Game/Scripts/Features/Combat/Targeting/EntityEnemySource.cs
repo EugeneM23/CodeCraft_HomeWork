@@ -36,7 +36,7 @@ namespace Game
         private static readonly Collider[] Overlap = new Collider[OVERLAP_CAPACITY];
         private static readonly IEntity[] Visited = new IEntity[OVERLAP_CAPACITY];
 
-        private readonly GameContext _context;
+        private readonly IGameContext _context;
         private readonly EntityFilter _filter;
         private readonly bool _reportDeaths;
 
@@ -60,7 +60,7 @@ namespace Game
         private IEntity _lastHitSource;
         private float _lastHitFactor;
 
-        public EntityEnemySource(GameContext context, EntityFilter filter, bool reportDeaths)
+        public EntityEnemySource(IGameContext context, EntityFilter filter, bool reportDeaths)
         {
             _context = context;
             _filter = filter;

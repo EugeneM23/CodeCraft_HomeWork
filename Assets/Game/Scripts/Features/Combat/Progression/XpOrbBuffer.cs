@@ -5,7 +5,8 @@ namespace Game
     /// <summary>
     /// The experience orbs as plain arrays of fixed capacity: where each is, how it moves, what it is worth. An orb
     /// hops out of a dead enemy and falls to the ground height found when it dropped, lies there, and flies to the
-    /// tank — accelerating — once the tank is within the pickup radius or everything is pulled (ArenaLeft). A full
+    /// tank — along a parabola over the line to it, accelerating — once the tank is within the pickup radius or
+    /// everything is pulled (ArenaLeft). A full
     /// buffer merges a new drop into the nearest orb on the ground, so no experience is lost. Collected orbs are
     /// listed for the step that collected them (<see cref="CollectedCount"/>). No allocation after construction.
     /// </summary>
@@ -22,6 +23,8 @@ namespace Game
         private readonly Vector3[] _velocity;
         private readonly float[] _groundY;
         private readonly float[] _speed;
+        private readonly Vector3[] _flyFrom;
+        private readonly float[] _flyProgress;
         private readonly float[] _phase;
         private readonly int[] _value;
         private readonly OrbState[] _state;
@@ -34,15 +37,19 @@ namespace Game
         private readonly float _flySpeedMin;
         private readonly float _flySpeedMax;
         private readonly float _flyAcceleration;
+        private readonly float _flyArcFactor;
+        private readonly float _flyArcMax;
 
         public XpOrbBuffer(int capacity, float gravity = 20f, float collectDistance = 0.6f, float flySpeedMin = 6f,
-            float flySpeedMax = 25f, float flyAcceleration = 40f)
+            float flySpeedMax = 25f, float flyAcceleration = 40f, float flyArcFactor = 0.35f, float flyArcMax = 3f)
         {
             Capacity = Mathf.Max(1, capacity);
             _position = new Vector3[Capacity];
             _velocity = new Vector3[Capacity];
             _groundY = new float[Capacity];
             _speed = new float[Capacity];
+            _flyFrom = new Vector3[Capacity];
+            _flyProgress = new float[Capacity];
             _phase = new float[Capacity];
             _value = new int[Capacity];
             _state = new OrbState[Capacity];
@@ -54,6 +61,8 @@ namespace Game
             _flySpeedMin = Mathf.Max(0.1f, flySpeedMin);
             _flySpeedMax = Mathf.Max(_flySpeedMin, flySpeedMax);
             _flyAcceleration = Mathf.Max(0f, flyAcceleration);
+            _flyArcFactor = Mathf.Max(0f, flyArcFactor);
+            _flyArcMax = Mathf.Max(0f, flyArcMax);
         }
 
         public int Capacity { get; }
@@ -169,21 +178,39 @@ namespace Game
                         break;
                 }
 
-                if (_state[i] != OrbState.Flying || !hasTarget)
+                if (_state[i] != OrbState.Flying)
                     continue;
+
+                if (!hasTarget)
+                {
+                    // Hangs where it is; a new tank is flown to from here
+                    _flyFrom[i] = _position[i];
+                    _flyProgress[i] = 0f;
+                    continue;
+                }
 
                 _speed[i] = Mathf.Min(_speed[i] + _flyAcceleration * deltaTime, _flySpeedMax);
 
-                Vector3 toTarget = target - _position[i];
-                float distance = toTarget.magnitude;
-                float travel = _speed[i] * deltaTime;
-                if (distance <= _collectDistance || travel >= distance - _collectDistance)
+                // A parabola of height h over the line from the start to the (moving) tank, walked at the orb's
+                // speed; the arc's length is approximated as L + 8h²/(3L)
+                Vector3 from = _flyFrom[i];
+                Vector3 chord = target - from;
+                float length = chord.magnitude;
+                float height = Mathf.Min(length * _flyArcFactor, _flyArcMax);
+                float arc = length > 0.01f ? length + 8f * height * height / (3f * length) : 0.01f;
+                float t = _flyProgress[i] + _speed[i] * deltaTime / arc;
+                if (t >= 1f)
                 {
                     Collect(i);
                     continue;
                 }
 
-                _position[i] += toTarget * (travel / distance);
+                _flyProgress[i] = t;
+                Vector3 onArc = from + chord * t;
+                onArc.y += 4f * height * t * (1f - t);
+                _position[i] = onArc;
+                if ((target - onArc).sqrMagnitude <= _collectDistance * _collectDistance)
+                    Collect(i);
             }
         }
 
@@ -195,6 +222,8 @@ namespace Game
             _state[i] = OrbState.Flying;
             _speed[i] = _flySpeedMin;
             _velocity[i] = Vector3.zero;
+            _flyFrom[i] = _position[i];
+            _flyProgress[i] = 0f;
         }
 
         private void Collect(int i)
@@ -216,6 +245,8 @@ namespace Game
             _velocity[i] = _velocity[last];
             _groundY[i] = _groundY[last];
             _speed[i] = _speed[last];
+            _flyFrom[i] = _flyFrom[last];
+            _flyProgress[i] = _flyProgress[last];
             _phase[i] = _phase[last];
             _value[i] = _value[last];
             _state[i] = _state[last];

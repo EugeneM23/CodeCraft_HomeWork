@@ -10,7 +10,7 @@ namespace Game
     /// Esc with Back, asks Yes/No before a new game, a purchase and quitting, hands chapter starts to IHangarSource
     /// and quitting to IGameFlow, and moves the 3D hangar's camera: the hangar framing while the hangar, the slot
     /// assembly or the upgrade is on top, the menu framing otherwise. Screens only raise events; every move between
-    /// them is decided here.
+    /// them is decided by <see cref="ScreenNavigationUseCase"/> and <see cref="MenuUseCase"/>.
     /// </summary>
     public sealed class MenuFlow : MonoBehaviour
     {
@@ -40,7 +40,7 @@ namespace Game
         private Action<bool> _newGameAnswer;
         private Action<bool> _buyAnswer;
         private string _pendingBuy;
-        private int _stageView = -1;
+        private MenuStageView _stageView = MenuStageView.Keep;
 
         private void Awake()
         {
@@ -80,11 +80,9 @@ namespace Game
 
             _mainMenu.ShowContinue(_source.HasSave);
             _flow.Push(_mainMenu);
-            string requested = _gameFlow.RequestedMenuScreen;
-            if (requested == MenuScreens.HANGAR)
-                _flow.Push(_hangar);
-            else if (requested == MenuScreens.CHAPTER_SELECT)
-                _flow.Push(_chapterSelect);
+            IScreen requested = MenuUseCase.RequestedScreen(_gameFlow.RequestedMenuScreen, _hangar, _chapterSelect);
+            if (requested != null)
+                _flow.Push(requested);
             UpdateStage();
         }
 
@@ -116,79 +114,36 @@ namespace Game
 
         private bool Busy => _gameFlow.IsBusy;
 
-        /// <summary>
-        /// Pushes the screen, or, when it is already in the stack (hangar → shop → … ), pops back to it:
-        /// ScreenStack does not take one screen twice.
-        /// </summary>
-        private void Open(UIScreen screen)
-        {
-            if (Busy)
-                return;
-
-            ScreenStack stack = _flow.Stack;
-            if (!stack.Contains(screen))
-            {
-                _flow.Push(screen);
-                return;
-            }
-
-            while (!ReferenceEquals(stack.Top, screen))
-                stack.Pop();
-        }
-
         // The hangar framing for the hangar and its overlays (a dialog over them keeps it), the menu framing otherwise
         private void UpdateStage()
         {
             if (_stage == null || _flow == null)
                 return;
 
-            // The Yes/No dialog sits over another screen: it keeps the framing that screen chose
-            IScreen top = _flow.Stack.Top;
-            if (ReferenceEquals(top, _dialog))
-                return;
-
-            int view = IsHangarView(top) ? 1 : 0;
-            if (view == _stageView)
+            MenuStageView view = MenuUseCase.StageView(_flow.Stack.Top, _dialog, _hangar, _slotAssembly, _upgrade);
+            if (view == MenuStageView.Keep || view == _stageView)
                 return;
 
             _stageView = view;
-            if (view == 1)
+            if (view == MenuStageView.Hangar)
                 _stage.ShowHangar();
             else
                 _stage.ShowMenu();
         }
 
-        private bool IsHangarView(IScreen screen) =>
-            ReferenceEquals(screen, _hangar) || ReferenceEquals(screen, _slotAssembly) || ReferenceEquals(screen, _upgrade);
+        private void HandleCancel(InputAction.CallbackContext context) => ScreenNavigationUseCase.Back(_flow, Busy);
 
-        private void HandleCancel(InputAction.CallbackContext context)
-        {
-            if (!Busy)
-                _flow.Back();
-        }
-
-        private void HandleBack()
-        {
-            if (!Busy)
-                _flow.Back();
-        }
+        private void HandleBack() => ScreenNavigationUseCase.Back(_flow, Busy);
 
         // An overlay's own close button: plays Close (the Esc path plays ScreenFlow's Back)
-        private void HandleClose()
-        {
-            if (Busy)
-                return;
-
-            if (_flow.Stack.Pop())
-                AppServices.UiSounds.Play(UiSound.Close);
-        }
+        private void HandleClose() => ScreenNavigationUseCase.Close(_flow, Busy);
 
         // ---------- Main menu ----------
 
         private void HandleContinue()
         {
             if (_source.HasSave)
-                Open(_hangar);
+                ScreenNavigationUseCase.Open(_flow, Busy, _hangar);
         }
 
         private void HandleNewGame()
@@ -196,14 +151,11 @@ namespace Game
             if (Busy)
                 return;
 
-            if (!_source.HasSave)
-            {
+            if (_source.HasSave)
+                ScreenNavigationUseCase.Ask(_flow, "hangar.new_game_title", "hangar.new_game_text", "hangar.new_game_yes",
+                    _newGameAnswer);
+            else
                 StartNewGame();
-                return;
-            }
-
-            _flow.Ask(UiStrings.Get("hangar.new_game_title"), UiStrings.Get("hangar.new_game_text"),
-                UiStrings.Get("hangar.new_game_yes"), UiStrings.Get("common.cancel"), _newGameAnswer);
         }
 
         private void HandleNewGameAnswer(bool yes)
@@ -218,7 +170,7 @@ namespace Game
         {
             _source.NewGame();
             _mainMenu.ShowContinue(_source.HasSave);
-            Open(_hangar);
+            ScreenNavigationUseCase.Open(_flow, Busy, _hangar);
         }
 
         // The voxel sandbox: its own level (the level catalog's voxel_sandbox), straight from the main menu.
@@ -228,13 +180,12 @@ namespace Game
                 _gameFlow.StartLevel(SANDBOX_LEVEL);
         }
 
-        private void HandleSettings() => Open(_settings);
+        private void HandleSettings() => ScreenNavigationUseCase.Open(_flow, Busy, _settings);
 
         private void HandleQuit()
         {
             if (!Busy)
-                _flow.Ask(UiStrings.Get("main.quit_title"), UiStrings.Get("main.quit_text"), UiStrings.Get("main.quit_yes"),
-                    UiStrings.Get("common.cancel"), _quitAnswer);
+                ScreenNavigationUseCase.Ask(_flow, "main.quit_title", "main.quit_text", "main.quit_yes", _quitAnswer);
         }
 
         private void HandleQuitAnswer(bool yes)
@@ -250,12 +201,12 @@ namespace Game
         private void HandleSlot(string slotId)
         {
             _slotAssembly.ShowSlot(slotId);
-            Open(_slotAssembly);
+            ScreenNavigationUseCase.Open(_flow, Busy, _slotAssembly);
         }
 
-        private void HandleShop() => Open(_shop);
-        private void HandleUpgrade() => Open(_upgrade);
-        private void HandleBattle() => Open(_chapterSelect);
+        private void HandleShop() => ScreenNavigationUseCase.Open(_flow, Busy, _shop);
+        private void HandleUpgrade() => ScreenNavigationUseCase.Open(_flow, Busy, _upgrade);
+        private void HandleBattle() => ScreenNavigationUseCase.Open(_flow, Busy, _chapterSelect);
 
         private void HandleStart(string chapterId)
         {
@@ -275,23 +226,9 @@ namespace Game
                 return;
 
             _pendingBuy = moduleId;
-            string moduleName = HangarLook.ModuleName(moduleId);
-            int marksLeft = _source.Marks - module.PriceMarks;
-            string text;
-            if (module.PriceSamples > 0)
-            {
-                // A price in samples too: what remains of both.
-                string price = string.Format(UiStrings.Get("hangar.price_both_format"), module.PriceMarks, module.PriceSamples);
-                text = string.Format(UiStrings.Get("hangar.buy_text_both_format"), moduleName, price, marksLeft,
-                    _source.Samples - module.PriceSamples);
-            }
-            else
-            {
-                string price = string.Format(UiStrings.Get("hangar.price_marks_format"), module.PriceMarks);
-                text = string.Format(UiStrings.Get("hangar.buy_text_format"), moduleName, price, marksLeft);
-            }
-            _flow.Ask(UiStrings.Get("hangar.buy_title"), text, UiStrings.Get("hangar.shop.buy"),
-                UiStrings.Get("common.cancel"), _buyAnswer);
+            string text = MenuUseCase.BuyQuestion(HangarLook.ModuleName(moduleId), module.PriceMarks, module.PriceSamples,
+                _source.Marks, _source.Samples);
+            ScreenNavigationUseCase.AskText(_flow, "hangar.buy_title", text, "hangar.shop.buy", _buyAnswer);
         }
 
         // The one purchase sound: the buy buttons click plainly and only open the question.
@@ -305,8 +242,7 @@ namespace Game
                 return;
             }
 
-            PurchaseResult result = _source.TryBuy(moduleId);
-            AppServices.UiSounds.Play(result == PurchaseResult.Done ? UiSound.Purchase : UiSound.Error);
+            AppServices.UiSounds.Play(MenuUseCase.PurchaseSound(_source.TryBuy(moduleId)));
         }
     }
 }

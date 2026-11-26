@@ -52,7 +52,6 @@ namespace Game.Voxels
         public void Execute()
         {
             var random = new Unity.Mathematics.Random(Seed == 0 ? 1u : Seed);
-            float fadeSpan = math.max(0.01f, 1f - FadeStart);
             int count = Count[0];
 
             for (int i = 0; i < count; i++)
@@ -75,21 +74,18 @@ namespace Game.Voxels
                 // A random kick: was Random.insideUnitSphere * Noise (a ball). A cube of the same variance per axis
                 // (half edge sqrt(3/5) of the radius) shakes the smoke the same and needs no root or turn.
                 float3 kick = (random.NextFloat3() * 2f - 1f) * (Noise * KICK_EDGE);
-                float3 v = Velocity[i] * Damp + kick;
-                v.y += Rise;
+                Vector3 v = Velocity[i];
+                Vector3 p = Position[i];
+                PuffCloudUseCase.Drift(ref p, ref v, Damp, kick, new Vector3(0f, Rise, 0f), DeltaTime);
                 Velocity[i] = v;
-                float3 p = Position[i] + v * DeltaTime;
                 Position[i] = p;
 
                 float t = Age[i] / Life[i];
                 // Swells fast at first, like the particles' size curve.
                 float swell = 1f + (Grow - 1f) * (1f - (1f - t) * (1f - t));
                 float edge = Size[i] * swell;
-                float alpha = Alpha[i] * Opacity * (1f - math.smoothstep(0f, 1f, math.saturate((t - FadeStart) / fadeSpan)));
-
-                if (Grid > 0.001f)
-                    p = math.round(p / Grid) * Grid;
-                Matrices[i] = new Matrix4x4 { m00 = edge, m11 = edge, m22 = edge, m03 = p.x, m13 = p.y, m23 = p.z, m33 = 1f };
+                float alpha = PuffCloudUseCase.Alpha(t, Alpha[i] * Opacity, FadeStart);
+                Matrices[i] = PuffCloudUseCase.CubeMatrix(PuffCloudUseCase.Snap(p, Grid), edge);
 
                 float4 c = math.lerp(DarkColor, LightColor, Shade[i]);
                 Colors[i] = new Vector4(c.x, c.y, c.z, math.saturate(alpha));

@@ -25,6 +25,11 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _BloodBump: 0.3
+    - _BloodBumpScale: 9
+    - _BloodGlint: 0.8
+    - _BloodGlintSharpness: 256
+    - _BloodSmoothness: 0.85
     - _Glossiness: 0.12
     - _Metallic: 0
     - _VoxelFlashReceive: 1
