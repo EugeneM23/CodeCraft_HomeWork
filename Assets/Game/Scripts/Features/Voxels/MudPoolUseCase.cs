@@ -28,8 +28,7 @@ namespace Game
         /// <summary>Where the pool is asked for: 12 m ahead of the player and 9 m to its left.</summary>
         public static Vector3 PickSpot(Vector3 playerPosition, Vector3 playerForward)
         {
-            Vector3 forward = Vector3.ProjectOnPlane(playerForward, Vector3.up).normalized;
-            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            GeometryUseCase.FlattenAxes(playerForward, out Vector3 forward, out Vector3 right);
             return playerPosition + forward * 12f - right * 9f;
         }
 
