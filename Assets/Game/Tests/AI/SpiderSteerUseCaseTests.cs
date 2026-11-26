@@ -62,7 +62,7 @@ namespace Game.AIKit.Adapters.Tests
         [Test]
         public void Toward_OnTheGround_GoesFlatToTheGoal()
         {
-            Vector3 want = SpiderSteerUseCase.Toward(new Vector3(10f, 5f, 0f), Vector3.zero, Vector3.up, MIN, MAX);
+            Vector3 want = SurfaceWalkUseCase.Toward(new Vector3(10f, 5f, 0f), Vector3.zero, Vector3.up, MIN, MAX);
             Assert.That(Vector3.Distance(want, Vector3.right), Is.LessThan(1e-4f));
         }
 
@@ -70,14 +70,14 @@ namespace Game.AIKit.Adapters.Tests
         public void Toward_OnAWall_GoalBeyondIt_GoesUp()
         {
             // On a wall facing +x (its normal), the goal behind the wall (-x): up and over.
-            Vector3 want = SpiderSteerUseCase.Toward(new Vector3(-10f, 0f, 0f), Vector3.zero, Vector3.right, MIN, MAX);
+            Vector3 want = SurfaceWalkUseCase.Toward(new Vector3(-10f, 0f, 0f), Vector3.zero, Vector3.right, MIN, MAX);
             Assert.That(want.y, Is.GreaterThan(0.9f));
         }
 
         [Test]
         public void Toward_OffTheMap_TurnsBackIn()
         {
-            Vector3 want = SpiderSteerUseCase.Toward(new Vector3(60f, 0f, 0f), new Vector3(40f, 0f, 0f), Vector3.up, MIN, MAX);
+            Vector3 want = SurfaceWalkUseCase.Toward(new Vector3(60f, 0f, 0f), new Vector3(40f, 0f, 0f), Vector3.up, MIN, MAX);
             Assert.That(want.x, Is.LessThan(0f));
         }
 
@@ -115,7 +115,7 @@ namespace Game.AIKit.Adapters.Tests
         [Test]
         public void ClampToMap_KeepsHeight()
         {
-            Vector3 p = SpiderSteerUseCase.ClampToMap(new Vector3(50f, 7f, -50f), MIN, MAX);
+            Vector3 p = SurfaceWalkUseCase.ClampToMap(new Vector3(50f, 7f, -50f), MIN, MAX);
             Assert.AreEqual(new Vector3(36f, 7f, -36f), p);
         }
 

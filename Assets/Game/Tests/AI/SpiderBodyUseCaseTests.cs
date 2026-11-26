@@ -57,7 +57,7 @@ namespace Game.AIKit.Adapters.Tests
             Assert.That(s.forward.y, Is.GreaterThan(0.99f));
 
             Vector3 up = Vector3.up, forward = Vector3.forward;
-            SpiderBodyUseCase.Turn(ref up, ref forward, Vector3.back, 1f);
+            SurfaceWalkUseCase.Turn(ref up, ref forward, Vector3.back, 1f);
             Assert.That(forward.y, Is.GreaterThan(0.99f), "the ref form does the same");
         }
 

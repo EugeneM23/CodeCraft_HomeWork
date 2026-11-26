@@ -23,9 +23,9 @@ namespace Game.AIKit.Adapters.Tests
             Transform loose = _rig.Box(new Vector3(0f, 1f, 0f), Vector3.one * 0.5f);
             loose.gameObject.AddComponent<Rigidbody>();
             Physics.SyncTransforms();
-            Assert.IsTrue(SpiderSurfaceUseCase.Cast(_rig.State.hits, At(0f, 3f, 0f), Vector3.down, 10f, out RaycastHit hit));
+            Assert.IsTrue(SurfaceWalkUseCase.Cast(_rig.State.hits, At(0f, 3f, 0f), Vector3.down, 10f, out RaycastHit hit));
             Assert.AreEqual(SpiderTestRig.Origin.y, hit.point.y, 1e-3f, "through the loose box to the ground");
-            Assert.IsFalse(SpiderSurfaceUseCase.Cast(_rig.State.hits, At(0f, 3f, 0f), Vector3.up, 10f, out _));
+            Assert.IsFalse(SurfaceWalkUseCase.Cast(_rig.State.hits, At(0f, 3f, 0f), Vector3.up, 10f, out _));
         }
 
         [Test]
@@ -33,8 +33,8 @@ namespace Game.AIKit.Adapters.Tests
         {
             _rig.Box(new Vector3(0f, 2f, 5f), new Vector3(8f, 4f, 1f));
             _rig.Box(new Vector3(20f, 2f, 5f), new Vector3(0.3f, 4f, 0.3f));
-            Assert.IsTrue(SpiderSurfaceUseCase.Broad(_rig.State.hits, At(0f, 1f, 0f), Vector3.forward, Vector3.right, 4.5f));
-            Assert.IsFalse(SpiderSurfaceUseCase.Broad(_rig.State.hits, At(20f, 1f, 0f), Vector3.forward, Vector3.right, 4.85f));
+            Assert.IsTrue(SurfaceWalkUseCase.Broad(_rig.State.hits, At(0f, 1f, 0f), Vector3.forward, Vector3.right, 4.5f));
+            Assert.IsFalse(SurfaceWalkUseCase.Broad(_rig.State.hits, At(20f, 1f, 0f), Vector3.forward, Vector3.right, 4.85f));
         }
 
         [Test]
@@ -43,13 +43,13 @@ namespace Game.AIKit.Adapters.Tests
             SpiderBodyState s = _rig.State;
             _rig.Box(new Vector3(0f, 0.75f, 3f), new Vector3(2f, 1.5f, 1f));     // low: 1.5 m
             Vector3 p = At(0f, SpiderTuning.BodyHeight, 0f);
-            Assert.IsTrue(SpiderSurfaceUseCase.Cast(s.hits, p, Vector3.forward, 5f, out RaycastHit wall));
+            Assert.IsTrue(SurfaceWalkUseCase.Cast(s.hits, p, Vector3.forward, 5f, out RaycastHit wall));
             Assert.IsTrue(SpiderSurfaceUseCase.Low(s, p, wall, 0.02f, out Vector3 top));
             Assert.AreEqual(SpiderTestRig.Origin.y + 1.5f, top.y, 1e-3f);
 
             _rig.Box(new Vector3(10f, 4f, 3f), new Vector3(2f, 8f, 1f));          // a house's wall
             Vector3 q = At(10f, SpiderTuning.BodyHeight, 0f);
-            Assert.IsTrue(SpiderSurfaceUseCase.Cast(s.hits, q, Vector3.forward, 5f, out wall));
+            Assert.IsTrue(SurfaceWalkUseCase.Cast(s.hits, q, Vector3.forward, 5f, out wall));
             Assert.IsFalse(SpiderSurfaceUseCase.Low(s, q, wall, 0.02f, out _));
         }
 

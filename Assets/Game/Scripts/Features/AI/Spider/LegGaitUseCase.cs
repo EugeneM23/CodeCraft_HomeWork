@@ -3,13 +3,19 @@ using UnityEngine;
 namespace Game.AIKit.Adapters
 {
     /// <summary>
-    /// The gait of <see cref="SpiderBoss"/>: each leg on its own (the user: reach further, hold on longer, not one set
-    /// formation) - a planted foot stays put until it is strained (left far behind, swept to the edge of its sector, at
-    /// the end of its reach, or its leg goes through a house) and only then lifts, the most strained first, while few are
-    /// up and not next to a neighbour in the air; it lands well ahead, where its rest spot is going, a little off it each
-    /// time.
+    /// Leg gaits of the many-legged bosses, one UseCase for both walks:
+    /// <list type="bullet">
+    /// <item>jointed legs (<see cref="SpiderLeg"/>, the spider): each leg on its own (the user: reach further, hold on
+    /// longer, not one set formation) - a planted foot stays put until it is strained (left far behind, swept to the edge
+    /// of its sector, at the end of its reach, or its leg goes through a house) and only then lifts, the most strained
+    /// first, while few are up and not next to a neighbour in the air; it lands well ahead, where its rest spot is going,
+    /// a little off it each time;</item>
+    /// <item>stepping feet (<see cref="SteppingFoot"/>, the centipede): a foot stays where it was put while the body
+    /// slides on; once its spot has drifted too far it steps - lifted in an arc onto the surface under its rest spot - not
+    /// while its neighbours step (<see cref="LegStride"/> sets the numbers).</item>
+    /// </list>
     /// </summary>
-    public static class SpiderGaitUseCase
+    public static class LegGaitUseCase
     {
         public const float JITTER_ALONG = 0.3f;    // m a foot lands off its rest spot along the leg, at most (the user: not always the same spot)
         public const float JITTER_ACROSS = 0.12f;  // m across the leg, towards a neighbour: kept small
@@ -40,14 +46,14 @@ namespace Game.AIKit.Adapters
                 {
                     // In the air: the aim follows where the rest spot is going (the body turned or slowed meanwhile).
                     if (leg.Progress < 0.75f && (frame + i) % 3 == 0
-                        && SpiderFootholdUseCase.Target(s, search, leg, Lead(s, leg, leg.Remaining), out Vector3 at, out Vector3 n))
+                        && FootholdUseCase.Target(s, search, leg, Lead(s, leg, leg.Remaining), out Vector3 at, out Vector3 n))
                         leg.Retarget(at, n, RETARGET_SPEED);
                     continue;
                 }
                 if (!leg.Planted)
                 {
                     // Hanging (no surface was in reach): it grabs one as soon as there is.
-                    if (SpiderFootholdUseCase.Target(s, search, leg, 0f, out Vector3 at, out Vector3 n, (frame + i) % 4 == 0))
+                    if (FootholdUseCase.Target(s, search, leg, 0f, out Vector3 at, out Vector3 n, (frame + i) % 4 == 0))
                     {
                         leg.Step(at, n, s.up, Outward(s, leg, at), Duration(leg.Foot, at));
                         leg.Loose = search.lastLoose;
@@ -101,7 +107,7 @@ namespace Game.AIKit.Adapters
             float behind = Vector3.ProjectOnPlane(root.TransformPoint(leg.RestLocal + leg.Jitter) - leg.Foot, s.up).magnitude;
             // On a hold found far off its bearing (the wide search) it is judged by that search's own bounds, or it
             // lifted the moment it landed, found the same hold again and set it back down.
-            float astray = leg.Loose ? SpiderFootholdUseCase.LOOSE_SECTOR + 10f : SpiderTuning.Astray;
+            float astray = leg.Loose ? FootholdUseCase.LOOSE_SECTOR + 10f : SpiderTuning.Astray;
             float hold = leg.Loose ? SpiderTuning.Hold * 2f : SpiderTuning.Hold;
             float strain = Mathf.Max(behind / hold, bearing / astray, Vector3.Distance(hip, leg.Foot) / (leg.Reach + 0.1f));
             // A wall ahead within its reach (the user: it should set its feet on the house before its body gets there): a
@@ -131,14 +137,14 @@ namespace Game.AIKit.Adapters
             bool found = false;
             for (int tries = 0; tries < 3; tries++, ahead *= 0.5f)
             {
-                found = SpiderFootholdUseCase.Target(s, search, leg, ahead, out at, out normal);
+                found = FootholdUseCase.Target(s, search, leg, ahead, out at, out normal);
                 Vector3 local = s.root.InverseTransformPoint(at) - leg.HipLocal;
                 local.y = 0f;
                 if (!found || local.sqrMagnitude < 1e-4f || Vector3.Angle(local, leg.RestDir) <= LEAD_SECTOR)
                     break;
             }
             if (!found) // nothing round its spot: it feels all round (Target, thorough)
-                found = SpiderFootholdUseCase.Target(s, search, leg, Lead(s, leg, swing) * 0.5f, out at, out normal, true);
+                found = FootholdUseCase.Target(s, search, leg, Lead(s, leg, swing) * 0.5f, out at, out normal, true);
             float duration = Duration(leg.Foot, at);
             if (found)
             {
@@ -166,7 +172,7 @@ namespace Game.AIKit.Adapters
             for (int i = 0; i < legs.Length; i++)
             {
                 SpiderLeg leg = legs[i];
-                if (SpiderFootholdUseCase.Target(s, search, leg, 0f, out Vector3 at, out Vector3 normal))
+                if (FootholdUseCase.Target(s, search, leg, 0f, out Vector3 at, out Vector3 normal))
                 {
                     leg.Foot = at;
                     leg.Normal = normal;
@@ -202,10 +208,10 @@ namespace Game.AIKit.Adapters
             Vector3 hip = s.root.TransformPoint(leg.HipLocal);
             Vector3 span = at - hip;
             float length = span.magnitude;
-            if (length > 1e-3f && SpiderSurfaceUseCase.Cast(s.hits, hip, span / length, length, out RaycastHit hit))
+            if (length > 1e-3f && SurfaceWalkUseCase.Cast(s.hits, hip, span / length, length, out RaycastHit hit))
             {
                 // A wall right at the hip: the leg is held folded up and out off it instead (it hung under the body).
-                if (hit.distance < leg.Reach * SpiderFootholdUseCase.MIN_SPAN)
+                if (hit.distance < leg.Reach * FootholdUseCase.MIN_SPAN)
                     return hip + (s.up * 1.6f + s.root.TransformDirection(leg.RestDir) * 1.2f);
                 return hit.point - span / length * 0.4f + hit.normal * 0.2f;
             }
@@ -258,5 +264,81 @@ namespace Game.AIKit.Adapters
 
         private static bool WallCalls(SpiderBodyState s, SpiderLeg leg, Vector3 hip, float now) =>
             WallCalls(s, leg.RestLocal, leg.Normal, leg.Reach, leg.WallTry, hip, now);
+
+        // ---- Stepping feet ----
+
+        /// <summary>
+        /// One stepping foot of a body part at <paramref name="root"/> moving at <paramref name="velocity"/>, on its side
+        /// <paramref name="sx"/> (-1, 1): set down on its first frame, carried on its arc, or lifted when its spot drifted
+        /// past <see cref="LegStride.stepDistance"/> - and not with the foot <paramref name="across"/> nor the neighbours
+        /// <paramref name="ahead"/> and <paramref name="behind"/> on its side stepping (null: none there) - or far past it
+        /// whatever they do.
+        /// </summary>
+        public static void Step(RaycastHit[] hits, in LegStride stride, SteppingFoot leg, SteppingFoot across, SteppingFoot ahead, SteppingFoot behind,
+            Transform root, Vector3 velocity, float sx, float taper, float dt)
+        {
+            Vector3 up = root.up;
+            Vector3 lead = velocity * (stride.stepTime * 1.5f);
+            if (!leg.Started)
+            {
+                leg.Foot = FootholdUseCase.Below(hits, stride, root, sx, taper, Vector3.zero, out leg.Planted);
+                leg.Started = true;
+            }
+            if (leg.Stepping)
+            {
+                leg.T += dt / stride.stepTime;
+                float k = Mathf.Min(leg.T, 1f);
+                leg.Foot = Vector3.Lerp(leg.From, leg.To, k) + leg.Up * (Mathf.Sin(k * Mathf.PI) * stride.stepHeight * stride.size);
+                if (leg.T >= 1f)
+                {
+                    leg.Stepping = false;
+                    leg.Foot = leg.To;
+                }
+            }
+            else
+            {
+                Vector3 ideal = FootholdUseCase.Below(hits, stride, root, sx, taper, lead, out bool found);
+                float far = Vector3.Distance(leg.Foot, ideal);
+                // Stepping in a wave: not with the pair across, nor with the neighbours on this side.
+                bool free = !across.Stepping && (ahead == null || !ahead.Stepping) && (behind == null || !behind.Stepping);
+                if (!leg.Planted || far > stride.stepDistance * stride.size * 2.5f || (far > stride.stepDistance * stride.size && free))
+                {
+                    leg.From = leg.Foot;
+                    leg.To = ideal;
+                    leg.Up = up;
+                    leg.T = 0f;
+                    leg.Stepping = true;
+                    leg.Planted = found;
+                }
+            }
+        }
+
+        /// <summary>A stepping foot's hip on its side of the body part and the knee raised over the middle of hip and foot, a little out.</summary>
+        public static void Joints(in LegStride stride, Transform root, float sx, float taper, Vector3 foot, out Vector3 hip, out Vector3 knee)
+        {
+            Vector3 up = root.up;
+            hip = root.TransformPoint(new Vector3(stride.hipOut * sx * taper, 0f, 0f));
+            Vector3 mid = (hip + foot) * 0.5f;
+            knee = mid + up * (stride.kneeRise * stride.size * taper) + (mid - root.position).normalized * (stride.kneeOut * stride.size);
+        }
+
+        /// <summary>
+        /// A leg piece from a to b (its box runs one unit along its local z): its rotation and its z scale under a parent
+        /// scaled by <paramref name="parentScaleZ"/>. False: too short to place.
+        /// </summary>
+        public static bool PartPose(Vector3 a, Vector3 b, Vector3 up, float parentScaleZ, out Quaternion rotation, out float scaleZ)
+        {
+            Vector3 d = b - a;
+            float length = d.magnitude;
+            if (length < 1e-4f)
+            {
+                rotation = default;
+                scaleZ = 0f;
+                return false;
+            }
+            rotation = Quaternion.LookRotation(d / length, up);
+            scaleZ = length / Mathf.Max(parentScaleZ, 1e-4f);
+            return true;
+        }
     }
 }

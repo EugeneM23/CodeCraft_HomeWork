@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace Game.AIKit.Adapters.Tests
 {
-    /// <summary><see cref="SpiderFootholdUseCase"/>: where a spider's foot can stand.</summary>
-    public sealed class SpiderFootholdUseCaseTests
+    /// <summary><see cref="FootholdUseCase"/>: where a spider's foot can stand.</summary>
+    public sealed class FootholdUseCaseTests
     {
         private SpiderTestRig _rig;
 
@@ -24,22 +24,22 @@ namespace Game.AIKit.Adapters.Tests
         {
             Vector3 hip = HIP;
             Quaternion body = Quaternion.identity;
-            Assert.IsTrue(SpiderFootholdUseCase.Fits(HIP, REST, RestDir, 5.8f, hip, body, REST, false), "its rest spot");
-            Assert.IsFalse(SpiderFootholdUseCase.Fits(HIP, REST, RestDir, 5.8f, hip, body, hip + RestDir * 7f, false), "out of reach");
-            Assert.IsFalse(SpiderFootholdUseCase.Fits(HIP, REST, RestDir, 5.8f, hip, body, hip + RestDir * 1f, false), "folded at the hip");
-            Assert.IsFalse(SpiderFootholdUseCase.Fits(HIP, REST, RestDir, 5.8f, hip, body, new Vector3(3f, -1.45f, 3f), false), "across the body");
-            Assert.IsFalse(SpiderFootholdUseCase.Fits(HIP, REST, RestDir, 5.8f, hip, body, hip + Vector3.up * 4f + RestDir, false), "steeply over the hip");
+            Assert.IsTrue(FootholdUseCase.Fits(HIP, REST, RestDir, 5.8f, hip, body, REST, false), "its rest spot");
+            Assert.IsFalse(FootholdUseCase.Fits(HIP, REST, RestDir, 5.8f, hip, body, hip + RestDir * 7f, false), "out of reach");
+            Assert.IsFalse(FootholdUseCase.Fits(HIP, REST, RestDir, 5.8f, hip, body, hip + RestDir * 1f, false), "folded at the hip");
+            Assert.IsFalse(FootholdUseCase.Fits(HIP, REST, RestDir, 5.8f, hip, body, new Vector3(3f, -1.45f, 3f), false), "across the body");
+            Assert.IsFalse(FootholdUseCase.Fits(HIP, REST, RestDir, 5.8f, hip, body, hip + Vector3.up * 4f + RestDir, false), "steeply over the hip");
             Vector3 aside = hip + Quaternion.AngleAxis(-40f, Vector3.up) * RestDir * 4f;
-            Assert.IsFalse(SpiderFootholdUseCase.Fits(HIP, REST, RestDir, 5.8f, hip, body, aside, false), "far off its bearing");
-            Assert.IsTrue(SpiderFootholdUseCase.Fits(HIP, REST, RestDir, 5.8f, hip, body, aside, true), "the wide search takes it");
+            Assert.IsFalse(FootholdUseCase.Fits(HIP, REST, RestDir, 5.8f, hip, body, aside, false), "far off its bearing");
+            Assert.IsTrue(FootholdUseCase.Fits(HIP, REST, RestDir, 5.8f, hip, body, aside, true), "the wide search takes it");
         }
 
         [Test]
         public void Score_NearerIsBetter_AWallAheadFirst()
         {
-            Assert.AreEqual(4f, SpiderFootholdUseCase.Score(new Vector3(2f, 0f, 0f), Vector3.up, Vector3.zero, false, Vector3.back), 1e-6f);
-            Assert.AreEqual(4f * 0.15f, SpiderFootholdUseCase.Score(new Vector3(2f, 0f, 0f), Vector3.back, Vector3.zero, true, Vector3.back), 1e-6f);
-            Assert.AreEqual(4f, SpiderFootholdUseCase.Score(new Vector3(2f, 0f, 0f), Vector3.up, Vector3.zero, true, Vector3.back), 1e-6f);
+            Assert.AreEqual(4f, FootholdUseCase.Score(new Vector3(2f, 0f, 0f), Vector3.up, Vector3.zero, false, Vector3.back), 1e-6f);
+            Assert.AreEqual(4f * 0.15f, FootholdUseCase.Score(new Vector3(2f, 0f, 0f), Vector3.back, Vector3.zero, true, Vector3.back), 1e-6f);
+            Assert.AreEqual(4f, FootholdUseCase.Score(new Vector3(2f, 0f, 0f), Vector3.up, Vector3.zero, true, Vector3.back), 1e-6f);
         }
 
         [Test]
@@ -49,7 +49,7 @@ namespace Game.AIKit.Adapters.Tests
             SpiderLeg[] legs = _rig.MakeLegs();
             for (int i = 0; i < legs.Length; i++)
             {
-                Assert.IsTrue(SpiderFootholdUseCase.Target(_rig.State, _rig.Search, legs[i], 0f, out Vector3 at, out Vector3 normal), "leg " + i);
+                Assert.IsTrue(FootholdUseCase.Target(_rig.State, _rig.Search, legs[i], 0f, out Vector3 at, out Vector3 normal), "leg " + i);
                 Assert.AreEqual(SpiderTestRig.Origin.y, at.y, 1e-3f);
                 Assert.That(Vector3.Distance(at, _rig.Root.TransformPoint(legs[i].RestLocal)), Is.LessThan(0.8f), "leg " + i);
                 Assert.That(Vector3.Angle(normal, Vector3.up), Is.LessThan(0.1f));
@@ -61,7 +61,7 @@ namespace Game.AIKit.Adapters.Tests
         public void Target_NothingInReach_HangsAtTheRestSpot()
         {
             SpiderLeg[] legs = _rig.MakeLegs();
-            Assert.IsFalse(SpiderFootholdUseCase.Target(_rig.State, _rig.Search, legs[0], 0f, out Vector3 at, out Vector3 normal, true));
+            Assert.IsFalse(FootholdUseCase.Target(_rig.State, _rig.Search, legs[0], 0f, out Vector3 at, out Vector3 normal, true));
             Assert.That(Vector3.Distance(at, _rig.Root.TransformPoint(legs[0].RestLocal)), Is.LessThan(0.6f));
             Assert.AreEqual(Vector3.up, normal);
         }

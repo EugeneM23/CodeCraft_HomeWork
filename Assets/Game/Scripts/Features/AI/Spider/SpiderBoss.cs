@@ -13,7 +13,7 @@ namespace Game.AIKit.Adapters
     /// the body so the legs never cross (the user: they tangled and twitched).</para>
     /// <para>A thin shell over its UseCases: <see cref="SpiderSteerUseCase"/> (where it goes), <see cref="SpiderSurfaceUseCase"/>
     /// (what it feels round it), <see cref="SpiderBodyUseCase"/> (how the body moves and sways),
-    /// <see cref="SpiderGaitUseCase"/> and <see cref="SpiderFootholdUseCase"/> (the legs), <see cref="SpiderLookUseCase"/>
+    /// <see cref="LegGaitUseCase"/> and <see cref="FootholdUseCase"/> (the legs), <see cref="SpiderLookUseCase"/>
     /// (its voxel shapes), <see cref="SpiderCrumbsUseCase"/> (footfalls on houses). Its state is <see cref="SpiderBodyState"/>.</para>
     /// P in the sandbox (EnemyTankSpawner).
     /// </summary>
@@ -95,7 +95,7 @@ namespace Game.AIKit.Adapters
             _s.groundY = transform.position.y - SpiderTuning.BodyHeight;
             Build();
             _goal = transform.position;
-            SpiderGaitUseCase.PlantAll(_s, _search, _legs);
+            LegGaitUseCase.PlantAll(_s, _search, _legs);
             // The tank's searchlight picks a boss out from far off (the user).
             SearchlightTargets.Add(_look != null ? _look : transform);
         }
@@ -269,7 +269,7 @@ namespace Game.AIKit.Adapters
             if (dt <= 0f || _legs == null)
                 return;
 
-            SpiderGaitUseCase.Walk(_s, _search, _legs, dt, Time.frameCount, Time.time);
+            LegGaitUseCase.Walk(_s, _search, _legs, dt, Time.frameCount, Time.time);
 
             for (int i = 0; i < _legs.Length; i++)
                 if (_legs[i].Advance(dt, SpiderTuning.StepHeight, SpiderTuning.SideArc, _s.up))
@@ -333,7 +333,7 @@ namespace Game.AIKit.Adapters
         public float GapNow => _s.gap;
 
         public void CountLegs(out int planted, out int stepping, out int hanging) =>
-            SpiderGaitUseCase.CountLegs(_legs, out planted, out stepping, out hanging);
+            LegGaitUseCase.CountLegs(_legs, out planted, out stepping, out hanging);
 
         public float TurnRateNow => _s.turnRate;
 

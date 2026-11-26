@@ -62,18 +62,7 @@ namespace Game.AIKit.Adapters
         }
 
         /// <summary>The up turns towards the surface's; the forward goes round with it (on the ground into a wall becomes up the wall).</summary>
-        public static void Turn(SpiderBodyState s, Vector3 up, float k) => Turn(ref s.up, ref s.forward, up, k);
-
-        /// <summary><see cref="Turn(SpiderBodyState, Vector3, float)"/> for any walker's up and forward (the centipede's head too).</summary>
-        public static void Turn(ref Vector3 up, ref Vector3 forward, Vector3 to, float k)
-        {
-            Vector3 next = Vector3.Slerp(up, to, k).normalized;
-            forward = Quaternion.FromToRotation(up, next) * forward;
-            up = next;
-            forward = Vector3.ProjectOnPlane(forward, up).normalized;
-            if (forward.sqrMagnitude < 1e-4f)
-                forward = Vector3.ProjectOnPlane(Vector3.forward, up).normalized;
-        }
+        public static void Turn(SpiderBodyState s, Vector3 up, float k) => SurfaceWalkUseCase.Turn(ref s.up, ref s.forward, up, k);
 
         /// <summary>
         /// The planted feet (the user: the body should follow its footholds, not only the surface under it): the plane
@@ -140,7 +129,7 @@ namespace Game.AIKit.Adapters
             if (hasSurface && normals.sqrMagnitude > 1e-4f)
             {
                 s.fall = Vector3.zero;
-                Turn(s, normals.normalized, 1f - Mathf.Exp(-SpiderTuning.UpRate * dt));
+                Turn(s, normals.normalized, SpringUseCase.SmoothRate(dt, SpiderTuning.UpRate));
                 // Along the forward, unless jammed against a wall it is still turning up onto.
                 if (!stop && ahead > SpiderTuning.BodyHeight * 0.55f)
                     p += s.forward * (SpiderSteerUseCase.Heading(s) * SpiderTuning.Speed * s.pace * SpiderSteerUseCase.PilotPace(s) * dt);
@@ -160,7 +149,7 @@ namespace Game.AIKit.Adapters
                 }
                 // Eased, and no faster than HEIGHT_SPEED along its up: a ray down that slips onto another face of a house
                 // moved the body half a metre in a frame (the user: jerks).
-                Vector3 heightStep = move * (1f - Mathf.Exp(-SpiderTuning.HeightRate * dt));
+                Vector3 heightStep = move * (SpringUseCase.SmoothRate(dt, SpiderTuning.HeightRate));
                 float along = Vector3.Dot(heightStep, s.up), most = HEIGHT_SPEED * dt;
                 if (Mathf.Abs(along) > most)
                     heightStep += s.up * (Mathf.Sign(along) * most - along);
@@ -169,26 +158,26 @@ namespace Game.AIKit.Adapters
                 // body into it (the user: it ran its body into the house and its feet had nowhere to go).
                 float standOff = SpiderTuning.BodyHeight * STAND_OFF;
                 if (s.wallDistance < standOff && Vector3.Dot(s.up, s.wallNormal) < 0.5f) // not once it is turning up onto it: that held it stuck
-                    p += s.wallNormal * ((standOff - s.wallDistance) * (1f - Mathf.Exp(-STAND_OFF_RATE * dt))); // gently: at the height's rate it jerked
+                    p += s.wallNormal * ((standOff - s.wallDistance) * (SpringUseCase.SmoothRate(dt, STAND_OFF_RATE))); // gently: at the height's rate it jerked
                 // And off a wall beside it, to give the legs on that side room (SideWalls).
                 if (s.sideFor > 0f)
-                    p += s.sidePush * (1f - Mathf.Exp(-STAND_OFF_RATE * dt));
+                    p += s.sidePush * (SpringUseCase.SmoothRate(dt, STAND_OFF_RATE));
             }
             else if (planted >= 3)
             {
                 // Clinging on by the feet alone (an edge, an odd corner): it goes on slowly, held up by its feet.
                 if (normals.sqrMagnitude > 1e-4f)
-                    Turn(s, normals.normalized, 1f - Mathf.Exp(-SpiderTuning.UpRate * dt));
+                    Turn(s, normals.normalized, SpringUseCase.SmoothRate(dt, SpiderTuning.UpRate));
                 if (!stop)
                     p += s.forward * (SpiderSteerUseCase.Heading(s) * SpiderTuning.Speed * s.pace * SpiderSteerUseCase.PilotPace(s) * 0.5f * dt);
-                p += s.up * (Vector3.Dot(onFeet - p, s.up) * (1f - Mathf.Exp(-SpiderTuning.HeightRate * 0.5f * dt)));
+                p += s.up * (Vector3.Dot(onFeet - p, s.up) * (SpringUseCase.SmoothRate(dt, SpiderTuning.HeightRate * 0.5f)));
             }
             else
             {
                 // Lost the surface: it falls, turning upright.
                 s.fall += Vector3.down * (GRAVITY * dt);
                 p += s.fall * dt;
-                Turn(s, Vector3.up, 1f - Mathf.Exp(-3f * dt));
+                Turn(s, Vector3.up, SpringUseCase.SmoothRate(dt, 3f));
             }
 
             s.gap = hasSurface ? Vector3.Dot(p - surface, s.up) : -1f;
@@ -273,7 +262,7 @@ namespace Game.AIKit.Adapters
                 lift /= up;
                 roll /= up;
             }
-            float k = 1f - Mathf.Exp(-BOB_EASE * dt);
+            float k = SpringUseCase.SmoothRate(dt, BOB_EASE);
             s.bob = Mathf.Lerp(s.bob, lift * BOB - BOB * 0.35f, k); // and sinks a little between steps
             s.roll = Mathf.Lerp(s.roll, roll * BOB_ROLL, k);
             s.pitch = Mathf.Lerp(s.pitch, Mathf.Min(pitch, 1f) * BOB_PITCH, k);

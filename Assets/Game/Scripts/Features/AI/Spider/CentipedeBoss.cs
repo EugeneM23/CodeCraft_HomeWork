@@ -10,8 +10,8 @@ namespace Game.AIKit.Adapters
     /// of it and round an edge, its up turning to the mean normal), winding from side to side like a snake; the body - a
     /// long chain of plated segments - follows exactly in the head's track, so it pours up a wall and over a roof after
     /// it. Each segment has a pair of legs that ripple in a wave from the head to the tail. No fighting yet.
-    /// <para>A thin shell over <see cref="CentipedeHeadUseCase"/>, <see cref="CentipedeBodyUseCase"/>,
-    /// <see cref="CentipedeLegsUseCase"/> and <see cref="CentipedeLookUseCase"/>.</para>
+    /// <para>A thin shell over <see cref="SurfaceWalkUseCase"/> (the head, as the spider walks), <see cref="CentipedeBodyUseCase"/>
+    /// (the track and the wave), <see cref="LegGaitUseCase"/> (the legs, a stepping-foot gait) and <see cref="CentipedeLookUseCase"/>.</para>
     /// I in the sandbox (EnemyTankSpawner).
     /// </summary>
     public sealed class CentipedeBoss : MonoBehaviour, IUpdateListener, ILateUpdateListener
@@ -52,21 +52,9 @@ namespace Game.AIKit.Adapters
             public Transform Root;
             public Transform[] Upper = new Transform[2];
             public Transform[] Lower = new Transform[2];
-            public Leg[] Legs = { new(), new() };
+            public SteppingFoot[] Legs = { new(), new() };
             public Vector3 Velocity;
             public Transform Link;   // the soft piece between it and the one ahead (the user: segments in between)
-        }
-
-        internal sealed class Leg
-        {
-            public Vector3 Foot;
-            public Vector3 From;
-            public Vector3 To;
-            public Vector3 Up = Vector3.up;
-            public float T;
-            public bool Stepping;
-            public bool Planted;
-            public bool Started;
         }
 
         private readonly List<Material> _materials = new();
@@ -318,13 +306,13 @@ namespace Game.AIKit.Adapters
             Vector3 p = _head.position;
 
             // Towards the goal on the plane it is on, winding from side to side.
-            Vector3 want = SpiderSteerUseCase.Toward(_goal, p, _up, MapMin, MapMax);
-            CentipedeHeadUseCase.Steer(ref _forward, _up, want, Time.time, dt);
-            Vector3 normals = CentipedeHeadUseCase.Sense(s_hits, p, _up, _forward, out bool hasSurface, out Vector3 surface, out float ahead);
-            CentipedeHeadUseCase.Move(ref p, ref _up, ref _forward, ref _fall, normals, hasSurface, surface, ahead, dt);
+            Vector3 want = SurfaceWalkUseCase.Toward(_goal, p, _up, MapMin, MapMax);
+            CentipedeBodyUseCase.Steer(ref _forward, _up, want, Time.time, dt);
+            Vector3 normals = SurfaceWalkUseCase.Sense(s_hits, CentipedeBodyUseCase.WALKER, p, _up, _forward, out bool hasSurface, out Vector3 surface, out float ahead);
+            SurfaceWalkUseCase.Move(CentipedeBodyUseCase.WALKER, ref p, ref _up, ref _forward, ref _fall, normals, hasSurface, surface, ahead, dt);
 
             _head.SetPositionAndRotation(p, Quaternion.LookRotation(_forward, _up));
-            CentipedeHeadUseCase.Record(_track, p, _up, _forward);
+            CentipedeBodyUseCase.Record(_track, p, _up, _forward);
         }
 
         // ---- The body: each segment where the head was, its distance down the track, and a wave of bending running
@@ -364,7 +352,8 @@ namespace Game.AIKit.Adapters
             Twitch(t);
         }
 
-        // ---- The legs: real steps (CentipedeLegsUseCase), each put as two pieces hip - knee - foot ----
+        // ---- The legs: real steps (LegGaitUseCase, a stepping-foot gait rippling down the body), each put as two pieces
+        // hip - knee - foot ----
 
         private void Legs(int index, float dt)
         {
@@ -374,9 +363,13 @@ namespace Game.AIKit.Adapters
             Vector3 up = root.up;
             for (int side = 0; side < 2; side++)
             {
-                CentipedeLegsUseCase.Step(s_hits, _segments, index, side, taper, dt);
+                float sx = side == 0 ? -1f : 1f;
+                SteppingFoot[] feet = seg.Legs;
+                LegGaitUseCase.Step(s_hits, CentipedeBodyUseCase.STRIDE, feet[side], feet[1 - side],
+                    index == 0 ? null : _segments[index - 1].Legs[side], index == SEGMENTS - 1 ? null : _segments[index + 1].Legs[side],
+                    root, seg.Velocity, sx, taper, dt);
                 Vector3 foot = seg.Legs[side].Foot;
-                CentipedeLegsUseCase.Joints(root, side == 0 ? -1f : 1f, taper, foot, out Vector3 hip, out Vector3 knee);
+                LegGaitUseCase.Joints(CentipedeBodyUseCase.STRIDE, root, sx, taper, foot, out Vector3 hip, out Vector3 knee);
                 Place(seg.Upper[side], hip, knee, up);
                 Place(seg.Lower[side], knee, foot, up);
             }
@@ -385,7 +378,7 @@ namespace Game.AIKit.Adapters
         // A leg piece from a to b (its box runs one unit along its local z, scaled to the length).
         private static void Place(Transform part, Vector3 a, Vector3 b, Vector3 up)
         {
-            if (!CentipedeLegsUseCase.PartPose(a, b, up, part.parent.lossyScale.z, out Quaternion rotation, out float scaleZ))
+            if (!LegGaitUseCase.PartPose(a, b, up, part.parent.lossyScale.z, out Quaternion rotation, out float scaleZ))
                 return;
             part.SetPositionAndRotation(a, rotation);
             part.localScale = new Vector3(1f, 1f, scaleZ); // the beast is scaled (SIZE)
@@ -394,7 +387,7 @@ namespace Game.AIKit.Adapters
         // ---- Where to go is its AI Kit graph's: a wander point on the map, a new one when reached or stuck ----
 
         /// <summary>
-        /// The centipede's graph: <c>Brain ─► Wander (1) → Wander (anywhere on the map, arrive 3 m, stuck 7 s)</c>.
+        /// The centipede's graph: <c>Brain â”€â–º Wander (1) â†’ Wander (anywhere on the map, arrive 3 m, stuck 7 s)</c>.
         /// </summary>
         public static global::AIKit.BehaviorGraph Graph()
         {

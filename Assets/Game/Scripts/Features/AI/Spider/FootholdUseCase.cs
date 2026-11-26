@@ -3,11 +3,12 @@ using UnityEngine;
 namespace Game.AIKit.Adapters
 {
     /// <summary>
-    /// Where a foot of <see cref="SpiderBoss"/> can stand: every surface in reach round its rest spot (on the body as it
-    /// will be when the foot lands), kept in the leg's own sector round the body, reachable without the leg going
-    /// through a house or into its neighbours; the nearest to the spot wins.
+    /// Where a foot can stand. A jointed leg (<see cref="SpiderLeg"/>, the spider: <see cref="Target"/>): every surface
+    /// in reach round its rest spot (on the body as it will be when the foot lands), kept in the leg's own sector round
+    /// the body, reachable without the leg going through a house or into its neighbours; the nearest to the spot wins. A
+    /// stepping foot (the centipede: <see cref="Below"/>): the surface straight under its rest spot.
     /// </summary>
-    public static class SpiderFootholdUseCase
+    public static class FootholdUseCase
     {
         public const float STRIDE = 1.9f;          // m, how far ahead a landing spot is foreseen, a share of it
         public const float SECTOR = 6f;            // deg a landing spot may lie off its rest bearing from the hip
@@ -78,18 +79,18 @@ namespace Game.AIKit.Adapters
                 {
                     float tilt = TILTS[t];
                     Vector3 ray = Vector3.RotateTowards(along, tilt >= 0f ? up : -up, Mathf.Abs(tilt) * Mathf.Deg2Rad, 0f);
-                    if (SpiderSurfaceUseCase.Cast(s.hits, hip, ray, leg.Reach + 0.6f, out RaycastHit hit)
-                        && (tilt <= 0f || Vector3.Dot(hit.normal, up) > 0.5f || SpiderSurfaceUseCase.Broad(s.hits, hip, ray, side, hit.distance)))
+                    if (SurfaceWalkUseCase.Cast(s.hits, hip, ray, leg.Reach + 0.6f, out RaycastHit hit)
+                        && (tilt <= 0f || Vector3.Dot(hit.normal, up) > 0.5f || SurfaceWalkUseCase.Broad(s.hits, hip, ray, side, hit.distance)))
                         Consider(search, leg, hip, rotation, rest, hit);
                 }
             }
             for (int k = 0; k < SPOTS_OUT.Length; k++)
             {
                 Vector3 spot = hip + (rest - hip) * SPOTS_OUT[k] + up * (y * (1f - SPOTS_OUT[k]));
-                if (SpiderSurfaceUseCase.Cast(s.hits, spot + up * (SpiderTuning.BodyHeight * 1.2f), -up, SpiderTuning.BodyHeight * 4.5f, out RaycastHit down))
+                if (SurfaceWalkUseCase.Cast(s.hits, spot + up * (SpiderTuning.BodyHeight * 1.2f), -up, SpiderTuning.BodyHeight * 4.5f, out RaycastHit down))
                     Consider(search, leg, hip, rotation, rest, down);
             }
-            if (SpiderSurfaceUseCase.Cast(s.hits, rest - up * (SpiderTuning.BodyHeight * 0.8f), (position - up * SpiderTuning.BodyHeight - rest).normalized, 3f,
+            if (SurfaceWalkUseCase.Cast(s.hits, rest - up * (SpiderTuning.BodyHeight * 0.8f), (position - up * SpiderTuning.BodyHeight - rest).normalized, 3f,
                     out RaycastHit edge))
                 Consider(search, leg, hip, rotation, rest, edge);
 
@@ -112,11 +113,11 @@ namespace Game.AIKit.Adapters
                     for (int e = -88; e <= 70; e += 12)
                     {
                         Vector3 ray = Vector3.RotateTowards(across, e >= 0 ? up : -up, Mathf.Abs(e) * Mathf.Deg2Rad, 0f);
-                        if (SpiderSurfaceUseCase.Cast(s.hits, hip, ray, leg.Reach + 0.3f, out RaycastHit hit))
+                        if (SurfaceWalkUseCase.Cast(s.hits, hip, ray, leg.Reach + 0.3f, out RaycastHit hit))
                             Consider(search, leg, hip, rotation, rest, hit);
                     }
                     for (float r = 2.2f; r <= leg.Reach; r += 1.1f)
-                        if (SpiderSurfaceUseCase.Cast(s.hits, hip + across * r + up * 1.5f, -up, leg.Reach + 1.5f, out RaycastHit down))
+                        if (SurfaceWalkUseCase.Cast(s.hits, hip + across * r + up * 1.5f, -up, leg.Reach + 1.5f, out RaycastHit down))
                             Consider(search, leg, hip, rotation, rest, down);
                 }
                 search.loose = false;
@@ -203,6 +204,23 @@ namespace Game.AIKit.Adapters
         {
             Vector3 end = leg.PlainKnee(hip, ankle, legOut, up, out Vector3 knee);
             return leg.NearNeighbours(hip, knee, end) || leg.NearNeighbourFeet(ankle);
+        }
+
+        /// <summary>
+        /// The spot a stepping foot wants: out at its rest place on side <paramref name="sx"/> (and <paramref name="lead"/>
+        /// on) and down onto the surface there (the wall, on a wall); in the air under the rest place when there is none.
+        /// </summary>
+        public static Vector3 Below(RaycastHit[] hits, in LegStride stride, Transform root, float sx, float taper, Vector3 lead, out bool found)
+        {
+            Vector3 rest = root.TransformPoint(new Vector3(stride.spread * sx * taper, 0f, 0f)) + lead;
+            Vector3 up = root.up;
+            if (SurfaceWalkUseCase.Cast(hits, rest + up * (stride.height * stride.size), -up, stride.height * stride.size * 3f, out RaycastHit hit))
+            {
+                found = true;
+                return hit.point;
+            }
+            found = false;
+            return rest - up * (stride.height * stride.size);
         }
     }
 }

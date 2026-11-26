@@ -11,8 +11,8 @@ namespace Game.AIKit.Adapters
     /// <summary>
     /// The walking state of one <see cref="SpiderBoss"/>: its body's frame and motion, what it sensed round it this
     /// frame, the keys of the player driving it and the eased sway of its look. Owned by the spider, handed to the
-    /// spider's UseCases (<see cref="SpiderBodyUseCase"/>, <see cref="SpiderSurfaceUseCase"/>, <see cref="SpiderGaitUseCase"/>,
-    /// <see cref="SpiderFootholdUseCase"/>, <see cref="SpiderSteerUseCase"/>), which hold no state of their own.
+    /// spider's UseCases (<see cref="SpiderBodyUseCase"/>, <see cref="SpiderSurfaceUseCase"/>, <see cref="LegGaitUseCase"/>,
+    /// <see cref="FootholdUseCase"/>, <see cref="SpiderSteerUseCase"/>), which hold no state of their own.
     /// </summary>
     public sealed class SpiderBodyState
     {
@@ -63,7 +63,7 @@ namespace Game.AIKit.Adapters
     }
 
     /// <summary>
-    /// What a foot's hold search (<see cref="SpiderFootholdUseCase.Target"/>) works with: the spots it found and how
+    /// What a foot's hold search (<see cref="FootholdUseCase.Target"/>) works with: the spots it found and how
     /// loosely it judges them. Owned by the spider, filled and read within one search.
     /// </summary>
     public sealed class SpiderFootholdSearch

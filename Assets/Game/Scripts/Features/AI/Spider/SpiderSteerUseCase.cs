@@ -40,24 +40,7 @@ namespace Game.AIKit.Adapters
             }
             if (s.piloted)
                 return s.pilotReverse ? -PilotWay(s.pilotMove, s.up) : PilotWay(s.pilotMove, s.up); // backing: it faces away from the way it goes
-            return Toward(goal, p, s.up, mapMin, mapMax);
-        }
-
-        /// <summary>
-        /// The way to <paramref name="goal"/> on the plane of <paramref name="up"/>: on a wall with the goal beyond it,
-        /// straight up and over; off the map (it climbed out over an edge house), back in. Zero when there is none. The
-        /// centipede's head goes the same way.
-        /// </summary>
-        public static Vector3 Toward(Vector3 goal, Vector3 p, Vector3 up, Vector2 mapMin, Vector2 mapMax)
-        {
-            Vector3 to = goal - p;
-            Vector3 along = Vector3.ProjectOnPlane(to, up);
-            if (up.y < 0.6f && Vector3.Dot(Flat(to), Flat(up)) < 0f)
-                along = Vector3.ProjectOnPlane(Vector3.up, up).normalized * 3f + along.normalized;
-            // Off the map (it climbed out over an edge house): back in.
-            if (p.x < mapMin.x || p.x > mapMax.x || p.z < mapMin.y || p.z > mapMax.y)
-                along = Vector3.ProjectOnPlane(ClampToMap(p, mapMin, mapMax) - p, up) + along.normalized * 0.1f;
-            return along.sqrMagnitude > 1e-4f ? along.normalized : Vector3.zero;
+            return SurfaceWalkUseCase.Toward(goal, p, s.up, mapMin, mapMax);
         }
 
         /// <summary>
@@ -83,17 +66,7 @@ namespace Game.AIKit.Adapters
         /// <summary>Forward, or backwards when backing (the body faces the other way).</summary>
         public static float Heading(SpiderBodyState s) => s.piloted && s.pilotReverse ? -1f : 1f;
 
-        /// <summary>The point kept inside the map's XZ corners.</summary>
-        public static Vector3 ClampToMap(Vector3 p, Vector2 mapMin, Vector2 mapMax) =>
-            new(Mathf.Clamp(p.x, mapMin.x, mapMax.x), p.y, Mathf.Clamp(p.z, mapMin.y, mapMax.y));
-
         /// <summary>Up on a house: higher than the ground it started on by <see cref="ON_HOUSE"/>, standing upright.</summary>
         public static bool OnHouse(float y, float groundY, Vector3 up) => y > groundY + ON_HOUSE && up.y > 0.6f;
-
-        private static Vector3 Flat(Vector3 v)
-        {
-            v.y = 0f;
-            return v;
-        }
     }
 }

@@ -43,7 +43,7 @@ namespace Game.AIKit.Adapters
             float heading = SpiderSteerUseCase.Heading(s);
 
             s.bridge -= dt;
-            if (Cast(s.hits, p + s.up * 0.5f, -s.up, SpiderTuning.BodyHeight * 2.5f, out RaycastHit hit))
+            if (SurfaceWalkUseCase.Cast(s.hits, p + s.up * 0.5f, -s.up, SpiderTuning.BodyHeight * 2.5f, out RaycastHit hit))
             {
                 normals += hit.normal;
                 surface = hit.point;
@@ -63,8 +63,8 @@ namespace Game.AIKit.Adapters
             float probe = SpiderBodyUseCase.Probe(s);
             s.wallDistance = float.MaxValue;
             s.stepUpFor -= dt;
-            if (Cast(s.hits, p, s.forward * heading, probe, out hit)
-                && (hit.distance <= PROBE_AHEAD || Broad(s.hits, p, s.forward * heading, Vector3.Cross(s.forward, s.up).normalized, hit.distance))) // far off: a house's face, not a lamp post
+            if (SurfaceWalkUseCase.Cast(s.hits, p, s.forward * heading, probe, out hit)
+                && (hit.distance <= PROBE_AHEAD || SurfaceWalkUseCase.Broad(s.hits, p, s.forward * heading, Vector3.Cross(s.forward, s.up).normalized, hit.distance))) // far off: a house's face, not a lamp post
             {
                 if (Low(s, p, hit, dt, out Vector3 top))
                 {
@@ -87,7 +87,7 @@ namespace Game.AIKit.Adapters
             // not a hole to creep under (the user: by a house it got stuck - it had walked in under a porch roof, a metre
             // over its back, and its legs had no room).
             if (s.wallDistance == float.MaxValue && s.up.y > 0.6f
-                && Cast(s.hits, p + s.up * HEADROOM, s.forward * heading, probe, out RaycastHit eave)
+                && SurfaceWalkUseCase.Cast(s.hits, p + s.up * HEADROOM, s.forward * heading, probe, out RaycastHit eave)
                 && Vector3.Dot(eave.normal, s.forward * heading) < -0.5f)
             {
                 ahead = Mathf.Min(ahead, eave.distance);
@@ -100,7 +100,7 @@ namespace Game.AIKit.Adapters
             }
             // A low ceiling just ahead, over where its back would be (it is about to creep in under a porch roof): it does
             // not go in; it stops and turns its body up the overhang's front instead, to climb onto it from outside.
-            else if (s.up.y > 0.6f && Cast(s.hits, p + s.forward * (CEILING_AHEAD * heading), s.up, CEILING_CLEAR, out RaycastHit ceiling)
+            else if (s.up.y > 0.6f && SurfaceWalkUseCase.Cast(s.hits, p + s.forward * (CEILING_AHEAD * heading), s.up, CEILING_CLEAR, out RaycastHit ceiling)
                      && Vector3.Dot(ceiling.normal, s.up) < -0.5f)
             {
                 ahead = Mathf.Min(ahead, CEILING_AHEAD * 0.5f);
@@ -118,7 +118,7 @@ namespace Game.AIKit.Adapters
             {
                 // Ahead the way it goes: backing up, behind it (the user: backing off a roof it went over the edge blind).
                 Vector3 front = p + s.forward * (PROBE_FORWARD * heading);
-                if (Cast(s.hits, front + s.up * 0.5f, -s.up, SpiderTuning.BodyHeight * 2.5f, out hit))
+                if (SurfaceWalkUseCase.Cast(s.hits, front + s.up * 0.5f, -s.up, SpiderTuning.BodyHeight * 2.5f, out hit))
                 {
                     normals += hit.normal * 0.7f;
                     if (!hasSurface)
@@ -142,7 +142,7 @@ namespace Game.AIKit.Adapters
                 }
                 // Nothing under the front: an outer edge (the top of a wall, a roof's eave). Under the edge and back:
                 // the face round the corner.
-                else if (Cast(s.hits, front - s.up * (SpiderTuning.BodyHeight + 0.6f), -s.forward * heading, PROBE_FORWARD * 2f, out hit))
+                else if (SurfaceWalkUseCase.Cast(s.hits, front - s.up * (SpiderTuning.BodyHeight + 0.6f), -s.forward * heading, PROBE_FORWARD * 2f, out hit))
                 {
                     normals += hit.normal * 1.5f;
                     if (!hasSurface)
@@ -165,7 +165,7 @@ namespace Game.AIKit.Adapters
             for (float d = BRIDGE_FROM; d <= BRIDGE_REACH; d += 0.5f)
             {
                 Vector3 at = p + s.forward * (d * heading);
-                if (Cast(s.hits, at + s.up, -s.up, SpiderBodyUseCase.Height(s, dt) + 2.5f, out RaycastHit hit) && Vector3.Dot(hit.normal, s.up) > 0.6f)
+                if (SurfaceWalkUseCase.Cast(s.hits, at + s.up, -s.up, SpiderBodyUseCase.Height(s, dt) + 2.5f, out RaycastHit hit) && Vector3.Dot(hit.normal, s.up) > 0.6f)
                 {
                     across = hit.point;
                     return true;
@@ -189,9 +189,9 @@ namespace Game.AIKit.Adapters
             if (dir.sqrMagnitude < 1e-4f)
                 return false;
             dir.Normalize();
-            if (Cast(s.hits, p + Vector3.up * over, dir, wall.distance + 1.5f, out _))
+            if (SurfaceWalkUseCase.Cast(s.hits, p + Vector3.up * over, dir, wall.distance + 1.5f, out _))
                 return false; // the face goes on up: a house's wall, climbed
-            if (!Cast(s.hits, wall.point + dir * 0.4f + Vector3.up * (over + 0.5f), Vector3.down, over + 3f, out RaycastHit hit))
+            if (!SurfaceWalkUseCase.Cast(s.hits, wall.point + dir * 0.4f + Vector3.up * (over + 0.5f), Vector3.down, over + 3f, out RaycastHit hit))
                 return false;
             top = hit.point;
             return true;
@@ -210,7 +210,7 @@ namespace Game.AIKit.Adapters
             Vector3 right = Vector3.Cross(s.up, s.forward).normalized;
             for (int side = -1; side <= 1; side += 2)
             {
-                if (!Cast(s.hits, p, right * side, SIDE_PROBE, out RaycastHit hit) || Mathf.Abs(hit.normal.y) > 0.5f)
+                if (!SurfaceWalkUseCase.Cast(s.hits, p, right * side, SIDE_PROBE, out RaycastHit hit) || Mathf.Abs(hit.normal.y) > 0.5f)
                     continue; // nothing, or not a house's wall (the ground beside a spider up a wall pushed it off: a jerk)
                 float w = 1f - hit.distance / SIDE_PROBE;
                 normals += hit.normal * (w * SIDE_LEAN);
@@ -220,38 +220,6 @@ namespace Game.AIKit.Adapters
                     s.sideFor = 1f;
                 }
             }
-        }
-
-        /// <summary>The face a ray hit spans a metre and more across it: the rays either side hit it about as far off.</summary>
-        public static bool Broad(RaycastHit[] hits, Vector3 from, Vector3 dir, Vector3 side, float distance)
-        {
-            for (int s = -1; s <= 1; s += 2)
-                if (!Cast(hits, from + side * (s * 0.6f), dir, distance + 1.5f, out RaycastHit hit) || Mathf.Abs(hit.distance - distance) > 0.8f)
-                    return false;
-            return true;
-        }
-
-        /// <summary>
-        /// The nearest hit along a ray against the voxel world's colliders; tanks, debris and anything loose (a
-        /// non-kinematic rigidbody) are passed through, as is anything the ray starts inside.
-        /// </summary>
-        public static bool Cast(RaycastHit[] hits, Vector3 origin, Vector3 dir, float length, out RaycastHit best)
-        {
-            best = default;
-            int count = Physics.RaycastNonAlloc(origin, dir, hits, length, ~0, QueryTriggerInteraction.Ignore);
-            float nearest = float.MaxValue;
-            for (int i = 0; i < count; i++)
-            {
-                RaycastHit hit = hits[i];
-                if (hit.distance >= nearest || hit.distance <= 0f)
-                    continue;
-                Rigidbody body = hit.rigidbody;
-                if (body != null && !body.isKinematic)
-                    continue;
-                nearest = hit.distance;
-                best = hit;
-            }
-            return nearest < float.MaxValue;
         }
     }
 }

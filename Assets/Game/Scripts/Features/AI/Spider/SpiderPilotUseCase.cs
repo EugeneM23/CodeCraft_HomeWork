@@ -92,15 +92,15 @@ namespace Game.AIKit.Adapters
                 float up = MIN_DISTANCE * 1.5f * squeeze;
                 if (Physics.SphereCast(pivot, CAMERA_RADIUS, Vector3.up, out RaycastHit roof, up, ~0, QueryTriggerInteraction.Ignore))
                     up = Mathf.Max(0f, roof.distance - CAMERA_RADIUS);
-                rise = Mathf.Lerp(rise, up, 1f - Mathf.Exp(-6f * dt));
+                rise = Mathf.Lerp(rise, up, SpringUseCase.SmoothRate(dt, 6f));
             }
             else
-                rise = Mathf.Lerp(rise, 0f, 1f - Mathf.Exp(-6f * dt));
+                rise = Mathf.Lerp(rise, 0f, SpringUseCase.SmoothRate(dt, 6f));
             return pivot + back * reach + Vector3.up * rise;
         }
 
         /// <summary>The camera's centre catching up with the spider's middle.</summary>
-        public static Vector3 Follow(Vector3 pivot, Vector3 spider, float dt) => Vector3.Lerp(pivot, spider + Vector3.up * PIVOT_UP, 1f - Mathf.Exp(-FOLLOW * dt));
+        public static Vector3 Follow(Vector3 pivot, Vector3 spider, float dt) => Vector3.Lerp(pivot, spider + Vector3.up * PIVOT_UP, SpringUseCase.SmoothRate(dt, FOLLOW));
 
         /// <summary>The readout: its speed, feet, height and tilt.</summary>
         public static string Readout(float speed, float turnRate, bool reverse, bool crouch, bool run, int planted, int stepping, int hanging,

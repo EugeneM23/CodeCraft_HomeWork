@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Game.AIKit.Adapters.Tests
 {
     /// <summary>
-    /// The centipede's UseCases: <see cref="CentipedeHeadUseCase"/>, <see cref="CentipedeBodyUseCase"/>,
-    /// <see cref="CentipedeLegsUseCase"/>, <see cref="CentipedeLookUseCase"/>.
+    /// The centipede through its UseCases: <see cref="SurfaceWalkUseCase"/> (the head), <see cref="CentipedeBodyUseCase"/>,
+    /// <see cref="FootholdUseCase.Below"/> and <see cref="LegGaitUseCase"/> (stepping feet), <see cref="CentipedeLookUseCase"/>.
     /// </summary>
     public sealed class CentipedeUseCaseTests
     {
@@ -28,13 +28,13 @@ namespace Game.AIKit.Adapters.Tests
         public void Steer_TurnsTowardsTheWant_AtMostItsTurnSpeed_OnThePlane()
         {
             Vector3 forward = Vector3.forward;
-            CentipedeHeadUseCase.Steer(ref forward, Vector3.up, Vector3.right, 0f, 0.1f);
+            CentipedeBodyUseCase.Steer(ref forward, Vector3.up, Vector3.right, 0f, 0.1f);
             float turned = Vector3.Angle(Vector3.forward, forward);
-            Assert.That(turned, Is.GreaterThan(1f).And.LessThanOrEqualTo(CentipedeHeadUseCase.TURN_SPEED * 0.1f + 0.01f));
+            Assert.That(turned, Is.GreaterThan(1f).And.LessThanOrEqualTo(CentipedeBodyUseCase.TURN_SPEED * 0.1f + 0.01f));
             Assert.AreEqual(0f, forward.y, 1e-6f);
 
             Vector3 still = new(0f, 0.5f, 1f);
-            CentipedeHeadUseCase.Steer(ref still, Vector3.up, Vector3.zero, 0f, 0.1f);
+            CentipedeBodyUseCase.Steer(ref still, Vector3.up, Vector3.zero, 0f, 0.1f);
             Assert.That(Vector3.Distance(still, Vector3.forward), Is.LessThan(1e-5f), "no want: only kept on the plane");
         }
 
@@ -43,14 +43,14 @@ namespace Game.AIKit.Adapters.Tests
         {
             _rig.Ground();
             Vector3 p = O + Vector3.up * (CentipedeBodyUseCase.HEIGHT * SIZE);
-            Vector3 normals = CentipedeHeadUseCase.Sense(_rig.State.hits, p, Vector3.up, Vector3.forward, out bool has, out Vector3 surface, out float ahead);
+            Vector3 normals = SurfaceWalkUseCase.Sense(_rig.State.hits, CentipedeBodyUseCase.WALKER, p, Vector3.up, Vector3.forward, out bool has, out Vector3 surface, out float ahead);
             Assert.IsTrue(has);
             Assert.AreEqual(O.y, surface.y, 1e-3f);
             Assert.AreEqual(float.MaxValue, ahead);
             Assert.That(Vector3.Angle(normals, Vector3.up), Is.LessThan(0.1f));
 
             _rig.Box(new Vector3(0f, 2f, 2f), new Vector3(6f, 4f, 1f));
-            normals = CentipedeHeadUseCase.Sense(_rig.State.hits, p, Vector3.up, Vector3.forward, out _, out _, out ahead);
+            normals = SurfaceWalkUseCase.Sense(_rig.State.hits, CentipedeBodyUseCase.WALKER, p, Vector3.up, Vector3.forward, out _, out _, out ahead);
             Assert.AreEqual(1.5f, ahead, 1e-3f);
             Assert.That(normals.z, Is.LessThan(0f));
         }
@@ -59,12 +59,12 @@ namespace Game.AIKit.Adapters.Tests
         public void Move_OnASurface_GoesOn_WithNothing_Falls()
         {
             Vector3 p = O + Vector3.up, up = Vector3.up, forward = Vector3.forward, fall = Vector3.zero;
-            CentipedeHeadUseCase.Move(ref p, ref up, ref forward, ref fall, Vector3.up, true, O, float.MaxValue, 0.1f);
+            SurfaceWalkUseCase.Move(CentipedeBodyUseCase.WALKER, ref p, ref up, ref forward, ref fall, Vector3.up, true, O, float.MaxValue, 0.1f);
             Assert.That(p.z, Is.GreaterThan(O.z));
             Assert.AreEqual(Vector3.zero, fall);
 
             Vector3 q = O + Vector3.up;
-            CentipedeHeadUseCase.Move(ref q, ref up, ref forward, ref fall, Vector3.zero, false, default, float.MaxValue, 0.1f);
+            SurfaceWalkUseCase.Move(CentipedeBodyUseCase.WALKER, ref q, ref up, ref forward, ref fall, Vector3.zero, false, default, float.MaxValue, 0.1f);
             Assert.That(q.y, Is.LessThan(O.y + 1f));
             Assert.That(fall.y, Is.LessThan(0f));
         }
@@ -73,12 +73,12 @@ namespace Game.AIKit.Adapters.Tests
         public void Record_AddsMovedPoints_TrimsToTheBody()
         {
             var track = new List<CentipedeBoss.Sample>();
-            CentipedeHeadUseCase.Record(track, Vector3.zero, Vector3.up, Vector3.forward);
-            CentipedeHeadUseCase.Record(track, new Vector3(0f, 0f, 0.01f), Vector3.right, Vector3.forward);
+            CentipedeBodyUseCase.Record(track, Vector3.zero, Vector3.up, Vector3.forward);
+            CentipedeBodyUseCase.Record(track, new Vector3(0f, 0f, 0.01f), Vector3.right, Vector3.forward);
             Assert.AreEqual(1, track.Count, "hardly moved: the newest point only turned");
             Assert.AreEqual(Vector3.right, track[0].Up);
             for (int i = 1; i <= 200; i++)
-                CentipedeHeadUseCase.Record(track, new Vector3(0f, 0f, i * 0.5f), Vector3.up, Vector3.forward);
+                CentipedeBodyUseCase.Record(track, new Vector3(0f, 0f, i * 0.5f), Vector3.up, Vector3.forward);
             float length = (CentipedeBodyUseCase.SEGMENTS + 2) * CentipedeBodyUseCase.GAP * SIZE;
             Assert.That(track.Count, Is.LessThan(length / 0.5f + 3f));
             Assert.AreEqual(100f, track[0].Position.z, 1e-4f, "newest first");
@@ -159,14 +159,23 @@ namespace Game.AIKit.Adapters.Tests
         public void Ideal_DownOntoTheSurface_ElseInTheAir()
         {
             CentipedeBoss.Segment seg = Segments(1)[0];
-            Vector3 air = CentipedeLegsUseCase.Ideal(_rig.State.hits, seg.Root, 1f, 1f, Vector3.zero, out bool found);
+            Vector3 air = FootholdUseCase.Below(_rig.State.hits, CentipedeBodyUseCase.STRIDE, seg.Root, 1f, 1f, Vector3.zero, out bool found);
             Assert.IsFalse(found);
             Assert.AreEqual(O.y, air.y, 1e-3f);
             _rig.Ground();
-            Vector3 at = CentipedeLegsUseCase.Ideal(_rig.State.hits, seg.Root, 1f, 1f, Vector3.zero, out found);
+            Vector3 at = FootholdUseCase.Below(_rig.State.hits, CentipedeBodyUseCase.STRIDE, seg.Root, 1f, 1f, Vector3.zero, out found);
             Assert.IsTrue(found);
             Assert.AreEqual(O.y, at.y, 1e-3f);
-            Assert.AreEqual(O.x + CentipedeLegsUseCase.SPREAD, at.x, 1e-3f);
+            Assert.AreEqual(O.x + CentipedeBodyUseCase.STRIDE.spread, at.x, 1e-3f);
+        }
+
+        // One foot stepped as CentipedeBoss steps it.
+        private void StepLeg(CentipedeBoss.Segment[] segs, int index, int side)
+        {
+            SteppingFoot[] feet = segs[index].Legs;
+            LegGaitUseCase.Step(_rig.State.hits, CentipedeBodyUseCase.STRIDE, feet[side], feet[1 - side],
+                index == 0 ? null : segs[index - 1].Legs[side], index == segs.Length - 1 ? null : segs[index + 1].Legs[side],
+                segs[index].Root, segs[index].Velocity, side == 0 ? -1f : 1f, 1f, 0.02f);
         }
 
         [Test]
@@ -174,16 +183,16 @@ namespace Game.AIKit.Adapters.Tests
         {
             _rig.Ground();
             CentipedeBoss.Segment[] segs = Segments(3);
-            CentipedeLegsUseCase.Step(_rig.State.hits, segs, 1, 0, 1f, 0.02f);
-            CentipedeBoss.Leg leg = segs[1].Legs[0];
+            StepLeg(segs, 1, 0);
+            SteppingFoot leg = segs[1].Legs[0];
             Assert.IsTrue(leg.Started && leg.Planted && !leg.Stepping);
 
             segs[1].Root.position += Vector3.forward * 2f;
             Physics.SyncTransforms();
-            CentipedeLegsUseCase.Step(_rig.State.hits, segs, 1, 0, 1f, 0.02f);
+            StepLeg(segs, 1, 0);
             Assert.IsTrue(leg.Stepping, "its spot drifted: it steps");
             for (int i = 0; i < 20; i++)
-                CentipedeLegsUseCase.Step(_rig.State.hits, segs, 1, 0, 1f, 0.02f);
+                StepLeg(segs, 1, 0);
             Assert.IsFalse(leg.Stepping);
             Assert.AreEqual(leg.To, leg.Foot);
         }
@@ -193,7 +202,7 @@ namespace Game.AIKit.Adapters.Tests
         {
             CentipedeBoss.Segment seg = Segments(1)[0];
             Vector3 foot = seg.Root.TransformPoint(new Vector3(1f, -1f, 0f));
-            CentipedeLegsUseCase.Joints(seg.Root, 1f, 1f, foot, out Vector3 hip, out Vector3 knee);
+            LegGaitUseCase.Joints(CentipedeBodyUseCase.STRIDE, seg.Root, 1f, 1f, foot, out Vector3 hip, out Vector3 knee);
             Assert.That(Vector3.Distance(hip, seg.Root.TransformPoint(new Vector3(0.45f, 0f, 0f))), Is.LessThan(1e-4f));
             Assert.That(knee.y, Is.GreaterThan((hip.y + foot.y) * 0.5f));
         }
@@ -201,10 +210,10 @@ namespace Game.AIKit.Adapters.Tests
         [Test]
         public void PartPose_LengthOverTheParentsScale_TooShortSkipped()
         {
-            Assert.IsTrue(CentipedeLegsUseCase.PartPose(Vector3.zero, Vector3.forward * 3f, Vector3.up, 1.5f, out Quaternion r, out float z));
+            Assert.IsTrue(LegGaitUseCase.PartPose(Vector3.zero, Vector3.forward * 3f, Vector3.up, 1.5f, out Quaternion r, out float z));
             Assert.AreEqual(2f, z, 1e-5f);
             Assert.That(Quaternion.Angle(r, Quaternion.identity), Is.LessThan(0.01f));
-            Assert.IsFalse(CentipedeLegsUseCase.PartPose(Vector3.zero, Vector3.zero, Vector3.up, 1f, out _, out _));
+            Assert.IsFalse(LegGaitUseCase.PartPose(Vector3.zero, Vector3.zero, Vector3.up, 1f, out _, out _));
         }
 
         // ---- The look ----
