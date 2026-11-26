@@ -80,11 +80,15 @@ namespace Game
                 body.linearDamping = 0.05f;
                 body.angularDamping = 0.6f;
                 body.interpolation = RigidbodyInterpolation.Interpolate;
+                // Their own gravity, by the flight's phase (MeatChunkUseCase.Pull).
+                body.useGravity = false;
                 body.excludeLayers = PASS_THROUGH;
                 go.SetActive(false);
                 _meat.Bodies[i] = body;
             }
         }
+
+        private void FixedUpdate() => MeatChunkUseCase.Pull(_meat, DeathFxConfig.Load().meat); // perf-ok: one hidden object for all the meat
 
         private void LateUpdate() // perf-ok: Graphics.DrawMeshInstanced lasts one frame; one hidden object for all the meat
         {

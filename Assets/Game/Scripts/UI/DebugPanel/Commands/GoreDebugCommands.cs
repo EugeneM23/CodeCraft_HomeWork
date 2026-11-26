@@ -92,7 +92,15 @@ namespace Game
                 v => Fx.meat.pieces = Mathf.RoundToInt(v), 68);
             DebugPanelRegistry.AddSlider(TAB, "Мясо: размер куска, см", 2f, 50f, () => Fx.meat.size * 100f,
                 v => Fx.meat.size = v / 100f, 69);
-            DebugPanelRegistry.AddSlider(TAB, "Мясо: скорость, м/с", 0f, 20f, () => Fx.meat.speed, v => Fx.meat.speed = v, 70);
+            DebugPanelRegistry.AddSlider(TAB, "Мясо: скорость, м/с", 0f, 30f, () => Fx.meat.speed, v => Fx.meat.speed = v, 70);
+            DebugPanelRegistry.AddSlider(TAB, "Мясо: тяжесть на взлёте, g", 0f, 8f, () => Fx.meat.riseGravity,
+                v => Fx.meat.riseGravity = v, 70);
+            DebugPanelRegistry.AddSlider(TAB, "Мясо: тяжесть в верхней точке, g", 0f, 2f, () => Fx.meat.hangGravity,
+                v => Fx.meat.hangGravity = v, 70);
+            DebugPanelRegistry.AddSlider(TAB, "Мясо: верхняя точка — медленнее, м/с", 0f, 5f, () => Fx.meat.hangSpeed,
+                v => Fx.meat.hangSpeed = v, 70);
+            DebugPanelRegistry.AddSlider(TAB, "Мясо: тяжесть при падении, g", 0.5f, 8f, () => Fx.meat.fallGravity,
+                v => Fx.meat.fallGravity = v, 70);
             DebugPanelRegistry.AddSlider(TAB, "Мясо: разлёт (0 — струя)", 0f, 1.5f, () => Fx.meat.spread, v => Fx.meat.spread = v, 71);
             DebugPanelRegistry.AddSlider(TAB, "Мясо: лежит на земле, до (старые уходят)", 0f, MeatChunks.MAX_LYING,
                 () => Fx.meat.lying, v => Fx.meat.lying = Mathf.RoundToInt(v), 72);

@@ -105,6 +105,32 @@ namespace Game
             meat.Flying++;
         }
 
+        /// <summary>
+        /// A bit's own gravity (m/s², down) at vertical speed <paramref name="verticalSpeed"/>: strong on the way up (a fast
+        /// rise that stops sharply), weak round the top (it hangs), strongest on the way down (a heavy fall that speeds up).
+        /// </summary>
+        public static float Gravity(float verticalSpeed, MeatLook look)
+        {
+            float g = -Physics.gravity.y;
+            if (Mathf.Abs(verticalSpeed) < look.hangSpeed)
+                return g * look.hangGravity;
+            return g * (verticalSpeed > 0f ? look.riseGravity : look.fallGravity);
+        }
+
+        /// <summary>A physics step of the bits in flight: each pulled down by its own <see cref="Gravity"/>.</summary>
+        public static void Pull(MeatChunks meat, MeatLook look)
+        {
+            if (meat.Flying == 0)
+                return;
+            for (int i = 0; i < MeatChunks.MAX_FLYING; i++)
+            {
+                Rigidbody body = meat.Bodies[i];
+                if (!meat.Busy[i] || body == null)
+                    continue;
+                body.AddForce(Vector3.down * Gravity(body.linearVelocity.y, look), ForceMode.Acceleration);
+            }
+        }
+
         /// <summary>Whether a bit moving and turning this fast is still.</summary>
         public static bool IsStill(Vector3 velocity, Vector3 spin) =>
             velocity.sqrMagnitude < STILL_SPEED * STILL_SPEED && spin.sqrMagnitude < STILL_SPIN * STILL_SPIN;
