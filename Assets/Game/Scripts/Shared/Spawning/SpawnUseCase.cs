@@ -172,6 +172,36 @@ namespace Game
             entityWorld.Add(entity);
         }
 
+        // ---- Waves and groups (the horde scenes pour and release crowds alike; how many are due: TimerUseCase.TakeWhole):
+        // a random spot, ground under it. ----
+
+        /// <summary>A random point (XZ) in the rect of <paramref name="size"/> centred on <paramref name="centre"/>.</summary>
+        public static Unity.Mathematics.float2 PointInRect(ref Unity.Mathematics.Random random, Unity.Mathematics.float2 centre,
+            Unity.Mathematics.float2 size) => centre + (random.NextFloat2() - 0.5f) * size;
+
+        /// <summary>A random point (XZ) within <paramref name="radius"/> of <paramref name="centre"/>, even over the disc.</summary>
+        public static Unity.Mathematics.float2 PointInDisc(ref Unity.Mathematics.Random random, Unity.Mathematics.float2 centre, float radius) =>
+            centre + random.NextFloat2Direction() * (radius * Unity.Mathematics.math.sqrt(random.NextFloat()));
+
+        /// <summary>
+        /// Ground at <paramref name="height"/> is fit to come out on near <paramref name="baseHeight"/>: there is ground (not NaN), not
+        /// over <paramref name="maxRise"/> higher (a roof, a ramp) nor <paramref name="maxDrop"/> lower (a pit).
+        /// </summary>
+        public static bool IsGroundSpot(float height, float baseHeight, float maxRise, float maxDrop) =>
+            !float.IsNaN(height) && height <= baseHeight + maxRise && height >= baseHeight - maxDrop;
+
+        /// <summary>
+        /// The median of <paramref name="heights"/> (sorted here; the caller's buffer), <paramref name="fallback"/> when it is empty: the
+        /// ground level round a spot that a house standing on it does not lift.
+        /// </summary>
+        public static float MedianOf(List<float> heights, float fallback)
+        {
+            if (heights.Count == 0)
+                return fallback;
+            heights.Sort();
+            return heights[heights.Count / 2];
+        }
+
         // ---- A spot on the ground to put something down (the sandbox's tanks and bosses) ----
 
         private const int SPOT_SIDES = 12;

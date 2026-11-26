@@ -16,6 +16,13 @@ Shader "Game/Voxel"
         _WetDarken ("Wet Darkening", Range(0, 1)) = 0.4
         _WetPatches ("Wet Patch Contrast", Range(0, 1)) = 0.35
         _WetPatchScale ("Wet Patch Scale", Float) = 0.6
+        // Blood (wet and clearly red: drops, goo, stains soaked in): glossy like a liquid, its highlight broken up by a
+        // procedural bump so a drop reads round, not as a flat cube (the user, 2026-11-25).
+        _BloodSmoothness ("Blood Smoothness", Range(0, 1)) = 0.85
+        _BloodBump ("Blood Bump", Range(0, 1)) = 0.3
+        _BloodBumpScale ("Blood Bump Scale (1/m)", Float) = 9
+        _BloodGlint ("Blood Glint", Range(0, 8)) = 0.8
+        _BloodGlintSharpness ("Blood Glint Sharpness", Range(8, 512)) = 256
         // 0 on renderers a real flash Light already reaches (VoxelFlash.LitByLight).
         [HideInInspector] _VoxelFlashReceive ("Blast Flash", Float) = 1
     }
@@ -38,6 +45,11 @@ Shader "Game/Voxel"
         half _WetDarken;
         half _WetPatches;
         float _WetPatchScale;
+        half _BloodSmoothness;
+        half _BloodBump;
+        float _BloodBumpScale;
+        half _BloodGlint;
+        half _BloodGlintSharpness;
         half _VoxelFlashReceive;
     CBUFFER_END
 
@@ -174,6 +186,26 @@ Shader "Game/Voxel"
                     float sheen = wet * lerp(0.75, 1.0, up) * lerp(1.0, saturate(patches * 1.6 - 0.1), _WetPatches);
                     albedo *= 1.0 - _WetDarken * wet;
                     s.smoothness = lerp(_Glossiness, _WetSmoothness, saturate(sheen));
+
+                    // Blood: clearly red (linear: red well over green and blue; brown mud is not). Mirror-smooth, the
+                    // normal stirred by noise (a procedural normal map: a drop looks rounded, a stain puddled), and a
+                    // tight glint of the main light on top, so it shines wet.
+                    float3 c = input.color.rgb * instance.rgb;
+                    if (c.r > 0.004 && c.r > c.g * 4.0 && c.r > c.b * 2.0)
+                    {
+                        float3 p = input.positionWS * _BloodBumpScale;
+                        float3 bump = float3(Noise(p), Noise(p + 17.3), Noise(p + 41.7)) * 2.0 - 1.0;
+                        bump -= normalWS * dot(bump, normalWS);
+                        normalWS = normalize(normalWS + bump * _BloodBump);
+                        s.normalWS = normalWS;
+                        // Only fresh drops (wet 0.7..0.9) shine fully; blood soaked into the ground (wet 0.4 and drier)
+                        // stays a wet stain without the glint - it glared white in specks (the user).
+                        float soak = saturate((wet - 0.45) * 2.5);
+                        s.smoothness = lerp(s.smoothness, _BloodSmoothness, soak);
+                        Light sun = GetMainLight();
+                        half3 h = SafeNormalize(sun.direction + GetWorldSpaceNormalizeViewDir(input.positionWS));
+                        s.emission += sun.color * (pow(saturate(dot(normalWS, h)), _BloodGlintSharpness) * _BloodGlint * soak);
+                    }
                 }
 
                 // Rain (the user: the tank wet in the rain): every voxel surface darkens a little and turns glossy -

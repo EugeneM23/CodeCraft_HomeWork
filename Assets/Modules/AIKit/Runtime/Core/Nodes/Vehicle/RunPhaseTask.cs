@@ -17,6 +17,7 @@ namespace AIKit
         }
 
         [Tooltip("The body's phase by its name (the worm: Surface, Crack, Burst, Watch, Dive)")]
+        [PhaseName]
         public string Phase = "";
 
         protected override void OnEnter(AgentContext context)

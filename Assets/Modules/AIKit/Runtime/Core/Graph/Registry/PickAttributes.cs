@@ -40,6 +40,26 @@ namespace AIKit
     {
     }
 
+    /// <summary>
+    /// A text field of a node that names a phase of the body (Run Phase, <see cref="IPhaseActuator"/>): the editor offers
+    /// the phases the project's bodies declare with <see cref="PhaseNamesAttribute"/>, so a phase is picked, not typed.
+    /// </summary>
+    public sealed class PhaseNameAttribute : PropertyAttribute
+    {
+    }
+
+    /// <summary>
+    /// The phases a body (an <see cref="IPhaseActuator"/>) can play out by name: what a <see cref="PhaseNameAttribute"/>
+    /// setting offers. Put on the body's actuator class.
+    /// </summary>
+    [System.AttributeUsage(System.AttributeTargets.Class, Inherited = false)]
+    public sealed class PhaseNamesAttribute : System.Attribute
+    {
+        public PhaseNamesAttribute(params string[] names) => Names = names ?? System.Array.Empty<string>();
+
+        public string[] Names { get; }
+    }
+
     /// <summary>A text field that is free text by nature (a Debug Log message): the editor draws a text field.</summary>
     public sealed class FreeTextAttribute : PropertyAttribute
     {

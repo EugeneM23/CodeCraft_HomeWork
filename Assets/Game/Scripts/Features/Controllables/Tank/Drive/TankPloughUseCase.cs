@@ -1,3 +1,5 @@
+using Atomic.Elements;
+using Atomic.Entities;
 using Game.Voxels;
 using Unity.Profiling;
 using UnityEngine;
@@ -28,6 +30,23 @@ namespace Game
 
         private static readonly ProfilerMarker BiteMarker = new("TankPlough.Bite");
         private static readonly ProfilerMarker WarmUpMarker = new("TankPlough.WarmUp");
+
+        /// <summary>The tank's plough preset in use (TankAPI.PloughPresets, PloughPresetIndex), or null without presets.</summary>
+        public static TankPloughConfig Preset(IEntity tank) =>
+            tank.TryGetPloughPresets(out TankPloughConfig[] presets) && tank.TryGetPloughPresetIndex(out IReactiveVariable<int> index)
+                ? CycleUseCase.At(presets, index.Value)
+                : null;
+
+        /// <summary>The tank's next plough preset, round and round; its plough (if it has one) ploughs with it. For the sandbox.</summary>
+        public static void NextPreset(IEntity tank)
+        {
+            if (!tank.TryGetPloughPresets(out TankPloughConfig[] presets) || presets.Length == 0 ||
+                !tank.TryGetPloughPresetIndex(out IReactiveVariable<int> index))
+                return;
+            index.Value = CycleUseCase.Next(index.Value, presets.Length);
+            if (tank.TryGetBehaviour(out TankPloughBehaviour plough))
+                plough.Config = Preset(tank);
+        }
 
         /// <summary>
         /// A plough's own clock and counters, kept by its behaviour: the game time it has run, when it may next bite and

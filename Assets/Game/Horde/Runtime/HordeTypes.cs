@@ -220,7 +220,7 @@ namespace Game.Horde
         public float AttackDps;
         /// <summary>
         /// Tank speed above which a monster inside the hull box is crushed. The default is for the simulation alone (its
-        /// tests); the game sets the player's vehicle's own threshold every frame (HordeBehaviour.CrushSpeedOf).
+        /// tests); the game sets the player's vehicle's own threshold every frame (HordeUseCase.CrushSpeedOf).
         /// </summary>
         public float CrushSpeed;
         /// <summary>Seconds a knocked-down monster (<see cref="HordeState.Knocked"/>) lies before it dies there, if the hull never rolls onto it.</summary>
@@ -260,6 +260,13 @@ namespace Game.Horde
         /// other, whatever the wish and the separation say.
         /// </summary>
         public float ContactStiffness;
+        /// <summary>
+        /// Straight at the tank wherever the way there is clear for <see cref="StraightLook"/> m on the grid and the flow field's way
+        /// is within 50° of it; off: the flow field's way. Its eight ways run a crowd on open ground at 45° onto the line through
+        /// the target and on in one file (the user: the ones over the wall pooled behind it instead of running to the target).
+        /// </summary>
+        public bool StraightWhenClear;
+        public float StraightLook;
 
         public static HordeSettings Default => new HordeSettings
         {
@@ -286,7 +293,9 @@ namespace Game.Horde
             HullSlots = true,
             SlotRange = 5f,
             SlotSpacing = 1.1f,
-            ContactStiffness = 0.6f
+            ContactStiffness = 0.6f,
+            StraightWhenClear = false,
+            StraightLook = 12f
         };
     }
 

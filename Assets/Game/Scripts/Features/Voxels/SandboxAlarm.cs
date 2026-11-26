@@ -7,65 +7,65 @@ namespace Game
 {
     /// <summary>
     /// The player is under attack (the user): their tank lost health in the last few seconds. The sandbox's eerie sounds
-    /// (the whispers from the houses, the crows) keep quiet meanwhile. Polled; it watches the player's health itself.
+    /// (the whispers from the houses, the crows) keep quiet meanwhile. Polled; it watches the player's health itself, in a
+    /// <see cref="SandboxAlarmState"/> the GameContext keeps (SandboxContextAPI.SandboxAlarm). No GameContext: no alarm.
     /// </summary>
     public static class SandboxAlarm
     {
         private const float HOLD = 6f;      // s after the last hit it still counts as a fight
-
-        private static IEntity s_entity;
-        private static Health s_health;
-        private static int s_last;
-        private static float s_until;
-        private static int s_frame = -1;
+        private const float ZOMBIE_NEAR = 10f;  // m
 
         public static bool Attacked
         {
             get
             {
-                Refresh();
-                return Time.time < s_until;
+                if (!GameContext.TryGetInstance(out GameContext game))
+                    return false;
+                if (!game.TryGetSandboxAlarm(out SandboxAlarmState state))
+                    game.AddSandboxAlarm(state = new SandboxAlarmState());
+                Refresh(state, game, Time.time, Time.frameCount);
+                return Time.time < state.Until;
             }
         }
 
-        private static void Refresh()
+        /// <summary>Once a frame: a hit on the player's tank, or monsters near it or near an ear, holds the alarm on.</summary>
+        public static void Refresh(SandboxAlarmState state, GameContext game, float time, int frame)
         {
-            if (s_frame == Time.frameCount)
+            if (state.Frame == frame)
                 return;
-            s_frame = Time.frameCount;
+            state.Frame = frame;
 
             IEntity entity = null;
-            GameContext.TryGetInstance(out GameContext game);
             if (game != null && game.TryGetPlayerContext(out PlayerContext player)
                 && player.TryGetCharacter(out IReactiveVariable<IEntity> character))
                 entity = character.Value;
 
-            if (entity != s_entity)
+            if (entity != state.Entity)
             {
-                s_entity = entity;
-                s_health = null;
-                s_until = 0f;
+                state.Entity = entity;
+                state.Health = null;
+                state.Until = 0f;
                 if (entity != null && entity.TryGetHealth(out Health health))
                 {
-                    s_health = health;
-                    s_last = health.GetCurrent();
+                    state.Health = health;
+                    state.Last = health.GetCurrent();
                 }
                 return;
             }
-            if (s_health != null)
+            if (state.Health != null)
             {
-                int now = s_health.GetCurrent();
-                if (now < s_last)
-                    s_until = Time.time + HOLD;
-                s_last = now;
+                int now = state.Health.GetCurrent();
+                if (now < state.Last)
+                    state.Until = time + HOLD;
+                state.Last = now;
             }
 
             // Monsters on us, before they even bite (the user): a zombie close to one of our tanks.
-            if (Time.time >= s_nearAt && entity != null && entity.TryGetTransform(out Transform tank) && tank != null)
+            if (time >= state.NearAt && entity != null && entity.TryGetTransform(out Transform tank) && tank != null)
             {
-                s_nearAt = Time.time + 0.25f;
+                state.NearAt = time + 0.25f;
                 if (MonstersNear(game, tank.position))
-                    s_until = Time.time + HOLD;
+                    state.Until = time + HOLD;
                 else
                 {
                     // By index: foreach over an IReadOnlyList boxes its enumerator
@@ -75,16 +75,13 @@ namespace Game
                         Transform ear = ears[i];
                         if (ear != null && MonstersNear(game, ear.position))
                         {
-                            s_until = Time.time + HOLD;
+                            state.Until = time + HOLD;
                             break;
                         }
                     }
                 }
             }
         }
-
-        private const float ZOMBIE_NEAR = 10f;  // m
-        private static float s_nearAt;
 
         private static bool MonstersNear(GameContext game, Vector3 at)
         {

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Atomic.Elements;
 using Atomic.Entities;
 using UnityEngine;
@@ -18,12 +17,6 @@ namespace Game
     /// </summary>
     public sealed class TankInstaller : MonoEntityInstaller
     {
-        // usecase-ok: the registry of live tanks (Live, OnEnable/OnDisable) is wave 2b's singleton debt, not game logic.
-        private static readonly List<TankInstaller> s_live = new();
-
-        /// <summary>The tanks enabled in the scene now (a registry instead of a scene search). Iterate by index.</summary>
-        public static IReadOnlyList<TankInstaller> Live => s_live;
-
         [Header("Drive")]
         [SerializeField] private float _moveSpeed = 6f;
         [Tooltip("Degrees per second the hull turns at full stick.")]
@@ -131,43 +124,6 @@ namespace Game
         [SerializeField] private MonoEntity _explosionVfx;
         [SerializeField] private CameraShakeArgs _destroyShake;
 
-        private TankPloughBehaviour _plough;
-
-        // usecase-ok: public API below (Cannon, TurretCentreLocal, MuzzleSmoke, ExplosionVfx, PloughPreset, Plough,
-        // NextPloughPreset) is read by the camera, the pool prewarm and the sandbox; it forwards to UseCases. Wave 2b's debt.
-
-        /// <summary>The main gun. For CombatPoolPrewarm: the muzzle smoke comes as often as it fires.</summary>
-        public MonoEntity Cannon => _cannon;
-
-        /// <summary>
-        /// The middle of the turret's own meshes (not the gun's), in the hull's frame: the third-person camera orbits it.
-        /// The turret pivot's spot when there are no meshes.
-        /// </summary>
-        public Vector3 TurretCentreLocal() => TankTurretUseCase.CentreLocal(transform, _turretVisual, _turretPivot, _gunVisual);
-
-        /// <summary>
-        /// Pooled particle burst put at the muzzle on every shot of the cannon, or null while it is switched off
-        /// (Muzzle Smoke (voxel) → Particle Burst; the voxel fire and smoke replace it). For CombatPoolPrewarm.
-        /// </summary>
-        public MonoEntity MuzzleSmoke => TankMuzzleSmokeUseCase.UsesParticleBurst(_voxelMuzzleSmoke) ? _muzzleSmoke : null;
-
-        /// <summary>Pooled blast the tank goes up in. For CombatPoolPrewarm.</summary>
-        public MonoEntity ExplosionVfx => _explosionVfx;
-
-        /// <summary>The plough preset in use, or null without one.</summary>
-        public TankPloughConfig PloughPreset => CycleUseCase.At(_ploughPresets, _ploughPreset);
-
-        /// <summary>The nose's ploughing, or null without a hull collider or a preset. For tests.</summary>
-        public TankPloughBehaviour Plough => _plough;
-
-        /// <summary>The next plough preset, round and round. For the sandbox.</summary>
-        public void NextPloughPreset()
-        {
-            _ploughPreset = CycleUseCase.Next(_ploughPreset, _ploughPresets != null ? _ploughPresets.Length : 0);
-            if (_plough != null)
-                _plough.Config = PloughPreset;
-        }
-
         /// <summary>
         /// Puts the tank together from its parts — Drive, Suspension, Gun, Vfx, Audio — each with its own installer in
         /// its folder. Values and behaviours go on in the order they always did: the behaviours tick in it (the
@@ -181,7 +137,7 @@ namespace Game
                 MoveSpeed = _moveSpeed, TurnSpeed = _turnSpeed, Acceleration = _acceleration, Braking = _braking,
                 TurnAcceleration = _turnAcceleration, PitchLean = _pitchLean, BoostMultiplier = _boostMultiplier,
                 DriftSpeed = _driftSpeed, SideGrip = _sideGrip, Body = _rigidbody, Hull = _hullCollider,
-                Plough = PloughPreset, Contacts = _contacts, Crush = _crush
+                Plough = CycleUseCase.At(_ploughPresets, _ploughPreset), Contacts = _contacts, Crush = _crush
             };
             var suspension = new TankSuspensionInstaller
             {
@@ -216,11 +172,22 @@ namespace Game
             entity.AddCameraDistance(_cameraDistance);
             entity.AddHullVisual(_hullVisual);
 
+            // What others read off the tank: the orbit camera's centre, the pool prewarm's prefabs, the sandbox's presets.
+            entity.AddTurretCentre(new InlineFunction<Vector3>(
+                () => TankTurretUseCase.CentreLocal(transform, _turretVisual, _turretPivot, _gunVisual)));
+            entity.AddCannon(new Const<MonoEntity>(_cannon));
+            entity.AddMuzzleSmokePrefab(new InlineFunction<MonoEntity>(
+                () => TankMuzzleSmokeUseCase.UsesParticleBurst(_voxelMuzzleSmoke) ? _muzzleSmoke : null));
+            entity.AddWreckBlastPrefab(new Const<MonoEntity>(_explosionVfx));
+            if (_ploughPresets != null)
+                entity.AddPloughPresets(_ploughPresets);
+            entity.AddPloughPresetIndex(new ReactiveVariable<int>(_ploughPreset));
+
             // Behaviours, in tick order. The suspension goes first: the drive reads what it found under the wheels
             // in the same physics step.
             TankEngine engine = drive.InstallEngine(entity);
             suspension.InstallBehaviours(entity);
-            _plough = drive.InstallBehaviours(entity);
+            drive.InstallBehaviours(entity);
             gun.InstallBehaviours(entity, gameContext);
             new TankVfxInstaller
             {
@@ -231,16 +198,17 @@ namespace Game
             TankAudioInstaller.Install(entity);
         }
 
-
+        // Enabled tanks are listed in the GameContext (TankContextAPI.Tanks): the crows and the pool prewarm read them.
         private void OnEnable()
         {
-            if (!s_live.Contains(this))
-                s_live.Add(this);
+            if (TryGetComponent(out MonoEntity tank) && GameContext.TryGetInstance(out GameContext game))
+                TankRegistryUseCase.Register(game, tank);
         }
 
-        private void OnDisable() => s_live.Remove(this);
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetOnPlay() => s_live.Clear();
+        private void OnDisable()
+        {
+            if (TryGetComponent(out MonoEntity tank) && GameContext.TryGetInstance(out GameContext game))
+                TankRegistryUseCase.Unregister(game, tank);
+        }
     }
 }

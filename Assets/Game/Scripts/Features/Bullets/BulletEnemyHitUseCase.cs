@@ -43,6 +43,11 @@ namespace Game
                 targets.Damage(target, damage, point);
                 Vector3 shot = bullet.TryGetMoveDirection(out var direction) ? direction.Value : Vector3.forward;
                 SprayThrough(point, shot);
+                // The ricochet skill: with bounces left the bullet turns off the monster to the next one (or a random side)
+                // instead of going on through; its step ends here (true), it is not spent.
+                DeathFxConfig fx = DeathFxConfig.Load();
+                if (ShellBounceUseCase.TryRedirect(bullet, point, fx.ricochetMachineGun, fx.ricochetRandomWhenAlone))
+                    return true;
                 return false;
             }
 
@@ -60,7 +65,14 @@ namespace Game
         };
 
         /// <summary>A bullet through a monster: an exit-wound jet of blood along the shot, a little up and aside.</summary>
-        public static void SprayThrough(Vector3 point, Vector3 shot) =>
+        public static void SprayThrough(Vector3 point, Vector3 shot)
+        {
             Voxels.VoxelSpray.ShotGoo(point, shot, THROUGH_DROPS, THROUGH_SPEED, 0.5f, Blood, THROUGH_DROP_SIZE, default, 0.15f);
+            // A little haze of fine blood round the wound, settling fast (VoxelSpray.Mist).
+            Voxels.VoxelSpray.Mist(point, shot, THROUGH_MIST);
+        }
+
+        /// <summary>A bullet's blood haze, in VoxelSpray.MistDrops: a third of a shell's.</summary>
+        private const float THROUGH_MIST = 0.5f;
     }
 }
