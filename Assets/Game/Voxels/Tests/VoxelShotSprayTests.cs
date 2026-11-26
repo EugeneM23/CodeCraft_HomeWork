@@ -132,7 +132,18 @@ namespace Game.Voxels.Tests
             var feet = new Vector3(150f, 0.05f, -150f);
             HashSet<int> before = LyingNear(debris, feet, 10f).Select(p => p.GetHashCode()).ToHashSet();
 
-            Assert.AreEqual(6, VoxelSpray.Chunks(feet, 1.8f, Vector3.right, Green, Green, null, VoxelSpray.SHOT_PUSH));
+            // The chunks are off in the game (VoxelSpray.TornChunks, the user 2026-11-25); on for this test of how they fly.
+            bool chunks = VoxelSpray.TornChunks;
+            VoxelSpray.TornChunks = true;
+            try
+            {
+                Assert.AreEqual(6, VoxelSpray.Chunks(feet, 1.8f, Vector3.right, Green, Green, null, VoxelSpray.SHOT_PUSH));
+            }
+            finally
+            {
+                VoxelSpray.TornChunks = chunks;
+            }
+
             yield return WaitLanded(debris, feet, 10f);
 
             List<Vector3> landed = LyingNear(debris, feet, 10f).Where(p => !before.Contains(p.GetHashCode()))

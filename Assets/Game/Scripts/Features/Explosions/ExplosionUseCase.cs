@@ -32,6 +32,39 @@ namespace Game
         /// <summary>The spark particles inside the shell's explosion effect (FX_RocketExplosion).</summary>
         private const string SPARKS_CHILD = "Sparks";
 
+        /// <summary>The smoke particles inside the shell's explosion effect (FX_RocketExplosion).</summary>
+        private const string SMOKE_CHILD = "Smoke";
+
+        /// <summary>
+        /// Whether the blast effect's smoke shows (the user, 2026-11-25: only off the ground): always when <paramref name="onlyOnGround"/>
+        /// is off; otherwise only on a struck surface (<paramref name="hasSurface"/>) facing up at least <paramref name="groundNormalY"/>,
+        /// not a monster.
+        /// </summary>
+        public static bool ShowsSmoke(bool onlyOnGround, bool hasSurface, Vector3 normal, bool flesh, float groundNormalY) =>
+            !onlyOnGround || (!flesh && hasSurface && normal.sqrMagnitude > 1e-6f && normal.normalized.y >= groundNormalY);
+
+        /// <summary>
+        /// Radius over which a blast of <paramref name="radius"/> hits creatures: <paramref name="area"/> of its area (the user,
+        /// 2026-11-25: half, the radius × 0.71). The tank, the crater and the push keep the whole radius.
+        /// </summary>
+        public static float CreatureRadius(float radius, float area) => radius * Mathf.Sqrt(Mathf.Max(0f, area));
+
+        /// <summary>A child by name anywhere under <paramref name="root"/> (the effect's smoke may sit a level down).</summary>
+        private static Transform FindChild(Transform root, string name)
+        {
+            Transform direct = root.Find(name);
+            if (direct != null)
+                return direct;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform found = FindChild(root.GetChild(i), name);
+                if (found != null)
+                    return found;
+            }
+
+            return null;
+        }
+
         public static bool IsExplosive(IEntity projectile) => projectile.HasExplosionRadius();
 
         /// <summary>
@@ -55,17 +88,21 @@ namespace Game
             Vector3 normal = default, bool flesh = false)
         {
             float radius = projectile.GetExplosionRadius();
+            // The creatures are hit over a share of the blast's area (the user, 2026-11-25: half); the crater, the push and
+            // the flash keep the whole radius.
+            DeathFxConfig fx = DeathFxConfig.Load();
+            float creatures = CreatureRadius(radius, fx.creatureArea);
 
             if (AreaDamage)
             {
                 DamageInRadius(projectile, point, radius, false);
-                DamageEnemiesWithoutColliders(projectile, point, radius);
+                DamageEnemiesWithoutColliders(projectile, point, creatures);
             }
             else if (HitsArea(projectile))
             {
                 // An HE shell with the general switch off: the blast takes down the monsters round it, not the tank.
-                DamageInRadius(projectile, point, radius, true);
-                DamageEnemiesWithoutColliders(projectile, point, radius);
+                DamageInRadius(projectile, point, creatures, true);
+                DamageEnemiesWithoutColliders(projectile, point, creatures);
             }
             // The shell's own blast sound (weapons.shell_hit); the generic one for this Exploded is skipped then.
             GameSignals.RaiseShellExploded(point);
@@ -79,7 +116,7 @@ namespace Game
             if (he)
             {
                 if (flesh)
-                    ShellHitSparksUseCase.EmitFlesh(point, normal, power);
+                    ShellHitSparksUseCase.EmitFlesh(point, normal, power, fx);
                 else
                     ShellHitSparksUseCase.Emit(point, normal);
             }
@@ -112,6 +149,10 @@ namespace Game
                 Transform sparks = effect.Find(SPARKS_CHILD);
                 if (sparks != null)
                     sparks.gameObject.SetActive(!flesh);
+                // Smoke only off the ground (the user, 2026-11-25): not on a monster, not on a wall.
+                Transform smoke = FindChild(effect, SMOKE_CHILD);
+                if (smoke != null)
+                    smoke.gameObject.SetActive(ShowsSmoke(fx.smokeOnlyOnGround, hit != null, normal, flesh, fx.groundNormalY));
             }
 
             SpawnCrumbs(projectile, point, hit, factory);
@@ -123,7 +164,7 @@ namespace Game
                 CameraShakeUseCase.ShakePlayerCamera(shake);
 
             // The ricochet skill: a cannon shell bounces on to the next enemy outside its blast.
-            ShellBounceUseCase.TryBounce(projectile, point, radius, factory);
+            ShellBounceUseCase.TryBounce(projectile, point, radius, factory, fx.ricochetRandomWhenAlone);
         }
 
         /// <summary>

@@ -49,6 +49,9 @@ namespace Game.Tests
         public void TearDown()
         {
             ShellBounceUseCase.Range = _rangeWas;
+            foreach (GameObject made in _made)
+                Object.DestroyImmediate(made);
+            _made.Clear();
             if (_context != null)
                 Object.DestroyImmediate(_context.gameObject);
             Object.DestroyImmediate(_poolsParent);
@@ -174,6 +177,19 @@ namespace Game.Tests
         }
 
         [Test]
+        public void RandomBounce_WithoutAnEnemyInRange_WhenAllowed()
+        {
+            Level();
+            _enemies.Add(Blast + new Vector3(0f, 0f, 30f));
+
+            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2))), Blast, 4f, _factory, randomWhenAlone: true);
+
+            Assert.That(Parked, Is.Zero, "off to a random side");
+            Assert.That(_parked.GetMoveDirection().Value.y, Is.GreaterThan(0f), "a little up");
+            Assert.That(Bounces(_parked), Is.EqualTo(1));
+        }
+
+        [Test]
         public void NoBounce_WithoutTheLevelsTargets()
         {
             _enemies.Add(Blast + new Vector3(0f, 0.5f, 9f));
@@ -222,5 +238,80 @@ namespace Game.Tests
             Assert.DoesNotThrow(() => ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2))), Blast, 4f, null));
             Assert.That(Parked, Is.EqualTo(1));
         }
+
+        // ---------- Which way ----------
+
+        [Test]
+        public void BounceWay_RoundTheHorizon_LiftedAndNormalized()
+        {
+            Vector3 way = ShellBounceUseCase.BounceWay(new Vector2(0f, 3f), 0.2f);
+
+            Assert.That(way.magnitude, Is.EqualTo(1f).Within(1e-5f));
+            Assert.That(way.x, Is.EqualTo(0f).Within(1e-5f));
+            Assert.That(way.y, Is.GreaterThan(0f));
+            Assert.That(way.z, Is.GreaterThan(0.9f));
+        }
+
+        [Test]
+        public void BounceWay_NoFlatWay_GoesAlongX()
+        {
+            Assert.That(ShellBounceUseCase.BounceWay(Vector2.zero, 0f), Is.EqualTo(Vector3.right));
+        }
+
+        [Test]
+        public void PickWay_AtTheEnemyFound()
+        {
+            Assert.That(ShellBounceUseCase.PickWay(true, new Vector3(0f, 0f, 4f), false, Vector3.right, out Vector3 way), Is.True);
+            Assert.That(way, Is.EqualTo(Vector3.forward));
+        }
+
+        [Test]
+        public void PickWay_NoneFound_RandomWhenAllowed_ElseNoBounce()
+        {
+            Assert.That(ShellBounceUseCase.PickWay(false, Vector3.zero, true, new Vector3(2f, 0f, 0f), out Vector3 way), Is.True);
+            Assert.That(way, Is.EqualTo(Vector3.right));
+            Assert.That(ShellBounceUseCase.PickWay(false, Vector3.zero, false, Vector3.right, out _), Is.False);
+        }
+
+        [Test]
+        public void PickWay_EnemyRightAtTheStart_NoBounce()
+        {
+            Assert.That(ShellBounceUseCase.PickWay(true, Vector3.zero, true, Vector3.right, out _), Is.False);
+        }
+
+        // ---------- A machine-gun bullet ----------
+
+        [Test]
+        public void Redirect_Off_OrSpent_DoesNothing()
+        {
+            Level();
+            _enemies.Add(Blast + new Vector3(0f, 0.5f, 9f));
+
+            Assert.That(ShellBounceUseCase.TryRedirect(Bullet(Weapon(Tank(2))), Blast, false, true), Is.False, "the switch off");
+            Assert.That(ShellBounceUseCase.TryRedirect(Bullet(Weapon(Tank(0))), Blast, true, true), Is.False, "no skill");
+        }
+
+        [Test]
+        public void Redirect_TurnsTheBulletAtTheNextEnemy_AndCountsTheBounce()
+        {
+            Level();
+            _enemies.Add(Blast + new Vector3(0f, 0f, 9f));
+            IEntity bullet = Bullet(Weapon(Tank(2)));
+
+            Assert.That(ShellBounceUseCase.TryRedirect(bullet, Blast, true, false), Is.True);
+            Assert.That(Vector3.Angle(bullet.GetMoveDirection().Value, Vector3.forward), Is.LessThan(0.01f));
+            Assert.That(Bounces(bullet), Is.EqualTo(1));
+        }
+
+        private IEntity Bullet(IEntity weapon)
+        {
+            IEntity bullet = Shell(weapon);
+            bullet.AddTransform(new GameObject("Bullet").transform);
+            _made.Add(bullet.GetTransform().gameObject);
+            bullet.AddMoveDirection(new ReactiveVector3(Vector3.back));
+            return bullet;
+        }
+
+        private readonly System.Collections.Generic.List<GameObject> _made = new();
     }
 }

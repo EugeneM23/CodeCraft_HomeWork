@@ -205,5 +205,23 @@ namespace Game.Tests
             Assert.That(hits, Has.Count.EqualTo(1));
             Assert.That(hits[0].source, Is.SameAs(shell));
         }
+
+        [Test]
+        public void CreatureRadius_HalfTheArea_IsTheRadiusOverRootTwo()
+        {
+            Assert.That(ExplosionUseCase.CreatureRadius(4f, 0.5f), Is.EqualTo(4f * Mathf.Sqrt(0.5f)).Within(1e-5f));
+            Assert.That(ExplosionUseCase.CreatureRadius(4f, 1f), Is.EqualTo(4f).Within(1e-5f));
+            Assert.That(ExplosionUseCase.CreatureRadius(4f, -1f), Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void ShowsSmoke_OnlyOffTheGround_WhenAsked()
+        {
+            Assert.That(ExplosionUseCase.ShowsSmoke(true, true, Vector3.up, false, 0.6f), Is.True, "ground");
+            Assert.That(ExplosionUseCase.ShowsSmoke(true, true, Vector3.right, false, 0.6f), Is.False, "a wall");
+            Assert.That(ExplosionUseCase.ShowsSmoke(true, true, Vector3.up, true, 0.6f), Is.False, "a monster");
+            Assert.That(ExplosionUseCase.ShowsSmoke(true, false, Vector3.up, false, 0.6f), Is.False, "nothing struck");
+            Assert.That(ExplosionUseCase.ShowsSmoke(false, false, Vector3.zero, true, 0.6f), Is.True, "rule off");
+        }
     }
 }

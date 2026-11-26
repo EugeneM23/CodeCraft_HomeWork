@@ -71,5 +71,45 @@ namespace Game.Tests
             ShellHitSparksUseCase.EmitFlesh(new Vector3(-2700f, 900f, 2700f), Vector3.up);
             Assert.That(VoxelSparks.Alive, Is.EqualTo(before), "blood, not sparks");
         }
+
+        [Test]
+        public void EmitFlesh_WithAConfig_DoesNotFail()
+        {
+            var fx = ScriptableObject.CreateInstance<DeathFxConfig>();
+            try
+            {
+                fx.fleshAway = false;
+                Assert.DoesNotThrow(() => ShellHitSparksUseCase.EmitFlesh(new Vector3(-2700f, 900f, 2700f), Vector3.back, 1f, fx));
+            }
+            finally
+            {
+                Object.DestroyImmediate(fx);
+            }
+        }
+
+        // ---------- FleshFan ----------
+
+        [Test]
+        public void FleshFan_Away_GoesOnAlongTheShot_NotBackAtTheTank()
+        {
+            // The struck surface faces back at the tank (−z); the shot flew along +z.
+            Vector3 fan = ShellHitSparksUseCase.FleshFan(Vector3.back, true, 1.4f);
+
+            Assert.That(fan.z, Is.GreaterThan(0f));
+            Assert.That(fan.y, Is.GreaterThan(fan.z), "more up than out");
+            Assert.That(fan.magnitude, Is.EqualTo(1f).Within(1e-5f));
+        }
+
+        [Test]
+        public void FleshFan_NotAway_GoesBackAtTheTank()
+        {
+            Assert.That(ShellHitSparksUseCase.FleshFan(Vector3.back, false, 0.35f).z, Is.LessThan(0f));
+        }
+
+        [Test]
+        public void FleshFan_NoNormal_GoesUp()
+        {
+            Assert.That(ShellHitSparksUseCase.FleshFan(Vector3.zero, false, 0f), Is.EqualTo(Vector3.up));
+        }
     }
 }

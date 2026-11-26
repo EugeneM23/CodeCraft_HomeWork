@@ -18,10 +18,13 @@ namespace Game.AIKit.Adapters
         public const float SQUASH_MARGIN = 0.4f;
 
         /// <summary>
-        /// A death leaves a whole corpse unless a shell tore the body apart (its chunks fly instead) or the hull popped it
-        /// (<see cref="HordeDeathCause.Crushed"/>: blood from under the tracks, no body).
+        /// A death leaves a whole corpse unless the hull popped it (<see cref="HordeDeathCause.Crushed"/>: blood from under
+        /// the tracks, no body) or a shell tore the body apart and its chunks fly instead. With the chunks off
+        /// (<paramref name="tornChunks"/>, VoxelSpray.TornChunks) a torn body leaves its corpse too, or nothing of it would
+        /// be left (the user, 2026-11-25: «оставь труп зомби после смерти»).
         /// </summary>
-        public static bool LeavesCorpse(bool torn, HordeDeathCause cause) => !torn && cause != HordeDeathCause.Crushed;
+        public static bool LeavesCorpse(bool torn, HordeDeathCause cause, bool tornChunks) =>
+            cause != HordeDeathCause.Crushed && (!torn || !tornChunks);
 
         /// <summary>How deep (m) a corpse of a kind drawn at <paramref name="scale"/> sinks, the art's model at <paramref name="bodyScale"/>.</summary>
         public static float SinkDepth(float scale, float bodyScale) => 1.2f * scale * bodyScale;

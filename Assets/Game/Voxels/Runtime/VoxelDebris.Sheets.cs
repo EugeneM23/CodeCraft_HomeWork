@@ -40,6 +40,12 @@ namespace Game.Voxels
 
         private const int SHEET_CUBES = SHEET_ROWS * SHEET_COLUMNS;
 
+        /// <summary>
+        /// How far a sheet leans and flings its crest along the shot: 1 — as before, less — it rises over where the body
+        /// stood and its goo falls there (the user, 2026-11-25). The «Враги» tab.
+        /// </summary>
+        public static float SheetLean = 0.35f;
+
         private static readonly ProfilerMarker s_sheetsMarker = new("VoxelDebris.Sheets");
 
         private struct Sheet
@@ -130,8 +136,8 @@ namespace Game.Voxels
                 // A third to half a turn up the sheet, either way round.
                 Twist = Random.Range(2.1f, 3.2f) * (Random.value < 0.5f ? -1f : 1f),
                 Phase = Random.Range(-0.4f, 0.4f),
-                Lean = Random.Range(0.35f, 0.55f),
-                Curl = Random.Range(1.6f, 2.2f),
+                Lean = Random.Range(0.35f, 0.55f) * SheetLean,
+                Curl = Random.Range(1.6f, 2.2f) * Mathf.Lerp(0.5f, 1f, SheetLean),
                 // Packed edge to edge: a cube as big as the larger gap between rows and columns, a little over.
                 Cube = Mathf.Max(h / (rows - 1), w / (columns - 1)) * 1.15f,
                 Rows = rows,
@@ -245,7 +251,7 @@ namespace Game.Voxels
                             {
                                 // Lets go with the sheet's own motion, flung a little off its face: a strand at the rim, a drop inside.
                                 Vector3 velocity = (p - _sheetLast[k]) / dt + _rowTurn[r] * Vector3.forward * Random.Range(-0.6f, 0.6f) +
-                                                   _rowTangent[r] * (u * Random.Range(1.2f, 2.4f)); // the crest flings on along its curl
+                                                   _rowTangent[r] * (u * Random.Range(1.2f, 2.4f) * SheetLean); // the crest flings on along its curl
                                 _sheetHeld[k] = false;
                                 GooDrop(p, velocity, (Color)_sheetColor[k], s.Cube * Random.Range(0.85f, 1.1f));
                                 continue;

@@ -470,7 +470,7 @@ namespace Game.AIKit.Adapters
                     bool torn = _simulation.IsTorn(death.Index);
                     if (torn)
                         _goreView.TearApart(death.Position, row, shot, power, _tankTransform); // a shell's direct hit: big chunks, no whole corpse
-                    if (HordeCorpseUseCase.LeavesCorpse(torn, death.Cause))
+                    if (HordeCorpseUseCase.LeavesCorpse(torn, death.Cause, Voxels.VoxelSpray.TornChunks))
                         _corpseView.Add(row, death.Position, death.Heading, time);
                     Vector3 at = HordeUseCase.DeathPoint(death.Position);
                     _goreView.Spill(death, torn, at, shot, power, Hull, ref sprays);

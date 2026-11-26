@@ -22,12 +22,20 @@ namespace Game.AIKit.Adapters.Tests
         [Test]
         public void LeavesCorpse_UnlessTornOrPoppedUnderTheHull()
         {
-            Assert.IsTrue(HordeCorpseUseCase.LeavesCorpse(false, HordeDeathCause.Damaged));
-            Assert.IsTrue(HordeCorpseUseCase.LeavesCorpse(false, HordeDeathCause.Killed));
-            Assert.IsTrue(HordeCorpseUseCase.LeavesCorpse(false, HordeDeathCause.Explosion));
-            Assert.IsTrue(HordeCorpseUseCase.LeavesCorpse(false, HordeDeathCause.Fell));
-            Assert.IsFalse(HordeCorpseUseCase.LeavesCorpse(false, HordeDeathCause.Crushed), "popped under the hull");
-            Assert.IsFalse(HordeCorpseUseCase.LeavesCorpse(true, HordeDeathCause.Damaged), "torn into chunks");
+            Assert.IsTrue(HordeCorpseUseCase.LeavesCorpse(false, HordeDeathCause.Damaged, true));
+            Assert.IsTrue(HordeCorpseUseCase.LeavesCorpse(false, HordeDeathCause.Killed, true));
+            Assert.IsTrue(HordeCorpseUseCase.LeavesCorpse(false, HordeDeathCause.Explosion, true));
+            Assert.IsTrue(HordeCorpseUseCase.LeavesCorpse(false, HordeDeathCause.Fell, true));
+            Assert.IsFalse(HordeCorpseUseCase.LeavesCorpse(false, HordeDeathCause.Crushed, true), "popped under the hull");
+            Assert.IsFalse(HordeCorpseUseCase.LeavesCorpse(true, HordeDeathCause.Damaged, true), "torn into chunks");
+        }
+
+        [Test]
+        public void LeavesCorpse_TornToo_WhileTheChunksAreOff()
+        {
+            Assert.IsTrue(HordeCorpseUseCase.LeavesCorpse(true, HordeDeathCause.Damaged, false), "no chunks: the body stays");
+            Assert.IsTrue(HordeCorpseUseCase.LeavesCorpse(true, HordeDeathCause.Explosion, false));
+            Assert.IsFalse(HordeCorpseUseCase.LeavesCorpse(true, HordeDeathCause.Crushed, false), "popped under the hull");
         }
 
         [Test]
