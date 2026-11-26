@@ -56,15 +56,25 @@ namespace Game.AIKit.Adapters
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (System.Array.IndexOf(Scenes, scene.name) < 0)
+            // A sandbox is up (this scene or one loaded before it), and its GameContext: the horde and what it adds
+            // are given it. Play pressed in a sandbox scene with no context (VoxelSandbox_Level: GameFlow loads the rest
+            // after it) waits for the scene that brings the context.
+            if (!SandboxLoaded() || !GameContext.TryGetInstance(out GameContext game))
                 return;
-            // The scene's GameContext: the sandbox and what it adds are given it (none: no alarm, no spawner in it).
-            GameContext game = GameContext.TryGetInstance(out GameContext found) ? found : null;
-            if (game != null && game.TryGetSandboxHorde(out SandboxHordeBehaviour live) && live != null)
+            if (game.TryGetSandboxHorde(out SandboxHordeBehaviour live) && live != null)
                 return;
             if (Object.FindFirstObjectByType<HordeInstaller>() != null) // perf-ok: once per sandbox load
                 return;
             Create(game);
+        }
+
+        // One of the sandbox scenes is loaded.
+        private static bool SandboxLoaded()
+        {
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+                if (System.Array.IndexOf(Scenes, SceneManager.GetSceneAt(i).name) >= 0)
+                    return true;
+            return false;
         }
 
         /// <summary>

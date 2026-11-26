@@ -103,7 +103,6 @@ namespace Game.AIKit.Adapters
         /// <summary>The camera's centre catching up with the spider's middle.</summary>
         public static Vector3 Follow(Vector3 pivot, Vector3 spider, float dt) => Vector3.Lerp(pivot, spider + Vector3.up * PIVOT_UP, SpringUseCase.SmoothRate(dt, FOLLOW));
 
-        /// <summary>The readout: its speed, feet, height and tilt.</summary>
         /// <summary>The readout of a driven spider from its walking state and legs.</summary>
         public static string Readout(SpiderBodyState s, SpiderLeg[] legs)
         {
@@ -113,6 +112,7 @@ namespace Game.AIKit.Adapters
                 SpiderSteerUseCase.OnHouse(s.root.position.y, s.groundY, s.up));
         }
 
+        /// <summary>The readout: its speed, feet, height and tilt.</summary>
         public static string Readout(float speed, float turnRate, bool reverse, bool crouch, bool run, int planted, int stepping, int hanging,
             float gap, float tilt, bool onWall, bool onHouse)
         {
