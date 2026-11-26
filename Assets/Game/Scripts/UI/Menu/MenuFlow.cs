@@ -10,7 +10,7 @@ namespace Game
     /// Esc with Back, asks Yes/No before a new game, a purchase and quitting, hands chapter starts to IHangarSource
     /// and quitting to IGameFlow, and moves the 3D hangar's camera: the hangar framing while the hangar, the slot
     /// assembly or the upgrade is on top, the menu framing otherwise. Screens only raise events; every move between
-    /// them is decided by <see cref="MenuUseCase"/>.
+    /// them is decided by <see cref="ScreenNavigationUseCase"/> and <see cref="MenuUseCase"/>.
     /// </summary>
     public sealed class MenuFlow : MonoBehaviour
     {
@@ -131,19 +131,19 @@ namespace Game
                 _stage.ShowMenu();
         }
 
-        private void HandleCancel(InputAction.CallbackContext context) => MenuUseCase.Back(_flow, Busy);
+        private void HandleCancel(InputAction.CallbackContext context) => ScreenNavigationUseCase.Back(_flow, Busy);
 
-        private void HandleBack() => MenuUseCase.Back(_flow, Busy);
+        private void HandleBack() => ScreenNavigationUseCase.Back(_flow, Busy);
 
         // An overlay's own close button: plays Close (the Esc path plays ScreenFlow's Back)
-        private void HandleClose() => MenuUseCase.Close(_flow, Busy);
+        private void HandleClose() => ScreenNavigationUseCase.Close(_flow, Busy);
 
         // ---------- Main menu ----------
 
         private void HandleContinue()
         {
             if (_source.HasSave)
-                MenuUseCase.Open(_flow, Busy, _hangar);
+                ScreenNavigationUseCase.Open(_flow, Busy, _hangar);
         }
 
         private void HandleNewGame()
@@ -152,7 +152,8 @@ namespace Game
                 return;
 
             if (_source.HasSave)
-                MenuUseCase.AskNewGame(_flow, _newGameAnswer);
+                ScreenNavigationUseCase.Ask(_flow, "hangar.new_game_title", "hangar.new_game_text", "hangar.new_game_yes",
+                    _newGameAnswer);
             else
                 StartNewGame();
         }
@@ -169,7 +170,7 @@ namespace Game
         {
             _source.NewGame();
             _mainMenu.ShowContinue(_source.HasSave);
-            MenuUseCase.Open(_flow, Busy, _hangar);
+            ScreenNavigationUseCase.Open(_flow, Busy, _hangar);
         }
 
         // The voxel sandbox: its own level (the level catalog's voxel_sandbox), straight from the main menu.
@@ -179,12 +180,12 @@ namespace Game
                 _gameFlow.StartLevel(SANDBOX_LEVEL);
         }
 
-        private void HandleSettings() => MenuUseCase.Open(_flow, Busy, _settings);
+        private void HandleSettings() => ScreenNavigationUseCase.Open(_flow, Busy, _settings);
 
         private void HandleQuit()
         {
             if (!Busy)
-                MenuUseCase.AskQuit(_flow, _quitAnswer);
+                ScreenNavigationUseCase.Ask(_flow, "main.quit_title", "main.quit_text", "main.quit_yes", _quitAnswer);
         }
 
         private void HandleQuitAnswer(bool yes)
@@ -200,12 +201,12 @@ namespace Game
         private void HandleSlot(string slotId)
         {
             _slotAssembly.ShowSlot(slotId);
-            MenuUseCase.Open(_flow, Busy, _slotAssembly);
+            ScreenNavigationUseCase.Open(_flow, Busy, _slotAssembly);
         }
 
-        private void HandleShop() => MenuUseCase.Open(_flow, Busy, _shop);
-        private void HandleUpgrade() => MenuUseCase.Open(_flow, Busy, _upgrade);
-        private void HandleBattle() => MenuUseCase.Open(_flow, Busy, _chapterSelect);
+        private void HandleShop() => ScreenNavigationUseCase.Open(_flow, Busy, _shop);
+        private void HandleUpgrade() => ScreenNavigationUseCase.Open(_flow, Busy, _upgrade);
+        private void HandleBattle() => ScreenNavigationUseCase.Open(_flow, Busy, _chapterSelect);
 
         private void HandleStart(string chapterId)
         {
@@ -227,7 +228,7 @@ namespace Game
             _pendingBuy = moduleId;
             string text = MenuUseCase.BuyQuestion(HangarLook.ModuleName(moduleId), module.PriceMarks, module.PriceSamples,
                 _source.Marks, _source.Samples);
-            MenuUseCase.AskBuy(_flow, text, _buyAnswer);
+            ScreenNavigationUseCase.AskText(_flow, "hangar.buy_title", text, "hangar.shop.buy", _buyAnswer);
         }
 
         // The one purchase sound: the buy buttons click plainly and only open the question.
