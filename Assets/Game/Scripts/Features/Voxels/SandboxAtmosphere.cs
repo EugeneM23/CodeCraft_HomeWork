@@ -476,7 +476,7 @@ namespace Game
                 return;
             float stick = _drive != null ? _drive.Value.y : 0f;
             float speed = _lampsOf != null ? TankLampsUseCase.ForwardSpeed(_hullBody, _lampsOf.forward) : 0f;
-            _braking = TankLampsUseCase.StepPlayerBraking(_braking, TankLampsUseCase.IsPlayerBraking(stick, speed), Time.deltaTime);
+            _braking = TankLampsUseCase.StepBrakes(_braking, TankLampsUseCase.IsPlayerBraking(stick, speed), Time.deltaTime);
             TankLampsUseCase.ShowBrakes(_brakeLights, _lampGlass, _braking, _power);
         }
 
@@ -599,12 +599,13 @@ namespace Game
                 // Its height worked out once, with the tank at rest: from then on it rides the turret.
                 float roof = AtmosphereSearchlightUseCase.RoofOver(_search, tank, pivot, _searchlight);
                 _searchlight.SetParent(mount, true);
-                _searchlight.localPosition = new Vector3(0f, AtmosphereSearchlightUseCase.MountHeight(mount, pivot, roof), 0f);
+                _searchlight.localPosition = new Vector3(0f, SearchlightUseCase.RoofLocalY(mount, pivot.position.y + roof), 0f);
             }
             Vector3 look = AtmosphereSearchlightUseCase.PickLook(_search, game, _searchlight, pivot, _lampsOf, _sky.Camera, _houses,
                 Time.time, Time.deltaTime);
-            if (AtmosphereSearchlightUseCase.TryAim(_searchlight.rotation, _searchlight.parent.up, look, Time.deltaTime, out Quaternion rotation))
-                _searchlight.rotation = rotation;
+            if (AtmosphereSearchlightUseCase.HasLook(look))
+                _searchlight.rotation = SearchlightUseCase.Aim(_searchlight.rotation, _searchlight.parent.up, look.normalized,
+                    AtmosphereSearchlightUseCase.SEARCH_TURN, Time.deltaTime);
         }
 
         internal static Transform PlayerBody() => AtmosphereSkyUseCase.FindPlayerBody();

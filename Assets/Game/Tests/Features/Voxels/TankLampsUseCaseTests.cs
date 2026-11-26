@@ -75,23 +75,6 @@ namespace Game.Tests
         }
 
         [Test]
-        public void StepBrakes_OnBackingOrSlowing_OffAtASteadySpeed()
-        {
-            float last = 0f, braking = 0f;
-            TankLampsUseCase.StepBrakes(-1f, 0.1f, ref last, ref braking);
-            Assert.AreEqual(-1f, last);
-            Assert.AreEqual(0.8f, braking, 1e-5f, "backing: eased in at 8 a second");
-
-            last = 5f;
-            TankLampsUseCase.StepBrakes(5f, 0.1f, ref last, ref braking);
-            Assert.AreEqual(0f, braking, 1e-5f, "steady: eased out");
-
-            last = 6f;
-            TankLampsUseCase.StepBrakes(5f, 0.1f, ref last, ref braking);
-            Assert.AreEqual(0.8f, braking, 1e-5f, "slowing by 1 in 0.1 s");
-        }
-
-        [Test]
         public void ComputeLevels_ByBrakingAndPower()
         {
             TankLampsUseCase.Levels levels = TankLampsUseCase.ComputeLevels(0.5f, 1f);
@@ -105,34 +88,6 @@ namespace Game.Tests
             Assert.AreEqual(0f, dark.Brake);
             Assert.AreEqual(0f, dark.Head);
             Assert.AreEqual(0f, dark.Search);
-        }
-
-        [Test]
-        public void MeasureRoof_TopOfTheDrawnParts_NotTheLamps()
-        {
-            GameObject turret = Make("Turret");
-            GameObject lamps = Make("Lamps");
-            lamps.transform.SetParent(turret.transform, false);
-            Assert.AreEqual(2.2f, TankLampsUseCase.MeasureRoof(turret.transform, lamps.transform, null, 1f), 1e-5f, "nothing drawn");
-
-            GameObject armour = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            armour.transform.SetParent(turret.transform, false);
-            armour.transform.position = new Vector3(0f, 3f, 0f);
-            GameObject lamp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            lamp.transform.SetParent(lamps.transform, false);
-            lamp.transform.position = new Vector3(0f, 10f, 0f);
-
-            Assert.AreEqual(2.68f, TankLampsUseCase.MeasureRoof(turret.transform, lamps.transform, null, 1f), 1e-4f);
-        }
-
-        [Test]
-        public void RoofLocalY_InTheMountsSpace()
-        {
-            GameObject mount = Make("Mount");
-            mount.transform.position = new Vector3(4f, 1f, 2f);
-            Assert.AreEqual(2f, TankLampsUseCase.RoofLocalY(mount.transform, 3f), 1e-5f);
-            mount.transform.localScale = new Vector3(2f, 2f, 2f);
-            Assert.AreEqual(1f, TankLampsUseCase.RoofLocalY(mount.transform, 3f), 1e-5f);
         }
 
         [Test]
@@ -171,15 +126,32 @@ namespace Game.Tests
         }
 
         [Test]
-        public void AimSearchlight_TurnsTowardsTheSpot()
+        public void IsSlowing_OnBackingOrSlowing_NotAtASteadySpeed()
         {
-            Quaternion start = Quaternion.LookRotation(Vector3.right, Vector3.up);
-            Assert.AreEqual(1f, Quaternion.Dot(start, TankLampsUseCase.AimSearchlight(start, Vector3.up, Vector3.zero, new Vector3(0f, 0f, 10f), 0f)), 1e-5f,
-                "no time, no turn");
-            Quaternion turned = TankLampsUseCase.AimSearchlight(start, Vector3.up, Vector3.zero, new Vector3(0f, 0f, 10f), 100f);
-            Vector3 forward = turned * Vector3.forward;
-            Assert.AreEqual(1f, forward.z, 1e-4f, "a long step: it looks at the spot");
+            float last = 0f;
+            Assert.IsTrue(TankLampsUseCase.IsSlowing(-1f, 0.1f, ref last), "backing");
+            Assert.AreEqual(-1f, last);
+
+            last = 5f;
+            Assert.IsFalse(TankLampsUseCase.IsSlowing(5f, 0.1f, ref last), "steady");
+
+            last = 6f;
+            Assert.IsTrue(TankLampsUseCase.IsSlowing(5f, 0.1f, ref last), "slowing by 1 in 0.1 s");
+            Assert.AreEqual(5f, last);
+
+            last = 5.1f;
+            Assert.IsFalse(TankLampsUseCase.IsSlowing(5f, 0.1f, ref last), "slowing by less than 2 a second");
         }
+
+        [Test]
+        public void StepBrakes_8PerSecond()
+        {
+            Assert.AreEqual(0.4f, TankLampsUseCase.StepBrakes(0f, true, 0.05f), 1e-4f);
+            Assert.AreEqual(0.6f, TankLampsUseCase.StepBrakes(1f, false, 0.05f), 1e-4f);
+            Assert.AreEqual(1f, TankLampsUseCase.StepBrakes(0.9f, true, 0.05f), 1e-4f);
+            Assert.AreEqual(0.8f, TankLampsUseCase.StepBrakes(0f, true, 0.1f), 1e-5f);
+        }
+
         [Test]
         public void IsPlayerBraking_StickBack_OrLetOffWhileRolling()
         {
@@ -187,14 +159,6 @@ namespace Game.Tests
             Assert.IsTrue(TankLampsUseCase.IsPlayerBraking(0f, 1f));
             Assert.IsFalse(TankLampsUseCase.IsPlayerBraking(0f, 0.5f));
             Assert.IsFalse(TankLampsUseCase.IsPlayerBraking(0.5f, 3f));
-        }
-
-        [Test]
-        public void StepPlayerBraking_8PerSecond()
-        {
-            Assert.AreEqual(0.4f, TankLampsUseCase.StepPlayerBraking(0f, true, 0.05f), 1e-4f);
-            Assert.AreEqual(0.6f, TankLampsUseCase.StepPlayerBraking(1f, false, 0.05f), 1e-4f);
-            Assert.AreEqual(1f, TankLampsUseCase.StepPlayerBraking(0.9f, true, 0.05f), 1e-4f);
         }
 
         [Test]

@@ -15,15 +15,13 @@ namespace Game
         /// <summary>The player's headlights (SandboxAtmosphere at night) burn brighter and reach further.</summary>
         public const float PLAYER_HEAD_INTENSITY = 16f;
         public const float PLAYER_HEAD_RANGE = 32f;
-        private const float PLAYER_BRAKE_RATE = 8f; // 1/s the player's brake lights flare and fade
+        public const float BRAKE_RATE = 8f;        // 1/s the brake lights flare and fade
         public const float BRAKE_DIM = 1.2f;
         public const float BRAKE_BRIGHT = 6f;
         public const float SEARCH_INTENSITY = 160f;
         public const float SEARCH_RANGE = 55f;
         public const float SEARCH_REACH = 22f;     // m ahead of the turret the spot lies on the ground
         public const float SEARCH_TURN = 10f;
-        /// <summary>m over the turret's pivot the searchlight sits until the roof is known (and the roof when no part is drawn).</summary>
-        public const float ROOF_FALLBACK = 2.2f;
         public static readonly Color HeadColor = new(1f, 0.93f, 0.8f);
         public static readonly Color BrakeColor = new(1f, 0.08f, 0.05f);
         public static readonly Color SearchColor = new(1f, 0.96f, 0.88f);
@@ -88,15 +86,19 @@ namespace Game
             body != null ? Vector3.Dot(body.linearVelocity, forward) : 0f;
 
         /// <summary>
-        /// Brake lights: on while slowing down or backing, eased in and out. <paramref name="lastSpeed"/> is last
-        /// frame's speed, <paramref name="braking"/> the eased level (0..1); both are updated.
+        /// A tank's brake lights burn while it slows down or backs: <paramref name="speed"/> against last frame's
+        /// <paramref name="lastSpeed"/> (which it updates).
         /// </summary>
-        public static void StepBrakes(float speed, float deltaTime, ref float lastSpeed, ref float braking)
+        public static bool IsSlowing(float speed, float deltaTime, ref float lastSpeed)
         {
             bool slowing = speed < -0.3f || (speed > 0.3f && speed < lastSpeed - 2f * deltaTime);
             lastSpeed = speed;
-            braking = LightFlickerUseCase.Fade(braking, slowing, deltaTime * 8f);
+            return slowing;
         }
+
+        /// <summary>The brake lights' flare (0..1) a step on towards on or off, eased in and out at <see cref="BRAKE_RATE"/> per second.</summary>
+        public static float StepBrakes(float braking, bool on, float deltaTime) =>
+            LightFlickerUseCase.Fade(braking, on, deltaTime * BRAKE_RATE);
 
         /// <summary>The lamps' brightness at brake level <paramref name="braking"/> and the wiring's share of light <paramref name="power"/>.</summary>
         public static Levels ComputeLevels(float braking, float power)
@@ -109,24 +111,6 @@ namespace Game
             levels.Search = SEARCH_INTENSITY * power;
             return levels;
         }
-
-        /// <summary>
-        /// The roof over the turret's pivot (at <paramref name="pivotY"/>): the top of the drawn parts under
-        /// <paramref name="turret"/>, leaving out particles and the lamps' own parts (<paramref name="lamps"/>,
-        /// <paramref name="searchlight"/>), plus a little; <see cref="ROOF_FALLBACK"/> when nothing is drawn.
-        /// </summary>
-        public static float MeasureRoof(Transform turret, Transform lamps, Transform searchlight, float pivotY)
-        {
-            float top = float.MinValue;
-            foreach (Renderer r in turret.GetComponentsInChildren<Renderer>())
-                if (r.enabled && r is not ParticleSystemRenderer && !r.transform.IsChildOf(lamps) && (searchlight == null || !r.transform.IsChildOf(searchlight)))
-                    top = Mathf.Max(top, r.bounds.max.y);
-            return top > float.MinValue ? top - pivotY + 0.18f : ROOF_FALLBACK;
-        }
-
-        /// <summary>The height (local to <paramref name="mount"/>) of the world height <paramref name="roofY"/> straight over its middle.</summary>
-        public static float RoofLocalY(Transform mount, float roofY) =>
-            mount.InverseTransformPoint(new Vector3(mount.position.x, roofY, mount.position.z)).y;
 
         /// <summary>The turret's forward on the ground; <paramref name="fallback"/> when it points straight up or down.</summary>
         public static Vector3 FlatForward(Vector3 forward, Vector3 fallback)
@@ -151,22 +135,8 @@ namespace Game
         public static Vector3 JitterSpot(Vector3 spot, float time) =>
             spot + new Vector3(Mathf.PerlinNoise(time * 2f, 1.3f) - 0.5f, 0f, Mathf.PerlinNoise(time * 2f, 8.1f) - 0.5f) * 3f;
 
-        /// <summary>
-        /// The searchlight at <paramref name="from"/> turned a step towards <paramref name="spot"/>, leaning with what
-        /// it rides on (<paramref name="mountUp"/>).
-        /// </summary>
-        public static Quaternion AimSearchlight(Quaternion current, Vector3 mountUp, Vector3 from, Vector3 spot, float deltaTime)
-        {
-            Quaternion want = Quaternion.FromToRotation(Vector3.up, mountUp) * Quaternion.LookRotation(spot - from, Vector3.up);
-            return Quaternion.Slerp(current, want, SpringUseCase.SmoothRate(deltaTime, SEARCH_TURN));
-        }
-
         /// <summary>The player's tank brakes: the stick back, or let off while it still rolls on.</summary>
         public static bool IsPlayerBraking(float stick, float speed) => stick < -0.05f || (stick < 0.05f && speed > 0.6f);
-
-        /// <summary>The player's brake lights' flare (0..1) a step on towards on or off.</summary>
-        public static float StepPlayerBraking(float braking, bool on, float deltaTime) =>
-            LightFlickerUseCase.Fade(braking, on, deltaTime * PLAYER_BRAKE_RATE);
 
         /// <summary>The headlights' beams at <paramref name="intensity"/> and their glass (<paramref name="glass"/>[0]) at <paramref name="power"/> of their light.</summary>
         public static void ShowHeadlights(List<Light> beams, List<Material> glass, float intensity, float power)

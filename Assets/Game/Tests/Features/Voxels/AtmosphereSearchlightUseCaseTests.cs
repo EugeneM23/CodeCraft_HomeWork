@@ -84,25 +84,6 @@ namespace Game.Tests
         }
 
         [Test]
-        public void MountHeight_TheRoofInTheMountsSpace()
-        {
-            var mount = new GameObject("Mount").transform;
-            var pivot = new GameObject("Pivot").transform;
-            try
-            {
-                mount.position = new Vector3(3f, 1f, 2f);
-                Assert.AreEqual(0.68f, AtmosphereSearchlightUseCase.MountHeight(mount, pivot, 1.68f), EPS);
-                mount.localScale = new Vector3(2f, 2f, 2f);
-                Assert.AreEqual(0.34f, AtmosphereSearchlightUseCase.MountHeight(mount, pivot, 1.68f), EPS);
-            }
-            finally
-            {
-                Object.DestroyImmediate(mount.gameObject);
-                Object.DestroyImmediate(pivot.gameObject);
-            }
-        }
-
-        [Test]
         public void PickLook_LostThemAMoment_HoldsWhereTheyWere()
         {
             var light = new GameObject("Light").transform;
@@ -139,18 +120,12 @@ namespace Game.Tests
         }
 
         [Test]
-        public void TryAim_SwingsOntoTheLook_NothingToLookAt_False()
+        public void HasLook_NotForNextToNothing()
         {
-            Assert.IsFalse(AtmosphereSearchlightUseCase.TryAim(Quaternion.identity, Vector3.up, Vector3.zero, 0.1f, out Quaternion same));
-            Assert.AreEqual(Quaternion.identity, same);
-
-            Assert.IsTrue(AtmosphereSearchlightUseCase.TryAim(Quaternion.identity, Vector3.up, Vector3.right * 5f, 100f, out Quaternion r));
-            Vector3 forward = r * Vector3.forward;
-            Assert.AreEqual(1f, forward.x, EPS);
-            Assert.AreEqual(0f, forward.y, EPS);
-
-            Assert.IsTrue(AtmosphereSearchlightUseCase.TryAim(Quaternion.identity, Vector3.up, Vector3.right, 0f, out Quaternion still));
-            Assert.AreEqual(1f, Mathf.Abs(Quaternion.Dot(Quaternion.identity, still)), EPS, "no time: it has not moved");
+            Assert.IsFalse(AtmosphereSearchlightUseCase.HasLook(Vector3.zero));
+            Assert.IsFalse(AtmosphereSearchlightUseCase.HasLook(new Vector3(0.009f, 0f, 0f)));
+            Assert.IsTrue(AtmosphereSearchlightUseCase.HasLook(new Vector3(0.011f, 0f, 0f)));
+            Assert.IsTrue(AtmosphereSearchlightUseCase.HasLook(Vector3.right * 5f));
         }
     }
 }

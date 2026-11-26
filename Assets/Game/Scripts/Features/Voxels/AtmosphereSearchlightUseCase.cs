@@ -14,13 +14,11 @@ namespace Game
     {
         private const float SEARCH_RANGE = 48f;     // m it looks for zombies in
         private const float BOSS_RANGE = 60f;       // m a boss is picked out from: about the edge of the view
-        private const float SEARCH_TURN = 22f;      // how fast it swings onto one (1/s)
+        public const float SEARCH_TURN = 22f;        // how fast it swings onto one (1/s)
         private const float SEARCH_MIN = 3.5f;      // m: nearer ones (on the armour, at the tracks) are passed over
         public const float SEARCH_INTENSITY = 220f; // the user: stronger, wider, further
         public const float SEARCH_LIGHT_RANGE = BOSS_RANGE + 12f;
         private const float SHOT_LIGHT = 3f;        // s the light stays on where we shot
-        private const float ROOF_GUESS = 2.2f;      // m over the pivot the roof is, with nothing drawn to measure
-        private const float ROOF_GAP = 0.18f;       // m the light sits over the roof's top
 
         // ---- The beam itself in the fog (the user: a soft ray from the searchlight) ----
         private const float BEAM_LENGTH = 26f;     // m it shows for, fading out along it
@@ -164,22 +162,9 @@ namespace Game
             if (ReferenceEquals(tank, state.RoofOf))
                 return state.Roof;
             state.RoofOf = tank;
-            state.Roof = ROOF_GUESS;
             Transform turret = tank.TryGetTurretVisual(out Transform visual) && visual != null ? visual : pivot;
-            float top = float.MinValue;
-            foreach (Renderer r in turret.GetComponentsInChildren<Renderer>())
-                if (r.enabled && r is not ParticleSystemRenderer && (light == null || !r.transform.IsChildOf(light)))
-                    top = Mathf.Max(top, r.bounds.max.y);
-            if (top > float.MinValue)
-                state.Roof = top - pivot.position.y + ROOF_GAP;
+            state.Roof = SearchlightUseCase.MeasureRoof(turret, null, light, pivot.position.y);
             return state.Roof;
-        }
-
-        /// <summary>The light's height on <paramref name="mount"/> (its local y) for a roof <paramref name="roofOver"/> m over the pivot.</summary>
-        public static float MountHeight(Transform mount, Transform pivot, float roofOver)
-        {
-            float roofY = pivot.position.y + roofOver;
-            return mount.InverseTransformPoint(new Vector3(mount.position.x, roofY, mount.position.z)).y;
         }
 
         /// <summary>
@@ -202,19 +187,8 @@ namespace Game
         /// <summary>A cue (SearchlightCues): straight onto it, a hand's tremor on the light.</summary>
         public static Vector3 Cue(Vector3 at, float t) => at + LightFlickerUseCase.Tremor(t, TREMOR_RATE) * 0.15f;
 
-        /// <summary>
-        /// The light's rotation swung from <paramref name="current"/> towards <paramref name="look"/>, leaning with its
-        /// mount (<paramref name="parentUp"/>). False: nothing to look at.
-        /// </summary>
-        public static bool TryAim(Quaternion current, Vector3 parentUp, Vector3 look, float deltaTime, out Quaternion rotation)
-        {
-            rotation = current;
-            if (look.sqrMagnitude < 1e-4f)
-                return false;
-            Quaternion want = Quaternion.FromToRotation(Vector3.up, parentUp) * Quaternion.LookRotation(look.normalized, Vector3.up);
-            rotation = Quaternion.Slerp(current, want, SpringUseCase.SmoothRate(deltaTime, SEARCH_TURN));
-            return true;
-        }
+        /// <summary>Whether there is anything to turn the light to: <paramref name="look"/> (from the light) is not next to nothing.</summary>
+        public static bool HasLook(Vector3 look) => look.sqrMagnitude >= 1e-4f;
 
         // The monsters to light: the nearest boss or the nearest zombies (FindGroup), whichever is nearer — the one it is on
         // keeps it until the other is much nearer; its point slides after the group, not from zombie to zombie; and if

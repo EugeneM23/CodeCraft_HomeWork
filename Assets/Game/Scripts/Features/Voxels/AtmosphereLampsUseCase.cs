@@ -6,8 +6,8 @@ namespace Game
 {
     /// <summary>
     /// The night's street lamps (SandboxAtmosphere): where they stand on the map (on the bare ground, off the houses), the
-    /// light in the town's own lamps (TownProp), and the horror-film lamps that flicker. Also the generic light steps
-    /// (fade, noise swell and dip, blink, timed fits, smoothing, tremor) the rest of the night uses.
+    /// light in the town's own lamps (TownProp), and the horror-film lamps that flicker (the flicker's steps are the
+    /// shared LightFlickerUseCase).
     /// </summary>
     public static class AtmosphereLampsUseCase
     {

@@ -123,7 +123,8 @@ namespace Game
                 return;
 
             // Brake lights: slowing down or backing. Its wiring shorts now and then too (the user): every lamp stutters.
-            TankLampsUseCase.StepBrakes(TankLampsUseCase.ForwardSpeed(_body, transform.forward), deltaTime, ref _lastSpeed, ref _braking);
+            _braking = TankLampsUseCase.StepBrakes(_braking,
+                TankLampsUseCase.IsSlowing(TankLampsUseCase.ForwardSpeed(_body, transform.forward), deltaTime, ref _lastSpeed), deltaTime);
             ShowLevels(TankLampsUseCase.ComputeLevels(_braking, _fault.Level()));
 
             if (_search != null && _turret != null)
@@ -146,7 +147,7 @@ namespace Game
         {
             // The roof: the top of the turret's drawn parts once the voxel skin is up (a few frames in).
             if (_roof < 0f && ++_frames > 3)
-                _roof = TankLampsUseCase.MeasureRoof(_turretVisual != null ? _turretVisual : _turret, _root, _search, _turret.position.y);
+                _roof = SearchlightUseCase.MeasureRoof(_turretVisual != null ? _turretVisual : _turret, _root, _search, _turret.position.y);
             // On the visible turret's roof (it rocks on the hull's springs), leaning with it (the user).
             Transform mount = _turretVisual != null ? _turretVisual : _turret;
             if (_search.parent != mount && _roof >= 0f)
@@ -154,13 +155,13 @@ namespace Game
                 // Its height worked out once the roof is known: from then on it rides the turret.
                 float roofY = _turret.position.y + _roof;
                 _search.SetParent(mount, true);
-                _search.localPosition = new Vector3(0f, TankLampsUseCase.RoofLocalY(mount, roofY), 0f);
+                _search.localPosition = new Vector3(0f, SearchlightUseCase.RoofLocalY(mount, roofY), 0f);
             }
             else if (_search.parent != mount)
-                _search.position = _turret.position + Vector3.up * TankLampsUseCase.ROOF_FALLBACK;
+                _search.position = _turret.position + Vector3.up * SearchlightUseCase.ROOF_FALLBACK;
             Vector3 forward = TankLampsUseCase.FlatForward(_turret.forward, transform.forward);
             Vector3 spot = TankLampsUseCase.PickSpot(_turret.position, forward, Time.time);
-            _search.rotation = TankLampsUseCase.AimSearchlight(_search.rotation, _search.parent.up, _search.position, spot, deltaTime);
+            _search.rotation = SearchlightUseCase.Aim(_search.rotation, _search.parent.up, spot - _search.position, TankLampsUseCase.SEARCH_TURN, deltaTime);
         }
 
         private void OnDestroy()
