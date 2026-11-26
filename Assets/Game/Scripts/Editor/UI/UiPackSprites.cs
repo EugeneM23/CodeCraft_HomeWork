@@ -19,11 +19,13 @@ namespace Game.EditorTools
         private const string APOC = SPRITES + "Apocalypse/SPR_Apocalypse_";
         private const string HUD = SPRITES + "HUD/SPR_";
         private const string FX = SPRITES + "FX/SPR_UI_FX_";
-        private const string CONTROLLERS = ROOT + "Animation/Controllers/";
+        // The game's own copies (Assets/Game): prefabs never refer to the pack itself, which is an editor-time
+        // source for the pixelised sprites only (UiPixelArt) and may live outside git.
+        private const string CONTROLLERS = "Assets/Game/Animations/UI/";
 
-        // Fonts: Saira Condensed has Latin only; UiFactory puts Roboto behind it for Cyrillic.
-        public const string FONT_REGULAR = ROOT + "Fonts/SairaCondensed/SairaCondensed-SemiBold.ttf";
-        public const string FONT_BOLD = ROOT + "Fonts/SairaCondensed/SairaCondensed-ExtraBold.ttf";
+        // Fonts (the game's copies of the pack's Saira Condensed, OFL): Latin only; Roboto behind it for Cyrillic.
+        public const string FONT_REGULAR = "Assets/Game/Fonts/SairaCondensed/SairaCondensed-SemiBold.ttf";
+        public const string FONT_BOLD = "Assets/Game/Fonts/SairaCondensed/SairaCondensed-ExtraBold.ttf";
 
         // ---------- Animations (the pack's controllers, used as they are) ----------
 

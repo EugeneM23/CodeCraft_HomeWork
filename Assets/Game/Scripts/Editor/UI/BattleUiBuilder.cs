@@ -241,7 +241,8 @@ namespace Game.EditorTools
 
             RectTransform holder = UiFactory.Rect("BarHolder", row);
             UiFactory.Size(holder, ROW_HEIGHT, BAR_WIDTH + 2 * BAR_FRAME_X);
-            fill = UiFactory.Bar("Bar", holder, color, new Vector2(BAR_WIDTH, BAR_HEIGHT), UiPackSprites.BarFrame);
+            fill = UiFactory.Bar("Bar", holder, color, new Vector2(BAR_WIDTH, BAR_HEIGHT), UiPackSprites.BarFrame,
+                crumble: name == "Health");
             UiFactory.Place((RectTransform)fill.transform.parent, new Vector2(0.5f, 0.5f), Vector2.zero,
                 new Vector2(BAR_WIDTH, BAR_HEIGHT));
 
@@ -509,9 +510,21 @@ namespace Game.EditorTools
             label.fontStyle = FontStyles.UpperCase;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             UiFactory.Span(label.rectTransform, new Vector2(0f, 1f), Vector2.one, 0f, 0f, 0f, -34f);
-            Image fill = UiFactory.Bar("Bar", group, UiStyle.Bad, new Vector2(width, height), UiPackSprites.BossBarFrame);
+            Image fill = UiFactory.Bar("Bar", group, UiStyle.Bad, new Vector2(width, height), UiPackSprites.BossBarFrame,
+                crumble: true);
             UiFactory.Place((RectTransform)fill.transform.parent, new Vector2(0.5f, 0f), new Vector2(0f, 14f),
                 new Vector2(width, height));
+
+            // The monster's voxel portrait at the bar's left end (from the horde's Regax mesh)
+            Sprite portrait = UiVoxelIcons.Monster("monster_regax");
+            if (portrait != null)
+            {
+                Image face = UiFactory.Panel("Portrait", group, UiStyle.Text);
+                face.sprite = portrait;
+                face.preserveAspect = true;
+                face.raycastTarget = false;
+                UiFactory.Place(face.rectTransform, new Vector2(0f, 0f), new Vector2(-4f, 22f), new Vector2(64f, 64f));
+            }
 
             UiFactory.SetField(run, "_eliteGroup", group.gameObject);
             UiFactory.SetField(run, "_eliteFill", fill);
