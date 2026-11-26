@@ -20,7 +20,7 @@ namespace Game.EditorTools
     /// </summary>
     public static class ApocalypseModelBaker
     {
-        private const string PREFABS = "Assets/PolygonApocalypse/Prefabs/Buildings/SM_Bld_";
+        private const string PREFABS = "Assets/3rdParty/PolygonApocalypse/Prefabs/Buildings/SM_Bld_";
         private const string OUT = "Assets/Game/Voxels/Resources/TownModels";
         private const float VOXEL = 0.1f;
         /// <summary>The pack's storey (3.13 m: two to a high-rise stack of 6.26 m) to ours (2.8 m, 28 voxels).</summary>
@@ -138,7 +138,7 @@ namespace Game.EditorTools
                 if (prefab == null)
                 {
                     Object.DestroyImmediate(go);
-                    return $"{pack}: no prefab {piece} (the pack is not in this checkout)";
+                    return $"{pack}: no prefab {piece} (import the PolygonApocalypse pack into Assets/3rdParty/PolygonApocalypse: it is not in git)";
                 }
                 GameObject part = Object.Instantiate(prefab, go.transform);
                 part.transform.localPosition = new Vector3(0f, y, 0f);

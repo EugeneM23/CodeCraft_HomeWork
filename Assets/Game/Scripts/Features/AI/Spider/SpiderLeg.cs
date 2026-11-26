@@ -55,6 +55,7 @@ namespace Game.AIKit.Adapters
         private const float CLAW_TURN = 8f;     // rad/s the claw turns to its surface at most
         private float _arc = 1f;          // this step's arc, a share of the full one
         private const float FULL_STEP = 1.8f;   // m a step goes for the full arc
+        private const float CORNER_LIFT = 0.8f; // m more arc for a step onto a surface square to the one it left
         private const float FULL_TIME = 0.33f;  // s a step takes for the full arc
 
         /// <summary>
@@ -140,9 +141,12 @@ namespace Game.AIKit.Adapters
             if (!Stepping)
                 return false;
             _t += dt / _duration;
-            // Towards the latest aim a little every frame (it is looked for every few frames: no jump when it moves).
-            _to = Vector3.MoveTowards(_to, _aim, _aimSpeed * dt);
-            _toNormal = Vector3.RotateTowards(_toNormal, _aimNormal, _aimSpeed * dt, 0f).normalized;
+            // Towards the latest aim a little every frame (it is looked for every few frames: no jump when it moves), less
+            // and less as the foot comes down: a landing spot still sliding after the body (at a run) made the foot meet the
+            // surface at speed and stop dead (a pop).
+            float settle = Mathf.Clamp01(1f - _t);
+            _to = Vector3.MoveTowards(_to, _aim, _aimSpeed * dt * settle);
+            _toNormal = Vector3.RotateTowards(_toNormal, _aimNormal, _aimSpeed * dt * settle, 0f).normalized;
             if (_t >= 1f)
             {
                 Foot = _to;
@@ -159,6 +163,10 @@ namespace Game.AIKit.Adapters
             Vector3 lift = (_fromNormal + _toNormal + bodyUp).normalized;
             // And out to the side (the user: not only up - an arc): the foot swings wide of the hip and back in.
             float bow = Mathf.Sin(s * Mathf.PI) * _arc;
+            // From one surface onto another (the ground onto a wall, a wall over the roof's edge) it swings higher, round the
+            // corner: steps kept low on the flat for the run (no pops) cut through the house's corner.
+            float corner = 1f - Vector3.Dot(_fromNormal, _toNormal);
+            stepHeight += CORNER_LIFT * Mathf.Clamp01(corner);
             Foot = Vector3.Lerp(_from, _to, s) + lift * (bow * stepHeight) + _outward * (bow * sideArc);
             Normal = Vector3.Slerp(_fromNormal, _toNormal, s);
             return false;

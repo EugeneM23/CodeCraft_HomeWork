@@ -54,6 +54,14 @@ namespace Game.Voxels
         /// <summary>The earth it mixes toward (dark: churned blood reads as dark red-brown, not as pink).</summary>
         private static readonly Color Earth = new(0.25f, 0.15f, 0.08f);
 
+        /// <summary>
+        /// The earth red blood mixes toward: <see cref="Earth"/> with less green, so even the darkest shade fully churned
+        /// keeps red over 2.2x its green and still reads as blood (<see cref="IsRed"/>; with Earth it was ~2.1x, and a shot
+        /// cleaned it off the tank). The red is Earth's, so how dark each step is does not change. Slime keeps Earth: it
+        /// needs the green to stay yellowish.
+        /// </summary>
+        private static readonly Color BloodEarth = new(0.25f, 0.13f, 0.08f);
+
         private static readonly Color32[] s_colours = Build();
 
         private static Color32[] Build()
@@ -62,7 +70,7 @@ namespace Game.Voxels
             for (int s = 0; s < SHADES; s++)
             for (int l = 0; l < LEVELS; l++)
             {
-                Color c = Color.Lerp(Fresh[s], Earth, l * DILUTE_STEP);
+                Color c = Color.Lerp(Fresh[s], s < SLIME ? BloodEarth : Earth, l * DILUTE_STEP);
                 // Wet when fresh, drier as it is churned in.
                 colours[s * LEVELS + l] = MeshVoxelizer.WithWetness(c, Mathf.Lerp(0.4f, 0.15f, l / (LEVELS - 1f)));
             }

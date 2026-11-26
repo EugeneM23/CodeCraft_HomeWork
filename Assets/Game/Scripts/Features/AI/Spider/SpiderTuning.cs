@@ -23,15 +23,15 @@ namespace Game.AIKit.Adapters
         public static float FeetHeight = 0.35f;  // share of its height the body takes from its feet
 
         // ---- The legs ----
-        public static float StepMin = 0.15f;     // s, the quickest step (0.12 snapped at a run)
-        public static float StepMax = 0.25f;     // s, the slowest
-        public static float StepHeight = 0.7f;   // m, the arc of a full stride (shorter steps lower)
-        public static float SideArc = 0.4f;      // m the swing bows out to the side
-        public static float Hold = 1.9f;         // m a planted foot may fall behind its rest spot before it lifts
-        public static float LandAhead = 1.4f;    // m ahead of its rest spot a foot lands
-        public static float FootSpeed = 14f;     // m/s a foot swings
-        public static float Astray = 20f;        // deg off its rest bearing a planted foot holds at most
-        public static int MaxOff = 3;            // feet off the surface at most, as a rule
+        public static float StepMin = 0.22f;     // s, the quickest step: at 60 fps a shorter swing of the stride at a run jumps (a pop past 0.12 m a frame)
+        public static float StepMax = 0.28f;     // s, the slowest
+        public static float StepHeight = 0.35f;  // m, the arc of a full stride (shorter steps lower; onto a wall more, SpiderLeg.CORNER_LIFT)
+        public static float SideArc = 0.25f;     // m the swing bows out to the side
+        public static float Hold = 0.9f;         // m a planted foot may fall behind its rest spot before it lifts (short strides at a run: the feet keep their order)
+        public static float LandAhead = 0.8f;    // m ahead of its rest spot a foot lands
+        public static float FootSpeed = 13f;     // m/s a foot swings
+        public static float Astray = 14f;        // deg off its rest bearing a planted foot holds at most (turning on the spot at a run it crossed its neighbour at 20)
+        public static int MaxOff = 4;            // feet off the surface at most, as a rule (quicker short strides at a run: 3 left feet lagging)
 
         private static readonly float[] s_defaults = Snapshot();
 

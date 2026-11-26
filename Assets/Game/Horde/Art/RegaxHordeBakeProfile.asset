@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bf78c3c7469071a478476c9a9a1edac4, type: 3}
   m_Name: RegaxHordeBakeProfile
   m_EditorClassIdentifier: Game.Horde.Editor::Game.Horde.EditorTools.HordeBakeProfile
-  model: {fileID: 919132149155446097, guid: 9062d006fd934ab4fb65403f273708e3, type: 3}
+  model: {fileID: 919132149155446097, guid: a4134ad209784550fd2a894cc49950d3, type: 3}
   skinName: 
   clips:
   - name: run
-    clip: {fileID: 1827226128182048838, guid: 65ebdf053416280458ca9d38a5109905, type: 3}
+    clip: {fileID: 1827226128182048838, guid: 1c61702e7120a86da8241ed937c546a8, type: 3}
     loop: 1
     grounded: 0
     measureRootSpeed: 0
@@ -26,11 +26,11 @@ MonoBehaviour:
     grounded: 0
     measureRootSpeed: 0
   - name: idle
-    clip: {fileID: 1827226128182048838, guid: 9f311e7d996623b4297878997ca8cd21, type: 3}
+    clip: {fileID: 1827226128182048838, guid: fe1950cef611dbd407db06c3c0c20af4, type: 3}
     loop: 1
     grounded: 0
     measureRootSpeed: 0
-  corpseClip: {fileID: 1827226128182048838, guid: e6b74c940a342c748a5aaff7e7b50605, type: 3}
+  corpseClip: {fileID: 1827226128182048838, guid: 3dee21037707860f79a149f7bd2c1afb, type: 3}
   frameRate: 30
   maxTriangles: 2000
   maxLods: 8
@@ -44,7 +44,7 @@ MonoBehaviour:
   vatScaleProperty: _HordeScale
   albedo: {fileID: 0}
   albedoColor: {r: 1, g: 1, b: 1, a: 1}
-  sourceMaterial: {fileID: 2100000, guid: 6d278a808f4096e4ba5fe0fe612ca0c8, type: 2}
+  sourceMaterial: {fileID: 2100000, guid: 1d08a864956728556bf4b8feaf94d1c7, type: 2}
   sourceColorProperty: _Color
   sourceEmissionProperty: _EmissiveTex
   configPath: Assets/Game/Horde/Art/RegaxHordeArtConfig.asset

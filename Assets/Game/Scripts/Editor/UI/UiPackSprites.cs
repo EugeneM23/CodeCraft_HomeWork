@@ -14,7 +14,7 @@ namespace Game.EditorTools
     /// </summary>
     public static class UiPackSprites
     {
-        public const string ROOT = "Assets/Synty/InterfaceApocalypseHUD/";
+        public const string ROOT = "Assets/3rdParty/Synty/InterfaceApocalypseHUD/";
         private const string SPRITES = ROOT + "Sprites/";
         private const string APOC = SPRITES + "Apocalypse/SPR_Apocalypse_";
         private const string HUD = SPRITES + "HUD/SPR_";

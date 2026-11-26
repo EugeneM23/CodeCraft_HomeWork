@@ -604,13 +604,16 @@ namespace Game.Voxels
         /// <summary>Rubble that has come to rest goes to crumbs and dust when it is this small (voxels)...</summary>
         internal const int RUBBLE_DISSOLVE_MAX = 2500;
 
-        /// <summary>...otherwise it breaks up all through first, into pieces of about this many voxels...</summary>
-        private const int RUBBLE_REST_PIECE = 600;
+        /// <summary>
+        /// ...otherwise this many of its highest voxels go so, each time it comes to rest: it sinks into a low heap
+        /// where it lies. It used to break up all through into new bodies, which tumbled off the heap and shoved each
+        /// other about: a fallen house was ground down to rubble flying about at 8 m/s.
+        /// </summary>
+        private const int RUBBLE_ERODE = 1500;
 
         /// <summary>
         /// ...up to this size (voxels, about 22 t of brick). A bigger one is a whole storey or house that came down
-        /// (it breaks where it lands hard, VoxelImpactFracture): broken all at once at rest, its dozens of
-        /// pieces shove each other about.
+        /// (it breaks where it lands hard, VoxelImpactFracture) and lies as it fell.
         /// </summary>
         internal const int RUBBLE_BREAK_MAX = 12000;
 
@@ -627,10 +630,11 @@ namespace Game.Voxels
         private static int s_rubbleVoxels;
 
         /// <summary>
-        /// A building's piece that has come to rest (VoxelImpactFracture): a small one goes to crumbs,
-        /// which lie and sink, and dust; a bigger one breaks up all through, and its pieces do the same
-        /// when they come to rest. No lumps of house are left lying about. False when it is too big
-        /// (RUBBLE_BREAK_MAX) or the frame had no room for it (it tries again later).
+        /// A building's piece that has come to rest (VoxelImpactFracture): a small one goes to crumbs, which lie and
+        /// sink, and dust; a bigger one loses its top so (RUBBLE_ERODE) and sinks where it lies, and again each time
+        /// it rests, till it is small enough to go. It makes no new bodies: nothing is set tumbling. No lumps of house
+        /// are left lying about. False when it is too big (RUBBLE_BREAK_MAX) or the frame had no room for it (it
+        /// tries again later).
         /// </summary>
         internal bool BreakUpRubble()
         {
@@ -642,21 +646,35 @@ namespace Game.Voxels
                 s_rubbleVoxels = 0;
             }
 
-            if (s_rubbleVoxels > 0 && s_rubbleVoxels + SolidCount > RUBBLE_FRAME_VOXELS)
+            bool whole = SolidCount <= RUBBLE_DISSOLVE_MAX;
+            int work = whole ? SolidCount : RUBBLE_ERODE;
+            if (s_rubbleVoxels > 0 && s_rubbleVoxels + work > RUBBLE_FRAME_VOXELS)
                 return false;
-            s_rubbleVoxels += SolidCount;
+            s_rubbleVoxels += work;
             using var marker = RubbleMarker.Auto();
 
-            Vector3 middle = WorldBounds.center;
-            if (SolidCount > RUBBLE_DISSOLVE_MAX)
-                return Fracture(middle, math.clamp(SolidCount / RUBBLE_REST_PIECE, 2, 48), 0.2f, true);
+            var removed = new NativeList<RemovedVoxel>(work, Allocator.TempJob);
+            var bounds = new NativeArray<int3>(2, Allocator.TempJob);
+            // The highest voxels in the world, whichever way the lump lies; all of them for a small one.
+            float3 up = math.normalizesafe((float3)transform.InverseTransformDirection(Vector3.up), new float3(0f, 1f, 0f));
+            new ErodeTopJob { Voxels = _voxels, Size = Size, Up = up, Count = whole ? int.MaxValue : work, Removed = removed, Bounds = bounds }
+                .Run();
 
-            var removed = new NativeList<RemovedVoxel>(SolidCount, Allocator.TempJob);
-            new GatherSolidJob { Voxels = _voxels, Size = Size, Removed = removed }.Run();
-            SolidCount = 0;
-            ThrowDebris(removed, middle + Vector3.up * 0.3f, RUBBLE_SLUMP, Vector3.zero, RUBBLE_CRUMBS);
+            int taken = removed.Length;
+            if (taken > 0)
+            {
+                SolidCount -= taken;
+                Vector3 top = transform.TransformPoint(Origin + ((float3)(bounds[0] + bounds[1]) * 0.5f + 0.5f) * VoxelSize);
+                ThrowDebris(removed, top + Vector3.up * 0.3f, RUBBLE_SLUMP, Vector3.zero, RUBBLE_CRUMBS);
+                MarkDirty(bounds[0], bounds[1]);
+            }
+
             removed.Dispose();
-            Destroy(gameObject);
+            bounds.Dispose();
+            if (SolidCount <= 0)
+                Destroy(gameObject);
+            else
+                UpdateMass();
             return true;
         }
 
@@ -744,24 +762,70 @@ namespace Game.Voxels
             _strength.IsCreated ? new NativeArray<float3>(_strength, Allocator.Persistent) : default;
     }
 
-    /// <summary>Every solid voxel of a grid, taken out and listed (a piece of rubble going to crumbs).</summary>
+    /// <summary>
+    /// Takes the highest voxels of a lump of rubble out and lists them (VoxelBody.BreakUpRubble): about Count of them,
+    /// highest along Up (the world's up in the grid), whole layers of one voxel's height; every one with a Count at
+    /// least the lump's. Bounds gets the min and max of what went.
+    /// </summary>
     [BurstCompile]
-    internal struct GatherSolidJob : IJob
+    internal struct ErodeTopJob : IJob
     {
         public NativeArray<byte> Voxels;
         public int3 Size;
+        public float3 Up;
+        public int Count;
         public NativeList<RemovedVoxel> Removed;
+        public NativeArray<int3> Bounds;
 
         public void Execute()
         {
+            // The lump's heights along Up, then how many voxels in each one-voxel layer of them.
+            float low = float.MaxValue, high = float.MinValue;
+            for (int i = 0; i < Voxels.Length; i++)
+            {
+                if (Voxels[i] == 0)
+                    continue;
+                float h = math.dot(Up, (float3)VoxelMath.Coord(i, Size) + 0.5f);
+                low = math.min(low, h);
+                high = math.max(high, h);
+            }
+
+            int3 lo = Size, hi = new int3(-1);
+            if (low > high)
+            {
+                Bounds[0] = lo;
+                Bounds[1] = hi;
+                return;
+            }
+
+            int layers = (int)math.floor(high - low) + 1;
+            var count = new NativeArray<int>(layers, Allocator.Temp);
+            for (int i = 0; i < Voxels.Length; i++)
+                if (Voxels[i] != 0)
+                    count[(int)math.floor(math.dot(Up, (float3)VoxelMath.Coord(i, Size) + 0.5f) - low)]++;
+
+            // From the top down, whole layers till Count is reached.
+            int cut = layers;
+            for (int taken = 0; cut > 0 && taken < Count;)
+                taken += count[--cut];
+            count.Dispose();
+
             for (int i = 0; i < Voxels.Length; i++)
             {
                 byte material = Voxels[i];
                 if (material == 0)
                     continue;
+                int3 p = VoxelMath.Coord(i, Size);
+                if ((int)math.floor(math.dot(Up, (float3)p + 0.5f) - low) < cut)
+                    continue;
                 Voxels[i] = 0;
-                Removed.Add(new RemovedVoxel { Position = VoxelMath.Coord(i, Size), Material = material });
+                Removed.Add(new RemovedVoxel { Position = p, Material = material });
+                lo = math.min(lo, p);
+                hi = math.max(hi, p);
             }
+
+            Bounds[0] = lo;
+            Bounds[1] = hi;
         }
     }
 }

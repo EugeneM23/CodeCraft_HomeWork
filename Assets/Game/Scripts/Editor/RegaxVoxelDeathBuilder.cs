@@ -13,7 +13,7 @@ namespace Game.EditorTools
     {
         private const string LOG = "[REGAX VOXEL DEATH]";
         private const string REGAX_PREFAB = "Assets/Game/Prefabs/Characters/Regax.prefab";
-        private const string MODEL = "Assets/3rdParty/Rapax/FBX Files/SK_Rapax.fbx";
+        private const string MODEL = "Assets/Game/Models/Rapax/SK_Rapax.fbx";
         private const string CHEST_BONE = "Rapax_ Spine2";
 
         [MenuItem("Tools/Regax/Use Voxel Death")]
