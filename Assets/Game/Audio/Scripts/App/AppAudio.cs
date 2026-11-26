@@ -99,7 +99,7 @@ namespace Game.AudioEngine.Adapters
         public void PlayHangarMusic()
         {
             LeaveBattle();
-            RequestMusic(MusicUseCase.HangarCatalog(_hangarMusic, _menuMusic), false);
+            RequestMusic(AudioPlaybackUseCase.Fallback(_hangarMusic, _menuMusic), false);
         }
 
         /// <summary>The layers when they have clips, else the battle catalog. A new battle starts calm.</summary>
@@ -164,9 +164,9 @@ namespace Game.AudioEngine.Adapters
             Instance = this;
             DontDestroyOnLoad(gameObject);
 
-            MusicUseCase.Route(_uiSource, _uiGroup);
-            MusicUseCase.Route(_musicSource, _musicGroup);
-            MusicUseCase.Route(_stingerSource, _musicGroup);
+            AudioPlaybackUseCase.Route(_uiSource, _uiGroup);
+            AudioPlaybackUseCase.Route(_musicSource, _musicGroup);
+            AudioPlaybackUseCase.Route(_stingerSource, _musicGroup);
             _layers = new LayeredMusic(_musicGroup,
                 _calmSource, _battleCalm, _hordeSource, _battleHorde, _peakSource, _battlePeak);
 
@@ -229,8 +229,8 @@ namespace Game.AudioEngine.Adapters
             if (_musicPlayer == null)
                 return;
 
-            float step = MusicUseCase.FadeStep(deltaTime, _musicFade);
-            if (MusicUseCase.StepFade(ref _fade, ref _fadeLevel, step, _currentCatalog != null))
+            float step = AudioPlaybackUseCase.FadeStep(deltaTime, _musicFade);
+            if (AudioPlaybackUseCase.StepFade(ref _fade, ref _fadeLevel, step, _currentCatalog != null))
                 SwitchToNext();
 
             _musicPlayer.Volume = _musicVolume * _fadeLevel;
@@ -243,10 +243,10 @@ namespace Game.AudioEngine.Adapters
         // music player have their own sources, so going between them is a crossfade.
         private void ApplyBattleMusic()
         {
-            bool eliteHasClips = MusicUseCase.HasClips(_eliteMusic);
-            _intensity.Forced = MusicUseCase.ForcesPeak(_elite, eliteHasClips);
+            bool eliteHasClips = AudioPlaybackUseCase.HasClips(_eliteMusic);
+            _intensity.Forced = AudioPlaybackUseCase.ForcesPeak(_elite, eliteHasClips);
 
-            switch (MusicUseCase.PickBattleMusic(_elite, eliteHasClips, _layers != null && _layers.HasClips))
+            switch (AudioPlaybackUseCase.PickBattleMusic(_elite, eliteHasClips, _layers != null && _layers.HasClips))
             {
                 case BattleMusic.Elite:
                     _layers?.Stop(_musicFade);
@@ -272,8 +272,8 @@ namespace Game.AudioEngine.Adapters
 
         private void RequestMusic(MusicCatalog catalog, bool shuffled)
         {
-            catalog = MusicUseCase.Playable(catalog);
-            if (MusicUseCase.IsSameRequest(catalog, _hasNext, _nextCatalog, _currentCatalog))
+            catalog = AudioPlaybackUseCase.Playable(catalog);
+            if (AudioPlaybackUseCase.IsSameRequest(catalog, _hasNext, _nextCatalog, _currentCatalog))
                 return;
 
             _nextCatalog = catalog;
@@ -298,7 +298,7 @@ namespace Game.AudioEngine.Adapters
             }
 
             // One enumerator per catalog switch, not per frame.
-            _tracks = MusicUseCase.Tracks(_currentCatalog, _nextShuffled);
+            _tracks = AudioPlaybackUseCase.Tracks(_currentCatalog, _nextShuffled);
             _fadeLevel = 0f;
             _fade = MusicFade.In;
             PlayNextTrack();
@@ -308,7 +308,7 @@ namespace Game.AudioEngine.Adapters
         {
             _trackTime += deltaTime;
             bool hasSource = _musicSource != null;
-            if (!MusicUseCase.IsTrackFinished(_musicPlayer.CurrentState, _trackTime, hasSource, hasSource && _musicSource.isPlaying))
+            if (!AudioPlaybackUseCase.IsTrackFinished(_musicPlayer.CurrentState, _trackTime, hasSource, hasSource && _musicSource.isPlaying))
                 return;
 
             StopTrack();

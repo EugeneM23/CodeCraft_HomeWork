@@ -4,26 +4,26 @@ using UnityEngine;
 
 namespace Game.AudioEngine.Adapters.Tests
 {
-    public sealed class GameAudioUseCaseTests
+    public sealed class AudioPlaybackUseCaseTests
     {
         private const string ID = "Test/Sound";
 
         [Test]
         public void CanPlay_OnlyWhenReadyAndNotPaused()
         {
-            Assert.IsTrue(GameAudioUseCase.CanPlay(true, false));
-            Assert.IsFalse(GameAudioUseCase.CanPlay(true, true));
-            Assert.IsFalse(GameAudioUseCase.CanPlay(false, false));
+            Assert.IsTrue(AudioPlaybackUseCase.CanPlay(true, false));
+            Assert.IsFalse(AudioPlaybackUseCase.CanPlay(true, true));
+            Assert.IsFalse(AudioPlaybackUseCase.CanPlay(false, false));
         }
 
         [Test]
         public void Play_WithoutALevel_PlaysNothing()
         {
-            Assert.IsFalse(GameAudioUseCase.Play(null, ID, Vector3.zero));
+            Assert.IsFalse(AudioPlaybackUseCase.Play(null, ID, Vector3.zero));
             var go = new GameObject("Follow");
             try
             {
-                Assert.IsFalse(GameAudioUseCase.Play(null, ID, go.transform));
+                Assert.IsFalse(AudioPlaybackUseCase.Play(null, ID, go.transform));
             }
             finally
             {
@@ -34,9 +34,9 @@ namespace Game.AudioEngine.Adapters.Tests
         [Test]
         public void StartLoop_WithoutALevel_HandsBackNoHandle()
         {
-            Assert.IsFalse(GameAudioUseCase.StartLoop(null, ID, Vector3.zero, out AudioEventHandle atPoint));
+            Assert.IsFalse(AudioPlaybackUseCase.StartLoop(null, ID, Vector3.zero, out AudioEventHandle atPoint));
             Assert.IsFalse(atPoint.IsValid);
-            Assert.IsFalse(GameAudioUseCase.StartLoop(null, ID, (Transform)null, out AudioEventHandle following));
+            Assert.IsFalse(AudioPlaybackUseCase.StartLoop(null, ID, (Transform)null, out AudioEventHandle following));
             Assert.IsFalse(following.IsValid);
         }
 
@@ -44,26 +44,26 @@ namespace Game.AudioEngine.Adapters.Tests
         public void StopLoop_ClearsTheHandle_EvenWhenTheLevelIsGoing()
         {
             AudioEventHandle handle = default;
-            GameAudioUseCase.StopLoop(ref handle, false, 0.3f);
+            AudioPlaybackUseCase.StopLoop(ref handle, false, 0.3f);
             Assert.IsFalse(handle.IsValid);
-            GameAudioUseCase.StopLoop(ref handle, true, 0f);
+            AudioPlaybackUseCase.StopLoop(ref handle, true, 0f);
             Assert.IsFalse(handle.IsValid);
         }
 
         [Test]
         public void SetPaused_WithoutABank_KeepsTheState()
         {
-            Assert.IsFalse(GameAudioUseCase.SetPaused(null, false, true));
-            Assert.IsTrue(GameAudioUseCase.SetPaused(null, true, false));
+            Assert.IsFalse(AudioPlaybackUseCase.SetPaused(null, false, true));
+            Assert.IsTrue(AudioPlaybackUseCase.SetPaused(null, true, false));
         }
 
         [Test]
         public void NeedsLoad_OnlyClipsNotInMemory()
         {
-            Assert.IsTrue(GameAudioUseCase.NeedsLoad(AudioDataLoadState.Unloaded));
-            Assert.IsTrue(GameAudioUseCase.NeedsLoad(AudioDataLoadState.Failed));
-            Assert.IsFalse(GameAudioUseCase.NeedsLoad(AudioDataLoadState.Loading));
-            Assert.IsFalse(GameAudioUseCase.NeedsLoad(AudioDataLoadState.Loaded));
+            Assert.IsTrue(AudioPlaybackUseCase.NeedsLoad(AudioDataLoadState.Unloaded));
+            Assert.IsTrue(AudioPlaybackUseCase.NeedsLoad(AudioDataLoadState.Failed));
+            Assert.IsFalse(AudioPlaybackUseCase.NeedsLoad(AudioDataLoadState.Loading));
+            Assert.IsFalse(AudioPlaybackUseCase.NeedsLoad(AudioDataLoadState.Loaded));
         }
 
         [Test]
@@ -72,8 +72,8 @@ namespace Game.AudioEngine.Adapters.Tests
             AudioClip clip = AudioClip.Create("Preload", 441, 1, 44100, false);
             try
             {
-                Assert.DoesNotThrow(() => GameAudioUseCase.Preload(new[] { null, clip }));
-                Assert.IsFalse(GameAudioUseCase.NeedsLoad(clip.loadState));
+                Assert.DoesNotThrow(() => AudioPlaybackUseCase.Preload(new[] { null, clip }));
+                Assert.IsFalse(AudioPlaybackUseCase.NeedsLoad(clip.loadState));
             }
             finally
             {
