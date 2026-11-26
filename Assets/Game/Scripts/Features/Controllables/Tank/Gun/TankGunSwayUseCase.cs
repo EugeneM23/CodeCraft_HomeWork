@@ -78,8 +78,11 @@ namespace Game
         public static void Step(ref float angle, ref float rate, float hullAcceleration, float lift, float push,
             float stiffness, float damping, float inertia, float heave, float surge, float limit, float deltaTime)
         {
-            float force = -inertia * hullAcceleration - heave * lift + surge * push;
-            SpringUseCase.Step(ref angle, ref rate, force, stiffness, damping, deltaTime);
+            // One expression in this order, not SpringUseCase.Step(force, ...): float addition is not associative, and
+            // a different grouping moves the rate by a few ULP, enough to reach IsResting a frame sooner or later.
+            rate += (-stiffness * angle - damping * rate - inertia * hullAcceleration - heave * lift + surge * push) *
+                    deltaTime;
+            angle += rate * deltaTime;
             SpringUseCase.BounceOffStops(ref angle, ref rate, limit, BOUNCE);
         }
 
