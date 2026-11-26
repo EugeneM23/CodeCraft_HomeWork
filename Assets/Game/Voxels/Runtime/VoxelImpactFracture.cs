@@ -123,7 +123,7 @@ namespace Game.Voxels
             }
         }
 
-        /// <summary>A building's piece lying this long (s) still goes to crumbs, or breaks up (VoxelBody.BreakUpRubble).</summary>
+        /// <summary>A building's piece lying this long (s) still goes to crumbs, or loses its top so (VoxelBody.BreakUpRubble).</summary>
         private const float RUBBLE_REST = 0.8f;
 
         private const float STILL_SPEED = 0.25f;
@@ -131,7 +131,7 @@ namespace Game.Voxels
 
         private float _still;
 
-        /// <summary>A building's piece that has come to rest breaks up: no lumps of house lie about (user, 2026-11-19).</summary>
+        /// <summary>A building's piece that has come to rest goes to crumbs, from the top down: no lumps of house lie about (user, 2026-11-19).</summary>
         private void Rest(float deltaTime)
         {
             // A whole storey or house that came down lies as it fell (VoxelBody.RUBBLE_BREAK_MAX).

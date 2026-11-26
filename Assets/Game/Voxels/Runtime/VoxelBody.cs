@@ -1654,6 +1654,10 @@ namespace Game.Voxels
                 return true;
             }
 
+            // What is left of this body is one of the break's pieces as much as the ones it shed: it ages with them
+            // (VoxelImpactFracture: a harder hit to break again, and not past a few breaks). At generation 0 for good,
+            // a fallen house was broken again on every bump and ground down to tumbling rubble in a few seconds.
+            Generation++;
             UpdateMass();
             return true;
         }
