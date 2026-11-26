@@ -269,14 +269,7 @@ namespace Game
             {
                 if (c.isTrigger || c is not BoxCollider box)
                     continue;
-                Vector3 e = box.size * 0.5f;
-                for (int i = 0; i < 8; i++)
-                {
-                    Vector3 corner = box.center + new Vector3((i & 1) == 0 ? -e.x : e.x, (i & 2) == 0 ? -e.y : e.y, (i & 4) == 0 ? -e.z : e.z);
-                    Vector3 local = root.InverseTransformPoint(box.transform.TransformPoint(corner));
-                    if (!any) { b = new Bounds(local, Vector3.zero); any = true; }
-                    else b.Encapsulate(local);
-                }
+                BoundsUseCase.EncapsulateInSpace(ref b, ref any, root, box.transform, new Bounds(box.center, box.size));
             }
             return any ? b : fallback;
         }
