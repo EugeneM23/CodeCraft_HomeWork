@@ -161,12 +161,5 @@ namespace Game.Tests
                 Object.DestroyImmediate(glass);
             }
         }
-
-        [Test]
-        public void Follow_HalfWayInLn2OverRate()
-        {
-            Assert.AreEqual(0.5f, AtmosphereLampsUseCase.Follow(2f, Mathf.Log(2f) / 2f), EPS);
-            Assert.AreEqual(0f, AtmosphereLampsUseCase.Follow(5f, 0f), EPS);
-        }
     }
 }

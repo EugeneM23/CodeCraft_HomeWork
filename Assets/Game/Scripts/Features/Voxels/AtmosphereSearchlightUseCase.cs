@@ -212,7 +212,7 @@ namespace Game
             if (look.sqrMagnitude < 1e-4f)
                 return false;
             Quaternion want = Quaternion.FromToRotation(Vector3.up, parentUp) * Quaternion.LookRotation(look.normalized, Vector3.up);
-            rotation = Quaternion.Slerp(current, want, AtmosphereLampsUseCase.Follow(SEARCH_TURN, deltaTime));
+            rotation = Quaternion.Slerp(current, want, SpringUseCase.SmoothRate(deltaTime, SEARCH_TURN));
             return true;
         }
 
@@ -244,7 +244,7 @@ namespace Game
                 s.TrackingBoss = boss1;
                 s.Tracking = true;
                 s.TrackUntil = t + HOLD;
-                s.TrackPoint = jump ? target : Vector3.Lerp(s.TrackPoint, target, AtmosphereLampsUseCase.Follow(FOLLOW, deltaTime));
+                s.TrackPoint = jump ? target : Vector3.Lerp(s.TrackPoint, target, SpringUseCase.SmoothRate(deltaTime, FOLLOW));
                 return true;
             }
 
@@ -296,7 +296,7 @@ namespace Game
                 if (t < s.RoachUntil && HouseCrawlers.TryGet(s.RoachId, out HouseCrawlers.Crawler c)
                     && Flat(c.Position - tank).magnitude < ROACH_NEAR)
                 {
-                    s.RoachAt = Vector3.Lerp(s.RoachAt, c.Position, AtmosphereLampsUseCase.Follow(ROACH_FOLLOW, deltaTime));
+                    s.RoachAt = Vector3.Lerp(s.RoachAt, c.Position, SpringUseCase.SmoothRate(deltaTime, ROACH_FOLLOW));
                     at = s.RoachAt;
                     return true;
                 }

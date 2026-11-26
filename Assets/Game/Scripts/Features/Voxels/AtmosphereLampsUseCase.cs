@@ -195,13 +195,5 @@ namespace Game
                 lamp.Glass.SetColor(EmissionColorId, SODIUM * (3f * lamp.Level));
             }
         }
-
-        #region Generic
-        // Generic light steps, parameterised by arguments (to move to Shared once the lead approves).
-
-        /// <summary>The share to close in on a target this frame, closing at <paramref name="rate"/> per second (frame-rate free).</summary>
-        public static float Follow(float rate, float deltaTime) => 1f - Mathf.Exp(-rate * deltaTime);
-
-        #endregion
     }
 }

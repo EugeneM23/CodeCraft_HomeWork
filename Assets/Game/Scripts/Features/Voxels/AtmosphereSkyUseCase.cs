@@ -166,7 +166,7 @@ namespace Game
             // The light comes from the moon (ahead and up) towards the camera's side.
             Vector3 toMoon = flat * Mathf.Cos(elevation * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(elevation * Mathf.Deg2Rad);
             Quaternion want = Quaternion.LookRotation(-toMoon, Vector3.up);
-            rotation = aimed ? Quaternion.Slerp(current, want, AtmosphereLampsUseCase.Follow(MOON_FOLLOW, deltaTime)) : want;
+            rotation = aimed ? Quaternion.Slerp(current, want, SpringUseCase.SmoothRate(deltaTime, MOON_FOLLOW)) : want;
             return true;
         }
 
