@@ -158,7 +158,7 @@ namespace Game
         public static Quaternion AimSearchlight(Quaternion current, Vector3 mountUp, Vector3 from, Vector3 spot, float deltaTime)
         {
             Quaternion want = Quaternion.FromToRotation(Vector3.up, mountUp) * Quaternion.LookRotation(spot - from, Vector3.up);
-            return Quaternion.Slerp(current, want, 1f - Mathf.Exp(-SEARCH_TURN * deltaTime));
+            return Quaternion.Slerp(current, want, SpringUseCase.SmoothRate(deltaTime, SEARCH_TURN));
         }
 
         /// <summary>The player's tank brakes: the stick back, or let off while it still rolls on.</summary>
