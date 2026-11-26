@@ -86,7 +86,7 @@ namespace Game
                 Quaternion face = Quaternion.LookRotation(flat.normalized);
                 float bank = Vector3.SignedAngle(crow.Body.forward, flat, Vector3.up) * -1.5f;
                 crow.Body.rotation = Quaternion.Slerp(crow.Body.rotation,
-                    face * Quaternion.Euler(0f, 0f, Mathf.Clamp(bank, -35f, 35f)), SmoothFactor(6f, dt));
+                    face * Quaternion.Euler(0f, 0f, Mathf.Clamp(bank, -35f, 35f)), SpringUseCase.SmoothRate(dt, 6f));
             }
 
             // Flaps climbing, landing and fast; glides going down.
@@ -100,12 +100,6 @@ namespace Game
         #region Generic
 
         /// <summary>
-        /// The share of the way to a target an exponential smoothing at <paramref name="rate"/> (1/s) covers in
-        /// <paramref name="dt"/>: frame-rate independent Lerp factor.
-        /// </summary>
-        public static float SmoothFactor(float rate, float dt) => 1f - Mathf.Exp(-rate * dt);
-
-        /// <summary>
         /// A velocity swung toward <paramref name="target"/>: it wants <paramref name="speed"/> m/s straight at it (slower
         /// within a third of a second of it) and turns to that at <paramref name="turn"/> (1/s).
         /// </summary>
@@ -113,7 +107,7 @@ namespace Game
         {
             Vector3 to = target - position;
             Vector3 want = to.sqrMagnitude > 1e-4f ? to.normalized * Mathf.Min(speed, to.magnitude * 3f) : Vector3.zero;
-            return Vector3.Lerp(velocity, want, SmoothFactor(turn, dt));
+            return Vector3.Lerp(velocity, want, SpringUseCase.SmoothRate(dt, turn));
         }
 
         #endregion

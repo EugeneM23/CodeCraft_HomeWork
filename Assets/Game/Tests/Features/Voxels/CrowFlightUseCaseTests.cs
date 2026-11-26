@@ -32,13 +32,6 @@ namespace Game.Tests
         }
 
         [Test]
-        public void SmoothFactor_IsZeroForNoTime_AndHalfAfterLn2OverRate()
-        {
-            Assert.That(CrowFlightUseCase.SmoothFactor(3f, 0f), Is.EqualTo(0f));
-            Assert.That(CrowFlightUseCase.SmoothFactor(2f, Mathf.Log(2f) / 2f), Is.EqualTo(0.5f).Within(1e-5f));
-        }
-
-        [Test]
         public void SteerToward_AFarTarget_WantsFullSpeed_ANearOneThreeTimesItsDistance()
         {
             // A huge turn rate: the velocity becomes the wanted one at once.
