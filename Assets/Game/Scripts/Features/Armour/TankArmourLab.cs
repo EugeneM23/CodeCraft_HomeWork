@@ -114,7 +114,7 @@ namespace Game
             shot.Kind = _kind;
             ArmourShotUseCase.Trace(from, direction, ShellOf(_kind), Random.Range(-1f, 1f), shot.Hits, shot.Path,
                 explosive: _kind == ShellKind.HighExplosive);
-            shot.Length = ArmourLabUseCase.ComputePathLength(shot.Path);
+            shot.Length = GeometryUseCase.PathLength(shot.Path);
             shot.Played = 0f;
             shot.Next = 0;
             shot.Tracer = MakeTracer();
@@ -140,7 +140,7 @@ namespace Game
                     Apply(shot.Kind, shot.Hits[shot.Next++]);
 
                 if (shot.Tracer != null &&
-                    ArmourLabUseCase.SampleAlongPath(shot.Path, shot.Played, out Vector3 position, out Vector3 direction))
+                    GeometryUseCase.SampleAlongPath(shot.Path, shot.Played, out Vector3 position, out Vector3 direction))
                     LabRigUseCase.PlaceTracer(shot.Tracer, position, direction);
                 if (shot.Played < shot.Length)
                     continue;

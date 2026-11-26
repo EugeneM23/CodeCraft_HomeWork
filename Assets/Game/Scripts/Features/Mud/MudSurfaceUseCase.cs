@@ -72,7 +72,7 @@ namespace Game
         /// <summary>The ground's relief height (m) at <paramref name="xz"/>, as MudCommon.hlsl draws it.</summary>
         public static float ComputeRelief(Vector2 xz, in MudRelief relief)
         {
-            float n = ComputeFbm(xz * relief.Scale + Vector2.one * (relief.Seed * 7.31f));
+            float n = NoiseUseCase.Fbm(xz * relief.Scale + Vector2.one * (relief.Seed * 7.31f));
             return Mathf.Clamp((n - 0.5f) * 2f * relief.Contrast, -1f, 1f) * relief.Depth;
         }
 
@@ -265,8 +265,6 @@ namespace Game
             rim = Random.Range(0.25f, 0.45f);
         }
 
-        #region Generic
-
         /// <summary>
         /// Seconds a body thrown up at <paramref name="upSpeed"/> m/s takes to come down
         /// <paramref name="drop"/> m below where it started, under <paramref name="gravity"/> m/s²
@@ -286,47 +284,5 @@ namespace Game
             time = (upSpeed + Mathf.Sqrt(root)) / gravity;
             return true;
         }
-
-        /// <summary>
-        /// Three octaves of value noise (0..1) at <paramref name="p"/>: the same sum as the relief
-        /// noise in Shaders/Mud/MudCommon.hlsl, so the CPU and the GPU see the same ground.
-        /// </summary>
-        public static float ComputeFbm(Vector2 p)
-        {
-            float sum = 0f;
-            float amplitude = 0.5f;
-            for (int octave = 0; octave < 3; octave++)
-            {
-                sum += ValueNoise(p) * amplitude;
-                p = p * 2.03f + new Vector2(17.1f, 17.1f);
-                amplitude *= 0.5f;
-            }
-            return sum / 0.875f;
-        }
-
-        private static float Frac(float v) => v - Mathf.Floor(v);
-
-        private static float Hash(Vector2 p)
-        {
-            p = new Vector2(Frac(p.x * 123.34f), Frac(p.y * 456.21f));
-            float d = Vector2.Dot(p, p + new Vector2(45.32f, 45.32f));
-            p += new Vector2(d, d);
-            return Frac(p.x * p.y);
-        }
-
-        private static float ValueNoise(Vector2 p)
-        {
-            Vector2 i = new(Mathf.Floor(p.x), Mathf.Floor(p.y));
-            Vector2 f = p - i;
-            Vector2 u = new(f.x * f.x * (3f - 2f * f.x), f.y * f.y * (3f - 2f * f.y));
-
-            float a = Hash(i);
-            float b = Hash(i + new Vector2(1f, 0f));
-            float c = Hash(i + new Vector2(0f, 1f));
-            float d = Hash(i + new Vector2(1f, 1f));
-            return Mathf.Lerp(Mathf.Lerp(a, b, u.x), Mathf.Lerp(c, d, u.x), u.y);
-        }
-
-        #endregion
     }
 }

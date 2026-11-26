@@ -37,7 +37,7 @@ namespace Game.Tests
             PondUseCase.CollectSpots(spots, Vector3.zero);
             // 40 - 4 - 8 = 28 m in from the middle; 25 steps of 2 m from -24 to 24 along each of the four edges.
             Assert.That(spots.Count, Is.EqualTo(100));
-            Assert.That(PondUseCase.FlatSqrMagnitude(spots[0].Centre), Is.EqualTo(784f).Within(1e-3f));
+            Assert.That(GeometryUseCase.FlatSqrMagnitude(spots[0].Centre), Is.EqualTo(784f).Within(1e-3f));
             foreach (PondUseCase.Spot s in spots)
             {
                 bool alongZ = Mathf.Abs(Mathf.Abs(s.Centre.x) - 28f) < 1e-3f;
@@ -46,8 +46,8 @@ namespace Game.Tests
                 Assert.That(s.Size, Is.EqualTo(alongZ ? new Vector2(16f, 24f) : new Vector2(24f, 16f)));
             }
             for (int i = 1; i < spots.Count; i++)
-                Assert.That(PondUseCase.FlatSqrMagnitude(spots[i].Centre),
-                    Is.GreaterThanOrEqualTo(PondUseCase.FlatSqrMagnitude(spots[i - 1].Centre)));
+                Assert.That(GeometryUseCase.FlatSqrMagnitude(spots[i].Centre),
+                    Is.GreaterThanOrEqualTo(GeometryUseCase.FlatSqrMagnitude(spots[i - 1].Centre)));
         }
 
         [Test]
@@ -132,10 +132,5 @@ namespace Game.Tests
             Assert.That(PondUseCase.TryAimAtLevel(new Ray(Vector3.zero, Vector3.forward), 0f, out _), Is.False);
         }
 
-        [Test]
-        public void FlatSqrMagnitude_IgnoresHeight()
-        {
-            Assert.That(PondUseCase.FlatSqrMagnitude(new Vector3(3f, 100f, 4f)), Is.EqualTo(25f));
-        }
     }
 }

@@ -194,7 +194,7 @@ namespace Game
                 return;
 
             Transform player = start.Vehicle != null ? start.Vehicle.transform : start.transform;
-            TankDummyUseCase.FlattenAxes(player.forward, out Vector3 forward, out Vector3 right);
+            GeometryUseCase.FlattenAxes(player.forward, out Vector3 forward, out Vector3 right);
             float playerGround = TankDummyUseCase.FindGroundUnder(player.position);
             for (int i = 0; i < 2; i++)
             {

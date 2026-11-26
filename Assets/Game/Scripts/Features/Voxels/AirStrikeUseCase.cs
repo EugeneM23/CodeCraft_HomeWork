@@ -34,7 +34,7 @@ namespace Game
 
         /// <summary>The prototype's own bomb: somewhere round the target, between the distances, not on it.</summary>
         public static Vector3 PickDropPoint(Vector3 target, float minDistance, float maxDistance) =>
-            ScatterOnRing(target, minDistance, maxDistance);
+            GeometryUseCase.ScatterOnRing(target, minDistance, maxDistance);
 
         /// <summary>
         /// A bomb aimed at <paramref name="aim"/> comes in on a slant from a random side, so it is seen falling: it
@@ -82,7 +82,7 @@ namespace Game
         /// <summary>How hard the camera <paramref name="distance"/> away shakes, as a share fading to nothing at <paramref name="reach"/>. False: too weak to shake.</summary>
         public static bool TryShakeShare(float distance, float reach, out float share)
         {
-            share = ComputeFalloff(distance, 0f, reach);
+            share = GeometryUseCase.LinearFalloff(distance, 0f, reach);
             return share > MIN_SHAKE_SHARE;
         }
 
@@ -97,7 +97,7 @@ namespace Game
             velocityChange = Vector3.zero;
             Vector3 away = centreOfMass - point;
             float distance = away.magnitude;
-            float share = ComputeFalloff(distance, blastRadius, shoveReach);
+            float share = GeometryUseCase.LinearFalloff(distance, blastRadius, shoveReach);
             if (share <= 0f)
                 return false;
 
@@ -119,15 +119,6 @@ namespace Game
 
         /// <summary>The sandbox HUD's line: the key and whether the bombs are on.</summary>
         public static string FormatHudLine(string key, bool on) => $"{key} — air strikes on / off (now {(on ? "on" : "off")})";
-
-        #region Generic
-
-        /// <summary>A random point on the ground round <paramref name="centre"/>, in a random direction, between the distances.</summary>
-        public static Vector3 ScatterOnRing(Vector3 centre, float minDistance, float maxDistance)
-        {
-            Vector2 ring = Random.insideUnitCircle.normalized * Random.Range(minDistance, maxDistance);
-            return centre + new Vector3(ring.x, 0f, ring.y);
-        }
 
         /// <summary>A random turn round the vertical.</summary>
         public static Quaternion PickRandomYaw() => Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
@@ -154,11 +145,5 @@ namespace Game
 
             return false;
         }
-
-        /// <summary>1 up to <paramref name="near"/>, falling linearly to 0 at <paramref name="far"/>.</summary>
-        public static float ComputeFalloff(float distance, float near, float far) =>
-            1f - Mathf.Clamp01((distance - near) / (far - near));
-
-        #endregion
     }
 }

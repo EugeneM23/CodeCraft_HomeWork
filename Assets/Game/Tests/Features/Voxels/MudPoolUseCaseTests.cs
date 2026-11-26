@@ -283,15 +283,5 @@ namespace Game.Tests
             AssertVector(dark[0].lossyScale, new Vector3(0.16f, 0.3f, 0.16f));
         }
 
-        [Test]
-        public void JitterColour_ScalesAndClampsAtWhite()
-        {
-            Color32 colour = MudPoolUseCase.JitterColour(new Color32(100, 50, 200, 10), 1.5f);
-
-            Assert.That(colour.r, Is.EqualTo(150));
-            Assert.That(colour.g, Is.EqualTo(75));
-            Assert.That(colour.b, Is.EqualTo(255));
-            Assert.That(colour.a, Is.EqualTo(255));
-        }
     }
 }

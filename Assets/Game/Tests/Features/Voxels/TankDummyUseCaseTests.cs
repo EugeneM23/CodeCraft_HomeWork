@@ -269,15 +269,6 @@ namespace Game.Tests
         }
 
         [Test]
-        public void FlattenAxes_DropsTheClimb_AndRightIsCrossUp()
-        {
-            TankDummyUseCase.FlattenAxes(new Vector3(1f, 1f, 0f), out Vector3 forward, out Vector3 right);
-
-            Assert.That(Vector3.Distance(forward, new Vector3(1f, 0f, 0f)), Is.LessThan(1e-5f));
-            Assert.That(Vector3.Distance(right, new Vector3(0f, 0f, -1f)), Is.LessThan(1e-5f));
-        }
-
-        [Test]
         public void FindGroundUnder_ReadsTheTopOfTheGround_OrNaN()
         {
             _ground = GameObject.CreatePrimitive(PrimitiveType.Cube);

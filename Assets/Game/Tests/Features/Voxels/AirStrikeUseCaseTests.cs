@@ -183,18 +183,6 @@ namespace Game.Tests
         }
 
         [Test]
-        public void ScatterOnRing_FlatBetweenTheDistances()
-        {
-            Random.InitState(5);
-            for (int i = 0; i < 20; i++)
-            {
-                Vector3 point = AirStrikeUseCase.ScatterOnRing(Vector3.one, 2f, 3f);
-                Assert.That(point.y, Is.EqualTo(1f));
-                Assert.That(new Vector2(point.x - 1f, point.z - 1f).magnitude, Is.InRange(2f - EPS, 3f + EPS));
-            }
-        }
-
-        [Test]
         public void PickRandomYaw_TurnsOnlyRoundTheVertical()
         {
             Random.InitState(9);
@@ -214,13 +202,5 @@ namespace Game.Tests
             Assert.That(next.y, Is.EqualTo(1f + velocity.y * 0.1f).Within(EPS));
         }
 
-        [Test]
-        public void ComputeFalloff_OneToNearThenLinearToFar()
-        {
-            Assert.That(AirStrikeUseCase.ComputeFalloff(5f, 0f, 10f), Is.EqualTo(0.5f).Within(EPS));
-            Assert.That(AirStrikeUseCase.ComputeFalloff(12f, 2f, 22f), Is.EqualTo(0.5f).Within(EPS));
-            Assert.That(AirStrikeUseCase.ComputeFalloff(1f, 2f, 22f), Is.EqualTo(1f));
-            Assert.That(AirStrikeUseCase.ComputeFalloff(30f, 2f, 22f), Is.EqualTo(0f));
-        }
     }
 }

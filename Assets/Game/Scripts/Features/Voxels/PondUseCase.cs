@@ -44,7 +44,7 @@ namespace Game
             }
             // Once at the start: the lambdas' allocations do not matter.
             spots.RemoveAll(s => Mathf.Abs(s.Centre.x - origin.x) < s.Size.x * 0.5f + 4f && Mathf.Abs(s.Centre.z - origin.z) < s.Size.y * 0.5f + 4f);
-            spots.Sort((p, q) => FlatSqrMagnitude(p.Centre - origin).CompareTo(FlatSqrMagnitude(q.Centre - origin)));
+            spots.Sort((p, q) => GeometryUseCase.FlatSqrMagnitude(p.Centre - origin).CompareTo(GeometryUseCase.FlatSqrMagnitude(q.Centre - origin)));
         }
 
         /// <summary>The first of <paramref name="spots"/> on open ground (no house, wall or tree), and the ground's height there.</summary>
@@ -151,12 +151,5 @@ namespace Game
             point = ray.origin + ray.direction * t;
             return t > 0f;
         }
-
-        #region Generic
-
-        /// <summary>The squared length of <paramref name="v"/> on the ground plane (X, Z).</summary>
-        public static float FlatSqrMagnitude(Vector3 v) => new Vector2(v.x, v.z).sqrMagnitude;
-
-        #endregion
     }
 }

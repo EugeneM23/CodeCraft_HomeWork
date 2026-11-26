@@ -155,44 +155,6 @@ namespace Game
             _ => PenColor
         };
 
-        #region Generic
-
-        /// <summary>The length (m) of a polyline.</summary>
-        public static float ComputePathLength(List<Vector3> path)
-        {
-            float length = 0f;
-            for (int i = 1; i < path.Count; i++)
-                length += Vector3.Distance(path[i - 1], path[i]);
-            return length;
-        }
-
-        /// <summary>
-        /// The point <paramref name="distance"/> m along a polyline and the way it runs there; past the end, the end
-        /// of its last leg. False for a path of fewer than two points.
-        /// </summary>
-        public static bool SampleAlongPath(List<Vector3> path, float distance, out Vector3 position, out Vector3 direction)
-        {
-            position = default;
-            direction = Vector3.forward;
-            float left = distance;
-            for (int i = 1; i < path.Count; i++)
-            {
-                Vector3 a = path[i - 1];
-                Vector3 b = path[i];
-                float length = Vector3.Distance(a, b);
-                if (left > length && i < path.Count - 1)
-                {
-                    left -= length;
-                    continue;
-                }
-
-                direction = length > 1e-4f ? (b - a) / length : Vector3.forward;
-                position = a + direction * Mathf.Min(left, length);
-                return true;
-            }
-            return false;
-        }
-
         /// <summary>Adds <paramref name="item"/> to the end of <paramref name="list"/> and drops the oldest past <paramref name="max"/>.</summary>
         public static void AddCapped<T>(List<T> list, T item, int max)
         {
@@ -200,7 +162,5 @@ namespace Game
             while (list.Count > max)
                 list.RemoveAt(0);
         }
-
-        #endregion
     }
 }
