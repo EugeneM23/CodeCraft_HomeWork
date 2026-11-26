@@ -48,8 +48,9 @@ namespace Game.AIKit.Adapters
         /// </summary>
         public static bool ShouldReplan(ref float sincePlan, float deltaTime, bool navigatorIdle)
         {
-            sincePlan += deltaTime;
-            if (sincePlan < REPLAN && !navigatorIdle)
+            if (TimerUseCase.Repeat(ref sincePlan, deltaTime, REPLAN))
+                return true;
+            if (!navigatorIdle)
                 return false;
             sincePlan = 0f;
             return true;
