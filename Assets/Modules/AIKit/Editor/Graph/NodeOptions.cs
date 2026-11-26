@@ -85,6 +85,16 @@ namespace AIKit.Editor
         /// <summary>The project's tags.</summary>
         public static List<string> Tags() => new(InternalEditorUtility.tags);
 
+        /// <summary>The phases the project's bodies declare ([PhaseNames] on their actuators), for a Run Phase.</summary>
+        public static List<string> Phases()
+        {
+            var names = new List<string>();
+            foreach (Type type in TypeCache.GetTypesWithAttribute<PhaseNamesAttribute>())
+                foreach (string name in type.GetCustomAttribute<PhaseNamesAttribute>().Names)
+                    Add(names, name);
+            return names;
+        }
+
         /// <summary>
         /// The full names of the types a [TypeName(base)] setting takes: every non-abstract type of that base. anyComponent —
         /// the components a Try Get Component may look for (step 91): every public one of the game and of Unity, not the editor's; the
@@ -150,6 +160,8 @@ namespace AIKit.Editor
                 return Kinds();
             if (field.GetCustomAttribute<TagNameAttribute>() != null)
                 return Tags();
+            if (field.GetCustomAttribute<PhaseNameAttribute>() != null)
+                return Phases();
             if (field.GetCustomAttribute<TypeNameAttribute>() is { } typed)
                 return TypesOf(typed.Base, typed.AnyComponent);
 
@@ -313,7 +325,8 @@ namespace AIKit.Editor
             {
                 bool checks = field.GetCustomAttribute<WeaponMoveNameAttribute>() != null ||
                               field.GetCustomAttribute<ActionNameAttribute>() != null ||
-                              field.GetCustomAttribute<PoolNameAttribute>() != null;
+                              field.GetCustomAttribute<PoolNameAttribute>() != null ||
+                              field.GetCustomAttribute<PhaseNameAttribute>() != null;
                 if (!checks || field.GetValue(node) is not string value || value.Length == 0)
                     continue;
 

@@ -43,7 +43,9 @@ namespace Game
         /// The move of <see cref="MoveSelfSwept"/> with everything already looked up, for
         /// <see cref="BulletMoveBehaviour"/>, which runs it for every bullet on every physics step.
         /// <paramref name="own"/> is the body's first collider, as GetComponent finds it: the one an
-        /// ignored pair is asked about. Null treats every hit as a real obstacle.
+        /// ignored pair is asked about. Null skips that check here; Rigidbody.SweepTest (Unity 6.3)
+        /// already leaves out a collider ignored with Physics.IgnoreCollision for the body's collider,
+        /// so the body passes it either way (MoveUseCaseTests).
         /// </summary>
         public static void MoveSwept(Transform transform, Rigidbody body, Collider own, Vector3 step)
         {
@@ -58,9 +60,10 @@ namespace Game
         }
 
         /// <summary>
-        /// Distance to the nearest collider the body can actually hit. A sweep does not know about
-        /// Physics.IgnoreCollision: a bullet leaving a gun mounted on a hull stopped against the
-        /// hull it passes through. Only when the nearest hit is such a pair are all hits looked at.
+        /// Distance to the nearest collider the body can actually hit. In Unity 6.3 Rigidbody.SweepTest
+        /// itself leaves out a pair ignored with Physics.IgnoreCollision (MoveUseCaseTests); the check
+        /// below stays as a guard, from when a bullet leaving a gun mounted on a hull stopped against
+        /// the hull it passes through. Only when the nearest hit is such a pair are all hits looked at.
         /// </summary>
         private static bool SweepToObstacle(Rigidbody body, Collider own, Vector3 direction, float distance,
             out float hitDistance)

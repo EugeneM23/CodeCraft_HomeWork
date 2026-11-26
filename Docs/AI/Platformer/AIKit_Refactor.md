@@ -108,14 +108,16 @@ AI
   Brain            Brain, Squad Brain
   Decisions
     Combat         Attack, Use Ability, Use Any Ability, Change Weapon, Kite, Charge, Notice, Watch
-    Movement       Chase, Flank, Circle, Patrol, Climb
+    Movement       Chase, Flank, Circle, Patrol, Climb, Distance
     Objects        Search For
     Reactions      (решения-реакции, 4.10)
     Life           Daily Routine, Sleep
     Squad          Follow Squad, Gather, Form Up, Advance, Surround, Hold The Line
 Senses             Detection и формы зрения, Time Of Day, Senses, Squad Sight
 Movement           Move To, Chase, Flank, Kite, Patrol Area, Circle Target, Square Off, Turn To Target,
-                   Climb To, Stand, Step, Dash
+                   Climb To, Stand, Step, Dash, Wander
+Vehicle            Drive To Target, Drive To Point, Aim And Fire, Hold Facing
+Boss               Run Phase
 Combat             Attack, Use Ability, Switch Weapon, Ask For Attack Slot, Take Attack Slot, Release Attack Slot,
                    Charge, Call For Help, Block, Flinch
 Objects            What, Find, Interact, Drop
@@ -126,6 +128,11 @@ Conditions         Compare, AND, OR, Attack Slot, Is, флаги доски
 Variables          Get, Set, Add, Subtract, Multiply, Divide, Set Flag, Set Parameter
 Debug              Debug Log
 ```
+
+- **Дополнено 2026-11-26** по узлам, которые прототипы игры добавили 2026-11-24 (танки, черви-боссы, паук): решение
+  `Distance` (`AI/Decisions/Movement/Distance`), блоки `Wander` (`AI/Actions/Movement/Wander`), `Run Phase`
+  (`AI/Actions/Boss/Run Phase`), `Drive To Target`, `Drive To Point`, `Aim And Fire`, `Hold Facing`
+  (`AI/Actions/Vehicle/…`). Пути — из их `[AIKitNode]`, тест `NodeMenuTests` сверяет их с этим деревом.
 
 - В поиске одинаковые названия решения и блока (`Chase`, `Attack`, `Use Ability`…) различаются значком рода
   (решение / блок / сенсор / условие / данные). Мозг не предлагается, если он в графе уже есть; решения отряда — только
@@ -167,6 +174,8 @@ Debug              Debug Log
   «(common)», «(none)».
 - Новые атрибуты: `[ActionName]` (все поля-действия), `[PoolName]` (поля `Pool`), `[FreeText]` (только сообщение
   `Debug Log`). Тест-сторож: у каждого публичного строкового поля ноды есть атрибут выбора.
+- `[PhaseName]` (2026-11-26, поле `Phase` у `Run Phase`): список — фазы, которые тела объявляют атрибутом `[PhaseNames(...)]` на
+  своём исполнителе (`IPhaseActuator`, у червя — `WormActuator`); фаза, которой нет ни у одного тела, — «not found».
 - Умение и предмет — **ссылки на ассет**, а не строки (4.5, 4.7); ссылки на ассеты в графе хранятся таблицей
   `Objects` ассета графа (есть, не использовалась) — нужна поддержка списков и тесты записи-чтения.
 - Скрытые настройки — на полотно: `Also Tag` сенсора; `Zone` у формы `Zone` в `Detection` получает пин.
