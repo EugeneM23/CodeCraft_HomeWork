@@ -95,9 +95,9 @@ namespace Game.AIKit.Adapters
         }
 
         /// <summary>
-        /// The next group's timer (the seconds left, shown): held at <paramref name="respawnDelay"/> while any of the horde is alive, else
-        /// counted down by <paramref name="deltaTime"/>; true when it ran out (a group is due). A countdown, not
-        /// <see cref="TimerUseCase.Elapse"/>: the debug panel shows what is left.
+        /// The next group's timer (the seconds left, shown by the debug panel): held at <paramref name="respawnDelay"/> while any of the
+        /// horde is alive, else counted down (<see cref="TimerUseCase.Pace"/>); true when it ran out (<see cref="TimerUseCase.IsDue"/>: a
+        /// group is due).
         /// </summary>
         public static bool CountDown(ref float timer, int alive, float respawnDelay, float deltaTime)
         {
@@ -107,8 +107,8 @@ namespace Game.AIKit.Adapters
                 return false;
             }
 
-            timer -= deltaTime;
-            return timer <= 0f;
+            TimerUseCase.Pace(ref timer, deltaTime);
+            return TimerUseCase.IsDue(timer);
         }
     }
 }

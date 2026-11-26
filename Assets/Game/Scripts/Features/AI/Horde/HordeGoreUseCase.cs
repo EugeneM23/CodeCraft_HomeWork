@@ -93,5 +93,38 @@ namespace Game.AIKit.Adapters
         /// <summary>A shot that ended on the ground gets a small acid splash while the frame's <paramref name="budget"/> lasts (<paramref name="splashes"/> so far).</summary>
         public static bool SplashesAcid(HordeShotEventType type, int splashes, int budget) =>
             type == HordeShotEventType.HitGround && splashes < budget;
+
+        /// <summary>
+        /// The next queued death's goo to throw now (a burst of sixty spreads its goo over frames, but every death gets it): the
+        /// ring's oldest (<paramref name="head"/>, <paramref name="count"/> of <paramref name="capacity"/>) while the frame's
+        /// <paramref name="budget"/> lasts (<paramref name="sprays"/> so far); it leaves the ring.
+        /// </summary>
+        public static bool TryTakeQueued(ref int head, ref int count, int capacity, int sprays, int budget, out int slot)
+        {
+            if (count <= 0 || !HasSprayLeft(sprays, budget))
+            {
+                slot = -1;
+                return false;
+            }
+
+            slot = head;
+            head = (head + 1) % capacity;
+            count--;
+            return true;
+        }
+
+        /// <summary>The ring's slot for a death's goo put off to a later frame: after the last one; the oldest gives way when the ring is full.</summary>
+        public static int QueueSlot(ref int head, ref int count, int capacity)
+        {
+            if (count == capacity)
+            {
+                head = (head + 1) % capacity;
+                count--;
+            }
+
+            int slot = (head + count) % capacity;
+            count++;
+            return slot;
+        }
     }
 }

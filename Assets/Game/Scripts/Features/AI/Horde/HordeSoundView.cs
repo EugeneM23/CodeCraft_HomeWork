@@ -30,8 +30,7 @@ namespace Game.AIKit.Adapters
         public void BurrowOpened(Vector3 at) => _audio.BurrowOpened(at);
 
         /// <summary>The step's shots are handed out: the acid hits' throttle runs on by the frame's time.</summary>
-        public void BeginShots(float deltaTime) =>
-            _acidHitDue = TimerUseCase.Elapse(ref _acidHitTimer, deltaTime, HordeSoundUseCase.INTERVAL);
+        public void BeginShots(float deltaTime) => _acidHitDue = HordeSoundUseCase.BeginAcidHits(ref _acidHitTimer, deltaTime);
 
         /// <summary>A shot fired (a spit) or ended (an acid hit, throttled).</summary>
         public void Shot(in HordeShotEvent e)
@@ -42,36 +41,19 @@ namespace Game.AIKit.Adapters
                 return;
             }
 
-            if (_acidHitDue)
-            {
-                _acidHitDue = false;
-                _acidHitTimer = 0f;
+            if (HordeSoundUseCase.TryAcidHit(ref _acidHitDue, ref _acidHitTimer))
                 _audio.AcidHit(e.Position);
-            }
         }
 
         /// <summary>The crowd's loops (its density near the tank, <paramref name="alive"/>) and the bites, throttled.</summary>
         public void Hear(HordeSimulation simulation, int alive, float deltaTime)
         {
-            if (TimerUseCase.Elapse(ref _densityTimer, deltaTime, HordeSoundUseCase.INTERVAL))
-            {
-                _densityTimer = 0f;
+            if (HordeSoundUseCase.TryThrottle(ref _densityTimer, deltaTime, true))
                 _audio.SetDensity(HordeSoundUseCase.DensityOf(alive, simulation.NearCount));
-            }
-
-            if (TimerUseCase.Elapse(ref _aliveTimer, deltaTime, HordeSoundUseCase.INTERVAL)
-                && HordeSoundUseCase.IsAliveNews(alive, _aliveHeard))
-            {
-                _aliveTimer = 0f;
-                _aliveHeard = alive;
+            if (HordeSoundUseCase.TryTellAlive(ref _aliveTimer, ref _aliveHeard, alive, deltaTime))
                 _audio.SetAlive(alive);
-            }
-
-            if (TimerUseCase.Elapse(ref _biteTimer, deltaTime, HordeSoundUseCase.INTERVAL) && simulation.BiterCount > 0)
-            {
-                _biteTimer = 0f;
+            if (HordeSoundUseCase.TryThrottle(ref _biteTimer, deltaTime, simulation.BiterCount > 0))
                 _audio.CrawlerBite(simulation.BiterPosition);
-            }
         }
     }
 }

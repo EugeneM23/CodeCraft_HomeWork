@@ -81,11 +81,9 @@ namespace Game.AIKit.Adapters
             // Goo of the last frames' deaths past the budget comes first: a burst of sixty spreads its goo over frames,
             // but every death gets it.
             int sprays = 0;
-            while (_gooCount > 0 && HordeGoreUseCase.HasSprayLeft(sprays, _options.bloodPerFrame))
+            while (HordeGoreUseCase.TryTakeQueued(ref _gooHead, ref _gooCount, _gooQueue.Length, sprays, _options.bloodPerFrame, out int slot))
             {
-                Goo(_gooQueue[_gooHead], _gooShot[_gooHead], _gooPower[_gooHead]);
-                _gooHead = (_gooHead + 1) % _gooQueue.Length;
-                _gooCount--;
+                Goo(_gooQueue[slot], _gooShot[slot], _gooPower[slot]);
                 sprays++;
             }
 
@@ -187,16 +185,10 @@ namespace Game.AIKit.Adapters
         /// <summary>A death's goo for a later frame (the oldest gives way when the ring is full).</summary>
         private void QueueGoo(Vector3 at, Vector3 shot, float power)
         {
-            if (_gooCount == _gooQueue.Length)
-            {
-                _gooHead = (_gooHead + 1) % _gooQueue.Length;
-                _gooCount--;
-            }
-
-            _gooQueue[(_gooHead + _gooCount) % _gooQueue.Length] = at;
-            _gooShot[(_gooHead + _gooCount) % _gooQueue.Length] = shot;
-            _gooPower[(_gooHead + _gooCount) % _gooQueue.Length] = power;
-            _gooCount++;
+            int slot = HordeGoreUseCase.QueueSlot(ref _gooHead, ref _gooCount, _gooQueue.Length);
+            _gooQueue[slot] = at;
+            _gooShot[slot] = shot;
+            _gooPower[slot] = power;
         }
     }
 }

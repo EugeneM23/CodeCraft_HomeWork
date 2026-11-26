@@ -123,6 +123,39 @@ namespace Game.AIKit.Adapters.Tests
             Assert.IsFalse(HordeGoreUseCase.SplashesAcid(HordeShotEventType.Fired, 0, 2));
         }
 
+        [Test]
+        public void QueuedGoo_ARing_TheOldestFirst_WhileTheBudgetLasts()
+        {
+            int head = 0, count = 0;
+            Assert.AreEqual(0, HordeGoreUseCase.QueueSlot(ref head, ref count, 4));
+            Assert.AreEqual(1, HordeGoreUseCase.QueueSlot(ref head, ref count, 4));
+            Assert.AreEqual(2, HordeGoreUseCase.QueueSlot(ref head, ref count, 4));
+            Assert.AreEqual(3, count);
+
+            Assert.IsTrue(HordeGoreUseCase.TryTakeQueued(ref head, ref count, 4, 0, 2, out int slot));
+            Assert.AreEqual(0, slot, "the oldest first");
+            Assert.IsTrue(HordeGoreUseCase.TryTakeQueued(ref head, ref count, 4, 1, 2, out slot));
+            Assert.AreEqual(1, slot);
+            Assert.IsFalse(HordeGoreUseCase.TryTakeQueued(ref head, ref count, 4, 2, 2, out slot), "the frame's budget is spent");
+            Assert.AreEqual(1, count, "the rest waits");
+            Assert.IsTrue(HordeGoreUseCase.TryTakeQueued(ref head, ref count, 4, 0, 2, out slot));
+            Assert.AreEqual(2, slot);
+            Assert.IsFalse(HordeGoreUseCase.TryTakeQueued(ref head, ref count, 4, 0, 2, out _), "none left");
+        }
+
+        [Test]
+        public void QueueSlot_AFullRing_TheOldestGivesWay()
+        {
+            int head = 0, count = 0;
+            for (int k = 0; k < 4; k++)
+                HordeGoreUseCase.QueueSlot(ref head, ref count, 4);
+
+            Assert.AreEqual(0, HordeGoreUseCase.QueueSlot(ref head, ref count, 4), "into the oldest's place");
+            Assert.AreEqual(1, head, "the oldest is now the next one");
+            Assert.AreEqual(4, count);
+            Assert.That(() => { HordeGoreUseCase.QueueSlot(ref head, ref count, 4); }, NoAllocation.Constraint);
+        }
+
         private static void AssertNear(Vector3 expected, Vector3 actual)
         {
             Assert.AreEqual(expected.x, actual.x, 1e-4f, "x");
