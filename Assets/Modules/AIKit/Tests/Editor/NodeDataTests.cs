@@ -63,7 +63,8 @@ namespace AIKit.Tests
                                   field.IsDefined(typeof(WeaponMoveNameAttribute), true) ||
                                   field.IsDefined(typeof(WeaponNameAttribute), true) ||
                                   field.IsDefined(typeof(TypeNameAttribute), true) ||
-                                  field.IsDefined(typeof(MemberNameAttribute), true);
+                                  field.IsDefined(typeof(MemberNameAttribute), true) ||
+                                  field.IsDefined(typeof(PhaseNameAttribute), true);
                     string name = $"{type.Name}.{field.Name}";
                     if (!picked)
                         typed.Add(name);

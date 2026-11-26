@@ -397,13 +397,39 @@ namespace Game.Tests
         }
 
         [Test]
+        public void RefreshTanks_TakesTheHandedInTanks_PutTogetherOnly()
+        {
+            var body = Spawn("Tank", Vector3.zero).transform;
+            var tank = new Atomic.Entities.Entity();
+            tank.AddTransform(body);
+            var context = new CrowsContext { LiveTanks = new Atomic.Entities.IEntity[] { tank, new Atomic.Entities.Entity() } };
+
+            CrowsUseCase.RefreshTanks(context, 1f);
+
+            Assert.That(context.Tanks, Is.EqualTo(new[] { body }));
+        }
+
+        [Test]
+        public void PlayFlockSound_QuietUnderTheAlarm()
+        {
+            AudioSource voice = Spawn("Voice", Vector3.zero).AddComponent<AudioSource>();
+            var context = new CrowsContext { FlockClip = AudioClip.Create("Flock", 441, 1, 44100, false), Alarm = true };
+            var flock = new CrowFlock { Voice = voice };
+
+            CrowsUseCase.PlayFlockSound(context, flock, true, 10f);
+
+            Assert.That(voice.clip, Is.Null, "no racket while the player is under attack");
+            Object.DestroyImmediate(context.FlockClip);
+        }
+
+        [Test]
         public void FadeVoice_NotPlaying_LeavesTheVolume()
         {
             AudioSource voice = Spawn("Voice", Vector3.zero).AddComponent<AudioSource>();
             voice.volume = 0.7f;
-            CrowsUseCase.FadeVoice(new CrowFlock { Voice = voice }, 10f, 0.1f);
+            CrowsUseCase.FadeVoice(new CrowFlock { Voice = voice }, 10f, 0.1f, false);
             Assert.That(voice.volume, Is.EqualTo(0.7f).Within(1e-5f));
-            Assert.DoesNotThrow(() => CrowsUseCase.FadeVoice(new CrowFlock(), 10f, 0.1f));
+            Assert.DoesNotThrow(() => CrowsUseCase.FadeVoice(new CrowFlock(), 10f, 0.1f, true));
         }
 
         [Test]

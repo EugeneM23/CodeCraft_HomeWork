@@ -4,16 +4,20 @@ using UnityEngine;
 namespace Game.AIKit.Adapters
 {
     /// <summary>
-    /// The level's AI entity (<see cref="LevelAIInstaller"/>): the one the horde and the elites share. A level that has
-    /// none in its scene gets one from <see cref="Ensure"/> — a <c>[LevelAI]</c> object made in the active scene, so a
-    /// scene need not be edited to have AI. Looked up at load (Init), never in a tick.
+    /// The level's AI entity (<see cref="LevelAIInstaller"/>): the one the horde and the elites share. It is a value of the
+    /// GameContext (AIContextAPI.LevelAI); without a GameContext (tests) Ensure finds the scene's one again each time. A
+    /// level that has none in its scene gets one from <see cref="Ensure"/> — a <c>[LevelAI]</c> object made in the active
+    /// scene, so a scene need not be edited to have AI. Looked up at load (Init), never in a tick.
     /// </summary>
     public static class LevelAI
     {
-        private static MonoEntity s_current;
+        /// <summary>The level's AI entity, or null when there is none yet (or no GameContext to keep it).</summary>
+        public static IEntity Current =>
+            GameContext.TryGetInstance(out GameContext game) && TryGetLive(game, out IEntity level) ? level : null;
 
-        /// <summary>The level's AI entity, or null when there is none yet.</summary>
-        public static IEntity Current => s_current != null ? s_current : null;
+        // The registered level AI, unless its object is gone (destroyed with its scene).
+        private static bool TryGetLive(GameContext game, out IEntity level) =>
+            game.TryGetLevelAI(out level) && !(level is Object unity && unity == null);
 
         /// <summary>
         /// The level's AI entity: the registered one, one in the scene, or a new <c>[LevelAI]</c> made with
@@ -21,15 +25,15 @@ namespace Game.AIKit.Adapters
         /// </summary>
         public static IEntity Ensure(LevelNavOptions navigation = null)
         {
-            if (s_current != null)
-                return s_current;
+            if (GameContext.TryGetInstance(out GameContext game) && TryGetLive(game, out IEntity level))
+                return level;
 
             LevelAIInstaller existing = Object.FindFirstObjectByType<LevelAIInstaller>();
             if (existing != null && existing.TryGetComponent(out MonoEntity found))
             {
                 if (!found.HasAILevelTag())
                     existing.Install(found);
-                s_current = found;
+                Register(found);
                 return found;
             }
 
@@ -48,15 +52,17 @@ namespace Game.AIKit.Adapters
             return entity;
         }
 
-        internal static void Register(MonoEntity entity) => s_current = entity;
+        internal static void Register(MonoEntity entity)
+        {
+            if (GameContext.TryGetInstance(out GameContext game))
+                game.SetLevelAI(entity);
+        }
 
         internal static void Unregister(MonoEntity entity)
         {
-            if (s_current == entity)
-                s_current = null;
+            if (GameContext.TryGetInstance(out GameContext game) && game.TryGetLevelAI(out IEntity level) &&
+                ReferenceEquals(level, entity))
+                game.DelLevelAI();
         }
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => s_current = null;
     }
 }

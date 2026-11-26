@@ -1,6 +1,5 @@
 using Atomic.Elements;
 using Atomic.Entities;
-using Game.Voxels;
 using Unity.Profiling;
 using UnityEngine;
 
@@ -21,28 +20,8 @@ namespace Game
     /// </remarks>
     public sealed class BulletMoveBehaviour : IEntityInit, IEntityEnable, IEntityFixedTick
     {
-        /// <summary>Radius (m) of the tunnel a bullet clears through voxel smoke, as in CS2.</summary>
-        private const float BULLET_SMOKE_TUNNEL = 0.5f;
-
-        /// <summary>Radius (m) of the tunnel an explosive shell clears through voxel smoke.</summary>
-        private const float SHELL_SMOKE_TUNNEL = 1f;
-
-        /// <summary>Radius (m) and push (m/s) of a bullet's tunnel through the small voxel clouds (muzzle smoke).</summary>
-        private const float BULLET_PUFF_TUNNEL = 1.2f;
-        private const float SHELL_PUFF_TUNNEL = 2f;
-        private const float BULLET_PUFF_PUSH = 0.8f;
-
-        /// <summary>Prototype: a bullet's splash in voxel water against a shell's (1).</summary>
-        private const float WATER_BULLET_SPLASH = 0.08f;
-
-        /// <summary>Radius (m) of the ball a bullet is taken for against horde monsters.</summary>
-        private const float ENEMY_HIT_RADIUS = 0.3f;
-
-        /// <summary>A piercing shell looks for the next monster this far (m) past the one it went through.</summary>
-        private const float PIERCE_SKIP = 1.3f;
-
-        /// <summary>Most monsters one step of a piercing shell goes through.</summary>
-        private const int MAX_HITS_PER_STEP = 4;
+        private static readonly ProfilerMarker MoveMarker = new("Bullet.Move");
+        private static Camera s_camera;
 
         private readonly Rigidbody _body;
         private float _smokeTunnel;
@@ -61,6 +40,12 @@ namespace Game
         private bool _noContextThisFlight;
         private EnemyRef _pierced = EnemyRef.None;
 
+        // Out of sight, down (BulletFlightUseCase.LeavesView): the flight so far.
+        private bool _seen;
+        private bool _falling;
+        private bool _started;
+        private Vector3 _start;
+
         /// <param name="body">The bullet's body, swept along the step; null moves it without a sweep.</param>
         public BulletMoveBehaviour(Rigidbody body) => _body = body;
 
@@ -77,8 +62,7 @@ namespace Game
             if (_body != null)
                 _own = _body.GetComponent<Collider>();
 
-            // A shell tears a wider hole through voxel smoke than a bullet does.
-            _smokeTunnel = entity.HasExplosionRadius() ? SHELL_SMOKE_TUNNEL : BULLET_SMOKE_TUNNEL;
+            _smokeTunnel = BulletFlightUseCase.SmokeTunnel(entity.HasExplosionRadius());
         }
 
         /// <summary>Rented from the pool: a new shot has pierced nothing yet.</summary>
@@ -90,8 +74,6 @@ namespace Game
             _pierced = EnemyRef.None;
             _noContextThisFlight = false;
         }
-
-        private static readonly ProfilerMarker MoveMarker = new("Bullet.Move");
 
         public void FixedTick(IEntity entity, float deltaTime)
         {
@@ -108,59 +90,15 @@ namespace Game
             Vector3 from = _transform.position;
             MoveUseCase.MoveSwept(_transform, _body, _own, _direction.Value * _speed.Value * deltaTime);
             Vector3 to = _transform.position;
-
-            // Prototype: through the surface of voxel water (a pond) it splashes - a shell a tall column, a bullet a spurt.
-            if (VoxelWater.All.Count > 0)
-                VoxelWater.Cross(from, to, _smokeTunnel < SHELL_SMOKE_TUNNEL ? WATER_BULLET_SPLASH : 1f);
+            BulletFlightUseCase.Splash(from, to, _smokeTunnel);
 
             // The sweep stopped the step at a wall: monsters behind it are not hit.
-            if (HitEnemies(from, to))
+            LookUpTargets();
+            if (_targets != null &&
+                BulletFlightUseCase.HitEnemies(_entity, _targets, _factory, from, to, ref _pierced))
                 return;
 
-            // A bullet through voxel smoke leaves a tunnel behind it that closes in about a second.
-            if (VoxelSmoke.Active.Count > 0)
-                VoxelSmoke.Cut(from, to, _smokeTunnel);
-            // Experiment: the small voxel clouds (muzzle smoke, exhaust) part round it too, except the smoke of
-            // its own shot (the weapon that fired it marks it).
-            // A plain bullet (the machine gun) shoves the smoke harder and wider than its tunnel through a smoke screen.
-            object weapon = entity.TryGetBulletWeapon(out IVariable<IEntity> holder) ? holder.Value : null;
-            bool plain = _smokeTunnel < SHELL_SMOKE_TUNNEL;
-            VoxelPuffField.Cut(from, to, plain ? BULLET_PUFF_TUNNEL : SHELL_PUFF_TUNNEL, weapon, plain ? BULLET_PUFF_PUSH : 0f);
-        }
-
-        /// <summary>True when the bullet was spent on a monster (already back in the pool).</summary>
-        private bool HitEnemies(Vector3 from, Vector3 to)
-        {
-            LookUpTargets();
-            if (_targets == null)
-                return false;
-
-            Vector3 path = to - from;
-            float length = path.magnitude;
-            if (length < 0.0001f)
-                return false;
-            Vector3 direction = path / length;
-
-            Vector3 start = from;
-            for (int i = 0; i < MAX_HITS_PER_STEP; i++)
-            {
-                if (!_targets.RaycastNonPhysical(start, to, ENEMY_HIT_RADIUS, out EnemyRef target, out Vector3 point))
-                    return false;
-
-                if (!SameEnemy(target, _pierced))
-                {
-                    if (BulletEnemyHitUseCase.Hit(_entity, _targets, target, point, _factory))
-                        return true;
-                    _pierced = target;
-                }
-
-                // Through it: look on past the monster for the rest of the step.
-                start = point + direction * PIERCE_SKIP;
-                if (Vector3.Dot(to - start, direction) <= 0f)
-                    return false;
-            }
-
-            return false;
+            BulletFlightUseCase.CutSmoke(entity, from, to, _smokeTunnel);
         }
 
         // Every step, cheaply: a pooled bullet outlives a GameContext restarted in the same scene, and the level's
@@ -194,20 +132,7 @@ namespace Game
             _targets = _factory != null ? targets as EnemyTargets : null;
         }
 
-        // ---- Out of sight, down (the user): a projectile that has been on screen and flies off it does not go on for
-        // ever over the map; it drops and comes down into the ground (where it bursts or glances as on any hit). One fired
-        // from off screen flies straight until it has been seen.
-
-        private const float FALL_GRAVITY = 300f; // m/s² it is pulled down once it falls
-        private const float VIEW_MARGIN = -0.08f; // the edge counts a little inside the screen: it drops before it is off
-        private const float MAX_STRAIGHT = 18f;    // m it flies straight at most (the user: not far over the map)
-
-        private static Camera s_camera;
-        private bool _seen;
-        private bool _falling;
-        private bool _started;
-        private Vector3 _start;
-
+        // A projectile that has been on screen and flies off it, or has flown far enough, drops into the ground.
         private void Fall(float deltaTime)
         {
             if (!_started)
@@ -215,7 +140,8 @@ namespace Game
                 _started = true;
                 _start = _transform.position;
             }
-            if (!_falling && (_transform.position - _start).sqrMagnitude > MAX_STRAIGHT * MAX_STRAIGHT)
+
+            if (!_falling && BulletFlightUseCase.IsPastStraight(_transform.position, _start))
                 _falling = true;
             if (!_falling)
             {
@@ -223,27 +149,12 @@ namespace Game
                     s_camera = Camera.main; // perf-ok: looked up again only once the cached camera is gone
                 if (s_camera == null)
                     return;
-                Vector3 view = s_camera.WorldToViewportPoint(_transform.position);
-                bool inside = view.z > 0f && view.x > -VIEW_MARGIN && view.x < 1f + VIEW_MARGIN
-                              && view.y > -VIEW_MARGIN && view.y < 1f + VIEW_MARGIN;
-                if (inside)
-                    _seen = true;
-                else if (_seen)
-                    _falling = true;
+                _falling = BulletFlightUseCase.LeavesView(ref _seen, s_camera.WorldToViewportPoint(_transform.position));
                 if (!_falling)
                     return;
             }
 
-            if (_direction is not IVariable<Vector3> direction)
-                return;
-            float speed = Mathf.Max(_speed.Value, 1f);
-            Vector3 velocity = direction.Value * speed + Vector3.down * (FALL_GRAVITY * deltaTime);
-            direction.Value = velocity.normalized;
-            // Nose down along its path: the shell model and its trail turn as it falls.
-            _transform.rotation = Quaternion.LookRotation(direction.Value);
+            BulletFlightUseCase.Fall(_direction, _speed.Value, _transform, deltaTime);
         }
-
-        private static bool SameEnemy(in EnemyRef a, in EnemyRef b) =>
-            a.Source == b.Source && a.Index == b.Index && a.Version == b.Version;
     }
 }

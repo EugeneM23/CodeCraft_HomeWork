@@ -61,5 +61,11 @@ namespace Game
         public float HousesAt;
         public float TanksAt;
         public float VoiceQuietUntil;
+
+        /// <summary>The tanks enabled in the scene (the GameContext's, TankRegistryUseCase), set by SandboxCrows each step.</summary>
+        public IReadOnlyList<Atomic.Entities.IEntity> LiveTanks;
+
+        /// <summary>The player is under attack (SandboxAlarm): the crows keep quiet. Set by SandboxCrows each step.</summary>
+        public bool Alarm;
     }
 }
