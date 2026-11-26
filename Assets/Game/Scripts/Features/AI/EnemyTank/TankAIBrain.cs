@@ -18,13 +18,7 @@ namespace Game.AIKit.Adapters
         public const int CANNON = 0;
         public const int MACHINE_GUN = 1;
 
-        protected const float FIRE_ANGLE = 4f;    // the turret is this close to the aim, degrees
-        private const float FULL_TURN = 35f;      // hull angle off that gives a full stick, degrees
-        private const float STUCK_SPEED = 0.6f;   // under this while throttling it is stuck, m/s
-        private const float STUCK_TIME = 1.5f;
-        private const float BACKUP_TIME = 1.6f;
-        private const float AIM_HEIGHT = 1.2f;
-        private const float CRANK_TIME = 3f;      // the engine cranks two seconds after it gets its driver
+        protected const float FIRE_ANGLE = TankAIUseCase.FIRE_ANGLE;   // the turret is this close to the aim, degrees
         private const float RADIUS = 2.2f;
         private const float HEIGHT = 2.4f;
 
@@ -123,30 +117,26 @@ namespace Game.AIKit.Adapters
         /// <summary>Alive and driven by its agent.</summary>
         protected bool IsAlive => !_dead && Entity != null;
 
-        public Vector3 GunPosition => Pivot != null ? Pivot.position : transform.position + Vector3.up * AIM_HEIGHT;
+        public Vector3 GunPosition => TankAIUseCase.GunPosition(Pivot, transform.position);
 
         // ---------- IAimActuator ----------
 
         public void AimAt(Vector3 point)
         {
-            if (!IsAlive)
-                return;
-            Vector3 dir = point - GunPosition;
-            if (dir.sqrMagnitude > 0.01f)
-                _aim.Value = dir.normalized;
+            if (IsAlive && TankAIUseCase.TryAimDirection(point - GunPosition, out Vector3 aim))
+                _aim.Value = aim;
         }
 
         public void AimAlong(Vector3 direction)
         {
-            if (IsAlive && direction.sqrMagnitude > 0.01f)
-                _aim.Value = direction.normalized;
+            if (IsAlive && TankAIUseCase.TryAimDirection(direction, out Vector3 aim))
+                _aim.Value = aim;
         }
 
         public virtual Vector3 AimPointOf(Transform target)
         {
             Player.Refresh();
-            return target != null && target == Player.Transform ? Player.AimPoint
-                : target != null ? target.position : Vector3.zero;
+            return TankAIUseCase.AimPointOf(target, Player);
         }
 
         // ---------- IVehicleActuator ----------
@@ -156,10 +146,7 @@ namespace Game.AIKit.Adapters
         {
             if (!IsAlive || Backing())
                 return;
-            face.y = 0f;
-            float turn = face.sqrMagnitude > 0.01f ? Turn(face) : 0f;
-            // Small turns are left alone: the tank does not twitch on the spot.
-            _drive.Value = new Vector2(Mathf.Abs(turn) < 0.15f ? 0f : turn, 0f);
+            _drive.Value = TankAIUseCase.HoldStick(Forward, face);
             SetBoost(false);
             _stuck = 0f;
         }
@@ -173,29 +160,14 @@ namespace Game.AIKit.Adapters
             if (!IsAlive || Backing())
                 return;
 
-            flat.y = 0f;
-            float angle = Vector3.SignedAngle(Forward, flat, Vector3.up);
-            float turn = Mathf.Clamp(angle / FULL_TURN, -1f, 1f);
-            if (throttle > 0f)
-                // Ahead at full only when roughly facing it; turn on the spot when it is behind.
-                throttle *= Mathf.Abs(angle) < 60f ? 1f : Mathf.Abs(angle) < 110f ? 0.3f : 0f;
-            _drive.Value = new Vector2(turn, throttle);
-            SetBoost(boost && Mathf.Abs(angle) < 30f);
+            Vector2 stick = TankAIUseCase.DriveStick(Forward, flat, throttle, boost, out bool boostOn);
+            _drive.Value = stick;
+            SetBoost(boostOn);
 
             // Throttling and not moving: up against a wall or a house. Back off turning away, then try again.
             float speed = Vector3.Dot(Hull.linearVelocity, Forward);
-            if (Time.time > _startedAt + CRANK_TIME && Mathf.Abs(throttle) > 0.5f && Mathf.Abs(speed) < STUCK_SPEED)
-            {
-                _stuck += Time.deltaTime;
-                if (_stuck > STUCK_TIME)
-                {
-                    _stuck = 0f;
-                    _backup = BACKUP_TIME;
-                    _backupTurn = Random.value < 0.5f ? -1f : 1f;
-                }
-            }
-            else
-                _stuck = 0f;
+            TankAIUseCase.TickStuck(ref _stuck, ref _backup, ref _backupTurn, Time.time, _startedAt, stick.y, speed,
+                Time.deltaTime);
         }
 
         // ---------- IFireActuator ----------
@@ -206,18 +178,14 @@ namespace Game.AIKit.Adapters
         /// </summary>
         public bool Fire(int weapon, Vector3 target)
         {
-            if (!IsAlive || Time.time < _startedAt + CRANK_TIME)
+            if (!IsAlive || TankAIUseCase.IsCranking(Time.time, _startedAt))
                 return false;
             if (weapon != CANNON)
                 return FireOther(weapon, target);
             if (Pivot == null)
                 return false;
 
-            Vector3 barrel = Pivot.forward;
-            Vector3 want = target - Pivot.position;
-            barrel.y = 0f;
-            want.y = 0f;
-            if (Vector3.Angle(barrel, want) > FIRE_ANGLE)
+            if (!TankAIUseCase.IsOnTarget(Pivot.forward, Pivot.position, target))
                 return false;
 
             if (!Entity.GetFireCondition().Invoke())
@@ -285,45 +253,10 @@ namespace Game.AIKit.Adapters
         /// (the target's own body). Voxel walls are no cover — a shell goes through them or blows them open; anything
         /// else solid blocks, <paramref name="block"/> (a friend in the way) too.
         /// </summary>
-        public LineOfFire Line(Vector3 to, Transform through, Transform block = null)
-        {
-            Vector3 from = GunPosition;
-            Vector3 dir = to - from;
-            float length = dir.magnitude;
-            if (length < 0.01f)
-                return LineOfFire.Clear;
-            int count = Physics.RaycastNonAlloc(from, dir / length, s_hits, length, ~0, QueryTriggerInteraction.Ignore);
-            LineOfFire line = LineOfFire.Clear;
-            for (int i = 0; i < count; i++)
-            {
-                Transform hit = s_hits[i].transform;
-                if (block != null && hit.IsChildOf(block))
-                    return LineOfFire.Blocked;
-                if (hit.IsChildOf(transform) || (through != null && hit.IsChildOf(through)))
-                    continue;
-                if (s_hits[i].rigidbody != null && !s_hits[i].rigidbody.isKinematic)
-                {
-                    // Another tank is solid; loose debris is not.
-                    if (s_hits[i].rigidbody.GetComponent<TankAIBrain>() != null)
-                        return LineOfFire.Blocked;
-                    continue;
-                }
-                if (!Game.Voxels.VoxelDamage.IsVoxel(s_hits[i].collider))
-                    return LineOfFire.Blocked;
-                line = LineOfFire.ThroughVoxels;
-            }
-            return line;
-        }
+        public LineOfFire Line(Vector3 to, Transform through, Transform block = null) =>
+            TankAIUseCase.Line(GunPosition, to, transform, through, block, s_hits);
 
-        public Vector3 Forward
-        {
-            get
-            {
-                Vector3 forward = transform.forward;
-                forward.y = 0f;
-                return forward.sqrMagnitude > 1e-6f ? forward.normalized : Vector3.forward;
-            }
-        }
+        public Vector3 Forward => TankAIUseCase.FlatForward(transform.forward);
 
         protected static Vector3 Flat(Vector3 v)
         {
@@ -333,9 +266,8 @@ namespace Game.AIKit.Adapters
 
         private bool Backing()
         {
-            if (_backup <= 0f)
+            if (!TankAIUseCase.TickBackup(ref _backup, Time.deltaTime))
                 return false;
-            _backup -= Time.deltaTime;
             _drive.Value = new Vector2(_backupTurn, -1f);
             SetBoost(false);
             return true;
@@ -346,7 +278,5 @@ namespace Game.AIKit.Adapters
             if (_boost != null && _boost.Value != on)
                 _boost.Value = on;
         }
-
-        private float Turn(Vector3 flat) => Mathf.Clamp(Vector3.SignedAngle(Forward, flat, Vector3.up) / FULL_TURN, -1f, 1f);
     }
 }
