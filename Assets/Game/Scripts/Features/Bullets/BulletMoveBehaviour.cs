@@ -98,7 +98,7 @@ namespace Game
             // The sweep stopped the step at a wall: monsters behind it are not hit.
             LookUpTargets();
             if (_targets != null &&
-                BulletFlightUseCase.HitEnemies(_entity, _targets, _factory, _combat, _ammo, _sparks, from, to,
+                BulletFlightUseCase.HitEnemies(_entity, _targets, _factory, _combat, _ammo, CombatVfxUseCase.Find(ref _sparks), from, to,
                     ref _pierced))
                 return;
 
@@ -118,7 +118,6 @@ namespace Game
                 _factory = null;
                 _combat = null;
                 _ammo = null;
-                _sparks = null;
                 if (_noContextThisFlight)
                     return;
                 if (!GameContext.TryGetInstance(out _context) || _context == null)
@@ -131,7 +130,6 @@ namespace Game
                 _context.TryGetGameFactory(out _factory);
                 _context.TryGetCombatConfig(out _combat);
                 _context.TryGetAmmoConfig(out _ammo);
-                _context.TryGetHitSparks(out _sparks);
             }
 
             _context.TryGetEnemyTargets(out IEnemyTargets targets);
