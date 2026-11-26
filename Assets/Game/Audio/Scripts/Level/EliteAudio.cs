@@ -5,7 +5,7 @@ namespace Game.AudioEngine.Adapters
     /// <summary>
     /// The elite Regax's sounds, called by the AI team through <see cref="GameAudio.Elite"/> at the point of each
     /// action (AI limits the rate: Hurt at most twice a second). Silent while the level has no GameAudio.
-    /// <see cref="Appeared"/> and <see cref="Gone"/> follow AI's EliteStatus (the warning, the elite music);
+    /// <see cref="Appeared"/> and <see cref="Gone"/> follow AI's EliteStatusUseCase (the warning, the elite music);
     /// <see cref="Died"/> follows the death report.
     /// </summary>
     public sealed class EliteAudio
@@ -15,7 +15,7 @@ namespace Game.AudioEngine.Adapters
         /// <summary>An elite is on the arena (between Appeared and Gone).</summary>
         public bool Present => _present;
 
-        /// <summary>An elite came onto the arena (EliteStatus.Appeared): the warning and the elite music.</summary>
+        /// <summary>An elite came onto the arena (EliteStatusUseCase.Appeared): the warning and the elite music.</summary>
         public void Appeared()
         {
             if (_present)
@@ -27,7 +27,7 @@ namespace Game.AudioEngine.Adapters
                 AppAudio.Instance.SetEliteMusic(true);
         }
 
-        /// <summary>The elite is gone (EliteStatus.Died): the battle music comes back.</summary>
+        /// <summary>The elite is gone (EliteStatusUseCase.Died): the battle music comes back.</summary>
         public void Gone()
         {
             if (!_present)

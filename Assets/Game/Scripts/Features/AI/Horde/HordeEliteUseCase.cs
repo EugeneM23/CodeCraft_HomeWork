@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Game.AIKit.Adapters
 {
     /// <summary>
-    /// The horde's big ones on the HUD (<see cref="EliteStatus"/>): the bar follows the first that comes, hears its health
+    /// The horde's big ones on the HUD (<see cref="EliteStatusUseCase"/>): the bar follows the first that comes, hears its health
     /// at most 10 times a second on a change, moves on to another big one when it dies while others live (no new
     /// Appeared), and the last one's death is the HUD's Died. The state is the behaviour's (<see cref="HordeEliteTrack"/>).
     /// Allocates nothing.
@@ -24,11 +24,11 @@ namespace Game.AIKit.Adapters
                 elite.Slot = slot;
                 elite.Version = version;
                 elite.Share = 1f;
-                EliteStatus.ReportAppeared(1f);
+                EliteStatusUseCase.ReportAppeared(elite.Hud, 1f);
             }
         }
 
-        /// <summary>The big one's health for the HUD (<see cref="EliteStatus"/>), at most 10 times a second, on a change.</summary>
+        /// <summary>The big one's health for the HUD (<see cref="EliteStatusUseCase"/>), at most 10 times a second, on a change.</summary>
         public static void ReportHealth(ref HordeEliteTrack elite, HordeSimulation simulation, float deltaTime)
         {
             if (elite.Slot < 0)
@@ -42,7 +42,7 @@ namespace Game.AIKit.Adapters
             if (Mathf.Abs(share - elite.Share) < 0.001f)
                 return;
             elite.Share = share;
-            EliteStatus.ReportHealth(share);
+            EliteStatusUseCase.ReportHealth(elite.Hud, share);
         }
 
         /// <summary>
@@ -58,7 +58,7 @@ namespace Game.AIKit.Adapters
             elite.Slot = -1;
             if (elite.Count == 0)
             {
-                EliteStatus.ReportDied();
+                EliteStatusUseCase.ReportDied(elite.Hud);
                 return;
             }
 
@@ -75,7 +75,7 @@ namespace Game.AIKit.Adapters
 
             // Counted but not found (should not happen): the HUD still hears the end.
             elite.Count = 0;
-            EliteStatus.ReportDied();
+            EliteStatusUseCase.ReportDied(elite.Hud);
         }
 
         /// <summary>Every big one is gone with the old arena (no deaths): the HUD drops its bar.</summary>
@@ -84,7 +84,7 @@ namespace Game.AIKit.Adapters
             if (elite.Slot >= 0)
             {
                 elite.Slot = -1;
-                EliteStatus.ReportDied(); // gone with the old arena: the HUD drops its bar
+                EliteStatusUseCase.ReportDied(elite.Hud); // gone with the old arena: the HUD drops its bar
             }
 
             elite.Count = 0;

@@ -163,7 +163,9 @@ namespace Game.AIKit.Adapters
             _riders = new HordeRiders(_options.riders, _art, _options, HordeUseCase.BodyScaleOf(_art));
 
             _level.SetLevelHorde(this);
-            if (GameContext.TryGetInstance(out GameContext game))
+            bool inLevel = GameContext.TryGetInstance(out GameContext game);
+            _elite.Hud = inLevel ? game : null;
+            if (inLevel)
                 _blasts = ExplosionEventsUseCase.Exploded(game).Subscribe(OnExploded);
             LevelAIEarlyUpdate.Add(this);
         }

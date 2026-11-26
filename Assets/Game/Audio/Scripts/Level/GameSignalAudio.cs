@@ -97,12 +97,12 @@ namespace Game.AudioEngine.Adapters
                 _subscriptions.Add(GameSignalsUseCase.AirBombDropped(context).Subscribe(_onAirBombDropped));
                 _subscriptions.Add(CombatSignalsUseCase.XpPicked(context).Subscribe(_onXpPicked));
                 _subscriptions.Add(TankPloughEventsUseCase.Ploughed(context).Subscribe(_onPloughed));
+                _subscriptions.Add(EliteStatusUseCase.Appeared(context).Subscribe(_onEliteAppeared));
+                _subscriptions.Add(EliteStatusUseCase.Died(context).Subscribe(_onEliteGone));
             }
             VoxelSignals.Carved += _onCarved;
             VoxelSignals.AirBlasted += _onAirBlasted;
             VoxelSignals.Fractured += _onFractured;
-            EliteStatus.Appeared += _onEliteAppeared;
-            EliteStatus.Died += _onEliteGone;
         }
 
         public void Unsubscribe()
@@ -117,8 +117,6 @@ namespace Game.AudioEngine.Adapters
             VoxelSignals.Carved -= _onCarved;
             VoxelSignals.AirBlasted -= _onAirBlasted;
             VoxelSignals.Fractured -= _onFractured;
-            EliteStatus.Appeared -= _onEliteAppeared;
-            EliteStatus.Died -= _onEliteGone;
 
             _debrisCount = 0;
             for (int i = 0; i < _bombCount; i++)

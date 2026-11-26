@@ -8,7 +8,7 @@ namespace Game
 {
     /// <summary>
     /// IRunHudSource over the real run: the core's IRunService (the level's GameContext), the arena service
-    /// (gate, hints), the AI's EliteStatus (elite health), the combat team's ISpecialModule (E) on the tank and
+    /// (gate, hints), the AI's EliteStatusUseCase (elite health, the GameContext's), the combat team's ISpecialModule (E) on the tank and
     /// the core's GameCatalog (weapon or upgrade). Made by AppServices.RunHud for the run of the open level and
     /// released by AppServices.ReleaseRunHud when the level's battle UI goes.
     /// Every event is forwarded once; the lists are rebuilt only when a skill changes or an offer comes.
@@ -64,6 +64,9 @@ namespace Game
 
         private IGameContext _context;
         private Subscription<IEntity> _characterSubscription;
+        private Subscription _eliteAppeared;   // the level's elite bar (EliteStatusUseCase)
+        private Subscription<float> _eliteHealth;
+        private Subscription _eliteDied;
         private ISpecialModule _special;
         private Action<IReadOnlyList<SkillOffer>> _skillOffered;
         private bool _listeningToOffers;
@@ -93,9 +96,12 @@ namespace Game
             _run.SkillChanged += _onSkillChanged;
             _run.LootChanged += _onChanged;
             _run.RunEnded += _onRunEnded;
-            EliteStatus.Appeared += _onChanged;
-            EliteStatus.HealthChanged += _onEliteHealth;
-            EliteStatus.Died += _onChanged;
+            if (_context != null)
+            {
+                _eliteAppeared = EliteStatusUseCase.Appeared(_context).Subscribe(_onChanged);
+                _eliteHealth = EliteStatusUseCase.HealthChanged(_context).Subscribe(_onEliteHealth);
+                _eliteDied = EliteStatusUseCase.Died(_context).Subscribe(_onChanged);
+            }
 
             // Observe gives the current character at once, then each change (the tank, on foot, a new tank).
             if (_context != null && _context.TryGetPlayerContext(out PlayerContext player)
@@ -120,9 +126,12 @@ namespace Game
             _run.SkillChanged -= _onSkillChanged;
             _run.LootChanged -= _onChanged;
             _run.RunEnded -= _onRunEnded;
-            EliteStatus.Appeared -= _onChanged;
-            EliteStatus.HealthChanged -= _onEliteHealth;
-            EliteStatus.Died -= _onChanged;
+            _eliteAppeared.Dispose();
+            _eliteHealth.Dispose();
+            _eliteDied.Dispose();
+            _eliteAppeared = default;
+            _eliteHealth = default;
+            _eliteDied = default;
             _characterSubscription.Dispose();
             _characterSubscription = default;
             _context = null;
@@ -146,8 +155,8 @@ namespace Game
         public int ElitesKilled => _run.ElitesKilled;
         public float ElapsedTime => _run.TimeSec;
 
-        public bool EliteAlive => EliteStatus.IsAlive;
-        public float EliteHealth01 => EliteStatus.Health01;
+        public bool EliteAlive => EliteStatusUseCase.IsAlive(_context);
+        public float EliteHealth01 => EliteStatusUseCase.Health01(_context);
 
         public bool GateOpen => TryGetArena(out IArenaService arena) && arena.IsGateOpen;
         public Vector3 GatePosition => TryGetArena(out IArenaService arena) ? arena.GatePosition : Vector3.zero;

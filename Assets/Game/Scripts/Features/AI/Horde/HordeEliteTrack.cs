@@ -14,6 +14,9 @@ namespace Game.AIKit.Adapters
         public float Share;
         public float Timer;
 
+        /// <summary>The level whose HUD hears the bar (EliteStatusUseCase); null: nobody.</summary>
+        public IGameContext Hud;
+
         /// <summary>No big one yet: the bar follows none.</summary>
         public static HordeEliteTrack None => new() { Slot = -1 };
     }
