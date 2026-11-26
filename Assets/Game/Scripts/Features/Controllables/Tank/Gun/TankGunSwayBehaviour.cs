@@ -54,7 +54,7 @@ namespace Game
             _shotKick = shotKick * Mathf.Deg2Rad;
             _gun = gun;
             _limit = limit * Mathf.Deg2Rad;
-            TankGunSwayUseCase.Spring(frequency, dampingRatio, out _stiffness, out _damping);
+            SpringUseCase.FromFrequency(frequency, dampingRatio, out _stiffness, out _damping);
             _inertia = inertia;
             _heave = heave * _stiffness;
             _surge = surge * _stiffness;
@@ -110,7 +110,7 @@ namespace Game
             Transform frame = _gun.parent;
             TankGunSwayUseCase.ReadAcceleration(velocity, ref _lastVelocity, Time.fixedTime, ref _lastFixedTime,
                 frame.up, frame.forward, ref _jolt, ref _shove);
-            float smooth = TankGunSwayUseCase.Smoothing(deltaTime);
+            float smooth = SpringUseCase.SmoothFactor(deltaTime, TankGunSwayUseCase.SMOOTHING);
             TankGunSwayUseCase.Follow(ref _lift, ref _push, _jolt, _shove, smooth);
             float hullAcceleration = TankGunSwayUseCase.HullPitchAcceleration(ref _hullRate, _body.angularVelocity,
                 frame.right, smooth, deltaTime);

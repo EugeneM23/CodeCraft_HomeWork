@@ -95,14 +95,6 @@ namespace Game.Tests
         }
 
         [Test]
-        public void Spring_StiffnessAndDampingFromFrequencyAndRatio()
-        {
-            TankGunSwayUseCase.Spring(1.4f, 0.14f, out float stiffness, out float damping);
-            Assert.AreEqual(Stiffness, stiffness, 1e-5f);
-            Assert.AreEqual(Damping, damping, 1e-5f);
-        }
-
-        [Test]
         public void IsResting_OnlyWhenHullSleepsAndGunIsStill()
         {
             Assert.IsTrue(TankGunSwayUseCase.IsResting(true, 0f, 0f));
@@ -139,16 +131,6 @@ namespace Game.Tests
             Assert.AreEqual(3f, jolt);
             Assert.AreEqual(-2f, shove);
             Assert.AreEqual(Vector3.zero, last);
-        }
-
-        [Test]
-        public void Smoothing_GrowsWithTheFrameAndStaysBelowOne()
-        {
-            float small = TankGunSwayUseCase.Smoothing(DT);
-            float big = TankGunSwayUseCase.Smoothing(0.5f);
-            Assert.AreEqual(1f - Mathf.Exp(-DT / TankGunSwayUseCase.SMOOTHING), small, 1e-6f);
-            Assert.Less(small, big);
-            Assert.Less(big, 1f);
         }
 
         [Test]

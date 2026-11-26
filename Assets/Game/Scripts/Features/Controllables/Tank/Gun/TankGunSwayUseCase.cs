@@ -25,14 +25,6 @@ namespace Game
         /// <summary>Seconds over which the hull's motion reaches the gun.</summary>
         public const float SMOOTHING = 0.12f;
 
-        /// <summary>The spring's stiffness (1/s²) and damping (1/s) for its own swing (Hz) and damping ratio.</summary>
-        public static void Spring(float frequency, float dampingRatio, out float stiffness, out float damping)
-        {
-            float w = 2f * Mathf.PI * frequency;
-            stiffness = w * w;
-            damping = 2f * dampingRatio * w;
-        }
-
         /// <summary>The hull sleeps and the gun is still: nothing to move but the elevation.</summary>
         public static bool IsResting(bool hullSleeping, float angle, float rate) =>
             hullSleeping && Mathf.Abs(angle) < REST && Mathf.Abs(rate) < REST;
@@ -53,9 +45,6 @@ namespace Game
             lastVelocity = velocity;
             lastFixedTime = fixedTime;
         }
-
-        /// <summary>Share of the way to the new value this frame's smoothing goes.</summary>
-        public static float Smoothing(float deltaTime) => 1f - Mathf.Exp(-deltaTime / SMOOTHING);
 
         /// <summary>The felt lift and push follow the trunnion's jolt and shove by <paramref name="smooth"/>.</summary>
         public static void Follow(ref float lift, ref float push, float jolt, float shove, float smooth)
@@ -89,14 +78,9 @@ namespace Game
         public static void Step(ref float angle, ref float rate, float hullAcceleration, float lift, float push,
             float stiffness, float damping, float inertia, float heave, float surge, float limit, float deltaTime)
         {
-            rate += (-stiffness * angle - damping * rate - inertia * hullAcceleration - heave * lift + surge * push) *
-                    deltaTime;
-            angle += rate * deltaTime;
-            if (angle > limit || angle < -limit)
-            {
-                angle = Mathf.Clamp(angle, -limit, limit);
-                rate = -rate * BOUNCE;
-            }
+            float force = -inertia * hullAcceleration - heave * lift + surge * push;
+            SpringUseCase.Step(ref angle, ref rate, force, stiffness, damping, deltaTime);
+            SpringUseCase.BounceOffStops(ref angle, ref rate, limit, BOUNCE);
         }
 
         /// <summary>The gun's local rotation: its rest, nodded by <paramref name="angle"/> (rad) and laid by
