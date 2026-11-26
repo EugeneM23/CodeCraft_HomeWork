@@ -12,6 +12,9 @@ namespace Game
         public static Transform StartPose(Transform requested, bool hangar, Transform hangarPose, Transform menuPose) =>
             requested != null ? requested : hangar ? hangarPose : menuPose;
 
+        /// <summary>Smoothstep t * t * (3 - 2t) on 0..1: the camera starts and stops gently. The caller keeps t in 0..1.</summary>
+        public static float Ease(float t) => t * t * (3f - 2f * t);
+
         /// <summary>
         /// Whether the turntable is being dragged: only on the hangar screen with a mouse, from a press that is not
         /// on the UI (<paramref name="pressedOffUi"/>) until the button is let go.

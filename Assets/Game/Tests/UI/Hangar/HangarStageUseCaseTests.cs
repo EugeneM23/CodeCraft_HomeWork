@@ -29,6 +29,15 @@ namespace Game.Tests
         }
 
         [Test]
+        public void Ease_IsTheSmoothstepFormula()
+        {
+            Assert.AreEqual(0f, HangarStageUseCase.Ease(0f));
+            Assert.AreEqual(0.5f, HangarStageUseCase.Ease(0.5f));
+            Assert.AreEqual(1f, HangarStageUseCase.Ease(1f));
+            Assert.AreEqual(0.3f * 0.3f * (3f - 2f * 0.3f), HangarStageUseCase.Ease(0.3f));
+        }
+
+        [Test]
         public void IsDragging_StartsOnAPressOffTheUi_LastsWhileHeld_OnlyInTheHangar()
         {
             Assert.IsTrue(HangarStageUseCase.IsDragging(false, true, true, true, true));
