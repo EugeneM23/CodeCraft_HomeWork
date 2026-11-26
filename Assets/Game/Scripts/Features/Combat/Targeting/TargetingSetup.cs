@@ -38,7 +38,6 @@ namespace Game
             _entitySource = new EntityEnemySource(context, filter, true);
             targets.Register(_entitySource);
 
-            ShellBounceUseCase.Range = config.Weapons.ricochetRange;
             CombatFocus.Enabled = false;
             CombatFocus.Clear();
 

@@ -7,7 +7,7 @@ namespace Game
     /// <summary>
     /// The ricochet skill (GDD §3): after a cannon shell's blast, while its tank's
     /// <see cref="CombatModifiers.RicochetBounces"/> is above the bounces the shell has made, a new shell of the same
-    /// prefab and damage leaves the blast 0.5 m up towards the nearest enemy within <see cref="Range"/> that stands
+    /// prefab and damage leaves the blast 0.5 m up towards the nearest enemy within the range (WeaponSettings.ricochetRange, given by the caller) that stands
     /// outside the blast radius. The new shell carries the bounce count, so the chain stops at the skill's level.
     /// The shooter is known through the shell's <c>BulletWeapon</c> and the weapon's <c>WeaponOwner</c>.
     /// </summary>
@@ -15,10 +15,8 @@ namespace Game
     {
         private const float LIFT = 0.5f;
 
-        /// <summary>Search range (m) of the bounce; TargetingSetup sets it from WeaponSettings.ricochetRange.</summary>
-        public static float Range { get; set; } = 15f;
-
-        public static void TryBounce(IEntity shell, Vector3 point, float radius, GameFactory factory,
+        /// <param name="range">Search range (m) of the bounce: WeaponSettings.ricochetRange.</param>
+        public static void TryBounce(IEntity shell, Vector3 point, float radius, float range, GameFactory factory,
             bool randomWhenAlone = false)
         {
             if (shell == null || factory == null)
@@ -42,7 +40,7 @@ namespace Game
             Vector3 start = point + Vector3.up * LIFT;
             // No enemy near: off to a random side when randomWhenAlone (DeathFxConfig.ricochetRandomWhenAlone, the user, 2026-11-25).
             Vector3 aim = default;
-            bool found = enemyTargets.TryFindNearestBeyond(start, radius, Range, out _, out aim);
+            bool found = enemyTargets.TryFindNearestBeyond(start, radius, range, out _, out aim);
             if (!PickWay(found, found ? aim - start : Vector3.zero, randomWhenAlone,
                     RandomWay(), out Vector3 direction))
                 return;
@@ -103,11 +101,11 @@ namespace Game
         /// <summary>
         /// The ricochet skill on a machine-gun bullet that struck a monster at <paramref name="point"/>: while its tank's
         /// bounces are above those it made, the bullet turns from there towards the nearest other enemy within
-        /// <see cref="Range"/>, or a random side with none when <paramref name="randomWhenAlone"/>, and flies on; only with
+        /// <paramref name="range"/>, or a random side with none when <paramref name="randomWhenAlone"/>, and flies on; only with
         /// <paramref name="machineGun"/> on (DeathFxConfig.ricochetMachineGun, read by the caller). True when it turned (its step
         /// ends here).
         /// </summary>
-        public static bool TryRedirect(IEntity bullet, Vector3 point, bool machineGun, bool randomWhenAlone)
+        public static bool TryRedirect(IEntity bullet, Vector3 point, float range, bool machineGun, bool randomWhenAlone)
         {
             if (!machineGun || bullet == null)
                 return false;
@@ -125,7 +123,7 @@ namespace Game
             Vector3 aim = default;
             bool found = GameContext.TryGetInstance(out GameContext context) &&
                          context.TryGetEnemyTargets(out IEnemyTargets targets) && targets is EnemyTargets enemyTargets &&
-                         enemyTargets.TryFindNearestBeyond(point, BULLET_SKIP, Range, out _, out aim);
+                         enemyTargets.TryFindNearestBeyond(point, BULLET_SKIP, range, out _, out aim);
             Vector3 toTarget = found ? aim - point : Vector3.zero;
             if (!PickWay(found, toTarget, randomWhenAlone, RandomWay(), out Vector3 direction))
                 return false;

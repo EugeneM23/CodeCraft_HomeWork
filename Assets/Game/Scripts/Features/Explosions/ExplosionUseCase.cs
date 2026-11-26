@@ -164,7 +164,8 @@ namespace Game
                 CameraShakeUseCase.ShakePlayerCamera(shake);
 
             // The ricochet skill: a cannon shell bounces on to the next enemy outside its blast.
-            ShellBounceUseCase.TryBounce(projectile, point, radius, factory, fx.ricochetRandomWhenAlone);
+            ShellBounceUseCase.TryBounce(projectile, point, radius, CombatConfig.Load().Weapons.ricochetRange, factory,
+                fx.ricochetRandomWhenAlone);
         }
 
         /// <summary>
