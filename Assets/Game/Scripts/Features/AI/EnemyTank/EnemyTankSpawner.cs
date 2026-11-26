@@ -14,6 +14,9 @@ namespace Game.AIKit.Adapters
         private const float DISTANCE = 40f;
         private const float ALLY_DISTANCE = 10f;
         private const float SPIDER_DISTANCE = 25f;
+        private const float MAP_INSET = 4f;       // spots stay this far inside the map's edge, m
+        private const float DROP_HEIGHT = 60f;    // m over a spot the ground is looked for from
+        private const float LIFT = 0.6f;          // a spot is this high over the ground, m
         private const float WIDTH = 260f;
         private const float HEIGHT = 34f;
         private const float MARGIN = 12f;
@@ -47,7 +50,7 @@ namespace Game.AIKit.Adapters
         public void Init(MonoEntity prefab, Vector2 mapMin, Vector2 mapMax)
         {
             _prefab = prefab;
-            EnemyTankSpawnUseCase.InsetMap(mapMin, mapMax, out _mapMin, out _mapMax);
+            SpawnUseCase.InsetArea(mapMin, mapMax, MAP_INSET, out _mapMin, out _mapMax);
             AllyTankBrain.MapMin = _mapMin;
             AllyTankBrain.MapMax = _mapMax;
             WormPrototype.MapMin = _mapMin;
@@ -87,7 +90,7 @@ namespace Game.AIKit.Adapters
         {
             if (SpawnSwitch.Off || !TryFindSpot(SPIDER_DISTANCE, true, out Vector3 at, out Vector3 center))
                 return null;
-            return CentipedeBoss.Spawn(EnemyTankSpawnUseCase.BossSpot(at), center - at);
+            return CentipedeBoss.Spawn(SpawnUseCase.OnGround(at, LIFT), center - at);
         }
 
         public SpiderBoss SpawnSpider()
@@ -99,7 +102,7 @@ namespace Game.AIKit.Adapters
                 Debug.LogWarning("EnemyTankSpawner: no ground round the player to put the spider on.");
                 return null;
             }
-            return SpiderBoss.Spawn(EnemyTankSpawnUseCase.BossSpot(at), center - at);
+            return SpiderBoss.Spawn(SpawnUseCase.OnGround(at, LIFT), center - at);
         }
 
         private T Place<T>(string name, float distance, bool randomSide) where T : TankAIBrain
@@ -118,15 +121,15 @@ namespace Game.AIKit.Adapters
                 return null;
             }
 
-            Quaternion facing = EnemyTankSpawnUseCase.Facing(randomSide, at, center, _player.Transform);
-            return EnemyTankSpawnUseCase.SpawnTank<T>(_prefab, name, at, facing);
+            Quaternion facing = SpawnUseCase.FacingFlat(randomSide, at, center, _player.Transform);
+            return TankAIUseCase.Equip<T>(SpawnUseCase.SpawnAt(_prefab, at, facing, name));
         }
 
         // A spot round the player, inside the map, 0.6 m over the ground.
         private bool TryFindSpot(float distance, bool randomSide, out Vector3 at, out Vector3 center)
         {
             _player.Refresh();
-            return EnemyTankSpawnUseCase.TryFindSpot(_player.Transform, distance, randomSide, _mapMin, _mapMax, out at,
+            return SpawnUseCase.TryFindGroundSpot(_player.Transform, distance, randomSide, _mapMin, _mapMax, DROP_HEIGHT, LIFT, out at,
                 out center);
         }
 

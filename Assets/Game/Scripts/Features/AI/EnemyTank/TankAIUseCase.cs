@@ -1,3 +1,4 @@
+using Atomic.Entities;
 using UnityEngine;
 
 namespace Game.AIKit.Adapters
@@ -16,6 +17,7 @@ namespace Game.AIKit.Adapters
         public const float BACKUP_TIME = 1.6f;
         public const float AIM_HEIGHT = 1.2f;
         public const float CRANK_TIME = 3f;     // the engine cranks two seconds after it gets its driver
+        public const float ENEMY_HUE = 0.28f;   // enemies are painted green (the user)
 
         /// <summary>The hull's nose on the ground (flat, normalized); straight up or down — world forward.</summary>
         public static Vector3 FlatForward(Vector3 forward)
@@ -154,6 +156,28 @@ namespace Game.AIKit.Adapters
                 line = TankAIBrain.LineOfFire.ThroughVoxels;
             }
             return line;
+        }
+
+        /// <summary>
+        /// A tank just put down made an AI tank driven by <typeparamref name="T"/>: enemies in green (the user), the player
+        /// and allies keep the steel blue-grey; lamps for all, a searchlight for allies.
+        /// </summary>
+        public static T Equip<T>(MonoEntity tank) where T : TankAIBrain
+        {
+            bool enemy = typeof(T) == typeof(EnemyTankBrain);
+            // Painted before the skin is built.
+            if (enemy)
+                Paint(tank, ENEMY_HUE);
+            // Lamps (the user): enemies headlights and brake lights, allies a searchlight too.
+            tank.gameObject.AddComponent<TankLamps>().Init(!enemy);
+            return tank.gameObject.AddComponent<T>();
+        }
+
+        /// <summary>Every voxel model of <paramref name="tank"/> (inactive too) repainted to <paramref name="hue"/>.</summary>
+        public static void Paint(MonoEntity tank, float hue)
+        {
+            foreach (Game.Voxels.VoxelizedModel model in tank.GetComponentsInChildren<Game.Voxels.VoxelizedModel>(true))
+                model.RepaintHue = hue;
         }
     }
 }
