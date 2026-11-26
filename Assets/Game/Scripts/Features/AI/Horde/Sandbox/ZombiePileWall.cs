@@ -94,7 +94,8 @@ namespace Game.AIKit.Adapters
         private readonly Plane[] _planes = new Plane[6];
         private Bounds _bounds;
         private Unity.Mathematics.Random _random = new(7);
-        private float _counterClock;
+        private const float COUNTERS_EVERY = 0.5f; // s: the counters are rebuilt twice a second
+        private float _counterElapsed = COUNTERS_EVERY; // the first right away
         private string _counterText = "";
         private float _fps;
         private bool _built;
@@ -135,83 +136,20 @@ namespace Game.AIKit.Adapters
             for (int w = 0; w < waves.Length; w++)
             {
                 Wave wave = waves[w];
-                HordeArtConfig look = wave.art != null ? wave.art : art;
-                HordeKind kind = HordeKind.Crawler;
-                float reach = look.reachScale > 0f ? look.reachScale : 1f;
-                if (wave.renderScale > 0f)
-                    kind.RenderScale = wave.renderScale;
-                kind.Radius = (wave.radius > 0f ? wave.radius : kind.Radius) * reach;
-                if (wave.health > 0f)
-                    kind.Health = wave.health;
-                if (wave.speed > 0f)
-                    kind.Speed = wave.speed;
-                else if (look.runClipSpeed > 0f)
-                    kind.Speed = look.runClipSpeed * kind.RenderScale * speedScale;
-                // The heap is theirs to climb: no wall climbing of their own (the cockroaches climb walls in the game).
-                kind.ClimbSpeed = 0f;
-                kind.Weave = wave.weave;
-
-                HordeSettings s = HordeSettings.Default;
-                s.Speed = kind.Speed;
-                s.Radius = kind.Radius;
-                s.Health = kind.Health;
-                s.HullSlots = false;
-                s.SeparationRadius = math.min(wave.separation > 0f ? wave.separation : kind.Radius * 2.6f, HordeSimulation.HASH_CELL);
-                s.BodyScale = look.bodyScale > 0f ? look.bodyScale : 1f;
-                s.RunClipSpeed = look.runClipSpeed > 0f ? look.runClipSpeed : s.RunClipSpeed;
-                s.CrawlClipSpeed = look.crawlClipSpeed > 0f ? look.crawlClipSpeed : s.RunClipSpeed;
-                s.CrawlShare = 0f;
-                s.AttackReach *= reach;
-                s.CrushSpeed = 1e6f;
-                s.MaxNeighbours = 12;
-                s.StraightWhenClear = true; // behind the wall they run straight at the target (the flow field ran them into one file)
-
-                HordePileSettings pile = HordePileSettings.Default;
-                if (wave.layerHeight > 0f)
-                    pile.LayerHeight = wave.layerHeight;
-                if (wave.bodiesPerSquareMetre > 0f)
-                    pile.BodiesPerSquareMetre = wave.bodiesPerSquareMetre;
-                pile.Swarm = wave.swarm;
-                pile.GoalHeap = wave.heapAtTarget;
-                if (wave.rampRun > 0f)
-                    pile.RampRun = wave.rampRun;
-                if (wave.scaleReach > 0f)
-                    pile.ScaleReach = wave.scaleReach;
-                if (wave.tryTime > 0f)
-                    pile.TryTime = wave.tryTime;
-                if (wave.heapCell > 0f)
-                    pile.CellSize = wave.heapCell;
-                if (wave.scaleSpeed > 0f)
-                {
-                    pile.ScaleSpeed = wave.scaleSpeed;
-                    pile.CrestSpeed = wave.scaleSpeed;
-                }
-
-                wave.Flow = new HordeFlowField(_grid);
-                wave.Flow.Schedule(TargetOf(wave), 2f);
-                wave.Flow.Complete();
-                wave.Sim = new HordeSimulation(math.max(wave.count, 16) + 64, _grid, wave.Flow, s, (uint)(w + 1));
-                wave.Sim.SetKind(0, kind);
-                wave.Sim.SetClips(look.run, look.attack, look.idle);
-                // No crawl baked (the cockroach): it runs up the wall and over the top, nose up, as a cockroach does.
-                wave.Sim.SetCrawlClip(look.crawl.count > 0 ? look.crawl : look.run);
-                if (look.fall.count > 0)
-                    wave.Sim.SetFallClip(look.fall);
-                wave.Sim.EnablePile(pile, _pileRules);
+                HordeArtConfig look = PileWaveUseCase.LookOf(wave, art);
+                PileWaveUseCase.Build(wave, w, look, speedScale, _grid, _pileRules);
                 // Near and far: the near ones cast shadows. Without a far look the far ones are the same mesh, only shadowless.
-                HordeArtConfig far = HasFarLook(wave) ? wave.farArt : look;
+                HordeArtConfig far = PileWaveUseCase.FarLookOf(wave, look);
                 wave.Lod = new HordeLodRenderer(look.mesh, look.material, far.mesh, far.material, wave.Sim.Capacity)
                 {
                     CastShadows = hordeShadows,
                     ReceiveShadows = true,
-                    FarDistance = NearDistance(wave)
+                    FarDistance = PileWaveUseCase.NearDistance(wave, shadowReach)
                 };
-                wave.Lod.SetLook(kind.RenderScale, look.TintOf(0), look.EmissionOf(0));
+                wave.Lod.SetLook(PileWaveUseCase.KindOf(wave, look, speedScale).RenderScale, look.TintOf(0), look.EmissionOf(0));
             }
 
-            var min = new Vector3(mapMin.x, -5f, mapMin.y);
-            var max = new Vector3(mapMax.x, 30f, mapMax.y);
-            _bounds = new Bounds((min + max) * 0.5f, max - min);
+            _bounds = PileWaveUseCase.BoundsOf(mapMin, mapMax);
             _built = true;
         }
 
@@ -230,20 +168,8 @@ namespace Game.AIKit.Adapters
             if (!_built)
                 return;
             for (int w = 0; w < waves.Length; w++)
-            {
-                waves[w].Sim.Complete();
-                waves[w].Sim.Clear();
-                waves[w].Spawned = 0;
-                waves[w].SpawnDebt = 0f;
-            }
+                PileWaveUseCase.Restart(waves[w]);
         }
-
-        private static float3 TargetOf(Wave wave) => wave.target != null ? (float3)wave.target.position : new float3(0f, 0f, 30f);
-
-        private static bool HasFarLook(Wave wave) => wave.farArt != null && wave.farArt.mesh != null && wave.farArt.material != null;
-
-        /// <summary>Within this of the eyes a wave's monsters are the near ones (the full look, casting shadows), m.</summary>
-        private float NearDistance(Wave wave) => HasFarLook(wave) ? wave.farDistance : shadowReach;
 
         private void Update()
         {
@@ -251,9 +177,7 @@ namespace Game.AIKit.Adapters
                 return;
             ReadKeys();
             Tick(Time.deltaTime);
-            float dt = Time.unscaledDeltaTime;
-            if (dt > 0f)
-                _fps = math.lerp(_fps, 1f / dt, 0.05f);
+            _fps = PileWaveUseCase.SmoothFps(_fps, Time.unscaledDeltaTime);
         }
 
         /// <summary>One frame: takes the last steps, draws them, pours in, and starts the next.</summary>
@@ -280,55 +204,24 @@ namespace Game.AIKit.Adapters
             for (int w = 0; w < waves.Length; w++)
             {
                 Wave wave = waves[w];
-                HordeSimulation sim = wave.Sim;
-                sim.Complete();
-                sim.ClearDeaths();
-
+                wave.Sim.Complete();
+                wave.Sim.ClearDeaths();
                 if (Drawing)
-                {
-                    NativeArray<HordeInstance> visible = sim.Visible;
-                    sim.GetVisibleRange(0, out int start, out int drawn);
-                    wave.Lod.FarDistance = NearDistance(wave);
-                    wave.Lod.CastShadows = hordeShadows;
-                    wave.Lod.Draw(visible, start, drawn, _bounds, eye, otherEye);
-                }
-
-                Pour(wave, deltaTime);
-                sim.SetCullingPlanes(cull ? _planes : null);
-
-                float3 t = TargetOf(wave);
-                var tank = new HordeTank
-                {
-                    Present = true,
-                    Center = t + new float3(0f, 1f, 0f), // HordePileJob reads the target's feet a metre under this
-                    Rotation = quaternion.identity,
-                    HalfExtents = wave.targetSize.sqrMagnitude > 0f ? (float3)wave.targetSize : new float3(1.5f, 1f, 1.5f)
-                };
-                sim.Schedule(deltaTime, tank);
+                    Draw(wave, eye, otherEye);
+                PileWaveUseCase.Step(wave, _grid, ref _random, deltaTime, cull ? _planes : null);
             }
 
             UpdateCounters(deltaTime);
         }
 
-        private void Pour(Wave wave, float deltaTime)
+        /// <summary>Draws the wave's last step: near (shadows) and far as seen from the two eyes.</summary>
+        private void Draw(Wave wave, float3 eye, float3 otherEye)
         {
-            if (wave.Spawned >= wave.count)
-                return;
-            wave.SpawnDebt += wave.spawnRate * deltaTime;
-            float3 t = TargetOf(wave);
-            while (wave.SpawnDebt >= 1f && wave.Spawned < wave.count)
-            {
-                wave.SpawnDebt -= 1f;
-                float2 off = (_random.NextFloat2() - 0.5f) * (float2)wave.spawnSize;
-                var at = new float3(wave.spawnCenter.x + off.x, 0f, wave.spawnCenter.z + off.y);
-                float h = _grid.HeightAt(at);
-                if (!float.IsNaN(h))
-                    at.y = h;
-                float2 to = t.xz - at.xz;
-                if (wave.Sim.Spawn(at, math.atan2(to.x, to.y)) < 0)
-                    break;
-                wave.Spawned++;
-            }
+            NativeArray<HordeInstance> visible = wave.Sim.Visible;
+            wave.Sim.GetVisibleRange(0, out int start, out int drawn);
+            wave.Lod.FarDistance = PileWaveUseCase.NearDistance(wave, shadowReach);
+            wave.Lod.CastShadows = hordeShadows;
+            wave.Lod.Draw(visible, start, drawn, _bounds, eye, otherEye);
         }
 
         private void ReadKeys()
@@ -360,63 +253,20 @@ namespace Game.AIKit.Adapters
         public int ViewCount => cameraViews != null ? cameraViews.Length : 0;
 
         /// <summary>
-        /// Monsters of wave <paramref name="w"/> by pile phase after the last step: on the ground, on the heap, in it, up the
-        /// wall, over it (crest + falling), and done (past the wall, or up on top where the target is).
+        /// Monsters of wave <paramref name="w"/> by pile phase after the last step (<see cref="PileWaveUseCase.CountPhases"/>; the
+        /// wall stands where this object does).
         /// </summary>
-        public void CountPhases(int w, out int ground, out int climb, out int pinned, out int scale, out int over, out int done)
-        {
-            ground = climb = pinned = scale = over = done = 0;
-            HordeSimulation sim = waves[w].Sim;
-            float wallZ = transform.position.z;
-            bool upTarget = TargetOf(waves[w]).y > 1.5f;
-            for (int i = 0; i < sim.HighWater; i++)
-            {
-                if (!sim.IsSlotLive(i))
-                    continue;
-                HordeState state = sim.GetState(i);
-                float3 p = sim.GetPosition(i);
-                byte phase = sim.GetPilePhase(i);
-                if (state == HordeState.Dropping)
-                {
-                    over++;
-                    continue;
-                }
-
-                bool isDone = upTarget ? phase == HordePilePhases.GROUND && p.y > TargetOf(waves[w]).y - 1f : p.z > wallZ + 1f;
-                if (isDone)
-                {
-                    done++;
-                    continue;
-                }
-
-                switch (phase)
-                {
-                    case HordePilePhases.CLIMB: climb++; break;
-                    case HordePilePhases.PIN: pinned++; break;
-                    case HordePilePhases.SCALE: scale++; break;
-                    case HordePilePhases.CREST: over++; break;
-                    default: ground++; break;
-                }
-            }
-        }
+        public void CountPhases(int w, out int ground, out int climb, out int pinned, out int scale, out int over, out int done) =>
+            PileWaveUseCase.CountPhases(waves[w].Sim, PileWaveUseCase.TargetOf(waves[w]), transform.position.z, out ground, out climb,
+                out pinned, out scale, out over, out done);
 
         private void UpdateCounters(float deltaTime)
         {
             if (!showCounters)
                 return;
-            _counterClock -= deltaTime;
-            if (_counterClock > 0f)
+            if (!TimerUseCase.Repeat(ref _counterElapsed, deltaTime, COUNTERS_EVERY))
                 return;
-            _counterClock = 0.5f;
-            string text = $"{_fps:0} fps\n";
-            for (int w = 0; w < waves.Length; w++)
-            {
-                CountPhases(w, out int ground, out int climb, out int pinned, out int scale, out int over, out int done);
-                text += $"{waves[w].name}: {waves[w].Sim.AliveCount}/{waves[w].count}   ground {ground}   on heap {climb}   " +
-                        $"in heap {pinned}   up wall {scale}   over {over}   done {done}\n";
-            }
-
-            _counterText = text + "R waves again   1-6 views   H hide";
+            _counterText = PileWaveUseCase.DescribeCounters(waves, _fps, transform.position.z);
         }
 
         private void OnGUI()
