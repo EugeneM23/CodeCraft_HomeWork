@@ -18,6 +18,7 @@ namespace Game
     /// </summary>
     public sealed class TankInstaller : MonoEntityInstaller
     {
+        // usecase-ok: the registry of live tanks (Live, OnEnable/OnDisable) is wave 2b's singleton debt, not game logic.
         private static readonly List<TankInstaller> s_live = new();
 
         /// <summary>The tanks enabled in the scene now (a registry instead of a scene search). Iterate by index.</summary>
@@ -132,6 +133,9 @@ namespace Game
 
         private TankPloughBehaviour _plough;
 
+        // usecase-ok: public API below (Cannon, TurretCentreLocal, MuzzleSmoke, ExplosionVfx, PloughPreset, Plough,
+        // NextPloughPreset) is read by the camera, the pool prewarm and the sandbox; it forwards to UseCases. Wave 2b's debt.
+
         /// <summary>The main gun. For CombatPoolPrewarm: the muzzle smoke comes as often as it fires.</summary>
         public MonoEntity Cannon => _cannon;
 
@@ -151,7 +155,7 @@ namespace Game
         public MonoEntity ExplosionVfx => _explosionVfx;
 
         /// <summary>The plough preset in use, or null without one.</summary>
-        public TankPloughConfig PloughPreset => TankPloughUseCase.PresetAt(_ploughPresets, _ploughPreset);
+        public TankPloughConfig PloughPreset => CycleUseCase.At(_ploughPresets, _ploughPreset);
 
         /// <summary>The nose's ploughing, or null without a hull collider or a preset. For tests.</summary>
         public TankPloughBehaviour Plough => _plough;
@@ -159,7 +163,7 @@ namespace Game
         /// <summary>The next plough preset, round and round. For the sandbox.</summary>
         public void NextPloughPreset()
         {
-            _ploughPreset = TankPloughUseCase.NextPreset(_ploughPresets, _ploughPreset);
+            _ploughPreset = CycleUseCase.Next(_ploughPreset, _ploughPresets != null ? _ploughPresets.Length : 0);
             if (_plough != null)
                 _plough.Config = PloughPreset;
         }
