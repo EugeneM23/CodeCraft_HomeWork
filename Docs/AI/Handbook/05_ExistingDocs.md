@@ -53,8 +53,8 @@
 
 | Документ | О чём | Статус |
 |---|---|---|
-| [Assets/Modules/AIKit/README.md](../../../Assets/Modules/AIKit/README.md) | 527 строк: модель, состав, Atomic, граф, редактор, навигация, восприятие, бой, умения, отладка, перф, тесты | **частично**: раздел «Atomic» — наш и актуален; ссылки `../../../AI/Docs/*` не ведут никуда; `Demo/`, `Demo3D/` у нас нет; `CharacterKit`, `AgentLoopComponent`, `AIWorldLoop`, `ReactiveNavigator` — платформер; визард — `GameObject → AI Kit → Setup Agent`, а не *Tools* |
-| [Assets/Modules/AIKit/PORTING.md](../../../Assets/Modules/AIKit/PORTING.md) | откуда перенесён модуль, правки `PORTING`, базовый прогон тестов, своя сборка `AIKit.Atomic` | **актуален** |
+| [Packages/com.eugenem23.ai-kit/README.md](https://github.com/EugeneM23/Platformer/blob/module/AIKit/README.md) | 527 строк: модель, состав, Atomic, граф, редактор, навигация, восприятие, бой, умения, отладка, перф, тесты | **частично**: раздел «Atomic» — наш и актуален; ссылки `../../../AI/Docs/*` не ведут никуда; `Demo/`, `Demo3D/` у нас нет; `CharacterKit`, `AgentLoopComponent`, `AIWorldLoop`, `ReactiveNavigator` — платформер; визард — `GameObject → AI Kit → Setup Agent`, а не *Tools* |
+| [Documentation~/AIKit_Atomic.md](https://github.com/EugeneM23/Platformer/blob/module/AIKit/Documentation~/AIKit_Atomic.md) | сборка `AIKit.Atomic` в пакете: ключи, инсталлеры, актуаторы, define `AIKIT_ATOMIC` | **актуален** (`PORTING.md` удалён вместе с копией модуля) |
 
 ## 5.4. Игра: `Docs/Game`
 

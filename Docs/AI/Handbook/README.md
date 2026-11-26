@@ -56,7 +56,7 @@
 ## Коротко о сегодняшнем дне
 
 ```
-                 ┌──────────────── AI Kit (Assets/Modules/AIKit) ────────────────┐
+                 ┌──────────────── AI Kit (Packages/com.eugenem23.ai-kit) ────────────────┐
                  │  ядро AIKit (граф, доска, utility, восприятие) — чистый C#     │
                  │  AIKit.Atomic — агент и мир на сущностях                       │
                  └──────────────┬─────────────────────────────┬──────────────────┘
@@ -76,11 +76,11 @@
 
 | Что | Путь |
 |---|---|
-| модуль AI Kit | `Assets/Modules/AIKit` (+ `README.md`, `PORTING.md`) |
-| слой Atomic модуля | `Assets/Modules/AIKit/Adapters/Atomic` (сборка `AIKit.Atomic`, пространство имён `AIKit.Entities`) |
+| модуль AI Kit | пакет `com.eugenem23.ai-kit` (`Packages/manifest.json`, ветка `module/AIKit` Platformer, закреплён на коммите) |
+| слой Atomic модуля | `Packages/com.eugenem23.ai-kit/Adapters/Atomic` (сборка `AIKit.Atomic`, пространство имён `AIKit.Entities`) |
 | адаптеры и мозги игры | `Assets/Game/Scripts/Features/AI` (сборка `Game.AIKit.Adapters`) |
 | орда | `Assets/Game/Horde` (сборка `Game.Horde`), мост — `Features/AI/Horde` |
-| тесты | `Assets/Modules/AIKit/Tests/*`, `Assets/Game/Tests/AI`, `Assets/Game/Horde/Tests` |
+| тесты | `Packages/com.eugenem23.ai-kit/Tests/*`, `Assets/Game/Tests/AI`, `Assets/Game/Horde/Tests` |
 | планы и разборы | [AIKit_Atomic.md](../AIKit_Atomic.md), [AIKit_AllMonsters.md](../AIKit_AllMonsters.md), [Platformer/](../Platformer/README.md) |
 | гайд по Atomic | [Docs/AtomicGuide](../../AtomicGuide/00-README.md) |
 | учебный курс | `C:\Users\MY PC\Downloads\Extracted 2026-10-31` (вне репозитория) |

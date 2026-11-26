@@ -65,7 +65,7 @@ LINQ в тике) — список в [AIKit_Atomic.md §1.8](../AIKit_Atomic.md
 
 | Слой курса | У нас | Файл |
 |---|---|---|
-| бот = сущность персонажа + инсталлеры ИИ | `MonoEntity` персонажа + `AIAgentInstaller` после инсталлеров ходьбы | `Assets/Modules/AIKit/Adapters/Atomic/Agent/AIAgentInstaller.cs` |
+| бот = сущность персонажа + инсталлеры ИИ | `MonoEntity` персонажа + `AIAgentInstaller` после инсталлеров ходьбы | `Packages/com.eugenem23.ai-kit/Adapters/Atomic/Agent/AIAgentInstaller.cs` |
 | `EntityAIAPI.yml` | `AIAgentAPI` (C# с `[EntityExtensionsAPI]`, генератор Roslyn) | `Adapters/Atomic/AIAgentAPI.cs` |
 | решатель — значение сущности | `AgentCharacter : AICharacter` | там же |
 | решатель тикает поведение | `AIAgentBehaviour.Step` — от мира (`AIWorldBehaviour : IEntityTick`) или от своего `FixedTick` | `Agent/AIAgentBehaviour.cs`, `World/AIWorldBehaviour.cs` |

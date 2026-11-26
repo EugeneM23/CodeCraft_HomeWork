@@ -28,7 +28,7 @@ blackboard, сенсоры, utility, редактор), потом атомар�
  (видят)      (переменные)    (думает раз в ThinkInterval)            (INavigator)  («геймпад»)   (код игры)
 ```
 
-- **Персонаж** — компонент `AICharacter` (`Assets/Modules/AIKit/Runtime/Core/Agent/AICharacter*.cs`, 13 partial-файлов).
+- **Персонаж** — компонент `AICharacter` (`Packages/com.eugenem23.ai-kit/Runtime/Core/Agent/AICharacter*.cs`, 13 partial-файлов).
   Разделы инспектора: **Behavior** (граф), **Body** (тело), **Combat** (оружие), **Advanced** (фракция, частота
   решений, сид, ручной шаг) — `Editor/AICharacterEditor.cs`. Кнопка **Open Behavior Graph** открывает граф персонажа.
 - **Граф — это вся программа персонажа.** Нарисовано — делается; не нарисовано — не делается. Граф без мозга не
@@ -79,12 +79,12 @@ g.Chain(chase, new ChaseTask { StopDistance = 1.2f });
 character.SetGraph(g.Build());
 ```
 
-Это дословно граф из `Assets/Modules/AIKit/Tests/AtomicPlayMode/AtomicAgentPlayModeTests.cs` (`ChaseAndClaw`).
+Это дословно граф из `Packages/com.eugenem23.ai-kit/Tests/AtomicPlayMode/AtomicAgentPlayModeTests.cs` (`ChaseAndClaw`).
 
 ## 1.3. Ноды
 
 Меню нод строится только из атрибута `[AIKitNode("Путь/В/Меню", "Категория", "стабильный.id")]` — редактор править
-не нужно. Id — навсегда: по нему ассет находит класс. Полный список — `grep -r "\[AIKitNode(" Assets/Modules/AIKit`.
+не нужно. Id — навсегда: по нему ассет находит класс. Полный список — `grep -r "\[AIKitNode(" Packages/com.eugenem23.ai-kit`.
 
 | Группа меню | Примеры нод (имя в меню) |
 |---|---|
@@ -156,11 +156,11 @@ character.SetGraph(g.Build());
 | Отладка в сцене | `AgentDebugComponent` (`ShowPerception`, `ShowCombat`, `ShowNavigation`), трасса решений `AICharacter.IsTracing` |
 
 > README модуля местами называет визард *Tools → AI Kit → Setup Agent* — в коде пункт меню
-> `GameObject/AI Kit/Setup Agent` (`Assets/Modules/AIKit/Editor`).
+> `GameObject/AI Kit/Setup Agent` (`Packages/com.eugenem23.ai-kit/Editor`).
 
 ## 1.8. Атомарный слой: агент = сущность
 
-Сборка `AIKit.Atomic` (`Assets/Modules/AIKit/Adapters/Atomic`, пространство имён `AIKit.Entities`). Подробно —
+Сборка `AIKit.Atomic` (`Packages/com.eugenem23.ai-kit/Adapters/Atomic`, пространство имён `AIKit.Entities`). Подробно —
 [02_Atomic.md](02_Atomic.md); здесь — то, что нужно для сборки персонажа.
 
 ```mermaid

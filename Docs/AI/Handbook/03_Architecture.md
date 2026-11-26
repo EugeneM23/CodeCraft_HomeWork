@@ -13,15 +13,17 @@
 
 ## 3.1. Откуда модуль
 
-`Assets/Modules/AIKit` перенесён 2026-11-17 из `C:\!!!Work\Platformer-AIKit` (ветка `feature/aikit-lab`, коммит
-`5b727e9d`, путь `Assets/Game/Scripts/Modules/AIKit`). Пакет — `com.eugenem23.ai-kit` 0.1.0 (`package.json`).
-Правки при переносе помечены в коде комментарием `PORTING` и перечислены в
-[PORTING.md](../../../Assets/Modules/AIKit/PORTING.md): `FindObjectsByType` с `FindObjectsSortMode.None` (в 6000.3 нет
-перегрузок 6000.5), тег `Blue` → `Respawn` в одном тесте, `[Explicit]` у дымового перф-теста толпы, тесты «всех нод»
-пропускают ноды игры. Не перенесены `Demo/`, `Demo3D/`, MontageKit.
+Модуль — пакет `com.eugenem23.ai-kit` из ветки `module/AIKit` репозитория `github.com/EugeneM23/Platformer`,
+закреплён в `Packages/manifest.json` на коммите `bef4b15b50f3f115b4ea7637001b97e9d976d480` (версия 0.2.0). Под Unity он
+виден как `Packages/com.eugenem23.ai-kit`, на диске — в `Library/PackageCache`. Копия `Assets/Modules/AIKit` (перенесена
+2026-11-17 из `Platformer-AIKit`, коммит `5b727e9d`) удалена 2026-11-26 вместе с `PORTING.md`: правки переноса и
+улучшения игры теперь в самом пакете (`SceneObjects.All` вместо `FindObjectsByType` под 6000.3 и 6000.5, сборки
+`AIKit.Atomic` и `AIKit.Crowd*` включаются сами при наличии Atomic и `com.unity.collections`, слои кучи тел толпы,
+`[PhaseName]`). В игре нужен define `AIKIT_ATOMIC` (Player Settings, все платформы). Обновить модуль — сменить хеш в
+манифесте; «Update» в Package Manager его не сдвинет.
 
-**Своё в нашем проекте** — сборка `AIKit.Atomic` и её тесты (`Adapters/Atomic`, `Tests/Atomic`,
-`Tests/AtomicPlayMode`). При переносе новой версии модуля их не затирать.
+**Слой Atomic** — сборка `AIKit.Atomic` и её тесты (`Adapters/Atomic`, `Tests/Atomic`,
+`Tests/AtomicPlayMode`) — теперь часть пакета; правки в них делаются в Platformer (`feature/aikit-lab` → `module/AIKit`).
 
 ## 3.2. Сборки и зависимости
 
@@ -138,7 +140,7 @@ flowchart BT
 
 ## 3.8. Что устарело в README модуля
 
-`Assets/Modules/AIKit/README.md` скопирован из Platformer-AIKit и описывает лабораторию:
+`Packages/com.eugenem23.ai-kit/README.md` скопирован из Platformer-AIKit и описывает лабораторию:
 
 - ссылки `../../../AI/Docs/*.md` в нашем репозитории никуда не ведут — копии этих документов лежат в
   [Docs/AI/Platformer](../Platformer/README.md);
