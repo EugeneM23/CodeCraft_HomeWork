@@ -100,6 +100,7 @@ namespace Game.Voxels.Tests
         [UnityTest]
         public IEnumerator Spray_DropsLandAndLieForGood()
         {
+            yield return FreshVoxelWorld.Make();
             Floor();
             VoxelDebris debris = VoxelWorld.Instance.Debris;
             int before = LyingAround(debris, 3f);
@@ -210,6 +211,7 @@ namespace Game.Voxels.Tests
         [UnityTest]
         public IEnumerator PooledDrip_DropsWhileItLasts_ThenGoesBackToThePool()
         {
+            yield return FreshVoxelWorld.Make();
             Floor();
             var go = new GameObject("Piece");
             _spawned.Add(go);
@@ -231,6 +233,7 @@ namespace Game.Voxels.Tests
         [UnityTest]
         public IEnumerator Drip_DropsWhileItLastsThenGoes()
         {
+            yield return FreshVoxelWorld.Make();
             Floor();
             var go = new GameObject("Piece");
             _spawned.Add(go);

@@ -205,6 +205,7 @@ namespace Game.Voxels.Tests
         [UnityTest]
         public IEnumerator KeepDebris_WhatACarveThrowsLiesForGood()
         {
+            yield return FreshVoxelWorld.Make();
             Floor();
             VoxelBody body = Body(new int3(8, 4, 8), new Vector3(-0.4f, 0f, -0.4f), _ => true, Loose(keepDebris: true));
             yield return null;
