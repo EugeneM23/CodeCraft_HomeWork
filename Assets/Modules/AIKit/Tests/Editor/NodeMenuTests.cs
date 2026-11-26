@@ -109,7 +109,7 @@ namespace AIKit.Tests
             { "aikit.task.divide-number", "Graph/Variables/Divide" },
             { "aikit.task.set-flag", "Graph/Variables/Set Flag" },
             { "aikit.task.debug-log", "Graph/Debug/Debug Log" },
-            // Added 2026-11-24 by the game's prototypes (tanks, bosses, spider) at the paths they were given; spec 4.1 not updated yet
+            // Added 2026-11-24 by the game's prototypes (tanks, bosses, spider); in spec 4.1 since 2026-11-26
             { "aikit.reasoner.distance", "AI/Decisions/Movement/Distance" },
             { "aikit.task.wander", "AI/Actions/Movement/Wander" },
             { "aikit.task.run-phase", "AI/Actions/Boss/Run Phase" },

@@ -384,7 +384,7 @@ namespace Game.Tests
         [Test]
         public void MoveSwept_IgnoredWall_NullOwnCollider_PassesItAnyway()
         {
-            // The doc says null treats every hit as a real obstacle, but in Unity 6.3 Rigidbody.SweepTest itself
+            // Null skips the ignored-pair check, but in Unity 6.3 Rigidbody.SweepTest itself
             // already leaves out a pair ignored with Physics.IgnoreCollision, so the ignored wall is never hit.
             Rigidbody rigidbody = SweptBody(out GameObject body);
             GameObject wall = Wall(3f);
