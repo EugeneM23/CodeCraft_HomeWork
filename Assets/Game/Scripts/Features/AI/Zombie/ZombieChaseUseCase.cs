@@ -34,14 +34,6 @@ namespace Game.AIKit.Adapters
         /// <summary>Below this squared length nothing is pressed.</summary>
         public const float STILL = 1e-4f;
 
-        /// <summary>The way from <paramref name="from"/> to <paramref name="to"/> on the ground (no height).</summary>
-        public static Vector3 Flat(Vector3 from, Vector3 to)
-        {
-            Vector3 way = to - from;
-            way.y = 0f;
-            return way;
-        }
-
         /// <summary>
         /// The path is planned again every <see cref="REPLAN"/> s, or at once when the navigator has none: true then,
         /// and the timer starts over.
@@ -107,16 +99,16 @@ namespace Game.AIKit.Adapters
             return world.normalized * Mathf.Clamp01(d / SLOW);
         }
 
-        /// <summary>A soft push away from the other skinned zombies near (the motor's hard keep-apart is the backstop).</summary>
-        public static Vector3 Separation(ZombieChaseBehaviour self, Vector3 p, List<ZombieChaseBehaviour> members)
+        /// <summary>
+        /// A soft push from <paramref name="p"/> away from the other skinned zombies near, standing at
+        /// <paramref name="others"/> (itself left out; the motor's hard keep-apart is the backstop).
+        /// </summary>
+        public static Vector3 Separation(Vector3 p, List<Vector3> others)
         {
             Vector3 push = Vector3.zero;
-            for (int i = 0; i < members.Count; i++)
+            for (int i = 0; i < others.Count; i++)
             {
-                ZombieChaseBehaviour other = members[i];
-                if (other == self)
-                    continue;
-                Vector3 d = p - other.Position;
+                Vector3 d = p - others[i];
                 d.y = 0f;
                 float distance = d.magnitude;
                 if (distance >= SEPARATION || distance < 1e-4f)

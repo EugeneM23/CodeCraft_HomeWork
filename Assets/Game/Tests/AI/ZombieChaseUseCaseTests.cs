@@ -11,13 +11,6 @@ namespace Game.AIKit.Adapters.Tests
     public sealed class ZombieChaseUseCaseTests
     {
         [Test]
-        public void Flat_DropsTheHeight()
-        {
-            Assert.AreEqual(new Vector3(3f, 0f, -4f),
-                ZombieChaseUseCase.Flat(new Vector3(1f, 2f, 4f), new Vector3(4f, 7f, 0f)));
-        }
-
-        [Test]
         public void ShouldReplan_EveryReplanSeconds_OrAtOnceWithNoPath()
         {
             float since = 0f;
@@ -71,17 +64,18 @@ namespace Game.AIKit.Adapters.Tests
         [Test]
         public void Separation_PushesAwayFromTheNear_OnlyWithinReach()
         {
-            using var rig = new AITestRig();
-            AITestRig.Zombie a = rig.AddZombie(new Vector3(0f, 0f, 0f));
-            AITestRig.Zombie b = rig.AddZombie(new Vector3(0.8f, 0f, 0f));
-            AITestRig.Zombie far = rig.AddZombie(new Vector3(-5f, 0f, 0f));
-            var members = new List<ZombieChaseBehaviour> { a.Behaviour, b.Behaviour, far.Behaviour };
+            var others = new List<Vector3> { new(0.8f, 1f, 0f), new(-5f, 0f, 0f) };
 
-            Vector3 push = ZombieChaseUseCase.Separation(a.Behaviour, a.Behaviour.Position, members);
+            Vector3 push = ZombieChaseUseCase.Separation(Vector3.zero, others);
             Assert.Less(push.x, 0f, "away from the one on its right");
-            Assert.AreEqual(1f - 0.8f / ZombieChaseUseCase.SEPARATION, push.magnitude, 1e-3f, "the far one adds nothing");
+            Assert.AreEqual(1f - 0.8f / ZombieChaseUseCase.SEPARATION, push.magnitude, 1e-5f,
+                "the far one adds nothing, the height does not count");
             Assert.AreEqual(0f, push.y);
         }
+
+        [Test]
+        public void Separation_OneOnTheSameSpot_PushesNothing() =>
+            Assert.AreEqual(Vector3.zero, ZombieChaseUseCase.Separation(Vector3.one, new List<Vector3> { Vector3.one }));
 
         [Test]
         public void Press_AddsThePush_AtMostUnit_FacesWhenStill()

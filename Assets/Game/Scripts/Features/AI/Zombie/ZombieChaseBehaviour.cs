@@ -60,6 +60,9 @@ namespace Game.AIKit.Adapters
         private float _sincePlan;
         private bool _bound;
 
+        /// <summary>Where the other skinned zombies stand, filled before each push (ZombieChaseUseCase.Separation).</summary>
+        private readonly List<Vector3> _others = new(32);
+
         /// <param name="level">The level's AI entity; null â€” <see cref="LevelAI.Ensure"/> at start.</param>
         public ZombieChaseBehaviour(IEntity level = null) => _level = level;
 
@@ -193,7 +196,7 @@ namespace Game.AIKit.Adapters
 
             _stick.Clear();
             _navigator.Step(dt);
-            Vector3 toTank = ZombieChaseUseCase.Flat(_transform.position, _tank.AimPoint);
+            Vector3 toTank = GeometryUseCase.Flat(_transform.position, _tank.AimPoint);
             Press(ZombieChaseUseCase.ChaseDirection(_stick.Pressed, _stick.Direction, toTank));
         }
 
@@ -206,8 +209,15 @@ namespace Game.AIKit.Adapters
         }
 
         // A move of its own plus the soft push from the others; standing, it faces the tank.
-        private void Press(Vector3 move) => _move = ZombieChaseUseCase.Press(move,
-            ZombieChaseUseCase.Separation(this, _transform.position, ZombieRing.Members), out _face);
+        private void Press(Vector3 move)
+        {
+            List<ZombieChaseBehaviour> members = ZombieRing.Members;
+            _others.Clear();
+            for (int i = 0; i < members.Count; i++)
+                if (members[i] != this)
+                    _others.Add(members[i].Position);
+            _move = ZombieChaseUseCase.Press(move, ZombieChaseUseCase.Separation(_transform.position, _others), out _face);
+        }
 
         /// <summary>The end of its agent's step: what was pressed goes to the walker (ZombieActuator.Apply).</summary>
         public void ApplyStep(float dt)
@@ -222,7 +232,7 @@ namespace Game.AIKit.Adapters
             _bite.Tick(dt);
             ZombieRing.Update(_tank);
             bool hasTank = HasTank;
-            Vector3 toTank = _face && hasTank ? ZombieChaseUseCase.Flat(_transform.position, _tank.AimPoint) : Vector3.zero;
+            Vector3 toTank = _face && hasTank ? GeometryUseCase.Flat(_transform.position, _tank.AimPoint) : Vector3.zero;
             ZombieChaseUseCase.Drive(_actuator, _move, _face, hasTank, toTank, dt);
         }
 
