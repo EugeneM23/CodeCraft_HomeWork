@@ -12,18 +12,17 @@ namespace Game.EditorTools
     /// <summary>
     /// A showcase of every PolygonApocalypse building redrawn as our voxel blueprint (the user: «Дома из Полигон
     /// Апокалипсиса нужно переработать в нашем воксельном стиле и сделать разрушаемыми»): the sandbox with its houses
-    /// taken out, rows of streets, at each place our voxel house at the street and the pack's original behind it at its
-    /// own size, the tank at the start of the first street. The village is full, so they get a scene of their own.
-    /// The sandbox's voxel ground stays in the middle; a plain flat ground round it carries the rows. Without the pack
-    /// (not in git) the originals are left out.
+    /// taken out, rows of streets with our voxel houses, the tank at the start of the first street. The village is full,
+    /// so they get a scene of their own. The sandbox's voxel ground stays in the middle; a plain flat ground round it
+    /// carries the rows. The pack's originals are not placed (the user, 2026-11-25: the game holds only our assets).
     /// </summary>
     public static partial class VillageBlockoutBuilder
     {
         public const string SHOWCASE_PATH = "Assets/Game/Scenes/Levels/Village/ApocalypseShowcase.unity";
+        private const string SHOWCASE_MATERIALS = "Assets/Game/Materials/Village";
 
         private const float ROW_WIDTH = 120f;   // m of street a row runs along
         private const float PAIR_GAP = 3f;      // m between two places along a row
-        private const float BACK_GAP = 2.5f;    // m between our house and the original behind it
         private const float STREET = 12f;       // m of street in front of a row
 
         [MenuItem("Tools/Village/Build Apocalypse Showcase")]
@@ -49,7 +48,6 @@ namespace Game.EditorTools
             var root = new GameObject("<ApocalypseShowcase>").transform;
             SceneManager.MoveGameObjectToScene(root.gameObject, scene);
             Transform ours = Group(root, "Voxel");
-            Transform originals = Group(root, "Originals");
             var report = new List<string>();
 
             // Every PolygonApocalypse blueprint (28 on: the baked pack buildings and the high-rise kit put together).
@@ -61,33 +59,7 @@ namespace Game.EditorTools
                 Vector3Int size = VoxelStructure.TownSize(bp);
                 var foot = new Vector2(size.x * 0.1f, size.z * 0.1f);
 
-                GameObject original = null;
-                Vector2 orig = Vector2.zero;
-                Bounds ob = default;
-                bool havePieces = true;
-                foreach (var (piece, _) in ApocalypseModelBaker.Pieces(pack))
-                    havePieces &= AssetDatabase.LoadAssetAtPath<GameObject>(APOCALYPSE_PREFABS + piece + ".prefab") != null;
-                if (havePieces)
-                {
-                    original = new GameObject(pack);
-                    SceneManager.MoveGameObjectToScene(original, scene);
-                    foreach ((string piece, float py) in ApocalypseModelBaker.Pieces(pack))
-                    {
-                        var part = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(APOCALYPSE_PREFABS + piece + ".prefab"), scene);
-                        part.transform.SetParent(original.transform, false);
-                        part.transform.localPosition = new Vector3(0f, py, 0f);
-                    }
-                    original.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(0f, 180f, 0f));
-                    bool first = true;
-                    foreach (Renderer r in original.GetComponentsInChildren<Renderer>())
-                    {
-                        if (first) { ob = r.bounds; first = false; }
-                        else ob.Encapsulate(r.bounds);
-                    }
-                    orig = new Vector2(ob.size.x, ob.size.z);
-                }
-
-                float width = Mathf.Max(foot.x, orig.x);
+                float width = foot.x;
                 if (x + width > x0 + ROW_WIDTH)
                 {
                     x = x0;
@@ -108,19 +80,7 @@ namespace Game.EditorTools
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 float depth = foot.y;
-                if (original != null)
-                {
-                    // Behind ours, its front (turned to -Z as ours) toward the street.
-                    float oz = z + foot.y + BACK_GAP + orig.y * 0.5f;
-                    original.transform.SetParent(originals, true);
-                    original.transform.position = new Vector3(cx, 0f, oz) - new Vector3(ob.center.x, 0f, ob.center.z);
-                    original.name = pack + "_Original";
-                    UrpMaterials(original);
-                    depth += BACK_GAP + orig.y;
-                }
-
-                report.Add($"{bp} {VoxelStructure.TownName(bp)} ({pack}) at ({cx:F1}, {z + foot.y * 0.5f:F1}) {foot.x:F1} x {foot.y:F1} m"
-                           + (original != null ? $", original {orig.x:F1} x {orig.y:F1} m" : ", no original (no pack)"));
+                report.Add($"{bp} {VoxelStructure.TownName(bp)} ({pack}) at ({cx:F1}, {z + foot.y * 0.5f:F1}) {foot.x:F1} x {foot.y:F1} m");
                 rowDepth = Mathf.Max(rowDepth, depth);
                 x += width + PAIR_GAP;
                 maxX = Mathf.Max(maxX, x);
@@ -161,8 +121,8 @@ namespace Game.EditorTools
 
         private static Material GroundMaterial()
         {
-            string path = APOCALYPSE_MATERIALS + "/MT_ShowcaseGround.mat";
-            EnsureFolder(APOCALYPSE_MATERIALS);
+            string path = SHOWCASE_MATERIALS + "/MT_ShowcaseGround.mat";
+            EnsureFolder(SHOWCASE_MATERIALS);
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m != null)
                 return m;

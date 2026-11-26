@@ -1,0 +1,32 @@
+# Third-party packs are kept whole in git (the user, 2026-11-25), except heavy raw sources that Unity does not need
+# to draw the game: layered Photoshop files, DCC scenes, archives and videos. They stay on the disk of whoever has them.
+*.psd
+*.psd.meta
+*.psb
+*.psb.meta
+*.blend
+*.blend.meta
+*.blend1
+*.blend1.meta
+*.max
+*.max.meta
+*.ma
+*.ma.meta
+*.mb
+*.mb.meta
+*.zip
+*.zip.meta
+*.7z
+*.7z.meta
+*.rar
+*.rar.meta
+*.unitypackage
+*.unitypackage.meta
+*.mp4
+*.mp4.meta
+*.mov
+*.mov.meta
+*.avi
+*.avi.meta
+# Folders that hold only raw sources: their .meta comes with the sources
+Editable PSD Files.meta
