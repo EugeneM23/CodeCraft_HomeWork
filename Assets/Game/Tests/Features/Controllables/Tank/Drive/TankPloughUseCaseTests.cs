@@ -197,6 +197,99 @@ namespace Game.Tests
             Assert.That(capped, Is.EqualTo(new Vector3(1f, 2f, 2f)));
         }
 
+        // Hit, TryRespond, ShouldShake, CapClimb
+
+        private RaycastHit HitAhead(BoxCollider hull, float z)
+        {
+            GameObject wall = Make("Wall");
+            wall.layer = PhysicsLayers.Ground;
+            wall.transform.position = Origin + new Vector3(0f, 0f, z);
+            wall.AddComponent<BoxCollider>().size = new Vector3(10f, 10f, 1f);
+            Physics.SyncTransforms();
+            var hits = new RaycastHit[8];
+            Assert.IsTrue(TankPloughUseCase.Sweep(hull, new Vector3(0f, 0f, 10f), 3f, hits, out RaycastHit hit));
+            return hit;
+        }
+
+        [Test]
+        public void Hit_NoNoseHitOnTerrain_NoBiteNoBounce()
+        {
+            BoxCollider hull = Hull();
+            var body = hull.gameObject.AddComponent<Rigidbody>();
+            body.useGravity = false;
+            RaycastHit hit = HitAhead(hull, 4f);
+            var earth = new FakeEarth();
+            var state = new TankPloughUseCase.PloughState { Time = 1f, LastDug = 10 };
+
+            float impact = TankPloughUseCase.Hit(ref state, earth, body, hull, hit, new Vector3(0f, 0f, 10f), _config, true);
+
+            Assert.That(impact, Is.EqualTo(0f));
+            Assert.That(earth.Digs, Is.Empty);
+            Assert.That(state.Impacts, Is.EqualTo(0));
+            Assert.That(state.NextBite, Is.EqualTo(0f), "the bite timer untouched");
+        }
+
+        [Test]
+        public void Hit_TooSlowIntoIt_NothingAtAll()
+        {
+            BoxCollider hull = Hull();
+            var body = hull.gameObject.AddComponent<Rigidbody>();
+            RaycastHit hit = HitAhead(hull, 4f);
+            var state = new TankPloughUseCase.PloughState { Time = 1f, LastDug = 10 };
+
+            Assert.That(TankPloughUseCase.Hit(ref state, new FakeEarth(), body, hull, hit, new Vector3(0f, 0f, 1f), _config, true),
+                Is.EqualTo(0f));
+            Assert.That(state.Impacts, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void TryRespond_OnlyAfterADig_OncePerCooldown()
+        {
+            var state = new TankPloughUseCase.PloughState { Time = 1f, LastDug = 0 };
+            Assert.IsFalse(TankPloughUseCase.TryRespond(ref state, 0.3f), "nothing dug");
+
+            state.LastDug = 5;
+            Assert.IsTrue(TankPloughUseCase.TryRespond(ref state, 0.3f));
+            Assert.That(state.Impacts, Is.EqualTo(1));
+            Assert.That(state.NextResponse, Is.EqualTo(1.3f).Within(1e-6f));
+
+            state.Time = 1.2f;
+            Assert.IsFalse(TankPloughUseCase.TryRespond(ref state, 0.3f), "cooling down");
+            state.Time = 1.3f;
+            Assert.IsTrue(TankPloughUseCase.TryRespond(ref state, 0.3f));
+            Assert.That(state.Impacts, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ShouldShake_ADriversCamera_WhenThePresetShakes()
+        {
+            Assert.IsTrue(TankPloughUseCase.ShouldShake(true, _config));
+            Assert.IsFalse(TankPloughUseCase.ShouldShake(false, _config));
+            _config.ShakeStrength = 0f;
+            Assert.IsFalse(TankPloughUseCase.ShouldShake(true, _config));
+        }
+
+        [Test]
+        public void CapClimb_CutsTheClimb_UntilTheHullLandsAgain()
+        {
+            BoxCollider hull = Hull();
+            var body = hull.gameObject.AddComponent<Rigidbody>();
+            body.useGravity = false;
+            body.linearVelocity = new Vector3(0f, 5f, 3f);
+            var state = new TankPloughUseCase.PloughState { Climb = 2f, ClimbUntil = 1f };
+
+            TankPloughUseCase.CapClimb(ref state, body, null);
+            Assert.That(body.linearVelocity.y, Is.EqualTo(2f).Within(1e-5f));
+            Assert.That(body.linearVelocity.z, Is.EqualTo(3f).Within(1e-5f));
+            Assert.That(state.ClimbUntil, Is.EqualTo(1f));
+
+            var mounts = new[] { hull.transform };
+            var suspension = new TankSuspension(mounts, mounts, 0.3f, 1.5f, 0.3f, 0.5f, 0.5f) { GroundedCount = 1 };
+            state.ClimbAirborne = true;
+            TankPloughUseCase.CapClimb(ref state, body, suspension);
+            Assert.That(state.ClimbUntil, Is.EqualTo(0f), "landed: the cap is over");
+        }
+
         // RipChunk, ColorAt, WarmUp, FindGround
 
         [Test]

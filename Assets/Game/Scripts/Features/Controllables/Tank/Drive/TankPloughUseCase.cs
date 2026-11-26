@@ -29,6 +29,104 @@ namespace Game
         private static readonly ProfilerMarker BiteMarker = new("TankPlough.Bite");
         private static readonly ProfilerMarker WarmUpMarker = new("TankPlough.WarmUp");
 
+        /// <summary>
+        /// A plough's own clock and counters, kept by its behaviour: the game time it has run, when it may next bite and
+        /// next bounce, the climb cap after a bounce, what the last chunk dug, and the tallies the tests read.
+        /// </summary>
+        public struct PloughState
+        {
+            public float Time;
+            public float NextBite;
+            public float NextResponse;
+            // After a bounce: the most the hull may climb at (m/s), until when, and whether it has been off the
+            // ground since (once it lands again the jump is over, and the cap with it).
+            public float Climb;
+            public float ClimbUntil;
+            public bool ClimbAirborne;
+            // Voxels the last chunk dug out: a hit that dug nothing bounces nothing.
+            public int LastDug;
+            public int Impacts;
+            public int ThrownCubes;
+            public int Throws;
+        }
+
+        /// <summary>
+        /// The nose meets ground: if it is a nose hit (<see cref="TryGetBounce"/>) on terrain, a chunk is ripped out at
+        /// most every BiteInterval (<see cref="RipChunk"/>), and — if the last chunk took anything and the impact cooldown
+        /// is up (<see cref="TryRespond"/>) — the hull bounces (<see cref="Bounce"/>, <see cref="HoldClimb"/>). A bounce
+        /// hard enough (<see cref="Impact"/>) shakes the driver's camera (<see cref="ShouldShake"/>) and is announced
+        /// (TankPloughEvents.Ploughed).
+        /// </summary>
+        /// <param name="driven">Somebody drives the tank: their camera shakes.</param>
+        /// <returns>The impact, 0..1; 0 when nothing bounced or the bounce was too soft to feel.</returns>
+        public static float Hit(ref PloughState state, IEarthThrow earth, Rigidbody body, BoxCollider hull, RaycastHit hit,
+            Vector3 velocity, TankPloughConfig config, bool driven)
+        {
+            Transform frame = hull.transform;
+            Vector3 local = frame.InverseTransformPoint(hit.point) - hull.center;
+            if (!TryGetBounce(local, hit.normal, frame.forward, velocity, config, out Vector3 ramp, out float strength))
+                return 0f;
+            VoxelBody ground = FindGround(hit.point);
+            if (ground == null)
+                return 0f;
+
+            if (TimerUseCase.TryFire(ref state.NextBite, state.Time, config.BiteInterval))
+            {
+                state.LastDug = RipChunk(earth, ground, hull, hit.point, hit.normal, velocity, ramp, strength, config,
+                    out int cubes, out bool thrown);
+                state.ThrownCubes += cubes;
+                if (thrown)
+                    state.Throws++;
+            }
+
+            if (!TryRespond(ref state, config.ImpactCooldown))
+                return 0f;
+            float climb = Bounce(body, hull, velocity, ramp, strength, config);
+            HoldClimb(state.Time, climb, config.ClimbTime, ref state.Climb, ref state.ClimbUntil, ref state.ClimbAirborne);
+
+            // A hit at IMPACT_MIN_CLOSING or below bounces the hull but makes no impact: no sound, no shake.
+            float impact = Impact(velocity, config);
+            if (impact <= 0f)
+                return 0f;
+            if (ShouldShake(driven, config))
+                CameraShakeUseCase.ShakePlayerCamera(new CameraShakeArgs(config.ShakeDuration, config.ShakeStrength * impact)); // perf-ok: once per impact (at most one per ImpactCooldown), not per step
+            TankPloughEvents.RaisePloughed(hit.point, impact);
+            return impact;
+        }
+
+        /// <summary>
+        /// Whether the hull answers a hit with a bounce: the last chunk took something (nothing ripped out of bedrock or a
+        /// sliver of ground: nothing to push off, no bounce, no sound) and <paramref name="cooldown"/> has passed since
+        /// the last bounce. A bounce is counted.
+        /// </summary>
+        public static bool TryRespond(ref PloughState state, float cooldown)
+        {
+            if (state.LastDug <= 0 || !TimerUseCase.TryFire(ref state.NextResponse, state.Time, cooldown))
+                return false;
+            state.Impacts++;
+            return true;
+        }
+
+        /// <summary>An impact shakes the camera of a driver, when the preset shakes at all.</summary>
+        public static bool ShouldShake(bool driven, TankPloughConfig config) => driven && config.ShakeStrength > 0f;
+
+        /// <summary>
+        /// While a climb cap is on: the hull climbs no faster than the bounce sent it, until it has been off the ground and
+        /// landed again (<see cref="HasLanded"/>; then the cap is over) or ClimbTime is up.
+        /// </summary>
+        /// <param name="suspension">The tank's suspension; none: the cap runs out only with time.</param>
+        public static void CapClimb(ref PloughState state, Rigidbody body, TankSuspension suspension)
+        {
+            if (HasLanded(suspension != null, suspension != null ? suspension.GroundedCount : 0, ref state.ClimbAirborne))
+            {
+                state.ClimbUntil = 0f;
+                return;
+            }
+
+            if (TryCapClimb(body.linearVelocity, state.Climb, out Vector3 capped))
+                body.linearVelocity = capped;
+        }
+
         /// <summary>The nearest ground the hull's box meets along <paramref name="velocity"/> within <paramref name="reach"/> m.</summary>
         /// <param name="hits">The cast's buffer.</param>
         public static bool Sweep(BoxCollider hull, Vector3 velocity, float reach, RaycastHit[] hits, out RaycastHit nearest)
