@@ -43,6 +43,9 @@ namespace Game.AIKit.Adapters
         public const float FOLLOW_ROT = 16f;      // 1/s the drawn turn follows
         public const float SNAP_EASE = 14f;       // 1/s the depth to the real wall eases
         public const float SNAP_JUMP = 0.6f;      // m: a sudden deeper hit is a gap or a window's recess, not the wall
+        public const float SNAP_HOLD = 1f;        // s a sudden deeper hit is walked over; still there after it, it is the wall
+        // m above and below where a sudden deeper hit is looked at: a gap or a window has wall round it at the old depth
+        private static readonly float[] HoleProbes = { 0.5f, -0.5f, 1f, -1f };
         public const float DEEP = 0.4f;           // m in from the band past which a corner is not rounded
         public const float SLIDE = 1.2f;          // m/s over its own speed the drawn place may catch up at, at most
         public const float TO_WINDOW = 0.3f;      // share of the walks that end at a window
@@ -345,22 +348,52 @@ namespace Game.AIKit.Adapters
         // the house has nothing there (a corner cut in, a gap), it keeps the offset it had.
         public static Vector3 Snap(HouseRoachRunner r, Vector3 pos, Vector3 normal, float dt, RaycastHit[] hits)
         {
-            r.Depth = EaseDepth(r.Depth, RoachHouseUseCase.WallDepth(r.House.Body, pos, normal, float.NaN, hits), r.Posed, dt);
+            float depth = RoachHouseUseCase.WallDepth(r.House.Body, pos, normal, float.NaN, hits);
+            bool hole = r.Posed && depth - r.Depth > SNAP_JUMP && IsHole(r.House.Body, pos, normal, r.Depth, hits);
+            r.Depth = EaseDepth(r.Depth, depth, r.Posed, dt, hole, ref r.DeepFor);
             return pos - normal * (r.Depth - RoachHouseUseCase.OFF_WALL);
         }
 
-        // Eased by time (it was half-way each frame: a step at 30 and at 120 frames a second alike); a hit suddenly much
-        // deeper is a gap or a window's recess it walks over, not a wall to dive into.
+        // Eased by time (it was half-way each frame: a step at 30 and at 120 frames a second alike). A hit suddenly much
+        // deeper in a hole of the wall (a gap, a window's recess: <see cref="IsHole"/>) is walked over, for at most
+        // <see cref="SNAP_HOLD"/> s. Anywhere else it is the wall stepping back (a porch it came off, an L-shaped house's
+        // notch), and it goes on to it at once: it used to keep the old depth and stand in the air beside the house.
         /// <param name="was">The depth it had.</param>
         /// <param name="depth">The depth found now; NaN - nothing found, it keeps <paramref name="was"/>.</param>
         /// <param name="posed">It has a pose to ease from; else it takes the depth found at once.</param>
-        public static float EaseDepth(float was, float depth, bool posed, float dt)
+        /// <param name="hole">The deeper hit is a hole in the wall (<see cref="IsHole"/>).</param>
+        /// <param name="deepFor">Seconds it has walked over a hole (the runner's; 0 once it is off it).</param>
+        public static float EaseDepth(float was, float depth, bool posed, float dt, bool hole, ref float deepFor)
         {
             if (float.IsNaN(depth))
                 return was;
-            if (posed && depth - was > SNAP_JUMP)
-                depth = was;
+            if (posed && hole && depth - was > SNAP_JUMP)
+            {
+                deepFor += dt;
+                if (deepFor < SNAP_HOLD)
+                    return was;
+            }
+            else
+            {
+                deepFor = 0f;
+            }
+
             return posed ? Mathf.Lerp(was, depth, SpringUseCase.SmoothRate(dt, SNAP_EASE)) : depth;
+        }
+
+        // A sudden deeper hit at the band's point is a hole in the wall (a gap, a window's recess, a door) when there is wall
+        // at the old depth just above or below it; with none, the wall itself steps back there.
+        /// <param name="was">The depth the runner had.</param>
+        public static bool IsHole(Component body, Vector3 pos, Vector3 normal, float was, RaycastHit[] hits)
+        {
+            foreach (float dy in HoleProbes)
+            {
+                float depth = RoachHouseUseCase.WallDepth(body, pos + Vector3.up * dy, normal, float.NaN, hits);
+                if (!float.IsNaN(depth) && depth - was <= SNAP_JUMP)
+                    return true;
+            }
+
+            return false;
         }
 
         /// <summary>At the spot it ran to: on again if still in a beam, in at the window sometimes, else a rest.</summary>

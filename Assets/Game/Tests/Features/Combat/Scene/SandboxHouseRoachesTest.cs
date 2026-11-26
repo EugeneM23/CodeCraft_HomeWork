@@ -18,6 +18,15 @@ namespace Game.Tests
         private const float ON_WALL = 0.5f;          // m: a crawling runner is this close to its house
         private const float ON_WALL_WORST = 0.75f;   // m: no sample of one further off than this
         private static readonly Collider[] Near = new Collider[32];
+        private static readonly RaycastHit[] DepthHits = new RaycastHit[8];
+
+        // What the runner's snap reads now at its band point: the depth to the real wall (NaN: nothing hit).
+        private static float WallNow(object runner, object house, VoxelBody body)
+        {
+            var surface = (RoachHouseSurface)SandboxSceneRig.Field(house, "Surface");
+            float u = (float)SandboxSceneRig.Field(runner, "U"), v = (float)SandboxSceneRig.Field(runner, "V");
+            return RoachHouseUseCase.WallDepth(body, surface.Point(u, v), surface.Normal(u), float.NaN, DepthHits);
+        }
 
         [UnityTearDown]
         public IEnumerator TearDown()
@@ -86,7 +95,8 @@ namespace Game.Tests
                                 near.Add($"{Near[i].name}<{(Near[i].transform.parent != null ? Near[i].transform.parent.name : "")}>" +
                                          $"{(root != null && Near[i].transform.IsChildOf(root) ? "[house]" : "")}");
                         far.Add($"{doing} {d:0.00} m at {at} up {matrix.GetColumn(1)}, root {(root != null ? root.name : "-")}, " +
-                                $"U {SandboxSceneRig.Field(r, "U")}, V {SandboxSceneRig.Field(r, "V")}; within 1.5 m: {string.Join(", ", near)}");
+                                $"U {SandboxSceneRig.Field(r, "U")}, V {SandboxSceneRig.Field(r, "V")}, depth {SandboxSceneRig.Field(r, "Depth")}, " +
+                                $"wall now {WallNow(r, house, body)}; within 1.5 m: {string.Join(", ", near)}");
                     }
                     samples++;
                     if (d <= ON_WALL)

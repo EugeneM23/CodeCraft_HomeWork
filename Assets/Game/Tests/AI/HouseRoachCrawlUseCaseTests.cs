@@ -615,33 +615,92 @@ namespace Game.AIKit.Adapters.Tests
             Assert.AreEqual(0.25f * SpringUseCase.SmoothRate(0.02f, Crawl.SNAP_EASE), r.Depth, 0.005f, "posed: eased toward it");
         }
 
+        private static float EaseOnce(float was, float depth, bool posed, float dt)
+        {
+            float deepFor = 0f;
+            return Crawl.EaseDepth(was, depth, posed, dt, true, ref deepFor);
+        }
+
         [Test]
         public void EaseDepth_NothingFound_KeepsWhatItHad()
         {
-            Assert.AreEqual(0.3f, Crawl.EaseDepth(0.3f, float.NaN, true, 0.02f));
-            Assert.AreEqual(0.3f, Crawl.EaseDepth(0.3f, float.NaN, false, 0.02f));
+            Assert.AreEqual(0.3f, EaseOnce(0.3f, float.NaN, true, 0.02f));
+            Assert.AreEqual(0.3f, EaseOnce(0.3f, float.NaN, false, 0.02f));
         }
 
         [Test]
         public void EaseDepth_NotPosed_TakesItAtOnce()
         {
-            Assert.AreEqual(0.8f, Crawl.EaseDepth(0.1f, 0.8f, false, 0.02f));
+            Assert.AreEqual(0.8f, EaseOnce(0.1f, 0.8f, false, 0.02f));
         }
 
         [Test]
         public void EaseDepth_Posed_EasesByTime()
         {
-            float eased = Crawl.EaseDepth(0f, 0.2f, true, 0.1f);
+            float eased = EaseOnce(0f, 0.2f, true, 0.1f);
 
             Assert.AreEqual(0.2f * (1f - Mathf.Exp(-Crawl.SNAP_EASE * 0.1f)), eased, 1e-5f);
-            Assert.That(Crawl.EaseDepth(0.8f, 0.1f, true, 0.1f), Is.InRange(0.1f, 0.8f), "out again: eased too");
+            Assert.That(EaseOnce(0.8f, 0.1f, true, 0.1f), Is.InRange(0.1f, 0.8f), "out again: eased too");
         }
 
         [Test]
         public void EaseDepth_ASuddenMuchDeeperHit_IsAGapItWalksOver()
         {
-            Assert.AreEqual(0.1f, Crawl.EaseDepth(0.1f, 0.1f + Crawl.SNAP_JUMP + 0.1f, true, 0.1f), EPS);
-            Assert.That(Crawl.EaseDepth(0.1f, 0.1f + Crawl.SNAP_JUMP - 0.1f, true, 0.1f), Is.GreaterThan(0.1f), "a step in: eased");
+            Assert.AreEqual(0.1f, EaseOnce(0.1f, 0.1f + Crawl.SNAP_JUMP + 0.1f, true, 0.1f), EPS);
+            Assert.That(EaseOnce(0.1f, 0.1f + Crawl.SNAP_JUMP - 0.1f, true, 0.1f), Is.GreaterThan(0.1f), "a step in: eased");
+        }
+
+        [Test]
+        public void EaseDepth_TheWallSteppingBack_IsFollowedAtOnce()
+        {
+            float deepFor = 0f;
+            float eased = Crawl.EaseDepth(0.1f, 0.1f + Crawl.SNAP_JUMP + 0.3f, true, 0.1f, false, ref deepFor);
+            Assert.That(eased, Is.GreaterThan(0.1f), "not a hole: no hold");
+            Assert.AreEqual(0f, deepFor);
+        }
+
+        [Test]
+        public void IsHole_AWindowWithWallAboveAndBelow_ButNotAWallSetBack()
+        {
+            var root = new GameObject("RoachHoleBody");
+            _objects.Add(root);
+            root.transform.position = Pivot;
+            VoxelBody body = root.AddComponent<VoxelBody>();
+            // A wall face at the pivot's z with a 1 m window from 1 to 2 m up; 3 m along, the wall set 1 m back.
+            Block(root, new Vector3(0f, 0.5f, 0.5f), new Vector3(2f, 1f, 1f));
+            Block(root, new Vector3(0f, 2.5f, 0.5f), new Vector3(2f, 1f, 1f));
+            Block(root, new Vector3(0f, 1.5f, 1.5f), new Vector3(2f, 1f, 1f));
+            Block(root, new Vector3(3f, 1.5f, 1.5f), new Vector3(2f, 3f, 1f));
+            Physics.SyncTransforms();
+
+            Assert.IsTrue(Crawl.IsHole(body, Pivot + new Vector3(0f, 1.5f, -0.25f), Vector3.back, 0.25f, _hits),
+                "the window: wall round it at the old depth");
+            Assert.IsFalse(Crawl.IsHole(body, Pivot + new Vector3(3f, 1.5f, -0.25f), Vector3.back, 0.25f, _hits),
+                "the wall set back: no wall at the old depth above or below");
+        }
+
+        private static void Block(GameObject root, Vector3 local, Vector3 size)
+        {
+            GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cube.transform.SetParent(root.transform, false);
+            cube.transform.localPosition = local;
+            cube.transform.localScale = size;
+        }
+
+        [Test]
+        public void EaseDepth_AHoleStillUnderItAfterTheHold_IsGoneInto()
+        {
+            float deepFor = 0f, depth = 0.1f, wall = 0.1f + Crawl.SNAP_JUMP + 0.3f;
+            for (float t = 0f; t < Crawl.SNAP_HOLD - 0.15f; t += 0.1f)
+                depth = Crawl.EaseDepth(depth, wall, true, 0.1f, true, ref deepFor);
+            Assert.AreEqual(0.1f, depth, EPS, "walked over while it may be a gap");
+
+            for (float t = 0f; t < 1f; t += 0.1f)
+                depth = Crawl.EaseDepth(depth, wall, true, 0.1f, true, ref deepFor);
+            Assert.AreEqual(wall, depth, 0.01f, "past the hold: on to it");
+
+            Crawl.EaseDepth(depth, depth, true, 0.1f, true, ref deepFor);
+            Assert.AreEqual(0f, deepFor, "near the wall again: the count starts over");
         }
 
         // ------------------------------------------------------------------ Arrive, Rest
