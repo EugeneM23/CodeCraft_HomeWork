@@ -19,6 +19,7 @@ namespace Game.AIKit.Adapters
         public float Size = 1f;   // each bigger or smaller (HouseRoachCrawlUseCase.SIZE_RANGE)
         public int Id;
         public float Depth;      // how far in (+) or out (-) of the band the real wall is under it, eased
+        public float DeepFor;    // s the wall has read suddenly deeper than Depth (HouseRoachCrawlUseCase.EaseDepth)
         public Vector3 Face = Vector3.up;
         public Matrix4x4 Matrix;
         public float Velocity;   // m/s now (it speeds up to Speed, stops dead)
