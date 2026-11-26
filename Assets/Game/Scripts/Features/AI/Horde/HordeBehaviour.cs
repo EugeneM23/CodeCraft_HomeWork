@@ -25,6 +25,8 @@ namespace Game.AIKit.Adapters
     /// damage comes from the weapons through the target source. No managed allocations per frame.
     /// </para>
     /// </summary>
+    // usecase-ok: the adapter that drives the Burst horde (Horde/, exempt): its 1100 lines are the horde team's refactor debt;
+    // the zombie death only changed one call here, the rule itself lives in HordeCorpseUseCase.
     public sealed class HordeBehaviour : IEntityInit, IEntityDispose, IEntityTick, IArenaHorde
     {
         private const float FLOW_INTERVAL = 0.2f;

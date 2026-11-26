@@ -116,7 +116,7 @@ namespace Game
             if (he)
             {
                 if (flesh)
-                    ShellHitSparksUseCase.EmitFlesh(point, normal, power);
+                    ShellHitSparksUseCase.EmitFlesh(point, normal, power, fx);
                 else
                     ShellHitSparksUseCase.Emit(point, normal);
             }
@@ -164,7 +164,7 @@ namespace Game
                 CameraShakeUseCase.ShakePlayerCamera(shake);
 
             // The ricochet skill: a cannon shell bounces on to the next enemy outside its blast.
-            ShellBounceUseCase.TryBounce(projectile, point, radius, factory);
+            ShellBounceUseCase.TryBounce(projectile, point, radius, factory, fx.ricochetRandomWhenAlone);
         }
 
         /// <summary>

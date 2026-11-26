@@ -18,7 +18,8 @@ namespace Game
         /// <summary>Search range (m) of the bounce; TargetingSetup sets it from WeaponSettings.ricochetRange.</summary>
         public static float Range { get; set; } = 15f;
 
-        public static void TryBounce(IEntity shell, Vector3 point, float radius, GameFactory factory)
+        public static void TryBounce(IEntity shell, Vector3 point, float radius, GameFactory factory,
+            bool randomWhenAlone = false)
         {
             if (shell == null || factory == null)
                 return;
@@ -39,10 +40,10 @@ namespace Game
                 return;
 
             Vector3 start = point + Vector3.up * LIFT;
-            // No enemy near: off to a random side (the user, 2026-11-25), as DeathFxConfig says.
+            // No enemy near: off to a random side when randomWhenAlone (DeathFxConfig.ricochetRandomWhenAlone, the user, 2026-11-25).
             Vector3 aim = default;
             bool found = enemyTargets.TryFindNearestBeyond(start, radius, Range, out _, out aim);
-            if (!PickWay(found, found ? aim - start : Vector3.zero, DeathFxConfig.Load().ricochetRandomWhenAlone,
+            if (!PickWay(found, found ? aim - start : Vector3.zero, randomWhenAlone,
                     RandomWay(), out Vector3 direction))
                 return;
             if (!weapon.TryGetBulletPrefab(out MonoEntity prefab) || prefab == null)
@@ -102,13 +103,13 @@ namespace Game
         /// <summary>
         /// The ricochet skill on a machine-gun bullet that struck a monster at <paramref name="point"/>: while its tank's
         /// bounces are above those it made, the bullet turns from there towards the nearest other enemy within
-        /// <see cref="Range"/>, or a random side with none (DeathFxConfig), and flies on. True when it turned (its step
+        /// <see cref="Range"/>, or a random side with none when <paramref name="randomWhenAlone"/>, and flies on; only with
+        /// <paramref name="machineGun"/> on (DeathFxConfig.ricochetMachineGun, read by the caller). True when it turned (its step
         /// ends here).
         /// </summary>
-        public static bool TryRedirect(IEntity bullet, Vector3 point)
+        public static bool TryRedirect(IEntity bullet, Vector3 point, bool machineGun, bool randomWhenAlone)
         {
-            DeathFxConfig config = DeathFxConfig.Load();
-            if (!config.ricochetMachineGun || bullet == null)
+            if (!machineGun || bullet == null)
                 return false;
             if (!bullet.TryGetBulletWeapon(out IVariable<IEntity> weaponHolder) || weaponHolder.Value == null)
                 return false;
@@ -126,7 +127,7 @@ namespace Game
                          context.TryGetEnemyTargets(out IEnemyTargets targets) && targets is EnemyTargets enemyTargets &&
                          enemyTargets.TryFindNearestBeyond(point, BULLET_SKIP, Range, out _, out aim);
             Vector3 toTarget = found ? aim - point : Vector3.zero;
-            if (!PickWay(found, toTarget, config.ricochetRandomWhenAlone, RandomWay(), out Vector3 direction))
+            if (!PickWay(found, toTarget, randomWhenAlone, RandomWay(), out Vector3 direction))
                 return false;
 
             Transform transform = bullet.GetTransform();

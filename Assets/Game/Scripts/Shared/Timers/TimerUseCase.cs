@@ -49,5 +49,28 @@ namespace Game
             owed -= count;
             return count;
         }
+
+        /// <summary>Share of <paramref name="duration"/> passed, 0..1; a zero duration is done at once.</summary>
+        public static float Progress(float elapsed, float duration) =>
+            duration > 0f ? UnityEngine.Mathf.Clamp01(elapsed / duration) : 1f;
+
+        // ---- A pace with carry (a countdown that lets several things out in one frame, the leftover kept, no backlog):
+        // Pace at the start of the frame, then while IsDue and the thing really went out, Rearm; DropBacklog at the end ----
+
+        /// <summary>The countdown runs on by <paramref name="deltaTime"/>.</summary>
+        public static void Pace(ref float left, float deltaTime) => left -= deltaTime;
+
+        /// <summary>The next one is due (the countdown is out).</summary>
+        public static bool IsDue(float left) => left <= 0f;
+
+        /// <summary>One went out: the next is due <paramref name="interval"/> on from this one (the leftover carried).</summary>
+        public static void Rearm(ref float left, float interval) => left += interval;
+
+        /// <summary>Waiting (nothing could go out) does not save up a burst: an overdue countdown is held at zero.</summary>
+        public static void DropBacklog(ref float left)
+        {
+            if (left < 0f)
+                left = 0f;
+        }
     }
 }

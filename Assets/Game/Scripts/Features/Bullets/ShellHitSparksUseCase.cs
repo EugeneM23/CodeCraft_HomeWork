@@ -63,9 +63,10 @@ namespace Game
         /// the sparks would fly, fanning out of the body round <paramref name="normal"/> (zero: up).
         /// </summary>
         /// <param name="power">The «Мощный фугас» skill (<see cref="ShellPowerUseCase"/>): the throw speed's factor, 1 — none.</param>
-        public static void EmitFlesh(Vector3 point, Vector3 normal, float power = 1f)
+        /// <param name="config">The fan's look (fleshAway, fleshUp, fleshAwaySpread); null: the game's DeathFxConfig.</param>
+        public static void EmitFlesh(Vector3 point, Vector3 normal, float power = 1f, DeathFxConfig config = null)
         {
-            DeathFxConfig config = DeathFxConfig.Load();
+            config ??= DeathFxConfig.Load();
             Vector3 fan = FleshFan(normal, config.fleshAway, config.fleshUp);
             float speed = FLESH_SPEED * power;
             float spread = config.fleshAway ? config.fleshAwaySpread : FLESH_BACK_SPREAD;

@@ -42,18 +42,7 @@ namespace Game.AIKit.Adapters
         public const float NEAR = 4f;
 
         /// <summary>Seconds between path plans while far.</summary>
-        public const float REPLAN = 1f;
-
-        /// <summary>Within this far round the ring it heads straight for its place, m.</summary>
-        private const float RING_DIRECT = 1f;
-
-        private const float ARRIVE = 0.1f;
-        private const float SLOW = 1f;
-
-        /// <summary>Other zombies within this push it aside (softly; the motor keeps them 1.1 m apart outright), m.</summary>
-        private const float SEPARATION = 1.6f;
-
-        private const float SEPARATION_WEIGHT = 0.8f;
+        public const float REPLAN = ZombieChaseUseCase.REPLAN;
 
         private readonly IEntity _level;
 
@@ -70,6 +59,9 @@ namespace Game.AIKit.Adapters
         private int _obstacle = -1;
         private float _sincePlan;
         private bool _bound;
+
+        /// <summary>Where the other skinned zombies stand, filled before each push (ZombieChaseUseCase.Separation).</summary>
+        private readonly List<Vector3> _others = new(32);
 
         /// <param name="level">The level's AI entity; null â€” <see cref="LevelAI.Ensure"/> at start.</param>
         public ZombieChaseBehaviour(IEntity level = null) => _level = level;
@@ -179,9 +171,15 @@ namespace Game.AIKit.Adapters
         /// <summary>To its place on the ring (or the waiting row a place further out), round the hull.</summary>
         public void GoToPlace()
         {
-            Vector3 p = _transform.position;
-            Press(HasTank && _tank.TryGetHullFrame(out Vector3 c, out Vector3 r, out Vector3 f, out _) ? ToPlace(p, c, r, f)
-                : Vector3.zero);
+            Vector3 move = Vector3.zero;
+            if (HasTank && _tank.TryGetHullFrame(out Vector3 c, out Vector3 r, out Vector3 f, out _))
+            {
+                _navigator.Clear();
+                int count = ZombieRing.Count;
+                move = ZombieChaseUseCase.ToPlace(_transform.position, c, r, f, RingSlot, count,
+                    count > 0 ? ZombieRing.Half : float2.zero, ZombieRing.Length);
+            }
+            Press(move);
         }
 
         /// <summary>Far: the path to the tank, re-planned every REPLAN s; no path (yet) — straight at it.</summary>
@@ -192,10 +190,14 @@ namespace Game.AIKit.Adapters
                 Idle();
                 return;
             }
-            Vector3 p = _transform.position;
-            Vector3 toTank = _tank.AimPoint - p;
-            toTank.y = 0f;
-            Press(Chase(p, toTank, dt));
+            if (ZombieChaseUseCase.ShouldReplan(ref _sincePlan, dt, _navigator.Status == NavStatus.Idle) &&
+                ZombieChaseUseCase.IsLost(_navigator.SetDestination(_tank.Transform.position)))
+                _navigator.Clear();
+
+            _stick.Clear();
+            _navigator.Step(dt);
+            Vector3 toTank = GeometryUseCase.Flat(_transform.position, _tank.AimPoint);
+            Press(ZombieChaseUseCase.ChaseDirection(_stick.Pressed, _stick.Direction, toTank));
         }
 
         /// <summary>No tank: it stands, nothing pressed.</summary>
@@ -209,11 +211,12 @@ namespace Game.AIKit.Adapters
         // A move of its own plus the soft push from the others; standing, it faces the tank.
         private void Press(Vector3 move)
         {
-            move += Separation(_transform.position) * SEPARATION_WEIGHT;
-            if (move.sqrMagnitude > 1f)
-                move.Normalize();
-            _move = move;
-            _face = move.sqrMagnitude <= 1e-4f;
+            List<ZombieChaseBehaviour> members = ZombieRing.Members;
+            _others.Clear();
+            for (int i = 0; i < members.Count; i++)
+                if (members[i] != this)
+                    _others.Add(members[i].Position);
+            _move = ZombieChaseUseCase.Press(move, ZombieChaseUseCase.Separation(_transform.position, _others), out _face);
         }
 
         /// <summary>The end of its agent's step: what was pressed goes to the walker (ZombieActuator.Apply).</summary>
@@ -228,94 +231,12 @@ namespace Game.AIKit.Adapters
             }
             _bite.Tick(dt);
             ZombieRing.Update(_tank);
-            if (_move.sqrMagnitude > 1e-4f)
-            {
-                _actuator.Move(_move, _move.magnitude);
-            }
-            else if (_face && HasTank)
-            {
-                Vector3 toTank = _tank.AimPoint - _transform.position;
-                toTank.y = 0f;
-                _actuator.Face(toTank);
-            }
-            _actuator.Apply(dt);
+            bool hasTank = HasTank;
+            Vector3 toTank = _face && hasTank ? GeometryUseCase.Flat(_transform.position, _tank.AimPoint) : Vector3.zero;
+            ZombieChaseUseCase.Drive(_actuator, _move, _face, hasTank, toTank, dt);
         }
 
         private bool IsDead => _health != null && _health.IsEmpty();
-
-        // Far: the path to the tank, re-planned every REPLAN s; no path (yet) â€” straight at it
-        private Vector3 Chase(Vector3 p, Vector3 toTank, float dt)
-        {
-            _sincePlan += dt;
-            if (_sincePlan >= REPLAN || _navigator.Status == NavStatus.Idle)
-            {
-                _sincePlan = 0f;
-                NavVerdict verdict = _navigator.SetDestination(_tank.Transform.position);
-                if (verdict == NavVerdict.NoGraph || verdict == NavVerdict.OffGraph)
-                    _navigator.Clear();
-            }
-
-            _stick.Clear();
-            _navigator.Step(dt);
-            if (_stick.Pressed)
-                return _stick.Direction;
-            return toTank.sqrMagnitude > 1e-6f ? toTank.normalized : Vector3.zero;
-        }
-
-        // Near: its place on the ring (or the waiting row a place further out), round the hull
-        private Vector3 ToPlace(Vector3 p, Vector3 centre, Vector3 right, Vector3 forward)
-        {
-            _navigator.Clear();
-            float2 half = ZombieRing.Count > 0 ? ZombieRing.Half : float2.zero;
-            if (ZombieRing.Count == 0)
-                return Vector3.zero;
-
-            float2 local = ZombieRing.ToLocal(p, centre, right, forward);
-            float standoff;
-            float target;
-            if (RingSlot >= 0)
-            {
-                standoff = ZombieRing.STANDOFF;
-                target = HordeHullRing.SlotParam(RingSlot, ZombieRing.Count, ZombieRing.Length);
-            }
-            else
-            {
-                standoff = ZombieRing.STANDOFF + ZombieRing.SPACING;
-                target = HordeHullRing.Param(local, half, standoff);
-            }
-
-            // Round the hull along the waiting row's lane, behind the ones already at their places; in at its own.
-            float2 aim = HordeHullRing.Approach(local, target, half, standoff, ZombieRing.STANDOFF + ZombieRing.SPACING,
-                RING_DIRECT);
-            float2 to = aim - local;
-            float d = math.length(to);
-            if (d < ARRIVE)
-                return Vector3.zero;
-            Vector3 world = right * to.x + forward * to.y;
-            world.y = 0f;
-            return world.normalized * Mathf.Clamp01(d / SLOW);
-        }
-
-        // A soft push away from the other skinned zombies near (the motor's hard keep-apart is the backstop)
-        private Vector3 Separation(Vector3 p)
-        {
-            Vector3 push = Vector3.zero;
-            List<ZombieChaseBehaviour> members = ZombieRing.Members;
-            for (int i = 0; i < members.Count; i++)
-            {
-                ZombieChaseBehaviour other = members[i];
-                if (other == this)
-                    continue;
-                Vector3 d = p - other.Position;
-                d.y = 0f;
-                float distance = d.magnitude;
-                if (distance >= SEPARATION || distance < 1e-4f)
-                    continue;
-                push += d / distance * (1f - distance / SEPARATION);
-            }
-
-            return push;
-        }
 
         private void Unbind()
         {

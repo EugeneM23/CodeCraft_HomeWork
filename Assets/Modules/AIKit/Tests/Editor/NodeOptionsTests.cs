@@ -18,6 +18,34 @@ namespace AIKit.Tests
     {
         private readonly List<Object> _created = new();
 
+        [PhaseNames("Test Phase A", "Test Phase B", "Test Phase A")]
+        private sealed class PhasedBody
+        {
+        }
+
+        [Test]
+        public void RunPhase_Phase_IsPickedFromThePhasesTheBodiesDeclare_EachOnce()
+        {
+            FieldInfo field = typeof(RunPhaseTask).GetField(nameof(RunPhaseTask.Phase));
+            List<string> phases = NodeOptions.For(field);
+
+            Assert.IsNotNull(phases, "Run Phase's Phase is a picker");
+            Assert.That(phases, Does.Contain("Test Phase A").And.Contain("Test Phase B"));
+            Assert.That(phases.Count(name => name == "Test Phase A"), Is.EqualTo(1), "a phase two bodies or one twice declare is offered once");
+        }
+
+        [Test]
+        public void RunPhase_APhaseNoBodyDeclares_IsSaidToBeNotFound()
+        {
+            var node = new RunPhaseTask { Phase = "No Such Phase" };
+
+            List<string> unknown = NodeOptions.UnknownKeys(node, NodeOptions.For);
+
+            Assert.That(unknown, Has.Count.EqualTo(1));
+            Assert.That(unknown[0], Does.Contain("No Such Phase"));
+            CollectionAssert.IsEmpty(NodeOptions.UnknownKeys(new RunPhaseTask { Phase = "Test Phase B" }, NodeOptions.For));
+        }
+
         [TearDown]
         public void TearDown()
         {

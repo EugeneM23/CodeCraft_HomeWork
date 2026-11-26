@@ -16,6 +16,7 @@ namespace Game
     /// The scene object's own Camera is only the preview: in Play it is switched off and the game's main camera is moved
     /// (it runs after everything else and writes the rig over the follow and the sandbox's orbit). Switched off, it hands
     /// the rig back as it found it.
+    /// The rules (pose, zoom, swing, pull-in, aim, gun laying) are <see cref="TankOrbitCameraUseCase"/>.
     /// </summary>
     [DefaultExecutionOrder(10000)]
     [RequireComponent(typeof(Camera))]
@@ -126,18 +127,14 @@ namespace Game
                 return;
 
             Transform body = tank.transform;
-            Vector3 eye = transform.position;
             // The camera orbits the middle of the turret (the user).
             _pivotLocal = tank.TurretCentreLocal();
-            Vector3 pivot = body.TransformPoint(_pivotLocal);
-            Vector3 offset = eye - pivot;
-            _startDistance = Mathf.Max(offset.magnitude, 1f);
-            _startPitch = Mathf.Asin(Mathf.Clamp(offset.y / _startDistance, -1f, 1f)) * Mathf.Rad2Deg;
-            float lookYaw = Mathf.Atan2(-offset.x, -offset.z) * Mathf.Rad2Deg;
-            float tankYaw = Mathf.Atan2(body.forward.x, body.forward.z) * Mathf.Rad2Deg;
-            _startYaw = Mathf.DeltaAngle(tankYaw, lookYaw);
-            Quaternion straight = Quaternion.Euler(_startPitch, lookYaw, 0f);
-            _framing = Quaternion.Inverse(straight) * transform.rotation;
+            TankOrbitCameraUseCase.StartPose pose = TankOrbitCameraUseCase.ReadPose(transform.position, transform.rotation,
+                body.TransformPoint(_pivotLocal), body.forward);
+            _startDistance = pose.Distance;
+            _startPitch = pose.Pitch;
+            _startYaw = pose.Yaw;
+            _framing = pose.Framing;
             _hasPose = true;
         }
 
@@ -205,8 +202,7 @@ namespace Game
                 _orbit.enabled = false;
 
             // From the scene camera's pose, turned with the tank as it faces now.
-            float tankYaw = Mathf.Atan2(body.forward.x, body.forward.z) * Mathf.Rad2Deg;
-            _yaw = tankYaw + (_hasPose ? _startYaw : 0f);
+            _yaw = TankOrbitCameraUseCase.Heading(body.forward) + (_hasPose ? _startYaw : 0f);
             _pitch = Mathf.Clamp(_startPitch, _minPitch, _maxPitch);
             _distance = _shownDistance = _startDistance;
             _hasPivot = false;
@@ -242,50 +238,31 @@ namespace Game
                 Cursor.visible = false;
             }
             // The wheel zooms with the cursor held or not.
-            float wheel = mouse.scroll.ReadValue().y;
-            if (Mathf.Abs(wheel) > 0.01f)
-                // By the sign only: the Input System gives ±1 or ±120 a notch depending on the platform and version.
-                _distance = Mathf.Clamp(_distance * (wheel > 0f ? 1f - _zoomPerNotch : 1f / (1f - _zoomPerNotch)),
-                    // A scene camera set nearer than the limit still zooms in, to 60 % of its distance.
-                    Mathf.Min(_minDistance, _startDistance * 0.6f), Mathf.Max(_maxDistance, _startDistance));
+            _distance = TankOrbitCameraUseCase.Zoom(_distance, mouse.scroll.ReadValue().y, _zoomPerNotch, _minDistance,
+                _maxDistance, _startDistance);
 
             if (Cursor.lockState != CursorLockMode.Locked)
                 return;
 
-            Vector2 delta = mouse.delta.ReadValue();
-            _yaw += delta.x * _sensitivity;
-            _pitch = Mathf.Clamp(_pitch - delta.y * _sensitivity, _minPitch, _maxPitch);
+            TankOrbitCameraUseCase.Swing(ref _yaw, ref _pitch, mouse.delta.ReadValue(), _sensitivity, _minPitch, _maxPitch);
         }
 
         private void Place(Transform body)
         {
-            // The turret's middle: it turns with the hull's heading but not its rocking, which would shake the view.
-            Vector3 flatForward = body.forward;
-            flatForward.y = 0f;
-            Quaternion heading = flatForward.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(flatForward) : Quaternion.identity;
-            Vector3 target = body.position + heading * Vector3.Scale(_pivotLocal, body.lossyScale);
-            float t = 1f - Mathf.Exp(-_follow * Time.deltaTime);
-            _pivot = _hasPivot ? Vector3.Lerp(_pivot, target, t) : target;
+            Vector3 target = TankOrbitCameraUseCase.OrbitCentre(body.position, body.forward, _pivotLocal, body.lossyScale);
+            _pivot = _hasPivot ? Vector3.Lerp(_pivot, target, SpringUseCase.SmoothRate(Time.deltaTime, _follow)) : target;
             _hasPivot = true;
-            _shownDistance = Mathf.Lerp(_shownDistance, _distance, 1f - Mathf.Exp(-_zoomEase * Time.deltaTime));
+            _shownDistance = Mathf.Lerp(_shownDistance, _distance, SpringUseCase.SmoothRate(Time.deltaTime, _zoomEase));
 
             Quaternion orbit = Quaternion.Euler(_pitch, _yaw, 0f);
             Vector3 back = orbit * Vector3.back;
 
             // Walls and ground between the tank and the camera pull it in (the tank's own colliders do not).
-            float distance = _shownDistance;
-            int count = Physics.SphereCastNonAlloc(_pivot, _cameraRadius, back, s_hits, distance, ~0,
+            int count = Physics.SphereCastNonAlloc(_pivot, _cameraRadius, back, s_hits, _shownDistance, ~0,
                 QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++)
-            {
-                RaycastHit hit = s_hits[i];
-                if (hit.transform.IsChildOf(body) || (hit.rigidbody != null && !hit.rigidbody.isKinematic))
-                    continue;
-                if (hit.distance > 0.01f && hit.distance < distance)
-                    distance = hit.distance;
-            }
+            float distance = TankOrbitCameraUseCase.PullIn(s_hits, count, body, _shownDistance);
 
-            _rig.SetPositionAndRotation(_pivot + back * Mathf.Max(distance, 1f), orbit * _framing);
+            _rig.SetPositionAndRotation(TankOrbitCameraUseCase.CameraPosition(_pivot, back, distance), orbit * _framing);
             _camera.localPosition = Vector3.zero;
             _camera.localRotation = Quaternion.identity;
         }
@@ -295,21 +272,13 @@ namespace Game
             // What the reticle is on: the first thing the ray from the screen's centre hits past the tank.
             Ray ray = new(_camera.position, _camera.forward);
             _aimPoint = ray.GetPoint(AIM_DISTANCE);
-            float best = AIM_DISTANCE;
             int count = Physics.RaycastNonAlloc(ray, s_hits, AIM_DISTANCE, ~0, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++)
-            {
-                RaycastHit hit = s_hits[i];
-                if (hit.transform.IsChildOf(body) || hit.distance >= best)
-                    continue;
-                best = hit.distance;
-                _aimPoint = hit.point;
-            }
+            TankOrbitCameraUseCase.FirstHit(s_hits, count, body, AIM_DISTANCE, false, ref _aimPoint);
 
             Transform pivot = tank.TryGetTurretPivot(out Transform turret) ? turret : body;
-            Vector3 direction = _aimPoint - pivot.position;
-            if (direction.sqrMagnitude > 0.01f && tank.TryGetRotateDirection(out IReactiveVariable<Vector3> aim))
-                aim.Value = direction.normalized;
+            if (TankOrbitCameraUseCase.TryAimAt(_aimPoint, pivot.position, out Vector3 direction) &&
+                tank.TryGetRotateDirection(out IReactiveVariable<Vector3> aim))
+                aim.Value = direction;
             // Not CombatFocus: that is the right button's focus fire, and set every frame it kept the machine gun firing.
 
             // The gun is laid up or down onto the camera's point at its own speed, within its limits (World of Tanks):
@@ -325,23 +294,12 @@ namespace Game
             // Where the gun points now (the gun marker): what a ray along the barrel from the muzzle hits.
             Vector3 along = muzzle.forward;
             _gunPoint = muzzle.position + along * AIM_DISTANCE;
-            best = AIM_DISTANCE;
             count = Physics.RaycastNonAlloc(muzzle.position, along, s_hits, AIM_DISTANCE, ~0, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++)
-            {
-                RaycastHit hit = s_hits[i];
-                if (hit.transform.IsChildOf(body) || hit.distance >= best)
-                    continue;
-                if (hit.rigidbody != null && !hit.rigidbody.isKinematic && hit.rigidbody.GetComponentInParent<TankInstaller>() == null)
-                    continue; // loose debris
-                best = hit.distance;
-                _gunPoint = hit.point;
-            }
+            TankOrbitCameraUseCase.FirstHit(s_hits, count, body, AIM_DISTANCE, true, ref _gunPoint);
             _hasGunPoint = true;
             // On target: the barrel's line passes within a little of the camera's point (or as near as the limits let it).
-            Vector3 want = _aimPoint - muzzle.position;
-            _onTarget = Vector3.Angle(new Vector3(along.x, 0f, along.z), new Vector3(want.x, 0f, want.z)) < ON_TARGET_ANGLE
-                        && (Mathf.Abs(_elevation - _wantedElevation) < ON_TARGET_ANGLE);
+            _onTarget = TankOrbitCameraUseCase.OnTarget(along, _aimPoint - muzzle.position, _elevation, _wantedElevation,
+                ON_TARGET_ANGLE);
         }
 
         private void Elevate(IEntity tank, Transform pivot, Transform cannon)
@@ -355,10 +313,9 @@ namespace Game
             }
 
             // The pivot only yaws, level with the world: the angle up to the point is the gun's laying, whatever the hull does.
-            Vector3 local = pivot.InverseTransformDirection(_aimPoint - cannon.position);
-            float wanted = Mathf.Atan2(local.y, new Vector2(local.x, local.z).magnitude) * Mathf.Rad2Deg;
-            _wantedElevation = Mathf.Clamp(wanted, -_gunDepression, _gunElevation);
-            _elevation = Mathf.MoveTowards(_elevation, _wantedElevation, _gunLaySpeed * Time.deltaTime);
+            _wantedElevation = TankOrbitCameraUseCase.WantedElevation(pivot.InverseTransformDirection(_aimPoint - cannon.position),
+                _gunDepression, _gunElevation);
+            _elevation = TankOrbitCameraUseCase.Lay(_elevation, _wantedElevation, _gunLaySpeed, Time.deltaTime);
 
             cannon.localRotation = _cannonRest * Quaternion.Euler(-_elevation, 0f, 0f);
             if (_sway != null)

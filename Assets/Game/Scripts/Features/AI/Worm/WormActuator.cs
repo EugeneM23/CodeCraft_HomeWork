@@ -4,6 +4,7 @@ using UnityEngine;
 namespace Game.AIKit.Adapters
 {
     /// <summary>The worm's gamepad for its agent: only its phases (<see cref="WormPrototype.BeginPhase"/>); it does not walk.</summary>
+    [PhaseNames(WormPrototype.SURFACE, WormPrototype.CRACK, WormPrototype.BURST, WormPrototype.WATCH, WormPrototype.DIVE)]
     public sealed class WormActuator : AgentActuatorBase, IPhaseActuator
     {
         private readonly WormPrototype _worm;

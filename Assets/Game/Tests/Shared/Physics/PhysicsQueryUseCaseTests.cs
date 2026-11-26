@@ -108,5 +108,24 @@ namespace Game.Tests
             Assert.That(PhysicsQueryUseCase.BiggestBox(body), Is.SameAs(big));
             Assert.That(PhysicsQueryUseCase.BiggestBox(null), Is.Null);
         }
+
+        [Test]
+        public void NearestHit_SkipTouching_LeavesOutEveryHitAtDistanceZero()
+        {
+            var hits = new RaycastHit[3];
+            hits[0].point = new Vector3(1f, 2f, 3f);   // touching the start, but with a point
+            hits[0].distance = 0f;
+            hits[1].point = new Vector3(4f, 5f, 6f);
+            hits[1].distance = 2f;
+            hits[2].distance = 0f;                     // overlapped at the start: no point
+
+            Assert.IsTrue(PhysicsQueryUseCase.NearestHit(hits, 3, false, out RaycastHit plain));
+            Assert.AreEqual(0f, plain.distance, "without it the touching hit with a point is the nearest");
+            Assert.IsTrue(PhysicsQueryUseCase.NearestHit(hits, 3, false, true, out RaycastHit walker));
+            Assert.AreEqual(2f, walker.distance);
+            Assert.AreEqual(new Vector3(4f, 5f, 6f), walker.point);
+
+            Assert.IsFalse(PhysicsQueryUseCase.NearestHit(hits, 1, false, true, out _), "only a touching hit: none");
+        }
     }
 }

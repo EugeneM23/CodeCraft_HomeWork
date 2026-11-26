@@ -66,6 +66,7 @@ namespace AIKit.Editor
     [CustomPropertyDrawer(typeof(WeaponNameAttribute))]
     [CustomPropertyDrawer(typeof(TypeNameAttribute))]
     [CustomPropertyDrawer(typeof(TagNameAttribute))]
+    [CustomPropertyDrawer(typeof(PhaseNameAttribute))]
     public sealed class PickerDrawer : PropertyDrawer
     {
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)

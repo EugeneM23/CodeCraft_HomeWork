@@ -22,7 +22,8 @@ namespace Game.Voxels.Tests
         /// </summary>
         // Re-taken 2026-11-19: Tank_01 now wears the Kawaii Tiger I (block meshes, old paint), an intended change.
         // Re-taken 2026-11-22: the blue-grey paint (MT_TigerI_Base and Tank_01's camouflage), an intended change.
-        private const ulong TANK_HASH_BEFORE_MOVE = 0x9BC39F14860B250AUL;
+        // Re-taken 2026-11-26: the paint 15 % lighter (d35994108, 2026-11-22, after the last re-take), an intended change.
+        private const ulong TANK_HASH_BEFORE_MOVE = 0x2ED3420EC00E6D78UL;
 
         [Test]
         public void VoxelizedModel_OnTank01_GivesTheSameGridsAndPalettesAsBeforeTheMove()

@@ -17,74 +17,10 @@ namespace Game
     ///
     /// Positions come from the drawn wheels (TankTrackView), not the physics step, so the rut lies
     /// exactly under the drawn track instead of a step behind it.
+    /// The rules (track speed, clumps, their flight, dirt) are <see cref="TankTrackMarksUseCase"/>.
     /// </summary>
     public sealed class TankTrackMarksBehaviour : IEntityInit, IEntityTick
     {
-        /// <summary>Share of the mud one pass presses away.</summary>
-        private const float PASS_DEPTH = 0.5f;
-
-        /// <summary>Slowest (m/s) a track counts as rolling onto fresh ground; slower is a jitter.</summary>
-        private const float MIN_SPEED = 0.05f;
-
-        /// <summary>
-        /// Furthest (m) a lead may get past its frontier at once and still be swept rather than
-        /// jumped. More than a wheel's spacing (≈ 0.5 m): the end wheel landing again moves the
-        /// lead that far in one frame.
-        /// </summary>
-        private const float MAX_STEP = 1.5f;
-
-        /// <summary>Track width (m) if the rig has no links to read it from.</summary>
-        private const float DEFAULT_WIDTH = 0.5f;
-
-        /// <summary>Clumps a track throws per metre it rolls over the mud.</summary>
-        private const float CLUMPS_PER_METRE = 0.8f;
-
-        /// <summary>Fewest clumps a second a rolling track throws, however slowly it creeps.</summary>
-        private const float MIN_CLUMPS_PER_SECOND = 0.5f;
-
-        /// <summary>Share of the track's speed a clump leaves the trailing end with, backwards.</summary>
-        private const float CLUMP_BACK = 0.15f;
-
-        /// <summary>Backward speed (m/s) a clump gets on top of that: they fly back even when crawling.</summary>
-        private const float THROW_BACK_MIN = 0.3f;
-        private const float THROW_BACK_MAX = 0.9f;
-
-        /// <summary>Share of thrown clumps that drop back into the rut instead of past it.</summary>
-        private const float INTO_RUT_SHARE = 0.5f;
-
-        /// <summary>Outward speed (m/s) of a thrown clump: enough to land past the rut's berm, not far beyond.</summary>
-        private const float THROW_SIDE_MIN = 0.9f;
-        private const float THROW_SIDE_MAX = 1.4f;
-
-        /// <summary>Upward speed (m/s) of a thrown clump: a short, low arc: heavy wet mud drops close by.</summary>
-        private const float THROW_UP_MIN = 1.4f;
-        private const float THROW_UP_MAX = 2f;
-
-        /// <summary>
-        /// Clumps an end of a track shoves aside per metre it slides sideways in a turn. Sliding
-        /// ploughs far more mud than rolling.
-        /// </summary>
-        private const float SCRAPE_PER_METRE = 1.2f;
-
-        /// <summary>Share of the slide's speed a scraped clump leaves with, outwards.</summary>
-        private const float SCRAPE_OUT = 0.25f;
-
-        /// <summary>
-        /// Sideways speed (m/s) range a chunk leaves the track's outer edge with: enough to clear the
-        /// rut and its berm (≈ 0.5–1 m out) instead of dropping back onto it.
-        /// </summary>
-        private const float CLUMP_OUT_MIN = 0.8f;
-        private const float CLUMP_OUT_MAX = 1.4f;
-
-        /// <summary>Random spread (m/s) on a chunk's velocity.</summary>
-        private const float CLUMP_SPREAD = 0.2f;
-
-        /// <summary>Dirt (TankDirtBehaviour; 1 = most spots) per metre a track rolls on mud.</summary>
-        private const float DIRT_PER_ROLLED_METRE = 0.012f;
-
-        /// <summary>Dirt per metre a track end slides sideways on mud.</summary>
-        private const float DIRT_PER_SLID_METRE = 0.045f;
-
         private readonly TankTrackRig _left;
         private readonly TankTrackRig _right;
         private readonly TankDirtBehaviour _dirt;
@@ -133,7 +69,7 @@ namespace Game
             _rightSide = MakeSide(_suspension.Wheels, 1);
 
             Transform link = _left?.Links is { Length: > 0 } ? _left.Links[0] : null;
-            _width = link != null ? link.localScale.x : DEFAULT_WIDTH;
+            _width = link != null ? link.localScale.x : TankTrackMarksUseCase.DEFAULT_WIDTH;
         }
 
         /// <summary>One side's wheels, front to rear, as TankTrackView orders them.</summary>
@@ -199,22 +135,18 @@ namespace Game
             TrackMarkMath.Points(side.Contacts, side.Grounded, forward, _suspension.WheelRadius, _points);
 
             for (int i = 1; i < _points.Count; i++)
-                surface.Press(_points[i - 1], _points[i], _width, PASS_DEPTH);
+                surface.Press(_points[i - 1], _points[i], _width, TankTrackMarksUseCase.PASS_DEPTH);
 
-            // A point on the left track moves forward faster in a right turn, and the reverse.
-            float trackSpeed = speed - sign * yawRate * side.HalfTrack;
-            if (Mathf.Abs(trackSpeed) < MIN_SPEED)
-                trackSpeed = 0f;
-
+            float trackSpeed = TankTrackMarksUseCase.TrackSpeed(speed, sign, yawRate, side.HalfTrack);
             int end = TrackMarkMath.Lead(_points, trackSpeed, out Vector3 lead);
-            if (TrackMarkMath.Sweep(ref side.LeadEnd, ref side.Lead, end, lead, forward, MAX_STEP, out Vector3 from))
-                surface.Dig(from, lead, _width, PASS_DEPTH);
+            if (TrackMarkMath.Sweep(ref side.LeadEnd, ref side.Lead, end, lead, forward, TankTrackMarksUseCase.MAX_STEP, out Vector3 from))
+                surface.Dig(from, lead, _width, TankTrackMarksUseCase.PASS_DEPTH);
 
             if (end != 0)
                 ThrowClumps(side, surface, sign, end, trackSpeed, up, forward, deltaTime);
 
             float slid = ScrapeClumps(side, surface, sign, yawRate, up, forward, deltaTime);
-            _dirt?.Splash(Mathf.Abs(trackSpeed) * deltaTime * DIRT_PER_ROLLED_METRE + slid * DIRT_PER_SLID_METRE);
+            _dirt?.Splash(TankTrackMarksUseCase.Dirt(trackSpeed, deltaTime, slid));
         }
 
         /// <summary>
@@ -225,40 +157,29 @@ namespace Game
         private float ScrapeClumps(Side side, MudSurface surface, int sign, float yawRate, Vector3 up, Vector3 forward,
             float deltaTime)
         {
-            if (Mathf.Abs(yawRate) < 0.05f || _points.Count < 2)
+            if (!TankTrackMarksUseCase.Slides(yawRate) || _points.Count < 2)
                 return 0f;
 
             Vector3 pivot = _hull.position;
-            Vector3 spin = up * yawRate;
-            Vector3 outward = Vector3.Cross(up, forward) * sign;
+            Vector3 outward = TankTrackMarksUseCase.Outward(up, forward, sign);
             float slid = 0f;
 
             for (int e = 0; e < 2; e++)
             {
                 Vector3 at = e == 0 ? _points[0] : _points[^1];
-                Vector3 slide = Vector3.Cross(spin, at - pivot);
-                slide -= up * Vector3.Dot(slide, up);
+                Vector3 slide = TankTrackMarksUseCase.EndSlide(at, pivot, up, yawRate);
                 float speed = slide.magnitude;
-                if (speed < MIN_SPEED)
+                if (speed < TankTrackMarksUseCase.MIN_SPEED)
                     continue;
 
                 float distance = speed * deltaTime;
                 slid += distance;
-                side.ScrapeOwed += distance * SCRAPE_PER_METRE;
-
-                int count = Mathf.FloorToInt(side.ScrapeOwed);
-                if (count == 0)
-                    continue;
-                side.ScrapeOwed -= count;
-
-                // Ahead of or behind the end, the way it slides, and out to the side.
-                Vector3 along = forward * (Vector3.Dot(slide, forward) * 0.5f);
+                int count = TankTrackMarksUseCase.ClumpsToScrape(ref side.ScrapeOwed, distance);
                 for (int i = 0; i < count; i++)
                 {
-                    Vector3 velocity = outward * (speed * SCRAPE_OUT + Random.Range(CLUMP_OUT_MIN, CLUMP_OUT_MAX))
-                                       + along + up * (1.2f + speed * 0.15f);
-                    Vector3 from = at + up * 0.12f + outward * (_width * Random.Range(0.4f, 0.7f));
-                    surface.Throw(from, velocity, CLUMP_SPREAD, 1, 1.15f);
+                    TankTrackMarksUseCase.ScrapedClump(at, slide, speed, up, forward, outward, _width,
+                        out Vector3 from, out Vector3 velocity);
+                    surface.Throw(from, velocity, TankTrackMarksUseCase.CLUMP_SPREAD, 1, 1.15f);
                 }
             }
 
@@ -293,31 +214,19 @@ namespace Game
         private void ThrowClumps(Side side, MudSurface surface, int sign, int end, float trackSpeed, Vector3 up,
             Vector3 forward, float deltaTime)
         {
-            float rolled = Mathf.Abs(trackSpeed) * deltaTime;
-            side.ClumpsOwed += Mathf.Max(rolled * CLUMPS_PER_METRE, MIN_CLUMPS_PER_SECOND * deltaTime);
-
-            int count = Mathf.FloorToInt(side.ClumpsOwed);
+            int count = TankTrackMarksUseCase.ClumpsToThrow(ref side.ClumpsOwed, trackSpeed, deltaTime);
             if (count == 0)
                 return;
-            side.ClumpsOwed -= count;
 
             Vector3 trailing = end > 0 ? _points[^1] : _points[0];
             Vector3 back = -forward * end;
-            Vector3 outward = Vector3.Cross(up, forward) * sign;
+            Vector3 outward = TankTrackMarksUseCase.Outward(up, forward, sign);
             float speed = Mathf.Abs(trackSpeed);
 
             for (int i = 0; i < count; i++)
             {
-                // Most from the track's outer edge, out past the rut and its berm; some drop straight
-                // back into the rut behind. A little back, up in a short heavy arc.
-                bool intoRut = Random.value < INTO_RUT_SHARE;
-                Vector3 at = trailing + up * 0.15f +
-                             outward * (_width * (intoRut ? Random.Range(-0.3f, 0.3f) : Random.Range(0.5f, 0.8f)));
-                float sideways = intoRut ? Random.Range(-0.15f, 0.15f) : Random.Range(THROW_SIDE_MIN, THROW_SIDE_MAX);
-                Vector3 velocity = back * (speed * CLUMP_BACK + Random.Range(THROW_BACK_MIN, THROW_BACK_MAX))
-                                   + outward * sideways
-                                   + up * (Random.Range(THROW_UP_MIN, THROW_UP_MAX) + speed * 0.05f);
-                surface.Throw(at, velocity, CLUMP_SPREAD, 1);
+                TankTrackMarksUseCase.ThrownClump(trailing, up, outward, back, speed, _width, out Vector3 at, out Vector3 velocity);
+                surface.Throw(at, velocity, TankTrackMarksUseCase.CLUMP_SPREAD, 1);
             }
         }
     }

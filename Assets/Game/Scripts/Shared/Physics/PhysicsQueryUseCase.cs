@@ -14,14 +14,22 @@ namespace Game
         /// <paramref name="skipLoose"/> also bodies that move on their own (a non-kinematic rigidbody: debris, a crate),
         /// which are not ground to stand on.
         /// </summary>
-        public static bool NearestHit(RaycastHit[] hits, int count, bool skipLoose, out RaycastHit nearest)
+        public static bool NearestHit(RaycastHit[] hits, int count, bool skipLoose, out RaycastHit nearest) =>
+            NearestHit(hits, count, skipLoose, false, out nearest);
+
+        /// <summary>
+        /// <see cref="NearestHit(RaycastHit[], int, bool, out RaycastHit)"/>; with <paramref name="skipTouching"/> every hit at
+        /// distance 0 is left out too, not only those without a point (the walkers' rays: a face touching the ray's start
+        /// is not ground ahead).
+        /// </summary>
+        public static bool NearestHit(RaycastHit[] hits, int count, bool skipLoose, bool skipTouching, out RaycastHit nearest)
         {
             nearest = default;
             float best = float.MaxValue;
             for (int i = 0; i < count; i++)
             {
                 RaycastHit hit = hits[i];
-                if (hit.distance <= 0f && hit.point == Vector3.zero)
+                if (hit.distance <= 0f && (skipTouching || hit.point == Vector3.zero))
                     continue;
 
                 if (skipLoose)
