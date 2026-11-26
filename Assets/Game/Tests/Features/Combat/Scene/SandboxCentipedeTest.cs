@@ -39,10 +39,11 @@ namespace Game.Tests
             _spawned = boss.gameObject;
             Assert.AreEqual(1, CentipedeBoss.Alive, "one centipede alive");
 
-            int segments = SandboxSceneRig.Const<int>(typeof(CentipedeBoss), "SEGMENTS");
-            float gap = SandboxSceneRig.Const<float>(typeof(CentipedeBoss), "GAP");
-            float size = SandboxSceneRig.Const<float>(typeof(CentipedeBoss), "SIZE");
-            float speed = SandboxSceneRig.Const<float>(typeof(CentipedeBoss), "SPEED");
+            // The shape and the walk are CentipedeBodyUseCase's since 714c861ae (the head's speed is its walker's).
+            int segments = CentipedeBodyUseCase.SEGMENTS;
+            float gap = CentipedeBodyUseCase.GAP;
+            float size = CentipedeBodyUseCase.SIZE;
+            float speed = CentipedeBodyUseCase.WALKER.speed;
             float link = gap * size * 1.6f;
 
             Transform head = boss.transform.Find("Head");

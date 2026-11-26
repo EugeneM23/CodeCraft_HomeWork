@@ -14,6 +14,10 @@ namespace Game.Voxels.Tests
     /// </summary>
     public sealed class VoxelUnderHullTests
     {
+        /// <summary>The pop rolls UnityEngine.Random (VoxelSpray.UnderHull's jets): seeded, every run throws the same drops.</summary>
+        [SetUp]
+        public void SeedTheSpray() => Random.InitState(20261126);
+
         private static readonly Color32[] Green = { new(40, 190, 10, 255), new(60, 170, 20, 255) };
 
         private readonly List<GameObject> _spawned = new();

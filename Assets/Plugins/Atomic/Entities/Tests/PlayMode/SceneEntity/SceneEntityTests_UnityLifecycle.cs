@@ -67,7 +67,7 @@ namespace Atomic.Entities
             MonoEntity entity = MonoEntity.Create();
 
             //Wait unity callbacks
-            yield return new WaitForEndOfFrame();
+            yield return null; yield return null; // a whole frame, its LateUpdate too (WaitForEndOfFrame never comes in batchmode)
             Assert.IsTrue(entity.Initialized);
             Assert.IsTrue(entity.Enabled);
 
@@ -107,7 +107,7 @@ namespace Atomic.Entities
             }, useUnityLifecycle: true);
 
             //Wait Awake, Start
-            yield return new WaitForEndOfFrame();
+            yield return null; yield return null; // a whole frame, its LateUpdate too (WaitForEndOfFrame never comes in batchmode)
 
             Assert.IsTrue(spy.Initialized);
             Assert.IsTrue(spy.Enabled);
@@ -118,7 +118,7 @@ namespace Atomic.Entities
             yield return new WaitForFixedUpdate();
             Assert.IsTrue(spy.FixedUpdated);
 
-            yield return new WaitForEndOfFrame();
+            yield return null; yield return null; // a whole frame, its LateUpdate too (WaitForEndOfFrame never comes in batchmode)
             Assert.IsTrue(spy.Updated);
             Assert.IsTrue(spy.LateUpdated);
 
