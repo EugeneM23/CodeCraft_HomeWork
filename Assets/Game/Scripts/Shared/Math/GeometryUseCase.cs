@@ -30,6 +30,14 @@ namespace Game
         /// <summary>The squared length of <paramref name="v"/> on the ground (its height left out).</summary>
         public static float FlatSqrMagnitude(Vector3 v) => new Vector2(v.x, v.z).sqrMagnitude;
 
+        /// <summary>The way from <paramref name="from"/> to <paramref name="to"/> on the ground (its height left out).</summary>
+        public static Vector3 Flat(Vector3 from, Vector3 to)
+        {
+            Vector3 way = to - from;
+            way.y = 0f;
+            return way;
+        }
+
         /// <summary>The ground axes of <paramref name="direction"/>: its forward with the climb dropped, and the right of that.</summary>
         public static void FlattenAxes(Vector3 direction, out Vector3 forward, out Vector3 right)
         {

@@ -53,6 +53,13 @@ namespace Game.Tests
         }
 
         [Test]
+        public void Flat_TheWayOnTheGround()
+        {
+            Assert.That(GeometryUseCase.Flat(new Vector3(1f, 2f, 4f), new Vector3(4f, 7f, 0f)),
+                Is.EqualTo(new Vector3(3f, 0f, -4f)));
+        }
+
+        [Test]
         public void FlattenAxes_DropsTheClimb_AndRightIsCrossUp()
         {
             GeometryUseCase.FlattenAxes(new Vector3(1f, 1f, 0f), out Vector3 forward, out Vector3 right);
