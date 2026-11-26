@@ -50,10 +50,14 @@ namespace Game
         /// <summary>The enemy a piercing shell last went through: its other colliders let the shell by for free.</summary>
         private IEntity _pierced;
 
+        private bool HasConfigs() => _combat != null && _ammo != null;
+
         public void Init(IEntity entity)
         {
             _context = GameContext.Instance;
             _gameFactory = _context.GetGameFactory();
+            // The level's numbers (GameContextInstaller). A context without them (a test rig, a broken scene): shells still
+            // hit, but as plain bullets: no ricochet by type, no armour, no blast.
             _context.TryGetCombatConfig(out _combat);
             _context.TryGetAmmoConfig(out _ammo);
             _collisionEventReceiver = entity.GetCollisionReceiver();
@@ -93,7 +97,7 @@ namespace Game
                 return;
 
             // An armour-piercing shell on a tank's armour: ricochet, stuck, or through it (TankArmour zones).
-            if (TryArmour(collision))
+            if (HasConfigs() && TryArmour(collision))
                 return;
 
             // Mud swallows a hit: nothing bounces off it, it only gets a dent.
@@ -113,7 +117,7 @@ namespace Game
 
             // A cannon shell of a type (AmmoUseCase) glances off any surface by its angle, voxel ground and walls
             // too: a ricochet by its type's rule, with a scrape. Other projectiles keep the prefab's rule off solids.
-            if (AmmoUseCase.IsShell(_bullet))
+            if (AmmoUseCase.IsShell(_bullet) && HasConfigs())
             {
                 if (!mud && (target == null || !target.HasDamageableTag()) && TryShellRicochet(collision))
                     return;
@@ -129,7 +133,7 @@ namespace Game
                 MudImpactUseCase.Bullet(_context, collision.collider, collision.GetContact(0).point,
                     _bullet.GetMoveDirection().Value);
 
-            if (ExplosionUseCase.IsExplosive(_bullet))
+            if (ExplosionUseCase.IsExplosive(_bullet) && HasConfigs())
             {
                 // Flesh or not is read before the damage: a monster the shell kills is a corpse by the blast (no tag,
                 // its collider off), and its blast threw sparks instead of blood.

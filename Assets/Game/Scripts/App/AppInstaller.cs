@@ -37,6 +37,9 @@ namespace Game
             if (!AtomicUtils.IsPlayMode())
                 return;
 
+            // One set of combat numbers for the app: every level and the hangar take it from here.
+            context.AddAppCombatConfig(CombatConfig.Load(out _));
+
             if (_catalog == null || _ticker == null)
             {
                 Debug.LogError($"{nameof(AppInstaller)}: the level catalog or the ticker is not set, the game flow is off", this);

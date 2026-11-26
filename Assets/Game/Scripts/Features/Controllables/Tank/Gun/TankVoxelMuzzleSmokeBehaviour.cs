@@ -282,13 +282,19 @@ namespace Game
             _nColors.Dispose();
         }
 
-        internal static Material LoadMaterial()
+        internal static Material LoadMaterial() => LoadMaterial(out _);
+
+        /// <summary>
+        /// The puff material, instanced: the asset, else a material made here (<paramref name="made"/>: a copy the caller
+        /// owns and destroys).
+        /// </summary>
+        internal static Material LoadMaterial(out bool made)
         {
-            Material material = Resources.Load<Material>(MATERIAL);
-            if (material == null)
-                material = new Material(Shader.Find("Game/VoxelPuff"));
+            Material asset = Resources.Load<Material>(MATERIAL);
+            Material material = asset != null ? asset : new Material(Shader.Find("Game/VoxelPuff"));
             if (!material.enableInstancing)
                 material = new Material(material) { enableInstancing = true };
+            made = material != asset;
             return material;
         }
 

@@ -30,6 +30,7 @@ namespace Game
         private int _count;
         private Mesh _mesh;
         private Material _material;
+        private bool _ownsMaterial;
         private MaterialPropertyBlock _block;
 
         /// <summary>Sparks in the air now (tests, the debug panel).</summary>
@@ -55,6 +56,17 @@ namespace Game
             var sparks = go.AddComponent<VoxelSparks>();
             sparks.Init();
             return sparks;
+        }
+
+        /// <summary>The cube mesh and, when it was made here, the material go with the level.</summary>
+        private void OnDestroy()
+        {
+            if (_mesh != null)
+                Destroy(_mesh);
+            if (_ownsMaterial && _material != null)
+                Destroy(_material);
+            _mesh = null;
+            _material = null;
         }
 
         /// <summary>Called right after AddComponent, not Awake: Awake does not run in edit mode (tests).</summary>
@@ -125,7 +137,8 @@ namespace Game
         private void Draw()
         {
             _mesh ??= TankVoxelMuzzleSmokeBehaviour.BuildCubeMesh();
-            _material ??= TankVoxelMuzzleSmokeBehaviour.LoadMaterial();
+            if (_material == null)
+                _material = TankVoxelMuzzleSmokeBehaviour.LoadMaterial(out _ownsMaterial);
             _block ??= new MaterialPropertyBlock();
 
             for (int start = 0; start < _count; start += BATCH)

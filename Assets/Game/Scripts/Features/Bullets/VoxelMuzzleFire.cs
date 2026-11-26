@@ -42,6 +42,7 @@ namespace Game
         private int _count;
         private Mesh _mesh;
         private Material _material;
+        private bool _ownsMaterial;
         private MaterialPropertyBlock _block;
 
         /// <summary>Off: shots leave no voxel fire (A/B perf runs, the debug panel).</summary>
@@ -90,6 +91,17 @@ namespace Game
             var fire = go.AddComponent<VoxelMuzzleFire>();
             fire.Init();
             return fire;
+        }
+
+        /// <summary>The cube mesh and, when it was made here, the material go with the level.</summary>
+        private void OnDestroy()
+        {
+            if (_mesh != null)
+                Destroy(_mesh);
+            if (_ownsMaterial && _material != null)
+                Destroy(_material);
+            _mesh = null;
+            _material = null;
         }
 
         /// <summary>Called right after AddComponent, not Awake: Awake does not run in edit mode (tests).</summary>
@@ -200,7 +212,8 @@ namespace Game
         private void Draw(int count)
         {
             _mesh ??= TankVoxelMuzzleSmokeBehaviour.BuildCubeMesh();
-            _material ??= TankVoxelMuzzleSmokeBehaviour.LoadMaterial();
+            if (_material == null)
+                _material = TankVoxelMuzzleSmokeBehaviour.LoadMaterial(out _ownsMaterial);
             _block ??= new MaterialPropertyBlock();
             _block.SetVectorArray(InstanceColorId, _colors);
             Graphics.DrawMeshInstanced(_mesh, 0, _material, _matrices, count, _block, ShadowCastingMode.Off, false);
