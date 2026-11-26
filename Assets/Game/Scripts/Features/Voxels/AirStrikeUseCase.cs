@@ -75,8 +75,8 @@ namespace Game
         /// <summary>The flash's light this frame: <paramref name="peak"/> fading out over <see cref="FLASH_TIME"/> (square of the linear fade).</summary>
         public static float FadeFlash(ref float flashTime, float deltaTime, float peak)
         {
-            float fade = StepFade(ref flashTime, deltaTime, FLASH_TIME);
-            return peak * fade * fade;
+            flashTime += deltaTime / FLASH_TIME;
+            return VfxUseCase.FadeQuadratic(peak, flashTime, 1f);
         }
 
         /// <summary>How hard the camera <paramref name="distance"/> away shakes, as a share fading to nothing at <paramref name="reach"/>. False: too weak to shake.</summary>
@@ -153,13 +153,6 @@ namespace Game
             }
 
             return false;
-        }
-
-        /// <summary>A linear fade over <paramref name="duration"/>: advances <paramref name="time"/> (as a share, 1 = done) and returns what is left, 1..0.</summary>
-        public static float StepFade(ref float time, float deltaTime, float duration)
-        {
-            time += deltaTime / duration;
-            return 1f - Mathf.Clamp01(time);
         }
 
         /// <summary>1 up to <paramref name="near"/>, falling linearly to 0 at <paramref name="far"/>.</summary>

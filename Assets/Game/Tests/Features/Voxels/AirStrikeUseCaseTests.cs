@@ -215,14 +215,6 @@ namespace Game.Tests
         }
 
         [Test]
-        public void StepFade_LinearOverTheDuration()
-        {
-            float time = 0f;
-            Assert.That(AirStrikeUseCase.StepFade(ref time, 0.1f, 0.5f), Is.EqualTo(0.8f).Within(EPS));
-            Assert.That(time, Is.EqualTo(0.2f).Within(EPS));
-        }
-
-        [Test]
         public void ComputeFalloff_OneToNearThenLinearToFar()
         {
             Assert.That(AirStrikeUseCase.ComputeFalloff(5f, 0f, 10f), Is.EqualTo(0.5f).Within(EPS));
