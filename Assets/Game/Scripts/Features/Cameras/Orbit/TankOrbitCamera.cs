@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Atomic.Elements;
 using Atomic.Entities;
 using UnityEngine;
@@ -122,13 +123,12 @@ namespace Game
         // its distance, angle and side, and how it frames that centre, are what the user set.
         private void ReadPose()
         {
-            TankInstaller tank = FindAnyObjectByType<TankInstaller>();
-            if (tank == null)
+            // The scene's tanks are installed and listed by now: this camera wakes last (DefaultExecutionOrder).
+            if (!TryGetSceneTank(out IEntity tank, out Transform body))
                 return;
 
-            Transform body = tank.transform;
             // The camera orbits the middle of the turret (the user).
-            _pivotLocal = tank.TurretCentreLocal();
+            _pivotLocal = tank.GetTurretCentre().Invoke();
             TankOrbitCameraUseCase.StartPose pose = TankOrbitCameraUseCase.ReadPose(transform.position, transform.rotation,
                 body.TransformPoint(_pivotLocal), body.forward);
             _startDistance = pose.Distance;
@@ -136,6 +136,23 @@ namespace Game
             _startYaw = pose.Yaw;
             _framing = pose.Framing;
             _hasPose = true;
+        }
+
+        // The first tank of the GameContext's (TankContextAPI.Tanks) that has a turret centre.
+        private static bool TryGetSceneTank(out IEntity tank, out Transform body)
+        {
+            tank = null;
+            body = null;
+            if (!GameContext.TryGetInstance(out GameContext game))
+                return false;
+            IReadOnlyList<IEntity> tanks = TankRegistryUseCase.Tanks(game);
+            for (int i = 0; i < tanks.Count; i++)
+                if (TankRegistryUseCase.TryGetBody(tanks[i], out body) && tanks[i].HasTurretCentre())
+                {
+                    tank = tanks[i];
+                    return true;
+                }
+            return false;
         }
 
         private void Update()

@@ -370,7 +370,9 @@ bool TryFindRunway(out Vector3 from0, out Vector3 way0)
     }
     return bestR < float.MaxValue;
 }
-var tankInstaller = tank.GetComponent<Game.TankInstaller>();
+// The tank's entity: its plough (a behaviour) and plough preset (TankPloughUseCase) are read off it.
+var tankEntity = tank.GetComponent<Atomic.Entities.MonoEntity>();
+Game.TankPloughBehaviour TankPlough() => tankEntity != null && tankEntity.TryGetBehaviour(out Game.TankPloughBehaviour p) ? p : null;
 Vector3 craterStart = default, craterFwd = Vector3.forward;
 string craterStep = "";
 int ploughEvents = 0, impactsBefore = 0;
@@ -456,7 +458,7 @@ void BeginScenario()
     if (name == "crater")
     {
         ploughEvents = 0;
-        impactsBefore = tankInstaller != null && tankInstaller.Plough != null ? tankInstaller.Plough.Impacts : 0;
+        impactsBefore = TankPlough() != null ? TankPlough().Impacts : 0;
         entrySpeed = -1f; minFarSpeed = float.MaxValue; maxAlong = float.MinValue; entryTime = exitTime = -1f;
         Game.TankPloughEvents.Ploughed -= onPloughed;
         Game.TankPloughEvents.Ploughed += onPloughed;
@@ -491,8 +493,9 @@ void EndScenario()
     {
         // Bite figures over the frames the plough bit in only.
         var biteRows = rows.FindAll(r => r[10] > 0);
-        string preset = tankInstaller != null && tankInstaller.PloughPreset != null ? tankInstaller.PloughPreset.DisplayName : "none";
-        int impacts = tankInstaller != null && tankInstaller.Plough != null ? tankInstaller.Plough.Impacts - impactsBefore : -1;
+        Game.TankPloughConfig ploughPreset = tankEntity != null ? Game.TankPloughUseCase.Preset(tankEntity) : null;
+        string preset = ploughPreset != null ? ploughPreset.DisplayName : "none";
+        int impacts = TankPlough() != null ? TankPlough().Impacts - impactsBefore : -1;
         extra = $",\"preset\":\"{preset}\",\"ploughEvents\":{ploughEvents},\"impacts\":{impacts},\"entrySpeed\":{entrySpeed.ToString("F2", inv)}," +
                 $"\"minFarSpeed\":{(minFarSpeed == float.MaxValue ? -1f : minFarSpeed).ToString("F2", inv)},\"outIn\":{(exitTime >= 0 ? exitTime - entryTime : -1f).ToString("F2", inv)},\"maxAlong\":{maxAlong.ToString("F1", inv)}," +
                 $"\"biteFrames\":{biteRows.Count},\"biteMs\":{{{Stats(9, 1, "F3", true, biteRows)}}},\"biteCalls\":{{{Stats(10, 1, "F0", false, biteRows)}}},\"biteGc\":{{{Stats(11, 1, "F0", false, biteRows)}}}," +
@@ -562,7 +565,7 @@ onUpdate = () =>
             if (craterStep == "")
             {
                 if (!TryFindRunway(out craterStart, out craterFwd)) { sbNotes.Add("crater: no open run for a crater"); phase++; phaseStart = Time.time; return; }
-                if (tankInstaller == null || tankInstaller.Plough == null) sbNotes.Add("crater: the tank has no plough");
+                if (TankPlough() == null) sbNotes.Add("crater: the tank has no plough");
                 craterAt = craterStart + craterFwd * 18f;
                 craterBlastPending = true;
                 craterStep = "blast";
