@@ -1,9 +1,8 @@
-using Game.Voxels;
 using NUnit.Framework;
 using Unity.Mathematics;
 using UnityEngine;
 
-namespace Game.Tests
+namespace Game.Voxels.Tests
 {
     /// <summary>The puff cloud of see-through cubes (PuffCloudUseCase): one cube on plain values, and over a buffer.</summary>
     public sealed class PuffCloudUseCaseTests
