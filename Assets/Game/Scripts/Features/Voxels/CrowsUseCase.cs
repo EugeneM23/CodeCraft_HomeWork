@@ -157,7 +157,7 @@ namespace Game
                     break;
             }
 
-            FadeVoice(flock, t, dt);
+            FadeVoice(flock, t, dt, context.Alarm);
 
             float spin = flock.Spin * (flock.State == CrowFlockState.Moving ? 1.4f : 0.9f);
             foreach (Crow crow in flock.Crows)
@@ -366,9 +366,8 @@ namespace Game
         {
             context.TanksAt = t + TANKS_EVERY;
             context.Tanks.Clear();
-            GameContext.TryGetInstance(out GameContext game);
-            IReadOnlyList<Atomic.Entities.IEntity> live = TankRegistryUseCase.Tanks(game);
-            for (int i = 0; i < live.Count; i++)
+            IReadOnlyList<Atomic.Entities.IEntity> live = context.LiveTanks;
+            for (int i = 0; live != null && i < live.Count; i++)
                 if (TankRegistryUseCase.TryGetBody(live[i], out Transform body))
                     context.Tanks.Add(body);
         }
@@ -447,7 +446,7 @@ namespace Game
         /// <summary>The whole flock going up: wings and a racket, louder when scared.</summary>
         public static void PlayFlockSound(CrowsContext context, CrowFlock flock, bool scared, float t)
         {
-            if (context.FlockClip == null || flock.Voice == null || t < context.VoiceQuietUntil || SandboxAlarm.Attacked)
+            if (context.FlockClip == null || flock.Voice == null || t < context.VoiceQuietUntil || context.Alarm)
                 return;
             flock.Voice.transform.position = flock.State == CrowFlockState.Moving ? flock.MoveFrom : flock.Middle;
             flock.Voice.pitch = Random.Range(0.95f, 1.08f);
@@ -459,9 +458,10 @@ namespace Game
         }
 
         /// <summary>The user: no caws but a short racket when scared (PlayFlockSound), cut off after SCARED_TIME.</summary>
-        public static void FadeVoice(CrowFlock flock, float t, float dt)
+        /// <param name="alarm">The player is under attack (SandboxAlarm): the racket is cut off at once.</param>
+        public static void FadeVoice(CrowFlock flock, float t, float dt, bool alarm)
         {
-            if (flock.Voice != null && flock.Voice.isPlaying && (t >= flock.VoiceStop || SandboxAlarm.Attacked))
+            if (flock.Voice != null && flock.Voice.isPlaying && (t >= flock.VoiceStop || alarm))
                 FadeOut(flock.Voice, dt, 0.3f);
         }
 

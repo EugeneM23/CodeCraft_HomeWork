@@ -80,6 +80,10 @@ namespace Game
                 Build(t);
                 _built = true;
             }
+            // What the crows watch, read here and handed in: the scene's tanks and the sandbox's alarm.
+            GameContext.TryGetInstance(out GameContext game);
+            _context.LiveTanks = TankRegistryUseCase.Tanks(game);
+            _context.Alarm = SandboxAlarm.Attacked;
             CrowsUseCase.StepCrows(_context, t, deltaTime);
         }
 
