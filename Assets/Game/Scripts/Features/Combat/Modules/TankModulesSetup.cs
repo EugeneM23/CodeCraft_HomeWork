@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Game
 {
     /// <summary>
-    /// Loadout stats, stun, special module and smoke screen: what <see cref="CombatBehaviour"/> installs.
+    /// _loadout stats, stun, special module and smoke screen: what <see cref="CombatBehaviour"/> installs.
     ///
     /// The level gets a <see cref="SmokeScreen"/> (GameContext key SmokeScreen). The player's tank gets its
     /// CombatModifiers (made here if the tank has none, before the other areas attach), its TankStun, the loadout
@@ -13,63 +13,66 @@ namespace Game
     /// through a <see cref="TankStatsApplier"/>, the screens' plates when ArmorSkirts is in, the smoke launchers as its
     /// SpecialModule and E to fire them. The loadout is applied again when a run starts (IRunService.RunStarted), if the
     /// level has a run.
+    ///
+    /// One per level, owned by <see cref="CombatBehaviour"/>: what it holds (the tank, its applier, the launchers kept
+    /// across re-entering) dies with the level's context.
     /// </summary>
-    public static class TankModulesSetup
+    public sealed class TankModulesSetup
     {
-        private static readonly List<ModuleLevel> Loadout = new(TankConfig.SLOT_COUNT);
+        private readonly List<ModuleLevel> _loadout = new(TankConfig.SLOT_COUNT);
 
         /// <summary>
         /// Each tank's smoke launchers, kept across leaving and re-entering it: a launcher made anew would be ready at
         /// once, a free reload. Forgotten when the level's combat is uninstalled.
         /// </summary>
-        private static readonly Dictionary<IEntity, SmokeLauncherModule> Launchers = new();
+        private readonly Dictionary<IEntity, SmokeLauncherModule> _launchers = new();
 
-        private static GameContext s_context;
-        private static CombatConfig s_config;
-        private static SmokeScreen s_smokeScreen;
-        private static IRunService s_run;
+        private IGameContext _context;
+        private CombatConfig _config;
+        private SmokeScreen _smokeScreen;
+        private IRunService _run;
 
-        private static IEntity s_tank;
-        private static TankStatsApplier s_applier;
-        private static TankSkirtsView s_skirts;
-        private static SpecialModuleInputBehaviour s_input;
-        private static SmokeLauncherModule s_smoke;
+        private IEntity _tank;
+        private TankStatsApplier _applier;
+        private TankSkirtsView _skirts;
+        private SpecialModuleInputBehaviour _input;
+        private SmokeLauncherModule _smoke;
 
-        public static void InstallContext(GameContext context, CombatConfig config)
+        public void InstallContext(IGameContext context, CombatConfig config)
         {
-            s_context = context;
-            s_config = config;
-            s_smokeScreen = new SmokeScreen();
+            _context = context;
+            _config = config;
+            _smokeScreen = new SmokeScreen();
             if (context.HasSmokeScreen())
-                context.SetSmokeScreen(s_smokeScreen);
+                context.SetSmokeScreen(_smokeScreen);
             else
-                context.AddSmokeScreen(s_smokeScreen);
+                context.AddSmokeScreen(_smokeScreen);
 
             SubscribeRun(context);
         }
 
-        public static void UninstallContext(GameContext context)
+        public void UninstallContext(IGameContext context)
         {
             UnsubscribeRun();
 
             if (context != null && context.TryGetSmokeScreen(out ISmokeScreen screen) &&
-                ReferenceEquals(screen, s_smokeScreen))
+                ReferenceEquals(screen, _smokeScreen))
                 context.DelSmokeScreen();
 
-            Launchers.Clear();
-            s_smokeScreen = null;
-            s_context = null;
-            s_config = null;
+            _launchers.Clear();
+            _smokeScreen = null;
+            _context = null;
+            _config = null;
         }
 
-        public static void AttachTank(GameContext context, IEntity tank, CombatConfig config)
+        public void AttachTank(IGameContext context, IEntity tank, CombatConfig config)
         {
             if (tank == null)
                 return;
 
-            s_context = context;
-            s_config = config;
-            s_tank = tank;
+            _context = context;
+            _config = config;
+            _tank = tank;
             SubscribeRun(context);
 
             if (!tank.TryGetCombatModifiers(out CombatModifiers modifiers) || modifiers == null)
@@ -87,45 +90,45 @@ namespace Game
             TankCombatStats stats = ComputeStats(config);
             UpdateSpecial(tank, stats);
             UpdateSkirts(tank);
-            s_applier = new TankStatsApplier(tank, modifiers, stats);
+            _applier = new TankStatsApplier(tank, modifiers, stats);
 
             PlayerContext player = null;
             if (context != null)
                 context.TryGetPlayerContext(out player);
-            s_input = new SpecialModuleInputBehaviour(player);
-            tank.AddBehaviour(s_input);
+            _input = new SpecialModuleInputBehaviour(player);
+            tank.AddBehaviour(_input);
         }
 
-        public static void DetachTank(GameContext context, IEntity tank)
+        public void DetachTank(IGameContext context, IEntity tank)
         {
-            if (tank == null || !ReferenceEquals(tank, s_tank))
+            if (tank == null || !ReferenceEquals(tank, _tank))
                 return;
 
-            s_applier?.Dispose();
-            s_applier = null;
+            _applier?.Dispose();
+            _applier = null;
 
-            if (s_input != null)
-                tank.DelBehaviour(s_input);
-            s_input = null;
+            if (_input != null)
+                tank.DelBehaviour(_input);
+            _input = null;
 
             if (tank.TryGetSpecialModule(out ISpecialModule special) &&
-                ((s_smoke != null && ReferenceEquals(special, s_smoke)) ||
-                 (s_barrage != null && ReferenceEquals(special, s_barrage))))
+                ((_smoke != null && ReferenceEquals(special, _smoke)) ||
+                 (_barrage != null && ReferenceEquals(special, _barrage))))
                 tank.DelSpecialModule();
-            s_smoke = null;
+            _smoke = null;
 
-            s_skirts?.Hide();
-            s_skirts = null;
+            _skirts?.Hide();
+            _skirts = null;
 
-            s_tank = null;
+            _tank = null;
         }
 
         /// <summary>Where the player points: the nearest thing under the pointer (not the tank itself), or the pointer
         /// on the tank's ground level.</summary>
-        private static bool AimAtPointer(out Vector3 point)
+        private bool AimAtPointer(out Vector3 point)
         {
             point = default;
-            if (s_context == null || !s_context.TryGetPlayerContext(out PlayerContext player) || player == null ||
+            if (_context == null || !_context.TryGetPlayerContext(out PlayerContext player) || player == null ||
                 !player.TryGetPlayerInput(out IPlayerInput input) || input == null)
                 return false;
             Camera camera = Camera.main;
@@ -133,13 +136,13 @@ namespace Game
                 return false;
 
             Vector2 screen = CursorUseCase.ScreenPoint(input.Pointer);
-            Transform root = s_tank != null && s_tank.TryGetTransform(out Transform t) ? t : null;
+            Transform root = _tank != null && _tank.TryGetTransform(out Transform t) ? t : null;
             Ray ray = camera.ScreenPointToRay(screen);
-            int count = Physics.RaycastNonAlloc(ray, AimHits, 500f, ~0, QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(ray, _aimHits, 500f, ~0, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
             for (int i = 0; i < count; i++)
             {
-                RaycastHit hit = AimHits[i];
+                RaycastHit hit = _aimHits[i];
                 if (hit.distance >= best || (root != null && hit.transform.IsChildOf(root)))
                     continue;
                 best = hit.distance;
@@ -152,7 +155,7 @@ namespace Game
         }
 
         /// <summary>The selected tank's loadout from the save, its stats; the standard loadout without an app.</summary>
-        private static TankCombatStats ComputeStats(CombatConfig config)
+        private TankCombatStats ComputeStats(CombatConfig config)
         {
             GameCatalog catalog = null;
             IMetaProgress progress = null;
@@ -164,8 +167,8 @@ namespace Game
 
             TankId id = progress != null ? progress.SelectedTank : TankIds.Tiger;
             TankConfig tank = catalog != null ? catalog.FindTank(id) : null;
-            TankStatsUseCase.ResolveLoadout(tank, progress, Loadout);
-            return TankStatsUseCase.Compute(tank, Loadout, config != null ? config.Tiger : null,
+            TankStatsUseCase.ResolveLoadout(tank, progress, _loadout);
+            return TankStatsUseCase.Compute(tank, _loadout, config != null ? config.Tiger : null,
                 config != null ? config.Modules : null);
         }
 
@@ -176,39 +179,39 @@ namespace Game
         /// <summary>The E air strike's recharge, s: none for now (the user's call).</summary>
         private const float BARRAGE_COOLDOWN = 0f;
 
-        private static AirStrikeBarrageModule s_barrage;
-        private static readonly RaycastHit[] AimHits = new RaycastHit[16];
+        private AirStrikeBarrageModule _barrage;
+        private readonly RaycastHit[] _aimHits = new RaycastHit[16];
 
         /// <summary>Smoke launchers as the SpecialModule when the loadout has them; none otherwise. With
         /// <see cref="AIR_STRIKE_ON_E"/>, the air strike barrage instead.</summary>
-        private static void UpdateSpecial(IEntity tank, TankCombatStats stats)
+        private void UpdateSpecial(IEntity tank, TankCombatStats stats)
         {
             if (AIR_STRIKE_ON_E)
             {
-                s_barrage ??= new AirStrikeBarrageModule(AimAtPointer, BARRAGE_COOLDOWN);
-                s_barrage.Cooldown = BARRAGE_COOLDOWN;
+                _barrage ??= new AirStrikeBarrageModule(AimAtPointer, BARRAGE_COOLDOWN, _config.Weapons);
+                _barrage.Cooldown = BARRAGE_COOLDOWN;
                 if (tank.HasSpecialModule())
-                    tank.SetSpecialModule(s_barrage);
+                    tank.SetSpecialModule(_barrage);
                 else
-                    tank.AddSpecialModule(s_barrage);
+                    tank.AddSpecialModule(_barrage);
                 return;
             }
 
-            bool smoke = TankStatsUseCase.Contains(Loadout, ModuleIds.SpecialSmoke);
-            if (smoke && s_smoke == null && tank.TryGetTransform(out Transform transform))
+            bool smoke = TankStatsUseCase.Contains(_loadout, ModuleIds.SpecialSmoke);
+            if (smoke && _smoke == null && tank.TryGetTransform(out Transform transform))
             {
-                s_smoke = GetOrCreateLauncher(tank, transform, s_smokeScreen, stats.SpecialDuration,
+                _smoke = GetOrCreateLauncher(tank, transform, _smokeScreen, stats.SpecialDuration,
                     stats.SpecialCooldown);
                 if (tank.HasSpecialModule())
-                    tank.SetSpecialModule(s_smoke);
+                    tank.SetSpecialModule(_smoke);
                 else
-                    tank.AddSpecialModule(s_smoke);
+                    tank.AddSpecialModule(_smoke);
             }
-            else if (!smoke && s_smoke != null)
+            else if (!smoke && _smoke != null)
             {
-                if (tank.TryGetSpecialModule(out ISpecialModule special) && ReferenceEquals(special, s_smoke))
+                if (tank.TryGetSpecialModule(out ISpecialModule special) && ReferenceEquals(special, _smoke))
                     tank.DelSpecialModule();
-                s_smoke = null;
+                _smoke = null;
             }
         }
 
@@ -217,10 +220,10 @@ namespace Game
         /// are written again), or a new one, remembered for the tank. One kept for another smoke screen (a reinstalled
         /// level) is replaced.
         /// </summary>
-        public static SmokeLauncherModule GetOrCreateLauncher(IEntity tank, Transform transform, SmokeScreen screen,
+        public SmokeLauncherModule GetOrCreateLauncher(IEntity tank, Transform transform, SmokeScreen screen,
             float duration, float cooldown)
         {
-            if (Launchers.TryGetValue(tank, out SmokeLauncherModule launcher) && launcher != null &&
+            if (_launchers.TryGetValue(tank, out SmokeLauncherModule launcher) && launcher != null &&
                 ReferenceEquals(launcher.Screen, screen))
             {
                 launcher.Duration = duration;
@@ -229,54 +232,54 @@ namespace Game
             }
 
             launcher = new SmokeLauncherModule(transform, screen, duration, cooldown);
-            Launchers[tank] = launcher;
+            _launchers[tank] = launcher;
             return launcher;
         }
 
         /// <summary>The screens' plates on the hull while ArmorSkirts is in the loadout.</summary>
-        private static void UpdateSkirts(IEntity tank)
+        private void UpdateSkirts(IEntity tank)
         {
-            bool skirts = TankStatsUseCase.Contains(Loadout, ModuleIds.ArmorSkirts);
+            bool skirts = TankStatsUseCase.Contains(_loadout, ModuleIds.ArmorSkirts);
             if (skirts)
             {
-                s_skirts ??= new TankSkirtsView();
-                s_skirts.Show(tank);
+                _skirts ??= new TankSkirtsView();
+                _skirts.Show(tank);
             }
             else
             {
-                s_skirts?.Hide();
-                s_skirts = null;
+                _skirts?.Hide();
+                _skirts = null;
             }
         }
 
         /// <summary>A run began: its loadout may differ from the one the tank came with.</summary>
-        private static void OnRunStarted()
+        private void OnRunStarted()
         {
-            if (s_tank == null || s_applier == null)
+            if (_tank == null || _applier == null)
                 return;
 
-            TankCombatStats stats = ComputeStats(s_config);
-            UpdateSpecial(s_tank, stats);
-            UpdateSkirts(s_tank);
-            s_applier.SetStats(stats);
+            TankCombatStats stats = ComputeStats(_config);
+            UpdateSpecial(_tank, stats);
+            UpdateSkirts(_tank);
+            _applier.SetStats(stats);
         }
 
-        private static void SubscribeRun(GameContext context)
+        private void SubscribeRun(IGameContext context)
         {
-            if (s_run != null || context == null)
+            if (_run != null || context == null)
                 return;
             if (context.TryGetRun(out IRunService run) && run != null)
             {
-                s_run = run;
-                s_run.RunStarted += OnRunStarted;
+                _run = run;
+                _run.RunStarted += OnRunStarted;
             }
         }
 
-        private static void UnsubscribeRun()
+        private void UnsubscribeRun()
         {
-            if (s_run != null)
-                s_run.RunStarted -= OnRunStarted;
-            s_run = null;
+            if (_run != null)
+                _run.RunStarted -= OnRunStarted;
+            _run = null;
         }
     }
 }

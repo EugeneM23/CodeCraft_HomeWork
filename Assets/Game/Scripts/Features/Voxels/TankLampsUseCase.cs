@@ -123,9 +123,10 @@ namespace Game
         /// Where the searchlight looks: where our shells go (the user: it backs the player up there), else what one of
         /// us heard (a whisper, crows), else <see cref="SEARCH_REACH"/> m ahead of its gun; wandering a little.
         /// </summary>
-        public static Vector3 PickSpot(Vector3 turret, Vector3 flatForward, float time)
+        /// <param name="shot">The player's last shot (PlayerShotsUseCase.Of); null - none.</param>
+        public static Vector3 PickSpot(Vector3 turret, Vector3 flatForward, float time, PlayerShot shot)
         {
-            Vector3 spot = PlayerShots.TryRecent(3f, out Vector3 shot) ? shot
+            Vector3 spot = PlayerShotsUseCase.TryRecent(shot, time, 3f, out Vector3 shotAt) ? shotAt
                 : SearchlightCues.TryCurrent(out Vector3 cue) ? cue
                 : turret + flatForward * SEARCH_REACH;
             return JitterSpot(spot, time);

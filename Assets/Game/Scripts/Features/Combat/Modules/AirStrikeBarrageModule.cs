@@ -20,14 +20,17 @@ namespace Game
         public delegate bool AimProvider(out Vector3 point);
 
         private readonly AimProvider _aim;
+        private readonly WeaponSettings _settings;
         private float _cooldown;
         private float _readyAt = float.NegativeInfinity;
         private VoxelAirStrike _strike;
 
-        public AirStrikeBarrageModule(AimProvider aim, float cooldown)
+        /// <param name="settings">The bombs' numbers (the level's CombatConfig.Weapons), read at each drop.</param>
+        public AirStrikeBarrageModule(AimProvider aim, float cooldown, WeaponSettings settings)
         {
             _aim = aim;
             _cooldown = Mathf.Max(0f, cooldown);
+            _settings = settings;
         }
 
         public ModuleId Id => ModuleIds.SpecialSmoke;
@@ -55,13 +58,12 @@ namespace Game
             }
 
             _readyAt = Time.time + _cooldown;
-            _strike.StartCoroutine(Drop(_strike, point));
+            _strike.StartCoroutine(Drop(_strike, point, _settings));
             return true;
         }
 
-        private static IEnumerator Drop(VoxelAirStrike strike, Vector3 point)
+        private static IEnumerator Drop(VoxelAirStrike strike, Vector3 point, WeaponSettings settings)
         {
-            WeaponSettings settings = CombatConfig.Load().Weapons;
             var wait = new WaitForSeconds(INTERVAL);
             for (int i = 0; i < BOMBS; i++)
             {

@@ -5,8 +5,13 @@ namespace Game.Tests
 {
     public sealed class TankModulesSetupTests
     {
+        private TankModulesSetup _setup;
+
+        [SetUp]
+        public void SetUp() => _setup = new TankModulesSetup();
+
         [TearDown]
-        public void TearDown() => TankModulesSetup.UninstallContext(null);
+        public void TearDown() => _setup.UninstallContext(null);
 
         [Test]
         public void Launcher_KeptForTheTank_AcrossLeavingAndReEntering()
@@ -14,8 +19,8 @@ namespace Game.Tests
             IEntity tank = new Entity();
             var screen = new SmokeScreen();
 
-            SmokeLauncherModule first = TankModulesSetup.GetOrCreateLauncher(tank, null, screen, 12f, 30f);
-            SmokeLauncherModule again = TankModulesSetup.GetOrCreateLauncher(tank, null, screen, 10f, 25f);
+            SmokeLauncherModule first = _setup.GetOrCreateLauncher(tank, null, screen, 12f, 30f);
+            SmokeLauncherModule again = _setup.GetOrCreateLauncher(tank, null, screen, 10f, 25f);
 
             Assert.AreSame(first, again, "the same launcher, its reload going on");
             Assert.AreEqual(10f, again.Duration, 1e-4f);
@@ -27,8 +32,8 @@ namespace Game.Tests
         {
             var screen = new SmokeScreen();
 
-            SmokeLauncherModule a = TankModulesSetup.GetOrCreateLauncher(new Entity(), null, screen, 12f, 30f);
-            SmokeLauncherModule b = TankModulesSetup.GetOrCreateLauncher(new Entity(), null, screen, 12f, 30f);
+            SmokeLauncherModule a = _setup.GetOrCreateLauncher(new Entity(), null, screen, 12f, 30f);
+            SmokeLauncherModule b = _setup.GetOrCreateLauncher(new Entity(), null, screen, 12f, 30f);
 
             Assert.AreNotSame(a, b);
         }
@@ -38,15 +43,25 @@ namespace Game.Tests
         {
             IEntity tank = new Entity();
             var screen = new SmokeScreen();
-            SmokeLauncherModule first = TankModulesSetup.GetOrCreateLauncher(tank, null, screen, 12f, 30f);
+            SmokeLauncherModule first = _setup.GetOrCreateLauncher(tank, null, screen, 12f, 30f);
 
             var other = new SmokeScreen();
-            SmokeLauncherModule second = TankModulesSetup.GetOrCreateLauncher(tank, null, other, 12f, 30f);
+            SmokeLauncherModule second = _setup.GetOrCreateLauncher(tank, null, other, 12f, 30f);
             Assert.AreNotSame(first, second);
             Assert.AreSame(other, second.Screen);
 
-            TankModulesSetup.UninstallContext(null);
-            Assert.AreNotSame(second, TankModulesSetup.GetOrCreateLauncher(tank, null, other, 12f, 30f));
+            _setup.UninstallContext(null);
+            Assert.AreNotSame(second, _setup.GetOrCreateLauncher(tank, null, other, 12f, 30f));
+        }
+
+        [Test]
+        public void Launcher_NotSharedBetweenLevels()
+        {
+            IEntity tank = new Entity();
+            var screen = new SmokeScreen();
+            SmokeLauncherModule ours = _setup.GetOrCreateLauncher(tank, null, screen, 12f, 30f);
+            Assert.AreNotSame(ours, new TankModulesSetup().GetOrCreateLauncher(tank, null, screen, 12f, 30f),
+                "each level's setup keeps its own");
         }
     }
 }

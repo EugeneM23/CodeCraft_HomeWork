@@ -13,20 +13,26 @@ namespace Game
     /// </summary>
     public sealed class CombatBehaviour : IGameContextInit, IGameContextDispose
     {
-        private GameContext _context;
-        private CombatConfig _config;
+        private readonly CombatConfig _config;
+        private readonly TargetingSetup _targeting = new();
+        private readonly TankModulesSetup _modules = new();
+        private readonly ProgressionSetup _progression = new();
+
+        private IGameContext _context;
         private Subscription<IEntity> _characterSubscription;
         private bool _subscribed;
         private IEntity _tank;
 
+        /// <param name="config">The combat numbers; the installer gives them (GameContextInstaller).</param>
+        public CombatBehaviour(CombatConfig config) => _config = config;
+
         public void Init(IGameContext context)
         {
-            _context = (GameContext)context;
-            _config = CombatConfig.Load();
+            _context = context;
 
-            TargetingSetup.InstallContext(_context, _config);
-            TankModulesSetup.InstallContext(_context, _config);
-            ProgressionSetup.InstallContext(_context, _config);
+            _targeting.InstallContext(_context, _config);
+            _modules.InstallContext(_context, _config);
+            _progression.InstallContext(_context, _config);
 
             if (_context.TryGetPlayerContext(out PlayerContext player) && player != null)
             {
@@ -47,9 +53,9 @@ namespace Game
 
             Detach();
 
-            ProgressionSetup.UninstallContext(_context);
-            TankModulesSetup.UninstallContext(_context);
-            TargetingSetup.UninstallContext(_context);
+            _progression.UninstallContext(_context);
+            _modules.UninstallContext(_context);
+            _targeting.UninstallContext(_context);
         }
 
         private void OnCharacterChanged(IEntity character)
@@ -63,9 +69,9 @@ namespace Game
                 return;
 
             _tank = character;
-            TankModulesSetup.AttachTank(_context, _tank, _config);
-            ProgressionSetup.AttachTank(_context, _tank, _config);
-            TargetingSetup.AttachTank(_context, _tank, _config);
+            _modules.AttachTank(_context, _tank, _config);
+            _progression.AttachTank(_context, _tank, _config);
+            _targeting.AttachTank(_context, _tank, _config);
         }
 
         /// <summary>
@@ -76,8 +82,8 @@ namespace Game
         {
             if (_tank == null)
                 return;
-            ProgressionSetup.DetachTank(_context, _tank);
-            ProgressionSetup.AttachTank(_context, _tank, _config);
+            _progression.DetachTank(_context, _tank);
+            _progression.AttachTank(_context, _tank, _config);
         }
 
         private void Detach()
@@ -85,9 +91,9 @@ namespace Game
             if (_tank == null)
                 return;
 
-            TargetingSetup.DetachTank(_context, _tank);
-            ProgressionSetup.DetachTank(_context, _tank);
-            TankModulesSetup.DetachTank(_context, _tank);
+            _targeting.DetachTank(_context, _tank);
+            _progression.DetachTank(_context, _tank);
+            _modules.DetachTank(_context, _tank);
             _tank = null;
         }
     }
