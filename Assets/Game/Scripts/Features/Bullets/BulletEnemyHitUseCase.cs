@@ -46,7 +46,8 @@ namespace Game
                 // The ricochet skill: with bounces left the bullet turns off the monster to the next one (or a random side)
                 // instead of going on through; its step ends here (true), it is not spent.
                 DeathFxConfig fx = DeathFxConfig.Load();
-                if (ShellBounceUseCase.TryRedirect(bullet, point, fx.ricochetMachineGun, fx.ricochetRandomWhenAlone))
+                if (ShellBounceUseCase.TryRedirect(bullet, point, CombatConfig.Load().Weapons.ricochetRange,
+                        fx.ricochetMachineGun, fx.ricochetRandomWhenAlone))
                     return true;
                 return false;
             }

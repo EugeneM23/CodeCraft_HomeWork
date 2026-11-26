@@ -10,18 +10,22 @@ namespace Game
     /// itself, Features/AI/Combat). Tank: the machine gun's <see cref="AutoGunBehaviour"/> and the player's focus
     /// (<see cref="CombatFocus"/>), <see cref="TurretsBehaviour"/>, <see cref="AirStrikeSkillBehaviour"/>,
     /// <see cref="CannonFiredSignalBehaviour"/>, and the weapons' <c>WeaponOwner</c> (the ricochet skill reads it).
+    /// One per level: <see cref="CombatBehaviour"/> owns it, so what it holds dies with the level's context.
     /// </summary>
-    public static class TargetingSetup
+    public sealed class TargetingSetup
     {
-        private static EntityEnemySource s_entitySource;
+        private EntityEnemySource _entitySource;
 
         /// <summary>The hull colliders given to the machine gun at attach, taken back at detach.</summary>
-        private static Collider[] s_mgShooterColliders;
+        private Collider[] _mgShooterColliders;
 
         /// <summary>The big machine gun built at attach (experiment), taken down at detach.</summary>
-        private static MachineGunRig s_mgRig;
+        private MachineGunRig _mgRig;
 
-        public static void InstallContext(GameContext context, CombatConfig config)
+        /// <summary>The level's last player shot, in the player's context (PlayerContextAPI.LastShot).</summary>
+        private PlayerShot _shot;
+
+        public void InstallContext(IGameContext context, CombatConfig config)
         {
             var targets = new EnemyTargets();
             if (context.HasEnemyTargets())
@@ -31,10 +35,9 @@ namespace Game
 
             // TEMPORARY: the source also reports entity enemies' deaths until the AI team does.
             context.TryGetEnemyFilter(out EntityFilter filter);
-            s_entitySource = new EntityEnemySource(context, filter, true);
-            targets.Register(s_entitySource);
+            _entitySource = new EntityEnemySource(context, filter, true);
+            targets.Register(_entitySource);
 
-            ShellBounceUseCase.Range = config.Weapons.ricochetRange;
             CombatFocus.Enabled = false;
             CombatFocus.Clear();
 
@@ -42,21 +45,36 @@ namespace Game
             // the first time (as XpOrbField).
             if (config.Weapons.casingsOn && !context.TryGetBehaviour(out CasingField _))
                 context.AddBehaviour(new CasingField(config.Weapons));
+
+            // Where the player last fired at: the ally and the searchlights read it (PlayerShotsUseCase).
+            if (context.TryGetPlayerContext(out PlayerContext player) && player != null)
+            {
+                _shot = new PlayerShot();
+                if (player.HasLastShot())
+                    player.SetLastShot(_shot);
+                else
+                    player.AddLastShot(_shot);
+            }
         }
 
-        public static void UninstallContext(GameContext context)
+        public void UninstallContext(IGameContext context)
         {
-            s_entitySource?.Dispose();
-            s_entitySource = null;
+            _entitySource?.Dispose();
+            _entitySource = null;
 
             if (context != null && context.HasEnemyTargets())
                 context.DelEnemyTargets();
+
+            if (_shot != null && context != null && context.TryGetPlayerContext(out PlayerContext player) &&
+                player != null && player.TryGetLastShot(out PlayerShot shot) && ReferenceEquals(shot, _shot))
+                player.DelLastShot();
+            _shot = null;
 
             CombatFocus.Enabled = false;
             CombatFocus.Clear();
         }
 
-        public static void AttachTank(GameContext context, IEntity tank, CombatConfig config)
+        public void AttachTank(IGameContext context, IEntity tank, CombatConfig config)
         {
             WeaponSettings settings = config.Weapons;
             EnemyTargets targets = context.TryGetEnemyTargets(out IEnemyTargets t) ? t as EnemyTargets : null;
@@ -76,15 +94,15 @@ namespace Game
                 mg.Value.SetWeaponOwner(tank);
 
                 // Experiment: the big machine gun that turns to its target; the fire point moves to its muzzle.
-                s_mgRig?.Dispose();
-                s_mgRig = null;
+                _mgRig?.Dispose();
+                _mgRig = null;
                 if (settings.mgBigModel && mg.Value.TryGetFirePoint(out Transform firePoint) && firePoint != null)
                 {
                     tank.TryGetTurretVisual(out Transform turretVisual);
-                    s_mgRig = MachineGunRig.Build(firePoint, turretVisual, settings);
+                    _mgRig = MachineGunRig.Build(firePoint, turretVisual, settings);
                 }
 
-                mg.Value.AddBehaviour(new AutoGunBehaviour(tank, targets, settings, s_mgRig, casings));
+                mg.Value.AddBehaviour(new AutoGunBehaviour(tank, targets, settings, _mgRig, casings));
                 // Voxel fire and a few sparks at its muzzle on every round.
                 mg.Value.AddBehaviour(new MuzzleFireBehaviour(false));
 
@@ -96,7 +114,7 @@ namespace Game
                     if (hull.Length > 0)
                     {
                         mg.Value.AddShooterColliders(hull);
-                        s_mgShooterColliders = hull;
+                        _mgShooterColliders = hull;
                     }
                 }
 
@@ -104,19 +122,21 @@ namespace Game
             }
 
             tank.AddBehaviour(new CannonFiredSignalBehaviour());
+            if (_shot != null)
+                tank.AddBehaviour(new PlayerShotsBehaviour(_shot));
             tank.AddBehaviour(new TurretsBehaviour(targets, settings) { Casings = casings });
             // Found once here, not in a tick: the sandbox's air strike, absent in other levels.
             tank.AddBehaviour(new AirStrikeSkillBehaviour(targets, settings,
                 Object.FindFirstObjectByType<VoxelAirStrike>())); // perf-ok: once on tank attach, not in a tick
         }
 
-        public static void DetachTank(GameContext context, IEntity tank)
+        public void DetachTank(IGameContext context, IEntity tank)
         {
             CombatFocus.Enabled = false;
             CombatFocus.Clear();
 
-            s_mgRig?.Dispose();
-            s_mgRig = null;
+            _mgRig?.Dispose();
+            _mgRig = null;
 
             if (tank == null)
                 return;
@@ -124,20 +144,21 @@ namespace Game
             if (tank.TryGetSecondaryWeapon(out IReactiveVariable<IEntity> mg) && mg.Value != null)
             {
                 mg.Value.DelBehaviour<AutoGunBehaviour>();
-                if (s_mgShooterColliders != null && mg.Value.TryGetShooterColliders(out Collider[] own) &&
-                    ReferenceEquals(own, s_mgShooterColliders))
+                if (_mgShooterColliders != null && mg.Value.TryGetShooterColliders(out Collider[] own) &&
+                    ReferenceEquals(own, _mgShooterColliders))
                     mg.Value.DelShooterColliders();
                 if (mg.Value.HasWeaponOwner())
                     mg.Value.DelWeaponOwner();
             }
 
-            s_mgShooterColliders = null;
+            _mgShooterColliders = null;
 
             if (tank.TryGetWeapon(out IReactiveVariable<IEntity> cannon) && cannon.Value != null &&
                 cannon.Value.HasWeaponOwner())
                 cannon.Value.DelWeaponOwner();
 
             tank.DelBehaviour<CannonFiredSignalBehaviour>();
+            tank.DelBehaviour<PlayerShotsBehaviour>();
             tank.DelBehaviour<TurretsBehaviour>();
             tank.DelBehaviour<AirStrikeSkillBehaviour>();
         }

@@ -20,5 +20,7 @@ namespace Game
         public static readonly ValueKey<IPlayerContext, IVariable<Vector3>> CameraLook = new(nameof(CameraLook));
         public static readonly ValueKey<IPlayerContext, Game.CameraLookSettings> CameraLookSettings = new(nameof(CameraLookSettings));
         public static readonly ValueKey<IPlayerContext, Game.CameraCollisionSettings> CameraCollisionSettings = new(nameof(CameraCollisionSettings));
+        // Where the player last fired at (Features/Voxels/PlayerShot): TargetingSetup adds it, PlayerShotsBehaviour writes it.
+        public static readonly ValueKey<IPlayerContext, Game.PlayerShot> LastShot = new(nameof(LastShot));
     }
 }

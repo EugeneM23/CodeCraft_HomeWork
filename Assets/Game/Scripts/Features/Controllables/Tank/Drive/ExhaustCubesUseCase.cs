@@ -18,21 +18,27 @@ namespace Game
         /// <summary>Turns around a cube: a slow tumble, as smoke lumps roll (deg/s, either way).</summary>
         private const float TUMBLE = 45f;
 
-        private static Mesh s_mesh;
-        private static Material s_material;
+        /// <summary>The cube the pipes draw. The caller owns it (TankExhaustBehaviour) and destroys it when done.</summary>
+        public static Mesh BuildMesh() => TankVoxelMuzzleSmokeBehaviour.BuildCubeMesh();
 
-        public static void Setup(ParticleSystem pipe, VoxelExhaustSettings s)
+        /// <summary>
+        /// The cubes' material: the asset at Resources/Voxels/VoxelPuffParticle, else one made from its shader
+        /// (<paramref name="made"/>: the caller owns that one and destroys it).
+        /// </summary>
+        public static Material LoadMaterial(out bool made)
+        {
+            Material material = Resources.Load<Material>(MATERIAL);
+            made = material == null;
+            if (made)
+                material = new Material(Shader.Find("Game/VoxelPuffParticle")) { enableInstancing = true };
+            return material;
+        }
+
+        /// <summary>The pipe set to draw <paramref name="mesh"/> cubes in <paramref name="material"/> with these settings.</summary>
+        public static void Setup(ParticleSystem pipe, VoxelExhaustSettings s, Mesh mesh, Material material)
         {
             if (pipe == null || s == null)
                 return;
-
-            s_mesh ??= TankVoxelMuzzleSmokeBehaviour.BuildCubeMesh();
-            if (s_material == null)
-            {
-                s_material = Resources.Load<Material>(MATERIAL);
-                if (s_material == null)
-                    s_material = new Material(Shader.Find("Game/VoxelPuffParticle")) { enableInstancing = true };
-            }
 
             var main = pipe.main;
             main.startLifetime = new ParticleSystem.MinMaxCurve(s.Lifetime.x, s.Lifetime.y);
@@ -122,8 +128,8 @@ namespace Game
             if (renderer != null)
             {
                 renderer.renderMode = ParticleSystemRenderMode.Mesh;
-                renderer.mesh = s_mesh;
-                renderer.sharedMaterial = s_material;
+                renderer.mesh = mesh;
+                renderer.sharedMaterial = material;
                 renderer.enableGPUInstancing = true;
                 renderer.alignment = ParticleSystemRenderSpace.World;
                 renderer.sortMode = ParticleSystemSortMode.None;

@@ -103,8 +103,8 @@ namespace Game.Tests
         [Test]
         public void PickSpot_WithoutShotsOrCues_AheadOfTheGun()
         {
-            Assume.That(!PlayerShots.TryRecent(3f, out _) && !SearchlightCues.TryCurrent(out _), "no shot or cue now");
-            Vector3 spot = TankLampsUseCase.PickSpot(new Vector3(1f, 0f, 1f), Vector3.forward, 2f);
+            Assume.That(!SearchlightCues.TryCurrent(out _), "no cue now");
+            Vector3 spot = TankLampsUseCase.PickSpot(new Vector3(1f, 0f, 1f), Vector3.forward, 2f, new PlayerShot());
             Vector3 expected = TankLampsUseCase.JitterSpot(new Vector3(1f, 0f, 23f), 2f);
             Assert.AreEqual(expected.x, spot.x, 1e-5f);
             Assert.AreEqual(expected.z, spot.z, 1e-5f);

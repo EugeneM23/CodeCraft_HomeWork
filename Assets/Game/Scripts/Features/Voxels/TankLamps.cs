@@ -160,7 +160,8 @@ namespace Game
             else if (_search.parent != mount)
                 _search.position = _turret.position + Vector3.up * SearchlightUseCase.ROOF_FALLBACK;
             Vector3 forward = TankLampsUseCase.FlatForward(_turret.forward, transform.forward);
-            Vector3 spot = TankLampsUseCase.PickSpot(_turret.position, forward, Time.time);
+            PlayerShot shot = GameContext.TryGetInstance(out GameContext game) ? PlayerShotsUseCase.Of(game) : null;
+            Vector3 spot = TankLampsUseCase.PickSpot(_turret.position, forward, Time.time, shot);
             _search.rotation = SearchlightUseCase.Aim(_search.rotation, _search.parent.up, spot - _search.position, TankLampsUseCase.SEARCH_TURN, deltaTime);
         }
 
