@@ -85,6 +85,18 @@ namespace Game
                 v => Fx.ricochetMachineGun = v, 65);
             DebugPanelRegistry.AddToggle(TAB, "Рикошет: без врага рядом — в случайную сторону", () => Fx.ricochetRandomWhenAlone,
                 v => Fx.ricochetRandomWhenAlone = v, 66);
+
+            // Bits of meat instead of the drops that fly up and to the sides (MeatChunksView, the user 2026-11-26).
+            DebugPanelRegistry.AddToggle(TAB, "Мясо: кубики вместо брызг вверх и в стороны", () => Fx.meat.on, v => Fx.meat.on = v, 67);
+            DebugPanelRegistry.AddSlider(TAB, "Мясо: кусков на всплеск", 0f, 40f, () => Fx.meat.pieces,
+                v => Fx.meat.pieces = Mathf.RoundToInt(v), 68);
+            DebugPanelRegistry.AddSlider(TAB, "Мясо: размер куска, см", 2f, 50f, () => Fx.meat.size * 100f,
+                v => Fx.meat.size = v / 100f, 69);
+            DebugPanelRegistry.AddSlider(TAB, "Мясо: скорость, м/с", 0f, 20f, () => Fx.meat.speed, v => Fx.meat.speed = v, 70);
+            DebugPanelRegistry.AddSlider(TAB, "Мясо: разлёт (0 — струя)", 0f, 1.5f, () => Fx.meat.spread, v => Fx.meat.spread = v, 71);
+            DebugPanelRegistry.AddSlider(TAB, "Мясо: лежит на земле, до (старые уходят)", 0f, MeatChunks.MAX_LYING,
+                () => Fx.meat.lying, v => Fx.meat.lying = Mathf.RoundToInt(v), 72);
+            DebugPanelRegistry.AddButton(TAB, "Мясо: убрать все куски", MeatChunksView.ClearAll, 73);
         }
     }
 }

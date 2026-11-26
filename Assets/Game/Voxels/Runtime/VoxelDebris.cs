@@ -192,6 +192,10 @@ namespace Game.Voxels
         /// </summary>
         public Camera ViewCamera { get; set; }
 
+        /// <summary>The cubes' material (colour per instance, _InstColor) and mesh: for others that draw cubes like these.</summary>
+        public Material Material => _material;
+        public Mesh CubeMesh => _mesh;
+
         /// <summary>What debris lands on: everything but bullets, debris and Ignore Raycast.</summary>
         public int CollisionMask { get; set; } = ~((1 << 2) | (1 << 12) | (1 << 15));
 

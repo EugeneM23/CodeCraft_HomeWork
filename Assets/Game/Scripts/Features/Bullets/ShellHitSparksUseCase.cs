@@ -71,7 +71,9 @@ namespace Game
             Vector3 fan = FleshFan(normal, config.fleshAway, config.fleshUp);
             float speed = FLESH_SPEED * power;
             float spread = config.fleshAway ? config.fleshAwaySpread : FLESH_BACK_SPREAD;
-            Voxels.VoxelSpray.Goo(point, fan, FLESH_BLOOD, speed, spread, Blood, FLESH_BLOOD_SIZE, default, 0.2f);
+            // Bits of meat that lie where they stop instead of the goo, while they are on (MeatChunksView, the user 2026-11-26).
+            if (!Voxels.VoxelSpray.Meat(point, fan, 1f, Blood))
+                Voxels.VoxelSpray.Goo(point, fan, FLESH_BLOOD, speed, spread, Blood, FLESH_BLOOD_SIZE, default, 0.2f);
             // A haze of fine blood round the hit that settles fast (VoxelSpray.Mist).
             Voxels.VoxelSpray.Mist(point, fan, MIST_AMOUNT * power);
             // No coloured bits of flesh any more (the user): only blood.

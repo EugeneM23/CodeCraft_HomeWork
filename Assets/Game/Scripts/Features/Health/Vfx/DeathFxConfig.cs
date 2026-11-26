@@ -51,6 +51,10 @@ namespace Game
             grid = 0.08f, colour = new Color(0.32f, 0.015f, 0.015f, 1f), fadeColour = new Color(0.18f, 0.01f, 0.01f, 1f)
         };
 
+        [Header("Bits of meat (MeatChunksView, MeatChunkUseCase)")]
+        [Tooltip("Blood-coloured physics cubes instead of the drops a death and an HE hit throw up and to the sides.")]
+        public MeatLook meat = new();
+
         private static DeathFxConfig s_default;
 
         /// <summary>The asset from Resources, or one made with the code defaults.</summary>
