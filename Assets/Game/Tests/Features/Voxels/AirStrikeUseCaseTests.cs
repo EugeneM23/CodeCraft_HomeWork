@@ -202,5 +202,12 @@ namespace Game.Tests
             Assert.That(next.y, Is.EqualTo(1f + velocity.y * 0.1f).Within(EPS));
         }
 
+        [Test]
+        public void FireballsPerSecond_ClusterEveryInterval()
+        {
+            Assert.That(AirStrikeUseCase.FireballsPerSecond(6, 5f), Is.EqualTo(1.2f).Within(EPS));
+            Assert.That(AirStrikeUseCase.FireballsPerSecond(6, 0f), Is.EqualTo(6f));
+        }
+
     }
 }

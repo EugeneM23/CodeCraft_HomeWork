@@ -47,6 +47,9 @@ namespace Game
             /// <summary>How many a second are spawned at most.</summary>
             public float Rate;
 
+            /// <summary>How many are spawned in one go at most (the air strike's cluster of fireballs).</summary>
+            public int Burst = 1;
+
             /// <summary>Read off the first instance made; negative until then.</summary>
             public float LifeTime = -1f;
 
@@ -141,6 +144,12 @@ namespace Game
                 Want(tank.TryGetWreckBlastPrefab(out IValue<MonoEntity> blast) ? blast.Value : null, 0f);
             }
 
+            // The air strike's fireballs: a cluster of them at once every few seconds. The tank's shell blast is the
+            // same prefab, so the cluster comes on top of what the cannon needs.
+            foreach (VoxelAirStrike strike in
+                     Object.FindObjectsByType<VoxelAirStrike>(FindObjectsInactive.Include, FindObjectsSortMode.None)) // perf-ok: once, in the prewarm's plan frame
+                Want(strike.ExplosionVfx, strike.FireballsPerSecond, strike.Fireballs);
+
             _done = _queue.Count == 0;
         }
 
@@ -155,11 +164,12 @@ namespace Game
             gun.FireInterval > 0f ? 1f / gun.FireInterval : UNTIMED_SHOTS_PER_SECOND;
 
         /// <summary>
-        /// Puts <paramref name="prefab"/> in line, spawned <paramref name="rate"/> times a second at
-        /// most. Already in line: it keeps the higher rate, and if that raises how many it needs after
-        /// it was done, it goes back in line for the rest.
+        /// Puts <paramref name="prefab"/> in line, spawned <paramref name="rate"/> times a second and
+        /// <paramref name="burst"/> at once at most. Already in line: it keeps the higher rate and the
+        /// bigger burst, and if that raises how many it needs after it was done, it goes back in line
+        /// for the rest.
         /// </summary>
-        private void Want(MonoEntity prefab, float rate)
+        private void Want(MonoEntity prefab, float rate, int burst = 1)
         {
             if (prefab == null)
                 return;
@@ -167,23 +177,21 @@ namespace Game
             int id = prefab.GetInstanceID();
             if (!_entries.TryGetValue(id, out Entry entry))
             {
-                entry = new Entry { Prefab = prefab, Rate = rate };
+                entry = new Entry { Prefab = prefab, Rate = rate, Burst = Mathf.Max(1, burst) };
                 _entries.Add(id, entry);
                 _queue.Add(entry);
                 return;
             }
 
-            if (rate <= entry.Rate)
+            if (!PoolPrewarmUseCase.TryRaise(ref entry.Rate, ref entry.Burst, rate, burst))
                 return;
-
-            entry.Rate = rate;
 
             // Not read yet: the target follows from the new rate once it is.
             if (entry.LifeTime < 0f)
                 return;
 
             bool finished = entry.Made >= entry.Target;
-            entry.Target = Count(entry.Rate, entry.LifeTime);
+            entry.Target = PoolPrewarmUseCase.CountAhead(entry.Rate, entry.LifeTime, entry.Burst, _maxPerPrefab);
 
             if (finished && entry.Made < entry.Target)
                 _queue.Add(entry);
@@ -241,7 +249,7 @@ namespace Game
             entry.LifeTime = instance != null && instance.TryGetLifeTime(out CooldownTimer life) && life != null
                 ? life.Duration
                 : DEFAULT_LIFETIME;
-            entry.Target = Count(entry.Rate, entry.LifeTime);
+            entry.Target = PoolPrewarmUseCase.CountAhead(entry.Rate, entry.LifeTime, entry.Burst, _maxPerPrefab);
 
             if (instance == null)
                 return;
@@ -252,13 +260,6 @@ namespace Game
                 Want(blast, entry.Rate);
             if (instance.TryGetExplosionCrumbsPrefab(out MonoEntity crumbs))
                 Want(crumbs, entry.Rate);
-        }
-
-        /// <summary>Alive at once under steady fire, plus one, capped.</summary>
-        private int Count(float rate, float lifeTime)
-        {
-            int alive = Mathf.CeilToInt(Mathf.Min(rate * lifeTime, _maxPerPrefab));
-            return Mathf.Clamp(alive + 1, 1, _maxPerPrefab);
         }
     }
 }
