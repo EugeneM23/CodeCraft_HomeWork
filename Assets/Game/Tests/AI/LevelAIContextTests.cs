@@ -62,12 +62,12 @@ namespace Game.AIKit.Adapters.Tests
         }
 
         [Test]
-        public void WithoutAContext_TheScenesLevelAIStandsForIt()
+        public void WithoutAContext_EnsureFindsTheScenesOneAgain()
         {
             MonoEntity level = Track(LevelAI.Ensure());
 
-            Assert.That(LevelAI.Current, Is.SameAs(level));
             Assert.That(LevelAI.Ensure(), Is.SameAs(level));
+            Assert.IsNull(LevelAI.Current, "nothing keeps it without a GameContext");
         }
 
         [Test]

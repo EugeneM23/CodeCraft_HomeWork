@@ -5,22 +5,15 @@ namespace Game.AIKit.Adapters
 {
     /// <summary>
     /// The level's AI entity (<see cref="LevelAIInstaller"/>): the one the horde and the elites share. It is a value of the
-    /// GameContext (AIContextAPI.LevelAI); without a GameContext (tests) the scene's LevelAIInstaller stands for it. A
+    /// GameContext (AIContextAPI.LevelAI); without a GameContext (tests) Ensure finds the scene's one again each time. A
     /// level that has none in its scene gets one from <see cref="Ensure"/> — a <c>[LevelAI]</c> object made in the active
     /// scene, so a scene need not be edited to have AI. Looked up at load (Init), never in a tick.
     /// </summary>
     public static class LevelAI
     {
-        /// <summary>The level's AI entity, or null when there is none yet.</summary>
-        public static IEntity Current
-        {
-            get
-            {
-                if (GameContext.TryGetInstance(out GameContext game))
-                    return TryGetLive(game, out IEntity level) ? level : null;
-                return FindInstalled(out MonoEntity found) ? found : null;
-            }
-        }
+        /// <summary>The level's AI entity, or null when there is none yet (or no GameContext to keep it).</summary>
+        public static IEntity Current =>
+            GameContext.TryGetInstance(out GameContext game) && TryGetLive(game, out IEntity level) ? level : null;
 
         // The registered level AI, unless its object is gone (destroyed with its scene).
         private static bool TryGetLive(GameContext game, out IEntity level) =>
@@ -70,14 +63,6 @@ namespace Game.AIKit.Adapters
             if (GameContext.TryGetInstance(out GameContext game) && game.TryGetLevelAI(out IEntity level) &&
                 ReferenceEquals(level, entity))
                 game.DelLevelAI();
-        }
-
-        // Without a GameContext: the scene's installed level AI, as registering it would have kept it.
-        private static bool FindInstalled(out MonoEntity found)
-        {
-            found = null;
-            LevelAIInstaller existing = Object.FindFirstObjectByType<LevelAIInstaller>();
-            return existing != null && existing.TryGetComponent(out found) && found.HasAILevelTag();
         }
     }
 }
