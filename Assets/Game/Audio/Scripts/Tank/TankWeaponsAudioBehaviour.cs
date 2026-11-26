@@ -60,11 +60,11 @@ namespace Game.AudioEngine.Adapters
 
         public void Tick(IEntity entity, float deltaTime)
         {
-            if (!WeaponAudioUseCase.IsReloadDone(_awaitingReload, _cooldown))
+            if (!TankAudioUseCase.IsReloadDone(_awaitingReload, _cooldown))
                 return;
 
             _awaitingReload = false;
-            GameAudio.Play(AudioKeys.Weapons.CANNON_RELOAD, WeaponAudioUseCase.SoundPoint(_primaryMuzzle, _hull));
+            GameAudio.Play(AudioKeys.Weapons.CANNON_RELOAD, AudioPlaybackUseCase.SoundPoint(_primaryMuzzle, _hull));
         }
 
         public void Dispose(IEntity entity)
@@ -90,8 +90,8 @@ namespace Game.AudioEngine.Adapters
                 return;
 
             _primary = weapon;
-            _primaryMuzzle = WeaponAudioUseCase.FindMuzzle(weapon);
-            _cooldown = WeaponAudioUseCase.ReloadCooldown(weapon);
+            _primaryMuzzle = TankAudioUseCase.FindMuzzle(weapon);
+            _cooldown = TankAudioUseCase.ReloadCooldown(weapon);
             Listen(weapon, ref _primaryFire, _onPrimaryFire);
         }
 
@@ -104,19 +104,19 @@ namespace Game.AudioEngine.Adapters
                 return;
 
             _secondary = weapon;
-            _secondaryMuzzle = WeaponAudioUseCase.FindMuzzle(weapon);
+            _secondaryMuzzle = TankAudioUseCase.FindMuzzle(weapon);
             Listen(weapon, ref _secondaryFire, _onSecondaryFire);
         }
 
         private void OnPrimaryFire()
         {
-            GameAudio.Play(AudioKeys.Weapons.CANNON_SHOT, WeaponAudioUseCase.SoundPoint(_primaryMuzzle, _hull));
+            GameAudio.Play(AudioKeys.Weapons.CANNON_SHOT, AudioPlaybackUseCase.SoundPoint(_primaryMuzzle, _hull));
             _awaitingReload = _cooldown != null;
         }
 
         private void OnSecondaryFire()
         {
-            GameAudio.Play(AudioKeys.Weapons.MG_SHOT, WeaponAudioUseCase.SoundPoint(_secondaryMuzzle, _hull));
+            GameAudio.Play(AudioKeys.Weapons.MG_SHOT, AudioPlaybackUseCase.SoundPoint(_secondaryMuzzle, _hull));
         }
 
         private static void Listen(IEntity weapon, ref IEvent fire, Action handler)

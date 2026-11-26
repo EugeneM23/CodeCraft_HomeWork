@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Game.AudioEngine.Adapters.Tests
 {
-    public sealed class WeaponAudioUseCaseTests
+    public sealed class TankAudioUseCaseGunTests
     {
         private GameObject _gun;
         private GameObject _muzzle;
@@ -31,7 +31,7 @@ namespace Game.AudioEngine.Adapters.Tests
             var weapon = new Entity("Weapon");
             weapon.AddTransform(_gun.transform);
             weapon.AddFirePoint(_muzzle.transform);
-            Assert.AreSame(_muzzle.transform, WeaponAudioUseCase.FindMuzzle(weapon));
+            Assert.AreSame(_muzzle.transform, TankAudioUseCase.FindMuzzle(weapon));
         }
 
         [Test]
@@ -39,20 +39,20 @@ namespace Game.AudioEngine.Adapters.Tests
         {
             var weapon = new Entity("Weapon");
             weapon.AddTransform(_gun.transform);
-            Assert.AreSame(_gun.transform, WeaponAudioUseCase.FindMuzzle(weapon));
+            Assert.AreSame(_gun.transform, TankAudioUseCase.FindMuzzle(weapon));
         }
 
         [Test]
         public void FindMuzzle_WithNothing_IsNull() =>
-            Assert.IsNull(WeaponAudioUseCase.FindMuzzle(new Entity("Weapon")));
+            Assert.IsNull(TankAudioUseCase.FindMuzzle(new Entity("Weapon")));
 
         [Test]
         public void ReloadCooldown_TakesALongCooldown()
         {
             var weapon = new Entity("Weapon");
-            var cooldown = new CooldownTimer(WeaponAudioUseCase.MIN_RELOAD);
+            var cooldown = new CooldownTimer(TankAudioUseCase.MIN_RELOAD);
             weapon.AddWeaponCooldown(cooldown);
-            Assert.AreSame(cooldown, WeaponAudioUseCase.ReloadCooldown(weapon));
+            Assert.AreSame(cooldown, TankAudioUseCase.ReloadCooldown(weapon));
         }
 
         [Test]
@@ -60,29 +60,29 @@ namespace Game.AudioEngine.Adapters.Tests
         {
             var weapon = new Entity("Weapon");
             weapon.AddWeaponCooldown(new CooldownTimer(0.1f));
-            Assert.IsNull(WeaponAudioUseCase.ReloadCooldown(weapon));
+            Assert.IsNull(TankAudioUseCase.ReloadCooldown(weapon));
         }
 
         [Test]
         public void ReloadCooldown_WithoutOne_IsNull() =>
-            Assert.IsNull(WeaponAudioUseCase.ReloadCooldown(new Entity("Weapon")));
+            Assert.IsNull(TankAudioUseCase.ReloadCooldown(new Entity("Weapon")));
 
         [Test]
         public void IsReloadDone_OnlyAfterAShot_OnceTheCooldownRanOut()
         {
             var expired = new CooldownTimer(1f);
             var running = new CooldownTimer(1f, 1f);
-            Assert.IsTrue(WeaponAudioUseCase.IsReloadDone(true, expired));
-            Assert.IsFalse(WeaponAudioUseCase.IsReloadDone(false, expired));
-            Assert.IsFalse(WeaponAudioUseCase.IsReloadDone(true, running));
-            Assert.IsFalse(WeaponAudioUseCase.IsReloadDone(true, null));
+            Assert.IsTrue(TankAudioUseCase.IsReloadDone(true, expired));
+            Assert.IsFalse(TankAudioUseCase.IsReloadDone(false, expired));
+            Assert.IsFalse(TankAudioUseCase.IsReloadDone(true, running));
+            Assert.IsFalse(TankAudioUseCase.IsReloadDone(true, null));
         }
 
         [Test]
         public void SoundPoint_IsTheMuzzle_OrTheHull()
         {
-            Assert.AreEqual(_muzzle.transform.position, WeaponAudioUseCase.SoundPoint(_muzzle.transform, _gun.transform));
-            Assert.AreEqual(_gun.transform.position, WeaponAudioUseCase.SoundPoint(null, _gun.transform));
+            Assert.AreEqual(_muzzle.transform.position, AudioPlaybackUseCase.SoundPoint(_muzzle.transform, _gun.transform));
+            Assert.AreEqual(_gun.transform.position, AudioPlaybackUseCase.SoundPoint(null, _gun.transform));
         }
     }
 }
