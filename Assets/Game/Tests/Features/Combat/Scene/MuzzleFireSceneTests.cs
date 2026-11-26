@@ -179,7 +179,7 @@ namespace Game.Tests
                 blew = true;
                 blast = p;
             };
-            ExplosionEvents.Exploded += onBlast;
+            Subscription<Vector3, float> blasts = ExplosionEventsUseCase.Exploded(GameContext.Instance).Subscribe(onBlast);
             var log = new List<string>();
             int maxSparks = 0;
             int maxLights = 0;
@@ -217,7 +217,7 @@ namespace Game.Tests
             }
             finally
             {
-                ExplosionEvents.Exploded -= onBlast;
+                blasts.Dispose();
             }
 
             File.WriteAllLines(Path.Combine(ShotDir(), "he_log.txt"), log);

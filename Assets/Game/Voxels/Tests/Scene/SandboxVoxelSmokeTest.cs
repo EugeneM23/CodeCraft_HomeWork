@@ -1,3 +1,4 @@
+using Atomic.Elements;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -57,7 +58,7 @@ namespace Game.Voxels.Tests
                 Vector3 impact = new(6f, 0f, -14f);
                 IEntity shell = factory.Create(shellPrefab);
                 shell.SetDamage(new Atomic.Elements.ReactiveVariable<int>(150));
-                ExplosionUseCase.Explode(shell, impact, null, factory);
+                ExplosionUseCase.Explode(GameContext.Instance, shell, impact, null, factory);
                 SpawnUseCase.UnSpawnEntity(factory, shell);
 
                 int flying = VoxelWorld.Instance.Debris.Count;
@@ -155,12 +156,13 @@ namespace Game.Voxels.Tests
             };
             Application.logMessageReceived += collect;
             GameSignals.AirBombDropped += onDropped;
-            ExplosionEvents.Exploded += onExploded;
+            Atomic.Elements.Subscription<Vector3, float> blasts = default;
 
             try
             {
                 yield return EditorSceneManager.LoadSceneAsyncInPlayMode(SCENE, new LoadSceneParameters(LoadSceneMode.Single));
                 yield return null;
+                blasts = ExplosionEventsUseCase.Exploded(GameContext.Instance).Subscribe(onExploded);
 
                 VoxelAirStrike strike = Object.FindFirstObjectByType<VoxelAirStrike>();
                 Assert.IsNotNull(strike, "the sandbox has its air strike");
@@ -186,7 +188,7 @@ namespace Game.Voxels.Tests
             {
                 Application.logMessageReceived -= collect;
                 GameSignals.AirBombDropped -= onDropped;
-                ExplosionEvents.Exploded -= onExploded;
+                blasts.Dispose();
                 LogAssert.ignoreFailingMessages = false;
             }
         }

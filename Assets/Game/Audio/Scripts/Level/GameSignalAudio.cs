@@ -1,4 +1,5 @@
 using System;
+using Atomic.Elements;
 using AudioEngine;
 using Game.Voxels;
 using UnityEngine;
@@ -9,7 +10,7 @@ namespace Game.AudioEngine.Adapters
     /// <summary>
     /// Sounds of the moments without an entity event: blasts, carved and broken voxels, mud hits, crushes, the
     /// air strike, the tank's nose ploughing in. Listens to <see cref="GameSignals"/>, <see cref="VoxelSignals"/>,
-    /// <see cref="ExplosionEvents"/> and <see cref="TankPloughEvents"/> while its GameAudio is
+    /// the GameContext's blasts (ExplosionEventsUseCase) and <see cref="TankPloughEvents"/> while its GameAudio is
     /// enabled. Debris landing after a big carve and the bombs whistling are kept in fixed buffers: no
     /// allocation per signal or per frame.
     /// </summary>
@@ -52,8 +53,9 @@ namespace Game.AudioEngine.Adapters
         private int _bombCount;
 
         private bool _subscribed;
+        private Subscription<Vector3, float> _exploded;
 
-        /// <summary>An ExplosionEvents blast this close (m²) to the frame's air blast is that same bomb.</summary>
+        /// <summary>An ExplosionEventsUseCase blast this close (m²) to the frame's air blast is that same bomb.</summary>
         private const float AIR_BLAST_MATCH_SQR = 1f;
 
         private int _airBlastFrame = -1;
@@ -79,13 +81,14 @@ namespace Game.AudioEngine.Adapters
             _onEliteGone = GameAudio.Elite.Gone;
         }
 
-        public void Subscribe()
+        public void Subscribe(IGameContext context)
         {
             if (_subscribed)
                 return;
 
             _subscribed = true;
-            ExplosionEvents.Exploded += _onExploded;
+            if (context != null)
+                _exploded = ExplosionEventsUseCase.Exploded(context).Subscribe(_onExploded);
             GameSignals.ShellExploded += _onShellExploded;
             GameSignals.MudHit += _onMudHit;
             GameSignals.Crushed += _onCrushed;
@@ -106,7 +109,8 @@ namespace Game.AudioEngine.Adapters
                 return;
 
             _subscribed = false;
-            ExplosionEvents.Exploded -= _onExploded;
+            _exploded.Dispose();
+            _exploded = default;
             GameSignals.ShellExploded -= _onShellExploded;
             GameSignals.MudHit -= _onMudHit;
             GameSignals.Crushed -= _onCrushed;
@@ -162,7 +166,7 @@ namespace Game.AudioEngine.Adapters
             }
         }
 
-        // Every blast comes through the AI team's ExplosionEvents, the air bomb and the shell too: the bomb already
+        // Every blast comes through the ExplosionEventsUseCase, the air bomb and the shell too: the bomb already
         // sounded as the large explosion from its AirBlasted, the shell as weapons.shell_hit from ShellExploded
         // (both raised first, in the same frame and at the same point), so skip those.
         private void OnExploded(Vector3 point, float radius)

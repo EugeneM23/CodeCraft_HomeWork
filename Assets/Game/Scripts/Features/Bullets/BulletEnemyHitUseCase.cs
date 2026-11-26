@@ -12,7 +12,7 @@ namespace Game
     public static class BulletEnemyHitUseCase
     {
         /// <summary>True when the bullet is spent (returned to the pool); false — it flies on.</summary>
-        public static bool Hit(IEntity bullet, IEnemyTargets targets, in EnemyRef target, Vector3 point,
+        public static bool Hit(IGameContext context, IEntity bullet, IEnemyTargets targets, in EnemyRef target, Vector3 point,
             GameFactory factory)
         {
             float damage = bullet.TryGetDamage(out var value) ? value.Value : 0f;
@@ -34,7 +34,7 @@ namespace Game
                     targets.Damage(target, damage, point);
 
                 Vector3 back = bullet.TryGetMoveDirection(out var flewIn) ? -flewIn.Value : Vector3.up;
-                ExplosionUseCase.Explode(bullet, point, null, factory, back, true);
+                ExplosionUseCase.Explode(context, bullet, point, null, factory, back, true);
             }
             else
             {

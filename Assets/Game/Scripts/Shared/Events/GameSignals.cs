@@ -9,12 +9,12 @@ namespace Game
     /// </summary>
     public static class GameSignals
     {
-        // Blasts as such come through ExplosionEvents.Exploded (shells and the air strike); ShellExploded only tells
+        // Blasts as such come through ExplosionEventsUseCase.Exploded (shells and the air strike); ShellExploded only tells
         // the shell's blast apart, raised just before its Exploded at the same point.
 
         /// <summary>
         /// An explosive projectile (the tank's cannon shell) went off: its point. Raised right before the same
-        /// blast's ExplosionEvents.Exploded.
+        /// blast's ExplosionEventsUseCase.Exploded.
         /// </summary>
         public static event Action<Vector3> ShellExploded;
 

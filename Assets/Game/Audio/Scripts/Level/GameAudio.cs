@@ -146,7 +146,7 @@ namespace Game.AudioEngine.Adapters
         private void OnEnable()
         {
             if (s_instance == this)
-                _signals?.Subscribe();
+                _signals?.Subscribe(GameContext.TryGetInstance(out GameContext game) ? game : null);
         }
 
         private void OnDisable()

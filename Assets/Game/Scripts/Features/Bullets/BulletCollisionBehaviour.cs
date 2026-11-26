@@ -38,6 +38,7 @@ namespace Game
 
         private CollisionEventReceiver _collisionEventReceiver;
         private IEntity _bullet;
+        private GameContext _context;
         private GameFactory _gameFactory;
         private Collider _own;
         private Rigidbody _body;
@@ -47,7 +48,8 @@ namespace Game
 
         public void Init(IEntity entity)
         {
-            _gameFactory = GameContext.Instance.GetGameFactory();
+            _context = GameContext.Instance;
+            _gameFactory = _context.GetGameFactory();
             _collisionEventReceiver = entity.GetCollisionReceiver();
             _bullet = entity;
             _collisionEventReceiver.OnEntered += OnCollision;
@@ -130,7 +132,7 @@ namespace Game
                 // No area damage (WeaponSettings.shellAreaDamage off): the enemy hit takes the shell's damage itself.
                 if (!ExplosionUseCase.HitsArea(_bullet) && target != null && target.HasDamageableTag())
                     DamageUseCase.TakeDamage(target, new TakeDamageArgs(_bullet));
-                ExplosionUseCase.Explode(_bullet, contact.point, collision.collider, _gameFactory, contact.normal, flesh);
+                ExplosionUseCase.Explode(_context, _bullet, contact.point, collision.collider, _gameFactory, contact.normal, flesh);
             }
             else if (target != null && target.HasDamageableTag())
             {

@@ -84,7 +84,7 @@ namespace Game
 
         /// <param name="normal">The struck surface's normal where known (zero: up); the HE spark burst fans out of it.</param>
         /// <param name="flesh">It struck a monster: blood and flesh fly instead of the HE sparks.</param>
-        public static void Explode(IEntity projectile, Vector3 point, Collider hit, GameFactory factory,
+        public static void Explode(IGameContext context, IEntity projectile, Vector3 point, Collider hit, GameFactory factory,
             Vector3 normal = default, bool flesh = false)
         {
             float radius = projectile.GetExplosionRadius();
@@ -106,7 +106,7 @@ namespace Game
             }
             // The shell's own blast sound (weapons.shell_hit); the generic one for this Exploded is skipped then.
             GameSignals.RaiseShellExploded(point);
-            ExplosionEvents.Raise(point, radius);
+            ExplosionEventsUseCase.Raise(context, point, radius);
 
             // The «Мощный фугас» skill of the tank that fired an HE shell (1: none): faster gore and debris, a bigger bite
             float power = ShellPowerUseCase.Of(projectile);
@@ -187,7 +187,7 @@ namespace Game
         /// <summary>
         /// The blast's damage to the enemies without colliders (the horde) through the level's EnemyTargets; entity
         /// enemies already took theirs from <see cref="DamageInRadius"/>. The horde ALSO still takes its own fixed
-        /// damage from <see cref="ExplosionEvents.Exploded"/> (HordeBehaviour) until the AI team drops it.
+        /// damage from <see cref="ExplosionEventsUseCase.Exploded"/> (HordeBehaviour) until the AI team drops it.
         /// </summary>
         private static void DamageEnemiesWithoutColliders(IEntity projectile, Vector3 point, float radius)
         {

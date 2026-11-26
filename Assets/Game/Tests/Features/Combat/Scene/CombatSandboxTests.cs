@@ -21,6 +21,8 @@ namespace Game.Tests
     /// </summary>
     public sealed class CombatSandboxTests
     {
+        private Subscription<Vector3, float> _blasts;
+
         private const string SCENE = "Assets/Game/Voxels/Scenes/VoxelSandbox.unity";
         private const string HORDE_ART = "Assets/Game/Horde/Art/ZombieHordeArtConfig.asset";
         private const int SKILL_TARGET = 3;
@@ -108,7 +110,7 @@ namespace Game.Tests
             Application.onBeforeRender += WriteDrive;
             CombatSignals.XpPicked += OnXpPicked;
             GameSignals.AirBombDropped += OnBombDropped;
-            ExplosionEvents.Exploded += OnExploded;
+            _blasts = ExplosionEventsUseCase.Exploded(GameContext.Instance).Subscribe(OnExploded);
         }
 
         [TearDown]
@@ -117,7 +119,7 @@ namespace Game.Tests
             Application.onBeforeRender -= WriteDrive;
             CombatSignals.XpPicked -= OnXpPicked;
             GameSignals.AirBombDropped -= OnBombDropped;
-            ExplosionEvents.Exploded -= OnExploded;
+            _blasts.Dispose();
             if (_focus != null)
                 Object.Destroy(_focus.gameObject);
             _focus = null;

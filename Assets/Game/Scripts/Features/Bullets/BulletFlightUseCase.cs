@@ -78,7 +78,7 @@ namespace Game
         /// <see cref="MAX_HITS_PER_STEP"/> of them, remembering the last in <paramref name="pierced"/>.
         /// True when the bullet was spent on a monster (already back in the pool).
         /// </summary>
-        public static bool HitEnemies(IEntity bullet, EnemyTargets targets, GameFactory factory, Vector3 from,
+        public static bool HitEnemies(IGameContext context, IEntity bullet, EnemyTargets targets, GameFactory factory, Vector3 from,
             Vector3 to, ref EnemyRef pierced)
         {
             Vector3 path = to - from;
@@ -95,7 +95,7 @@ namespace Game
 
                 if (!SameEnemy(target, pierced))
                 {
-                    if (BulletEnemyHitUseCase.Hit(bullet, targets, target, point, factory))
+                    if (BulletEnemyHitUseCase.Hit(context, bullet, targets, target, point, factory))
                         return true;
                     pierced = target;
                 }

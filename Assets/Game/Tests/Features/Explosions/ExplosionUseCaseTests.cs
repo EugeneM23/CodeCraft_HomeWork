@@ -15,8 +15,13 @@ namespace Game.Tests
         private static readonly Vector3 Origin = new(-3100f, 800f, 3100f);
         private const int Damage = 100;
 
+        private sealed class TestContext : Entity, IGameContext
+        {
+        }
+
         private readonly List<GameObject> _objects = new();
         private bool _areaWas;
+        private TestContext _context;
 
         /// <summary>The damage pass is the shell's area damage: on for these tests (it is off in the game for now).</summary>
         [SetUp]
@@ -24,6 +29,7 @@ namespace Game.Tests
         {
             _areaWas = CombatConfig.Load().Weapons.shellAreaDamage;
             CombatConfig.Load().Weapons.shellAreaDamage = true;
+            _context = new TestContext();
         }
 
         [TearDown]
@@ -73,10 +79,10 @@ namespace Game.Tests
             return health;
         }
 
-        private static void Explode(IEntity shell)
+        private void Explode(IEntity shell)
         {
             Physics.SyncTransforms();
-            ExplosionUseCase.Explode(shell, Origin, null, null);
+            ExplosionUseCase.Explode(_context, shell, Origin, null, null);
         }
 
         [Test]
@@ -87,7 +93,7 @@ namespace Game.Tests
             System.Action<Vector3> onShell = point => { order.Add("shell"); shellPoint = point; };
             System.Action<Vector3, float> onBlast = (_, _) => order.Add("blast");
             GameSignals.ShellExploded += onShell;
-            ExplosionEvents.Exploded += onBlast;
+            using Subscription<Vector3, float> blasts = ExplosionEventsUseCase.Exploded(_context).Subscribe(onBlast);
             try
             {
                 Explode(Shell());
@@ -95,7 +101,6 @@ namespace Game.Tests
             finally
             {
                 GameSignals.ShellExploded -= onShell;
-                ExplosionEvents.Exploded -= onBlast;
             }
 
             Assert.That(order, Is.EqualTo(new[] { "shell", "blast" }));

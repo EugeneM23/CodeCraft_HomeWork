@@ -95,7 +95,7 @@ namespace Game
             // The sweep stopped the step at a wall: monsters behind it are not hit.
             LookUpTargets();
             if (_targets != null &&
-                BulletFlightUseCase.HitEnemies(_entity, _targets, _factory, from, to, ref _pierced))
+                BulletFlightUseCase.HitEnemies(_context, _entity, _targets, _factory, from, to, ref _pierced))
                 return;
 
             BulletFlightUseCase.CutSmoke(entity, from, to, _smokeTunnel);
