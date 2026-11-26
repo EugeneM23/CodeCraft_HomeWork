@@ -125,10 +125,9 @@ namespace Game.Voxels.Tests
         private IEnumerator RunCrater(CraterRun run, bool screenshots)
         {
             yield return LoadSandbox();
-            TankInstaller installer = _tankObject.GetComponent<TankInstaller>();
-            for (int i = 0; i < 3 && installer.PloughPreset.DisplayName != run.Preset; i++)
-                installer.NextPloughPreset();
-            Assert.AreEqual(run.Preset, installer.PloughPreset.DisplayName, "preset");
+            for (int i = 0; i < 3 && TankPloughUseCase.Preset(_tank).DisplayName != run.Preset; i++)
+                TankPloughUseCase.NextPreset(_tank);
+            Assert.AreEqual(run.Preset, TankPloughUseCase.Preset(_tank).DisplayName, "preset");
 
             Assert.IsTrue(TryFindRunway(out Vector3 start, out Vector3 forward), "open ground for a run-up and a crater");
             Vector3 crater = start + forward * (RUN_UP + RIM);
@@ -150,10 +149,10 @@ namespace Game.Voxels.Tests
             Assert.IsNotNull(farGround, "the ground body under the far slope");
             run.SolidBefore = farGround.SolidCount;
             float[] slope = Profile(crater, forward);
-            BoxCollider hull = HullCollider(installer);
+            BoxCollider hull = HullCollider(_tankObject.GetComponent<TankInstaller>());
 
             // What the plough must never touch.
-            TankPloughBehaviour plough = installer.Plough;
+            _tank.TryGetBehaviour(out TankPloughBehaviour plough);
             int thrownBefore = plough.ThrownCubes;
             int throwsBefore = plough.Throws;
             TankSuspension suspension = _tank.GetSuspension();
@@ -295,7 +294,7 @@ namespace Game.Voxels.Tests
                 Assert.IsTrue(TryFindRunway(out Vector3 start, out Vector3 forward), "open ground for a run");
                 yield return PlaceTank(start, forward);
 
-                TankPloughBehaviour plough = _tankObject.GetComponent<TankInstaller>().Plough;
+                _tank.TryGetBehaviour(out TankPloughBehaviour plough);
                 Assert.IsNotNull(plough, "the tank has a plough");
                 IReactiveVariable<Vector2> drive = _tank.GetDriveInput();
                 _tank.TryGetDriveBoost(out IReactiveVariable<bool> boost);

@@ -100,11 +100,67 @@ namespace Game.Tests
 
             Assert.IsTrue(entity.TryGetTankEngine(out TankEngine engine));
             Assert.That(entity.GetBehaviourAt(0), Is.SameAs(engine));
-            Assert.That(installer.Plough, Is.SameAs(entity.GetBehaviourAt(3)));
+            Assert.IsTrue(entity.TryGetBehaviour(out TankPloughBehaviour plough));
+            Assert.That(plough, Is.SameAs(entity.GetBehaviourAt(3)));
             Assert.IsTrue(entity.HasSuspension());
             Assert.IsTrue(entity.HasDriveInput());
             Assert.IsTrue(entity.HasFireCondition());
             Assert.IsFalse(entity.HasSecondaryWeapon(), "no machine gun");
+        }
+
+        [Test]
+        public void Install_WhatOthersRead_IsOnTheEntity()
+        {
+            var entity = new Entity();
+            TankInstaller installer = FullTank();
+            var smoke = Make("Smoke").AddComponent<MonoEntity>();
+            var blast = Make("Blast").AddComponent<MonoEntity>();
+            var cannon = Make("Cannon").AddComponent<MonoEntity>();
+            Set(installer, "_muzzleSmoke", smoke);
+            Set(installer, "_explosionVfx", blast);
+            Set(installer, "_cannon", cannon);
+            var switches = new VoxelMuzzleSmokeSettings { ParticleBurst = true };
+            Set(installer, "_voxelMuzzleSmoke", switches);
+
+            installer.Install(entity);
+
+            Assert.That(entity.GetCannon().Value, Is.SameAs(cannon));
+            Assert.That(entity.GetWreckBlastPrefab().Value, Is.SameAs(blast));
+            Assert.That(entity.GetMuzzleSmokePrefab().Invoke(), Is.SameAs(smoke));
+            switches.ParticleBurst = false;
+            Assert.That(entity.GetMuzzleSmokePrefab().Invoke(), Is.Null, "asked when needed: the voxel smoke turned it off");
+            Assert.That(entity.GetTurretCentre().Invoke(), Is.EqualTo(Vector3.zero), "the pivot's spot: no turret meshes");
+            Assert.That(TankPloughUseCase.Preset(entity), Is.Not.Null);
+        }
+
+        [Test]
+        public void PloughPresets_RoundAndRound_ThePloughFollows()
+        {
+            var entity = new Entity();
+            TankInstaller installer = FullTank();
+            var other = ScriptableObject.CreateInstance<TankPloughConfig>();
+            _objects.Add(other);
+            TankPloughConfig first = ((TankPloughConfig[])typeof(TankInstaller)
+                .GetField("_ploughPresets", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(installer))[0];
+            Set(installer, "_ploughPresets", new[] { first, other });
+            installer.Install(entity);
+            entity.TryGetBehaviour(out TankPloughBehaviour plough);
+
+            Assert.That(TankPloughUseCase.Preset(entity), Is.SameAs(first));
+            TankPloughUseCase.NextPreset(entity);
+            Assert.That(TankPloughUseCase.Preset(entity), Is.SameAs(other));
+            Assert.That(plough.Config, Is.SameAs(other));
+            TankPloughUseCase.NextPreset(entity);
+            Assert.That(TankPloughUseCase.Preset(entity), Is.SameAs(first));
+        }
+
+        [Test]
+        public void PloughPresets_NoneWithoutPresets()
+        {
+            var entity = new Entity();
+
+            Assert.IsNull(TankPloughUseCase.Preset(entity));
+            Assert.DoesNotThrow(() => TankPloughUseCase.NextPreset(entity));
         }
 
         [Test]
