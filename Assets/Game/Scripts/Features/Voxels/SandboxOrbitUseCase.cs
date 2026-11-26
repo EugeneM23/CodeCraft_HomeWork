@@ -202,9 +202,6 @@ namespace Game
 
         #region Generic
 
-        /// <summary>Share (0..1) to move towards a target this frame for a frame-rate independent exponential ease at <paramref name="rate"/> per second.</summary>
-        public static float ComputeEase(float rate, float deltaTime) => 1f - Mathf.Exp(-rate * deltaTime);
-
         /// <summary>Whether a click at <paramref name="now"/> is the second of a double click after one at <paramref name="last"/>.</summary>
         public static bool IsDoubleClick(float now, float last, float window) => now - last < window;
 

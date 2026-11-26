@@ -225,7 +225,7 @@ namespace Game
             SandboxOrbitTuning tuning = Tuning();
             SandboxOrbitUseCase.Steer(tuning, held, held ? _input.Look : Vector2.zero, _maxPitch, ref _yaw, ref _pitch, ref _peek);
 
-            float blend = SandboxOrbitUseCase.ComputeEase(_ease, Time.unscaledDeltaTime);
+            float blend = SpringUseCase.SmoothRate(Time.unscaledDeltaTime, _ease);
             _shownYaw = Mathf.LerpAngle(_shownYaw, _yaw, blend);
             _shownPitch = Mathf.Lerp(_shownPitch, _pitch, blend);
             // No look ahead while not tilting: it moved the camera off the scene's spot.

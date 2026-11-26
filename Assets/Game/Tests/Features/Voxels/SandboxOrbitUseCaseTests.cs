@@ -173,13 +173,6 @@ namespace Game.Tests
         }
 
         [Test]
-        public void ComputeEase_IsOneMinusExp()
-        {
-            // 1 − e^(−1.2) = 0.698806.
-            Assert.That(SandboxOrbitUseCase.ComputeEase(12f, 0.1f), Is.EqualTo(0.698806f).Within(1e-5f));
-        }
-
-        [Test]
         public void IsDoubleClick_WithinTheWindow()
         {
             Assert.That(SandboxOrbitUseCase.IsDoubleClick(1.2f, 1f, 0.3f), Is.True);
