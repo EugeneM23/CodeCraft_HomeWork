@@ -64,32 +64,14 @@ namespace Game
                 return;
 
             for (int i = 0; i < Squashed.Count; i++)
-            {
-                Bounds piece = Squashed[i];
-                Vector3 side = TankSquashUseCase.Side(piece.center, centre, frame.right);
-                Vector3 size = piece.size;
-                float volume = size.x * size.y * size.z;
-                VoxelSpray.Goo(piece.center, Vector3.up + side * 0.7f, TankSquashUseCase.Drops(volume), TankSquashUseCase.GOO_SPEED,
-                    0.45f, TankSquashUseCase.Goo, TankSquashUseCase.GOO_SIZE, velocity * TankSquashUseCase.INHERIT,
-                    Mathf.Min(0.3f, piece.extents.magnitude * 0.5f));
-                // Only the track that ran over it gets bloody, and leaves red prints for a while.
-                TankBloodStains.Squash(new Vector3(piece.center.x, piece.min.y, piece.center.z), TankSquashUseCase.Stain(volume));
-            }
+                TankSquashUseCase.SquashPiece(Squashed[i], centre, frame.right, velocity);
         }
 
-        /// <summary>
-        /// A piece of gore lying as debris that a road wheel crushed (VoxelDebris.FleshBurst): goo out to the side it was on,
-        /// and the blood on that track, as for a piece of flesh (FixedTick).
-        /// </summary>
+        /// <summary>A piece of gore lying as debris that a road wheel crushed (VoxelDebris.FleshBurst) bursts like a piece of flesh.</summary>
         private void Burst(Vector3 centre, float volume, int cubes)
         {
             Transform frame = _hull.transform;
-            Vector3 side = TankSquashUseCase.Side(centre, frame.TransformPoint(_hull.center), frame.right);
-            float reach = TankSquashUseCase.BurstReach(volume);
-            VoxelSpray.Goo(centre + Vector3.up * 0.1f, Vector3.up + side * 0.7f, TankSquashUseCase.Drops(volume),
-                TankSquashUseCase.GOO_SPEED, 0.45f, TankSquashUseCase.Goo, TankSquashUseCase.GOO_SIZE,
-                _body.linearVelocity * TankSquashUseCase.INHERIT, reach);
-            TankBloodStains.Squash(centre - Vector3.up * reach, Mathf.Max(TankSquashUseCase.Stain(volume), 0.3f));
+            TankSquashUseCase.BurstPiece(centre, volume, frame.TransformPoint(_hull.center), frame.right, _body.linearVelocity);
             BurstCount++;
         }
 

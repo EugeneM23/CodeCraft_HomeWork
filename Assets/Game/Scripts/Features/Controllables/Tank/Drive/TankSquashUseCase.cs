@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using Game.Voxels;
 using UnityEngine;
 
 namespace Game
@@ -35,12 +37,45 @@ namespace Game
         /// <summary>Fewest cubes of a crushed piece of gore (VoxelDebris.FleshBurst) that bursts into goo: a lone drop just goes.</summary>
         public const int MIN_BURST_CUBES = 4;
 
-        /// <summary>Blood, meat and a little green skin: what a burst body part is.</summary>
-        public static readonly Color32[] Goo =
+        /// <summary>Blood, meat and a little green skin: what a burst body part is. Handed to VoxelSpray here only.</summary>
+        private static readonly Color32[] GooPalette =
         {
             new Color(0.62f, 0.04f, 0.03f), new Color(0.45f, 0.03f, 0.02f), new Color(0.62f, 0.04f, 0.03f),
             new Color(0.55f, 0.12f, 0.12f), new Color(0.70f, 0.28f, 0.28f), new Color(0.36f, 0.55f, 0.24f)
         };
+
+        /// <summary>The goo's colours, read-only.</summary>
+        public static readonly ReadOnlyCollection<Color32> Goo = System.Array.AsReadOnly(GooPalette);
+
+        /// <summary>
+        /// A piece of voxel flesh the tracks ran over: a splash of goo out to the side of the hull it lay on, and blood on
+        /// the track that ran over it, which leaves red prints for a while.
+        /// </summary>
+        /// <param name="piece">The piece's bounds (VoxelCorpses.Squash).</param>
+        /// <param name="hullCentre">The hull box's centre in the world.</param>
+        /// <param name="right">The hull's right.</param>
+        public static void SquashPiece(Bounds piece, Vector3 hullCentre, Vector3 right, Vector3 tankVelocity)
+        {
+            Vector3 side = Side(piece.center, hullCentre, right);
+            Vector3 size = piece.size;
+            float volume = size.x * size.y * size.z;
+            VoxelSpray.Goo(piece.center, Vector3.up + side * 0.7f, Drops(volume), GOO_SPEED, 0.45f, GooPalette, GOO_SIZE,
+                tankVelocity * INHERIT, Mathf.Min(0.3f, piece.extents.magnitude * 0.5f));
+            TankBloodStains.Squash(new Vector3(piece.center.x, piece.min.y, piece.center.z), Stain(volume));
+        }
+
+        /// <summary>
+        /// A piece of gore lying as debris that a road wheel crushed (VoxelDebris.FleshBurst): goo out to the side it was
+        /// on, and the blood on that track, as for a piece of flesh (<see cref="SquashPiece"/>).
+        /// </summary>
+        public static void BurstPiece(Vector3 centre, float volume, Vector3 hullCentre, Vector3 right, Vector3 tankVelocity)
+        {
+            Vector3 side = Side(centre, hullCentre, right);
+            float reach = BurstReach(volume);
+            VoxelSpray.Goo(centre + Vector3.up * 0.1f, Vector3.up + side * 0.7f, Drops(volume), GOO_SPEED, 0.45f, GooPalette,
+                GOO_SIZE, tankVelocity * INHERIT, reach);
+            TankBloodStains.Squash(centre - Vector3.up * reach, Mathf.Max(Stain(volume), 0.3f));
+        }
 
         /// <summary>The tank runs things over only while it moves at least <see cref="MIN_SPEED"/>.</summary>
         public static bool IsRunningOver(Vector3 velocity) => !(velocity.sqrMagnitude < MIN_SPEED * MIN_SPEED);

@@ -58,6 +58,44 @@ namespace Game.Tests
         }
 
         [Test]
+        public void Goo_IsReadOnly()
+        {
+            Assert.That(TankSquashUseCase.Goo.Count, Is.EqualTo(6));
+            Assert.That(((System.Collections.Generic.IList<Color32>)TankSquashUseCase.Goo).IsReadOnly, Is.True);
+        }
+
+        [Test]
+        public void SquashPiece_BloodiesTheTrack()
+        {
+            TankBloodStains.Clear();
+            try
+            {
+                TankSquashUseCase.SquashPiece(new Bounds(new Vector3(0.8f, 0.2f, 0f), Vector3.one * 0.4f), Vector3.zero,
+                    Vector3.right, Vector3.forward);
+                Assert.That(TankBloodStains.Count, Is.EqualTo(1));
+            }
+            finally
+            {
+                TankBloodStains.Clear();
+            }
+        }
+
+        [Test]
+        public void BurstPiece_BloodiesTheTrack()
+        {
+            TankBloodStains.Clear();
+            try
+            {
+                TankSquashUseCase.BurstPiece(new Vector3(-0.8f, 0.2f, 0f), 0.05f, Vector3.zero, Vector3.right, Vector3.forward);
+                Assert.That(TankBloodStains.Count, Is.EqualTo(1));
+            }
+            finally
+            {
+                TankBloodStains.Clear();
+            }
+        }
+
+        [Test]
         public void Stain_AHeavyPieceStainsInFull()
         {
             Assert.That(TankSquashUseCase.Stain(TankSquashUseCase.HEAVY_VOLUME), Is.EqualTo(1f));
