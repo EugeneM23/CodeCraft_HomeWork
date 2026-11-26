@@ -92,6 +92,42 @@ namespace Game.Voxels
                 math.lerp(look.colour.b, look.fadeColour.b, t), Alpha(t, look.opacity));
         }
 
+        // ---------- One cube, with the knobs the tank's smoke takes from its settings ----------
+
+        /// <summary>
+        /// A drifting cube's frame with its brake and lift worked out for the frame: velocity × <paramref name="damp"/>,
+        /// plus a random <paramref name="kick"/> (turbulence; zero for none), plus <paramref name="lift"/>; then moved.
+        /// </summary>
+        public static void Drift(ref Vector3 position, ref Vector3 velocity, float damp, Vector3 kick, Vector3 lift,
+            float deltaTime)
+        {
+            velocity = velocity * damp + kick + lift;
+            position += velocity * deltaTime;
+        }
+
+        /// <summary>
+        /// A cube's opacity at <paramref name="t"/> of its life: full, then thinning to none from <paramref name="fadeStart"/>
+        /// (the span at least 0.01 of the life).
+        /// </summary>
+        public static float Alpha(float t, float opacity, float fadeStart) =>
+            opacity * (1f - math.smoothstep(0f, 1f, math.saturate((t - fadeStart) / math.max(0.01f, 1f - fadeStart))));
+
+        /// <summary>
+        /// A cube's edge at <paramref name="t"/> of its life: from 40 % of <paramref name="size"/> swelling to all of it
+        /// over <paramref name="growTime"/>, shrinking by half from <paramref name="shrinkFrom"/> over
+        /// <paramref name="shrinkSpan"/>, times <paramref name="swell"/> (bursting smoke keeps swelling).
+        /// </summary>
+        public static float Edge(float t, float size, float growTime, float shrinkFrom, float shrinkSpan, float swell)
+        {
+            float grow = math.smoothstep(0f, 1f, t / growTime);
+            float shrink = 1f - 0.5f * math.smoothstep(0f, 1f, (t - shrinkFrom) / shrinkSpan);
+            return math.lerp(0.4f, 1f, grow) * shrink * swell * size;
+        }
+
+        /// <summary>A cube's matrix: at <paramref name="position"/>, its edge <paramref name="edge"/>, not turned.</summary>
+        public static Matrix4x4 CubeMatrix(Vector3 position, float edge) =>
+            new() { m00 = edge, m11 = edge, m22 = edge, m03 = position.x, m13 = position.y, m23 = position.z, m33 = 1f };
+
         // ---------- Over a buffer ----------
 
         /// <summary>
