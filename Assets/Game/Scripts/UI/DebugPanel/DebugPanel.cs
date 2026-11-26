@@ -5,7 +5,6 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace Game
@@ -24,8 +23,6 @@ namespace Game
     {
         public const string RESOURCE_PATH = "UI/DebugPanel";
         private const float REFRESH_INTERVAL = 0.25f;
-        private const float FRAME_SMOOTHING = 0.05f;
-        private static readonly string[] SandboxScenes = { "VoxelSandbox", "VoxelSandbox_Level", "VillageBlockout", "TestTown" };
 
         [SerializeField] private GameObject _window;
         [SerializeField] private TMP_Text _status;
@@ -74,23 +71,7 @@ namespace Game
         public static float FrameMs => s_instance != null ? s_instance._frameMs : 0f;
 
         /// <summary>Editor and development builds: everywhere; a release build: only with the sandbox loaded.</summary>
-        public static bool Allowed
-        {
-            get
-            {
-                if (Debug.isDebugBuild)
-                    return true;
-
-                for (int i = 0; i < SceneManager.sceneCount; i++)
-                {
-                    string scene = SceneManager.GetSceneAt(i).name;
-                    if (Array.IndexOf(SandboxScenes, scene) >= 0)
-                        return true;
-                }
-
-                return false;
-            }
-        }
+        public static bool Allowed => DebugPanelUseCase.IsAllowed(Debug.isDebugBuild);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -175,13 +156,9 @@ namespace Game
 
             _open = true;
             DebugCommands.EnsureCatalogEntries();
-            IGameInput input = AppServices.Input;
-            _gameplayWasOn = input.Controls.Tank.enabled;
-            input.SetGameplayEnabled(false);
             _cursorLock = Cursor.lockState;
             _cursorVisible = Cursor.visible;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            _gameplayWasOn = DebugPanelUseCase.TakeInput(AppServices.Input);
 
             if (EventSystem.current == null)
             {
@@ -207,10 +184,7 @@ namespace Game
             _ownEventSystem = null;
 
             // Back as it was, unless a menu took the battle meanwhile (it owns the input and the cursor then)
-            if (_gameplayWasOn)
-                AppServices.Input.SetGameplayEnabled(true);
-            Cursor.lockState = _cursorLock;
-            Cursor.visible = _cursorVisible;
+            DebugPanelUseCase.GiveBackInput(AppServices.Input, _gameplayWasOn, _cursorLock, _cursorVisible);
             EventSystem.current?.SetSelectedGameObject(null);
         }
 
@@ -219,7 +193,7 @@ namespace Game
         private void Update() // perf-ok: debug panel; closed it only smooths the frame time
         {
             float dt = Time.unscaledDeltaTime * 1000f;
-            _frameMs = Mathf.Lerp(_frameMs, dt, FRAME_SMOOTHING);
+            _frameMs = DebugPanelUseCase.SmoothFrame(_frameMs, dt);
             _worstWindow = Mathf.Max(_worstWindow, dt);
             DebugPanelRegistry.Tick();
 
@@ -234,19 +208,14 @@ namespace Game
             {
                 // A menu that closed meanwhile (the pause) turns the gameplay maps back on: they stay off while open
                 if (AppServices.Input.Controls.Tank.enabled)
-                {
-                    _gameplayWasOn = true;
-                    AppServices.Input.SetGameplayEnabled(false);
-                    Cursor.lockState = CursorLockMode.None;
-                    Cursor.visible = true;
-                }
+                    _gameplayWasOn = DebugPanelUseCase.TakeInput(AppServices.Input);
 
                 if (_dirty)
                     Rebuild();
             }
 
             float now = Time.unscaledTime;
-            if (now < _nextRefresh)
+            if (!DebugPanelUseCase.IsRefreshDue(now, _nextRefresh))
                 return;
 
             _nextRefresh = now + REFRESH_INTERVAL;
@@ -263,7 +232,7 @@ namespace Game
         {
             if (!_fpsCorner.gameObject.activeSelf)
                 _fpsCorner.gameObject.SetActive(true);
-            _fpsCorner.SetText("{0:0} FPS  {1:1} мс  макс {2:1}", 1000f / Mathf.Max(0.1f, _frameMs), _frameMs, _worstMs);
+            _fpsCorner.SetText("{0:0} FPS  {1:1} мс  макс {2:1}", DebugPanelUseCase.Fps(_frameMs), _frameMs, _worstMs);
         }
 
         // ---------- Build ----------
@@ -272,8 +241,7 @@ namespace Game
         {
             _dirty = false;
             IReadOnlyList<string> categories = DebugPanelRegistry.Categories;
-            if (_category == null || !Contains(categories, _category))
-                _category = categories.Count > 0 ? categories[0] : null;
+            _category = DebugPanelUseCase.PickCategory(_category, categories);
 
             RebuildTabs(categories);
             RebuildRows();
@@ -362,8 +330,8 @@ namespace Game
                     row.Root = toggle.gameObject;
                     row.Toggle = toggle;
                     row.Label = toggle.GetComponentInChildren<TMP_Text>(true);
-                    toggle.SetIsOnWithoutNotify(Read(entry.GetToggle));
-                    toggle.onValueChanged.AddListener(v => Run(() => entry.SetToggle?.Invoke(v)));
+                    toggle.SetIsOnWithoutNotify(DebugPanelUseCase.ReadToggle(entry));
+                    toggle.onValueChanged.AddListener(v => DebugPanelUseCase.SetToggle(entry, v));
                     break;
                 }
                 case DebugEntryKind.Slider:
@@ -374,8 +342,8 @@ namespace Game
                     row.Slider = rect.GetComponentInChildren<Slider>(true);
                     row.Slider.minValue = entry.Min;
                     row.Slider.maxValue = entry.Max;
-                    row.Slider.SetValueWithoutNotify(ReadValue(entry));
-                    row.Slider.onValueChanged.AddListener(v => Run(() => entry.SetValue?.Invoke(v)));
+                    row.Slider.SetValueWithoutNotify(DebugPanelUseCase.ReadValue(entry));
+                    row.Slider.onValueChanged.AddListener(v => DebugPanelUseCase.SetValue(entry, v));
                     break;
                 }
                 default:
@@ -396,7 +364,7 @@ namespace Game
 
         private void Refresh()
         {
-            _status.SetText("{0:0} FPS   {1:1} мс   макс {2:1} мс   время ×{3:2}", 1000f / Mathf.Max(0.1f, _frameMs), _frameMs,
+            _status.SetText("{0:0} FPS   {1:1} мс   макс {2:1} мс   время ×{3:2}", DebugPanelUseCase.Fps(_frameMs), _frameMs,
                 _worstMs, Time.timeScale);
 
             for (int i = 0; i < _rows.Count; i++)
@@ -411,25 +379,23 @@ namespace Game
 
                 if (entry.Label != null && row.Label != null)
                 {
-                    string label = entry.ReadLabel();
-                    if (entry.Kind == DebugEntryKind.Slider)
-                        label = $"{label}: {ReadValue(entry):0.##}";
+                    string label = DebugPanelUseCase.RowLabel(entry);
                     if (row.Label.text != label)
                         row.Label.text = label;
                 }
 
                 if (row.Toggle != null)
-                    row.Toggle.SetIsOnWithoutNotify(Read(entry.GetToggle));
+                    row.Toggle.SetIsOnWithoutNotify(DebugPanelUseCase.ReadToggle(entry));
 
                 if (row.Slider != null && !IsDragging(row.Slider))
-                    row.Slider.SetValueWithoutNotify(ReadValue(entry));
+                    row.Slider.SetValueWithoutNotify(DebugPanelUseCase.ReadValue(entry));
 
                 if (row.Buttons != null && entry.ButtonText != null)
                 {
                     for (int b = 0; b < row.Buttons.Length; b++)
                     {
                         string text = entry.ReadButton(b);
-                        bool shown = !string.IsNullOrEmpty(text);
+                        bool shown = DebugPanelUseCase.IsButtonShown(text);
                         if (row.Buttons[b].gameObject.activeSelf != shown)
                             row.Buttons[b].gameObject.SetActive(shown);
                         if (shown && row.ButtonLabels[b].text != text)
@@ -441,60 +407,13 @@ namespace Game
 
         private void Press(DebugEntry entry, int index)
         {
-            Run(() => entry.Pressed?.Invoke(index));
+            DebugPanelUseCase.Press(entry, index);
             _nextRefresh = 0f; // show the result at once
-        }
-
-        private static void Run(Action action)
-        {
-            try
-            {
-                action();
-            }
-            catch (Exception e)
-            {
-                Debug.LogException(e);
-            }
-        }
-
-        private static bool Read(Func<bool> get)
-        {
-            try
-            {
-                return get != null && get();
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
-        private static float ReadValue(DebugEntry entry)
-        {
-            try
-            {
-                return entry.GetValue != null ? entry.GetValue() : entry.Min;
-            }
-            catch (Exception)
-            {
-                return entry.Min;
-            }
         }
 
         private static bool IsDragging(Slider slider) =>
             EventSystem.current != null && EventSystem.current.currentSelectedGameObject == slider.gameObject &&
             Mouse.current != null && Mouse.current.leftButton.isPressed;
-
-        private static bool Contains(IReadOnlyList<string> list, string value)
-        {
-            for (int i = 0; i < list.Count; i++)
-            {
-                if (list[i] == value)
-                    return true;
-            }
-
-            return false;
-        }
 
         private sealed class Row
         {
