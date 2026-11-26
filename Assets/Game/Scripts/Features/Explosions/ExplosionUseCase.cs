@@ -105,7 +105,7 @@ namespace Game
                 DamageEnemiesWithoutColliders(projectile, point, creatures);
             }
             // The shell's own blast sound (weapons.shell_hit); the generic one for this Exploded is skipped then.
-            GameSignals.RaiseShellExploded(point);
+            GameSignalsUseCase.RaiseShellExploded(context, point);
             ExplosionEventsUseCase.Raise(context, point, radius);
 
             // The «Мощный фугас» skill of the tank that fired an HE shell (1: none): faster gore and debris, a bigger bite
@@ -158,7 +158,7 @@ namespace Game
             SpawnCrumbs(projectile, point, hit, factory);
 
             // A crater and a fountain of mud, when it went off on or just above mud.
-            MudImpactUseCase.Blast(point, radius);
+            MudImpactUseCase.Blast(context, point, radius);
 
             if (projectile.TryGetCameraShakeArgs(out CameraShakeArgs shake))
                 CameraShakeUseCase.ShakePlayerCamera(shake);

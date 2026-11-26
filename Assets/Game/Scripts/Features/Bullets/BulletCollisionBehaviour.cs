@@ -120,7 +120,7 @@ namespace Game
 
             // A blast marks the mud itself (ExplosionUseCase); a plain bullet leaves a dent here.
             if (mud && !ExplosionUseCase.IsExplosive(_bullet))
-                MudImpactUseCase.Bullet(collision.collider, collision.GetContact(0).point,
+                MudImpactUseCase.Bullet(_context, collision.collider, collision.GetContact(0).point,
                     _bullet.GetMoveDirection().Value);
 
             if (ExplosionUseCase.IsExplosive(_bullet))

@@ -9,7 +9,7 @@ namespace Game.AudioEngine.Adapters
 {
     /// <summary>
     /// Sounds of the moments without an entity event: blasts, carved and broken voxels, mud hits, crushes, the
-    /// air strike, the tank's nose ploughing in. Listens to <see cref="GameSignals"/>, <see cref="VoxelSignals"/>,
+    /// air strike, the tank's nose ploughing in. Listens to the GameContext's GameSignalsUseCase and CombatSignalsUseCase.XpPicked, <see cref="VoxelSignals"/>,
     /// the GameContext's blasts (ExplosionEventsUseCase) and <see cref="TankPloughEvents"/> while its GameAudio is
     /// enabled. Debris landing after a big carve and the bombs whistling are kept in fixed buffers: no
     /// allocation per signal or per frame.
@@ -40,7 +40,7 @@ namespace Game.AudioEngine.Adapters
         private readonly Action<Vector3, float, int> _onAirBlasted;
         private readonly Action<Vector3, float> _onFractured;
         private readonly Action<Vector3, float> _onPloughed;
-        private readonly Action<Vector3> _onXpPicked;
+        private readonly Action<Vector3, int> _onXpPicked;
         private readonly Action _onEliteAppeared;
         private readonly Action _onEliteGone;
 
@@ -53,7 +53,7 @@ namespace Game.AudioEngine.Adapters
         private int _bombCount;
 
         private bool _subscribed;
-        private Subscription<Vector3, float> _exploded;
+        private readonly System.Collections.Generic.List<IDisposable> _subscriptions = new(); // to the GameContext's events
 
         /// <summary>An ExplosionEventsUseCase blast this close (m²) to the frame's air blast is that same bomb.</summary>
         private const float AIR_BLAST_MATCH_SQR = 1f;
@@ -88,17 +88,19 @@ namespace Game.AudioEngine.Adapters
 
             _subscribed = true;
             if (context != null)
-                _exploded = ExplosionEventsUseCase.Exploded(context).Subscribe(_onExploded);
-            GameSignals.ShellExploded += _onShellExploded;
-            GameSignals.MudHit += _onMudHit;
-            GameSignals.Crushed += _onCrushed;
-            GameSignals.AirStrikeCalled += _onAirStrikeCalled;
-            GameSignals.AirBombDropped += _onAirBombDropped;
+            {
+                _subscriptions.Add(ExplosionEventsUseCase.Exploded(context).Subscribe(_onExploded));
+                _subscriptions.Add(GameSignalsUseCase.ShellExploded(context).Subscribe(_onShellExploded));
+                _subscriptions.Add(GameSignalsUseCase.MudHit(context).Subscribe(_onMudHit));
+                _subscriptions.Add(GameSignalsUseCase.Crushed(context).Subscribe(_onCrushed));
+                _subscriptions.Add(GameSignalsUseCase.AirStrikeCalled(context).Subscribe(_onAirStrikeCalled));
+                _subscriptions.Add(GameSignalsUseCase.AirBombDropped(context).Subscribe(_onAirBombDropped));
+                _subscriptions.Add(CombatSignalsUseCase.XpPicked(context).Subscribe(_onXpPicked));
+            }
             VoxelSignals.Carved += _onCarved;
             VoxelSignals.AirBlasted += _onAirBlasted;
             VoxelSignals.Fractured += _onFractured;
             TankPloughEvents.Ploughed += _onPloughed;
-            GameSignals.XpPicked += _onXpPicked;
             EliteStatus.Appeared += _onEliteAppeared;
             EliteStatus.Died += _onEliteGone;
         }
@@ -109,18 +111,13 @@ namespace Game.AudioEngine.Adapters
                 return;
 
             _subscribed = false;
-            _exploded.Dispose();
-            _exploded = default;
-            GameSignals.ShellExploded -= _onShellExploded;
-            GameSignals.MudHit -= _onMudHit;
-            GameSignals.Crushed -= _onCrushed;
-            GameSignals.AirStrikeCalled -= _onAirStrikeCalled;
-            GameSignals.AirBombDropped -= _onAirBombDropped;
+            foreach (IDisposable subscription in _subscriptions)
+                subscription.Dispose();
+            _subscriptions.Clear();
             VoxelSignals.Carved -= _onCarved;
             VoxelSignals.AirBlasted -= _onAirBlasted;
             VoxelSignals.Fractured -= _onFractured;
             TankPloughEvents.Ploughed -= _onPloughed;
-            GameSignals.XpPicked -= _onXpPicked;
             EliteStatus.Appeared -= _onEliteAppeared;
             EliteStatus.Died -= _onEliteGone;
 
@@ -214,7 +211,7 @@ namespace Game.AudioEngine.Adapters
             GameAudio.Play(AudioKeys.Tank.PLOUGH, point);
         }
 
-        private static void OnXpPicked(Vector3 point) => GameAudio.Run.XpPicked();
+        private static void OnXpPicked(Vector3 point, int value) => GameAudio.Run.XpPicked();
 
         private void OnAirBlasted(Vector3 point, float radius, int voxels)
         {

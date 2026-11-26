@@ -46,14 +46,17 @@ namespace Game
 
         private readonly Transform _tank;
         private readonly SmokeScreen _screen;
+        private readonly IGameContext _context; // the level whose CombatSignalsUseCase.SmokeDeployed is raised
         private float _readyAt = float.NegativeInfinity;
         private float _duration;
         private float _cooldown;
 
-        public SmokeLauncherModule(Transform tank, SmokeScreen screen, float duration, float cooldown)
+        public SmokeLauncherModule(Transform tank, SmokeScreen screen, float duration, float cooldown,
+            IGameContext context = null)
         {
             _tank = tank;
             _screen = screen;
+            _context = context;
             Duration = duration;
             Cooldown = cooldown;
         }
@@ -103,7 +106,7 @@ namespace Game
             }
 
             _screen?.Add(centre, COVER_RADIUS, _duration);
-            CombatSignals.RaiseSmokeDeployed(centre, COVER_RADIUS);
+            CombatSignalsUseCase.RaiseSmokeDeployed(_context, centre, COVER_RADIUS);
             return true;
         }
 

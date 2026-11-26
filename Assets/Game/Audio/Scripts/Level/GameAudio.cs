@@ -62,7 +62,7 @@ namespace Game.AudioEngine.Adapters
 
         /// <summary>
         /// The level reports enemy deaths (IEnemyDeaths): death cries and crushes are played from the report, not by
-        /// MonsterAudioBehaviour or GameSignals.Crushed, so each death sounds once.
+        /// MonsterAudioBehaviour or GameSignalsUseCase.Crushed, so each death sounds once.
         /// </summary>
         public static bool DeathsReported => s_instance != null && s_instance._runEvents != null && s_instance._runEvents.HasDeaths;
 

@@ -108,7 +108,7 @@ namespace Game.Tests
             MudSurface mud = Mud();
             Vector3 hit = new(Far.x + 2f, Top, Far.z - 3f);
 
-            MudImpactUseCase.Bullet(mud.GetComponent<Collider>(), hit, new Vector3(1f, -1f, 0f));
+            MudImpactUseCase.Bullet(null, mud.GetComponent<Collider>(), hit, new Vector3(1f, -1f, 0f));
 
             List<Vector3> dent = Dents(mud);
             Assert.That(dent, Has.Count.EqualTo(4));
@@ -122,7 +122,7 @@ namespace Game.Tests
         {
             MudSurface mud = Mud();
 
-            MudImpactUseCase.Bullet(mud.GetComponent<Collider>(), new Vector3(Far.x, Top, Far.z), Vector3.right);
+            MudImpactUseCase.Bullet(null, mud.GetComponent<Collider>(), new Vector3(Far.x, Top, Far.z), Vector3.right);
 
             Vector4 shape = Part<List<Vector4>>(mud, "_dents", "Params")[0];
             Assert.That(shape.x, Is.GreaterThan(shape.y * 1.5f));
@@ -133,7 +133,7 @@ namespace Game.Tests
         {
             MudSurface mud = Mud();
 
-            MudImpactUseCase.Bullet(Floor(), new Vector3(Far.x, Top, Far.z), Vector3.down);
+            MudImpactUseCase.Bullet(null, Floor(), new Vector3(Far.x, Top, Far.z), Vector3.down);
 
             Assert.That(Dents(mud), Is.Empty);
         }
@@ -143,7 +143,7 @@ namespace Game.Tests
         {
             MudSurface mud = Mud();
 
-            MudImpactUseCase.Blast(new Vector3(Far.x, Top + 0.1f, Far.z), 3f);
+            MudImpactUseCase.Blast(null, new Vector3(Far.x, Top + 0.1f, Far.z), 3f);
 
             List<Vector3> dents = Dents(mud);
             Assert.That(dents.Count / 4, Is.InRange(1 + 3, 1 + 6), "a crater and three to six pits");
@@ -158,7 +158,7 @@ namespace Game.Tests
             // Half the reach up: half as deep as the 1.2-1.6 a blast on the ground digs.
             MudSurface mud = Mud();
 
-            MudImpactUseCase.Blast(new Vector3(Far.x, Top + 0.75f, Far.z), 3f);
+            MudImpactUseCase.Blast(null, new Vector3(Far.x, Top + 0.75f, Far.z), 3f);
 
             float depth = Part<List<Vector4>>(mud, "_dents", "Params")[0].z;
             Assert.That(depth, Is.InRange(0.6f - 1e-4f, 0.8f + 1e-4f));
@@ -169,7 +169,7 @@ namespace Game.Tests
         {
             MudSurface mud = Mud();
 
-            MudImpactUseCase.Blast(new Vector3(Far.x, Top + 3f, Far.z), 3f);
+            MudImpactUseCase.Blast(null, new Vector3(Far.x, Top + 3f, Far.z), 3f);
 
             Assert.That(Dents(mud), Is.Empty);
         }

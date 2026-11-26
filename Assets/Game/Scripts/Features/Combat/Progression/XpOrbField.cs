@@ -8,7 +8,7 @@ namespace Game
     /// The level's experience orbs (a GameContext behaviour, added by <see cref="ProgressionSetup"/>). Dead enemies
     /// (IEnemyDeaths.Died) drop orbs worth their kind's experience (<see cref="XpSettings"/>); the tank pulls in those
     /// within the pickup radius (× the magnet's PickupRadiusFactor), and ArenaLeft pulls in all of them. A collected
-    /// orb goes to IRunService.AddExperience and CombatSignals / GameSignals.XpPicked. The data is
+    /// orb goes to IRunService.AddExperience and CombatSignalsUseCase.XpPicked. The data is
     /// <see cref="XpOrbBuffer"/>; this class drops, ticks and draws.
     /// </summary>
     /// <remarks>
@@ -154,8 +154,7 @@ namespace Game
             {
                 _buffer.GetCollected(i, out Vector3 point, out int value);
                 _run?.AddExperience(value);
-                CombatSignals.RaiseXpPicked(point, value);
-                GameSignals.RaiseXpPicked(point);
+                CombatSignalsUseCase.RaiseXpPicked(_context, point, value);
             }
         }
 

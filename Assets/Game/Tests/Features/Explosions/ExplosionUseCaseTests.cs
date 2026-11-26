@@ -92,16 +92,9 @@ namespace Game.Tests
             Vector3 shellPoint = Vector3.zero;
             System.Action<Vector3> onShell = point => { order.Add("shell"); shellPoint = point; };
             System.Action<Vector3, float> onBlast = (_, _) => order.Add("blast");
-            GameSignals.ShellExploded += onShell;
+            using Subscription<Vector3> shells = GameSignalsUseCase.ShellExploded(_context).Subscribe(onShell);
             using Subscription<Vector3, float> blasts = ExplosionEventsUseCase.Exploded(_context).Subscribe(onBlast);
-            try
-            {
-                Explode(Shell());
-            }
-            finally
-            {
-                GameSignals.ShellExploded -= onShell;
-            }
+            Explode(Shell());
 
             Assert.That(order, Is.EqualTo(new[] { "shell", "blast" }));
             Assert.That(shellPoint, Is.EqualTo(Origin));

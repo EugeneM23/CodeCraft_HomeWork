@@ -155,13 +155,14 @@ namespace Game.Voxels.Tests
                     exploded++;
             };
             Application.logMessageReceived += collect;
-            GameSignals.AirBombDropped += onDropped;
+            Atomic.Elements.Subscription<Transform> drops = default;
             Atomic.Elements.Subscription<Vector3, float> blasts = default;
 
             try
             {
                 yield return EditorSceneManager.LoadSceneAsyncInPlayMode(SCENE, new LoadSceneParameters(LoadSceneMode.Single));
                 yield return null;
+                drops = GameSignalsUseCase.AirBombDropped(GameContext.Instance).Subscribe(onDropped);
                 blasts = ExplosionEventsUseCase.Exploded(GameContext.Instance).Subscribe(onExploded);
 
                 VoxelAirStrike strike = Object.FindFirstObjectByType<VoxelAirStrike>();
@@ -187,7 +188,7 @@ namespace Game.Voxels.Tests
             finally
             {
                 Application.logMessageReceived -= collect;
-                GameSignals.AirBombDropped -= onDropped;
+                drops.Dispose();
                 blasts.Dispose();
                 LogAssert.ignoreFailingMessages = false;
             }
@@ -208,7 +209,7 @@ namespace Game.Voxels.Tests
             bool on = (bool)onField.GetValue(strike);
             float next = (float)nextField.GetValue(strike);
             if (AirStrikeUseCase.ToggleStrikes(ref on, ref next, GameTicks.Time, (float)resumeField.GetValue(strike)))
-                GameSignals.RaiseAirStrikeCalled();
+                GameSignalsUseCase.RaiseAirStrikeCalled(GameContext.Instance);
             onField.SetValue(strike, on);
             nextField.SetValue(strike, next);
         }

@@ -167,7 +167,7 @@ namespace Game
             // Back on: the next bomb a moment later, not at once and not a whole interval on.
             if (AppServices.Input.Controls.Sandbox.AirStrike.WasPressedThisFrame()
                 && AirStrikeUseCase.ToggleStrikes(ref _on, ref _next, GameTicks.Time, _resumeDelay))
-                GameSignals.RaiseAirStrikeCalled();
+                GameSignalsUseCase.RaiseAirStrikeCalled(GameContext.TryGetInstance(out GameContext game) ? game : null);
 
             if (!_looped)
                 OnUpdate(Time.deltaTime);
@@ -209,7 +209,7 @@ namespace Game
             bomb.DamageRadius = damageRadius;
             bomb.MinFactor = minFactor;
             _bombs.Add(bomb);
-            GameSignals.RaiseAirBombDropped(bomb.Transform);
+            GameSignalsUseCase.RaiseAirBombDropped(GameContext.TryGetInstance(out GameContext game) ? game : null, bomb.Transform);
         }
 
         private Transform RentBomb(Vector3 position)
