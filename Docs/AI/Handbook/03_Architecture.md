@@ -14,7 +14,7 @@
 ## 3.1. Откуда модуль
 
 Модуль — пакет `com.eugenem23.ai-kit` из ветки `module/AIKit` репозитория `github.com/EugeneM23/Platformer`,
-закреплён в `Packages/manifest.json` на коммите `bef4b15b50f3f115b4ea7637001b97e9d976d480` (версия 0.2.0). Под Unity он
+закреплён в `Packages/manifest.json` на коммите `66f664abd1ab7c42f4aa7cb194bbc2aaf5ae7612` (версия 0.2.0). Под Unity он
 виден как `Packages/com.eugenem23.ai-kit`, на диске — в `Library/PackageCache`. Копия `Assets/Modules/AIKit` (перенесена
 2026-11-17 из `Platformer-AIKit`, коммит `5b727e9d`) удалена 2026-11-26 вместе с `PORTING.md`: правки переноса и
 улучшения игры теперь в самом пакете (`SceneObjects.All` вместо `FindObjectsByType` под 6000.3 и 6000.5, сборки
