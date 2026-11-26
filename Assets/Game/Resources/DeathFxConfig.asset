@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74edf25b2d8045c7a82478f7a4237a97, type: 3}
+  m_Name: DeathFxConfig
+  m_EditorClassIdentifier: Game::Game.DeathFxConfig
+  fleshAway: 1
+  fleshAwaySpread: 0.6
+  fleshUp: 1.4
+  ricochetMachineGun: 1
+  ricochetRandomWhenAlone: 1
+  smokeOnlyOnGround: 1
+  groundNormalY: 0.6
+  creatureArea: 0.5
+  mistOn: 1
+  mistCubes: 19
+  mistSize: 1
+  mistLife: 1.09
+  mistOpacity: 0.078
+  mistSpeed: 3.5
+  mistRadius: 0.25
+  mistDrag: 3
+  mistSettle: -0.2
+  mistGrid: 0.08
+  mistColour: {r: 0.32, g: 0.015, b: 0.015, a: 1}
+  mistFadeColour: {r: 0.18, g: 0.01, b: 0.01, a: 1}

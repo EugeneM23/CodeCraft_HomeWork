@@ -36,22 +36,18 @@ namespace Game
         private const string SMOKE_CHILD = "Smoke";
 
         /// <summary>
-        /// The explosion effect's smoke shows only where the shell struck the ground (the user, 2026-11-25): a surface that
-        /// faces up at least <see cref="GroundNormalY"/>, not a monster. Off: smoke on every hit. The «Враги» tab (F2).
+        /// Whether the blast effect's smoke shows (the user, 2026-11-25: only off the ground): always when <paramref name="onlyOnGround"/>
+        /// is off; otherwise only on a struck surface (<paramref name="hasSurface"/>) facing up at least <paramref name="groundNormalY"/>,
+        /// not a monster.
         /// </summary>
-        public static bool SmokeOnlyOnGround = true;
+        public static bool ShowsSmoke(bool onlyOnGround, bool hasSurface, Vector3 normal, bool flesh, float groundNormalY) =>
+            !onlyOnGround || (!flesh && hasSurface && normal.sqrMagnitude > 1e-6f && normal.normalized.y >= groundNormalY);
 
         /// <summary>
-        /// Share of a shell's blast area in which creatures (the horde, enemies) are hit: 0.5 — half the area, the radius
-        /// × 0.71 (the user, 2026-11-25). The tank, the crater and the push keep the whole blast. The «Враги» tab (F2).
+        /// Radius over which a blast of <paramref name="radius"/> hits creatures: <paramref name="area"/> of its area (the user,
+        /// 2026-11-25: half, the radius × 0.71). The tank, the crater and the push keep the whole radius.
         /// </summary>
-        public static float CreatureArea = 0.5f;
-
-        /// <summary>How much a struck surface must face up (y of its normal) to count as ground.</summary>
-        public static float GroundNormalY = 0.6f;
-
-        private static bool IsGround(Collider hit, Vector3 normal, bool flesh) =>
-            !flesh && hit != null && normal.sqrMagnitude > 1e-6f && normal.normalized.y >= GroundNormalY;
+        public static float CreatureRadius(float radius, float area) => radius * Mathf.Sqrt(Mathf.Max(0f, area));
 
         /// <summary>A child by name anywhere under <paramref name="root"/> (the effect's smoke may sit a level down).</summary>
         private static Transform FindChild(Transform root, string name)
@@ -94,7 +90,8 @@ namespace Game
             float radius = projectile.GetExplosionRadius();
             // The creatures are hit over a share of the blast's area (the user, 2026-11-25: half); the crater, the push and
             // the flash keep the whole radius.
-            float creatures = radius * Mathf.Sqrt(Mathf.Max(0f, CreatureArea));
+            DeathFxConfig fx = DeathFxConfig.Load();
+            float creatures = CreatureRadius(radius, fx.creatureArea);
 
             if (AreaDamage)
             {
@@ -155,7 +152,7 @@ namespace Game
                 // Smoke only off the ground (the user, 2026-11-25): not on a monster, not on a wall.
                 Transform smoke = FindChild(effect, SMOKE_CHILD);
                 if (smoke != null)
-                    smoke.gameObject.SetActive(!SmokeOnlyOnGround || IsGround(hit, normal, flesh));
+                    smoke.gameObject.SetActive(ShowsSmoke(fx.smokeOnlyOnGround, hit != null, normal, flesh, fx.groundNormalY));
             }
 
             SpawnCrumbs(projectile, point, hit, factory);

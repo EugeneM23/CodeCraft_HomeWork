@@ -5,11 +5,14 @@ namespace Game
 {
     /// <summary>
     /// The zombie's death on the debug panel's «Враги» tab (the user tunes it on the shooting range): the torn body's
-    /// cubes on or off, and the blood stain's size and pattern (VoxelBlood.Stain*). Live; not saved.
+    /// cubes on or off, the death numbers (DeathFxConfig), and the blood stain's size and pattern (VoxelBlood.Stain*). Live; not saved.
     /// </summary>
     public static class GoreDebugCommands
     {
         private const string TAB = WorldDebugCommands.ENEMIES;
+
+        /// <summary>The death numbers: the loaded asset, changed live (in the editor the change stays in the asset).</summary>
+        private static DeathFxConfig Fx => DeathFxConfig.Load();
 
         public static void Register()
         {
@@ -28,10 +31,10 @@ namespace Game
             DebugPanelRegistry.AddSlider(TAB, "Смерть: плотность пятна, до", 0.1f, 1f, () => VoxelBlood.StainSolidMax,
                 v => VoxelBlood.StainSolidMax = Mathf.Max(v, VoxelBlood.StainSolidMin), 36);
 
-            DebugPanelRegistry.AddToggle(TAB, "Кровь от фугаса: от танка (выкл. — на танк)", () => ShellHitSparksUseCase.FleshAway,
-                v => ShellHitSparksUseCase.FleshAway = v, 37);
-            DebugPanelRegistry.AddSlider(TAB, "Кровь от фугаса: ширина веера", 0f, 1.5f, () => ShellHitSparksUseCase.FleshAwaySpread,
-                v => ShellHitSparksUseCase.FleshAwaySpread = v, 38);
+            DebugPanelRegistry.AddToggle(TAB, "Кровь от фугаса: от танка (выкл. — на танк)", () => Fx.fleshAway,
+                v => Fx.fleshAway = v, 37);
+            DebugPanelRegistry.AddSlider(TAB, "Кровь от фугаса: ширина веера", 0f, 1.5f, () => Fx.fleshAwaySpread,
+                v => Fx.fleshAwaySpread = v, 38);
             DebugPanelRegistry.AddToggle(TAB, "Кровавая дымка", () => VoxelSpray.MistOn, v => VoxelSpray.MistOn = v, 39);
             DebugPanelRegistry.AddSlider(TAB, "Дымка: капель", 0f, 200f, () => VoxelSpray.MistDrops,
                 v => VoxelSpray.MistDrops = Mathf.RoundToInt(v), 40);
@@ -55,33 +58,33 @@ namespace Game
                 v => VoxelSpray.ShotCarry = v, 49);
             DebugPanelRegistry.AddSlider(TAB, "Смерть: наклон ленты (1 — как было)", 0f, 1f, () => VoxelDebris.SheetLean,
                 v => VoxelDebris.SheetLean = v, 50);
-            DebugPanelRegistry.AddToggle(TAB, "Дым снаряда только при попадании в землю", () => ExplosionUseCase.SmokeOnlyOnGround,
-                v => ExplosionUseCase.SmokeOnlyOnGround = v, 51);
+            DebugPanelRegistry.AddToggle(TAB, "Дым снаряда только при попадании в землю", () => Fx.smokeOnlyOnGround,
+                v => Fx.smokeOnlyOnGround = v, 51);
 
-            DebugPanelRegistry.AddToggle(TAB, "Туман-облако (как дым выстрела)", () => BloodMistCloud.On, v => BloodMistCloud.On = v, 52);
+            DebugPanelRegistry.AddToggle(TAB, "Туман-облако (как дым выстрела)", () => Fx.mistOn, v => Fx.mistOn = v, 52);
             DebugPanelRegistry.AddToggle(TAB, "Туман: старые мелкие капли", () => VoxelSpray.MistDropsOn, v => VoxelSpray.MistDropsOn = v, 53);
-            DebugPanelRegistry.AddSlider(TAB, "Облако: кубиков", 0f, 200f, () => BloodMistCloud.Cubes,
-                v => BloodMistCloud.Cubes = Mathf.RoundToInt(v), 54);
-            DebugPanelRegistry.AddSlider(TAB, "Облако: размер кубика, м", 0.05f, 1f, () => BloodMistCloud.Size, v => BloodMistCloud.Size = v, 55);
-            DebugPanelRegistry.AddSlider(TAB, "Облако: живёт, с", 0.5f, 12f, () => BloodMistCloud.Life, v => BloodMistCloud.Life = v, 56);
-            DebugPanelRegistry.AddSlider(TAB, "Облако: плотность", 0.02f, 1f, () => BloodMistCloud.Opacity, v => BloodMistCloud.Opacity = v, 57);
-            DebugPanelRegistry.AddSlider(TAB, "Облако: скорость, м/с", 0f, 8f, () => BloodMistCloud.Speed, v => BloodMistCloud.Speed = v, 58);
-            DebugPanelRegistry.AddSlider(TAB, "Облако: оседает (м/с², меньше 0 — вниз)", -2f, 1f, () => BloodMistCloud.Settle,
-                v => BloodMistCloud.Settle = v, 59);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: кубиков", 0f, 200f, () => Fx.mistCubes,
+                v => Fx.mistCubes = Mathf.RoundToInt(v), 54);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: размер кубика, м", 0.05f, 1f, () => Fx.mistSize, v => Fx.mistSize = v, 55);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: живёт, с", 0.5f, 12f, () => Fx.mistLife, v => Fx.mistLife = v, 56);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: плотность", 0.02f, 1f, () => Fx.mistOpacity, v => Fx.mistOpacity = v, 57);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: скорость, м/с", 0f, 8f, () => Fx.mistSpeed, v => Fx.mistSpeed = v, 58);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: оседает (м/с², меньше 0 — вниз)", -2f, 1f, () => Fx.mistSettle,
+                v => Fx.mistSettle = v, 59);
             DebugPanelRegistry.AddSlider(TAB, "Брызги: подъём струи по выстрелу (было 0.47)", 0f, 3f, () => VoxelSpray.ShotElevation,
                 v => VoxelSpray.ShotElevation = v, 60);
             DebugPanelRegistry.AddSlider(TAB, "Брызги: доля в стороны (было 0.15)", 0f, 0.4f, () => VoxelSpray.SideShare,
                 v => VoxelSpray.SideShare = v, 61);
             DebugPanelRegistry.AddSlider(TAB, "Брызги: подъём боковых (было 0.8)", 0f, 3f, () => VoxelSpray.SideLift,
                 v => VoxelSpray.SideLift = v, 62);
-            DebugPanelRegistry.AddSlider(TAB, "Кровь от фугаса: подъём веера (было 0.35)", 0f, 3f, () => ShellHitSparksUseCase.FleshUp,
-                v => ShellHitSparksUseCase.FleshUp = v, 63);
-            DebugPanelRegistry.AddSlider(TAB, "Снаряд: площадь поражения существ (1 — вся)", 0.1f, 1f, () => ExplosionUseCase.CreatureArea,
-                v => ExplosionUseCase.CreatureArea = v, 64);
-            DebugPanelRegistry.AddToggle(TAB, "Рикошет: и для пулемёта", () => ShellBounceUseCase.MachineGun,
-                v => ShellBounceUseCase.MachineGun = v, 65);
-            DebugPanelRegistry.AddToggle(TAB, "Рикошет: без врага рядом — в случайную сторону", () => ShellBounceUseCase.RandomWhenAlone,
-                v => ShellBounceUseCase.RandomWhenAlone = v, 66);
+            DebugPanelRegistry.AddSlider(TAB, "Кровь от фугаса: подъём веера (было 0.35)", 0f, 3f, () => Fx.fleshUp,
+                v => Fx.fleshUp = v, 63);
+            DebugPanelRegistry.AddSlider(TAB, "Снаряд: площадь поражения существ (1 — вся)", 0.1f, 1f, () => Fx.creatureArea,
+                v => Fx.creatureArea = v, 64);
+            DebugPanelRegistry.AddToggle(TAB, "Рикошет: и для пулемёта", () => Fx.ricochetMachineGun,
+                v => Fx.ricochetMachineGun = v, 65);
+            DebugPanelRegistry.AddToggle(TAB, "Рикошет: без врага рядом — в случайную сторону", () => Fx.ricochetRandomWhenAlone,
+                v => Fx.ricochetRandomWhenAlone = v, 66);
         }
     }
 }

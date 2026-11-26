@@ -114,109 +114,19 @@ namespace Game
             // takes the pose it is made in as its rest. Posed while on, every joint would measure
             // its limits from the model's T-pose and yank the limbs back towards it.
             gameObject.SetActive(false);
-
-            Transform self = transform;
-            self.SetPositionAndRotation(skeleton.position, skeleton.rotation);
-            self.localScale = skeleton.lossyScale;
-            CopyPose(skeleton);
-
+            transform.SetPositionAndRotation(skeleton.position, skeleton.rotation);
+            transform.localScale = skeleton.lossyScale;
+            GibsUseCase.CopyPose(skeleton, _pieces);
             gameObject.SetActive(true);
 
             // After the pose and the switch-on, so the seam joints also rest in the death pose.
-            int[] cluster = HoldSeams();
-
-            GibSpeeds speeds = Speeds;
-            GibRules.Throw(speeds, new KillingHit(origin, damage, blast, blastShare),
-                out float speed, out float lift, out float spinSpeed);
-
-            var members = new Dictionary<int, List<Rigidbody>>();
-            for (int i = 0; i < _pieces.Length; i++)
-            {
-                if (!members.TryGetValue(cluster[i], out List<Rigidbody> bodies))
-                    members[cluster[i]] = bodies = new List<Rigidbody>();
-                bodies.AddRange(_pieces[i].bodies);
-            }
-
-            foreach (List<Rigidbody> bodies in members.Values)
-            {
-                Vector3 velocity = GibRules.ClusterVelocity(Centre(bodies), origin, speed, lift, speeds);
-                // Three bodies make a lone limb.
-                Vector3 spin = GibRules.ClusterSpin(spinSpeed, bodies.Count / 3f);
-
-                foreach (Rigidbody body in bodies)
-                {
-                    body.isKinematic = false;
-                    body.linearVelocity = velocity;
-                    body.angularVelocity = spin;
-                }
-            }
-
-            StartCoroutine(Cleanup());
-        }
-
-        /// <summary>
-        /// Rolls every seam, joints the ones that hold, and returns each piece's cluster id.
-        /// At least two clusters always come out: a body that stayed whole is no burst.
-        /// </summary>
-        private int[] HoldSeams()
-        {
-            Seam[] seams = _seams ?? System.Array.Empty<Seam>();
-            var links = new SeamLink[seams.Length];
-            for (int i = 0; i < seams.Length; i++)
-                links[i] = new SeamLink(seams[i].pieceA, seams[i].pieceB, seams[i].holdChance);
-
             var held = new List<int>();
-            int[] cluster = GibRules.RollClusters(_pieces.Length, links, () => Random.value, held);
+            int[] cluster = GibsUseCase.RollSeams(_seams, _pieces.Length, () => Random.value, held);
             foreach (int i in held)
-                Join(seams[i]);
-            return cluster;
-        }
+                GibsUseCase.JoinSeam(_seams[i]);
 
-        private static void Join(Seam seam)
-        {
-            if (seam.bodyA == null || seam.bodyB == null)
-                return;
-
-            if (seam.rigid)
-            {
-                FixedJoint weld = seam.bodyB.gameObject.AddComponent<FixedJoint>();
-                weld.connectedBody = seam.bodyA;
-                return;
-            }
-
-            CharacterJoint joint = seam.bodyB.gameObject.AddComponent<CharacterJoint>();
-            joint.connectedBody = seam.bodyA;
-            joint.axis = Vector3.right;
-            joint.swingAxis = Vector3.forward;
-            joint.lowTwistLimit = new SoftJointLimit { limit = -25f };
-            joint.highTwistLimit = new SoftJointLimit { limit = 25f };
-            joint.swing1Limit = new SoftJointLimit { limit = 35f };
-            joint.swing2Limit = new SoftJointLimit { limit = 25f };
-            joint.enableProjection = true;
-        }
-
-        private void CopyPose(Transform skeleton)
-        {
-            var bones = new Dictionary<string, Transform>();
-            foreach (Transform bone in skeleton.GetComponentsInChildren<Transform>())
-                bones.TryAdd(bone.name, bone);
-
-            // Parents come before their children in this list, so setting the world pose top-down
-            // leaves every bone exactly where its namesake is.
-            foreach (Piece piece in _pieces)
-            foreach (Transform bone in piece.root.GetComponentsInChildren<Transform>())
-            {
-                if (bones.TryGetValue(bone.name, out Transform source))
-                    bone.SetPositionAndRotation(source.position, source.rotation);
-            }
-        }
-
-        private static Vector3 Centre(List<Rigidbody> bodies)
-        {
-            Vector3 sum = Vector3.zero;
-            foreach (Rigidbody body in bodies)
-                sum += body.worldCenterOfMass;
-            return sum / Mathf.Max(1, bodies.Count);
+            GibsUseCase.Throw(_pieces, cluster, new KillingHit(origin, damage, blast, blastShare), Speeds);
+            StartCoroutine(Cleanup());
         }
 
         private IEnumerator Cleanup()
@@ -226,20 +136,12 @@ namespace Game
             while (GameTicks.Time < until)
                 yield return null;
 
-            // Frozen where they lie, with nothing to bump into, and lowered through the floor.
-            foreach (Piece piece in _pieces)
-            foreach (Rigidbody body in piece.bodies)
-            {
-                body.isKinematic = true;
-                foreach (Collider collider in body.GetComponents<Collider>())
-                    collider.enabled = false;
-            }
-
+            GibsUseCase.Freeze(_pieces);
             Vector3 start = transform.position;
             float sinkStart = GameTicks.Time;
             for (float t = 0f; t < _sinkTime; t = GameTicks.Time - sinkStart)
             {
-                transform.position = start + Vector3.down * (_sinkDepth * t / _sinkTime);
+                transform.position = start + GibsUseCase.SinkOffset(t, _sinkTime, _sinkDepth);
                 yield return null;
             }
 

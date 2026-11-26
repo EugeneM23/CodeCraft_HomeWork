@@ -39,17 +39,14 @@ namespace Game
                 return;
 
             Vector3 start = point + Vector3.up * LIFT;
-            Vector3 direction;
-            if (enemyTargets.TryFindNearestBeyond(start, radius, Range, out _, out Vector3 aim))
-                direction = aim - start;
-            else if (RandomWhenAlone)
-                direction = RandomWay(); // no enemy near: off to a random side (the user, 2026-11-25)
-            else
+            // No enemy near: off to a random side (the user, 2026-11-25), as DeathFxConfig says.
+            Vector3 aim = default;
+            bool found = enemyTargets.TryFindNearestBeyond(start, radius, Range, out _, out aim);
+            if (!PickWay(found, found ? aim - start : Vector3.zero, DeathFxConfig.Load().ricochetRandomWhenAlone,
+                    RandomWay(), out Vector3 direction))
                 return;
-
-            if (direction.sqrMagnitude < 0.0001f || !weapon.TryGetBulletPrefab(out MonoEntity prefab) || prefab == null)
+            if (!weapon.TryGetBulletPrefab(out MonoEntity prefab) || prefab == null)
                 return;
-            direction.Normalize();
 
             IEntity next = factory.Create(prefab);
             if (shell.TryGetDamage(out IReactiveVariable<int> damage))
@@ -64,38 +61,54 @@ namespace Game
             BulletShotUseCase.Prepare(next, weapon, done + 1);
         }
 
-        /// <summary>
-        /// With no enemy in <see cref="Range"/>, the bounce flies off to a random side anyway (the user, 2026-11-25); off: it
-        /// does not happen. The «Враги» tab (F2).
-        /// </summary>
-        public static bool RandomWhenAlone = true;
-
-        /// <summary>The ricochet skill works for the machine gun too (the user, 2026-11-25). The «Враги» tab (F2).</summary>
-        public static bool MachineGun = true;
-
         /// <summary>How far round the struck monster (m) a machine-gun bullet's bounce looks past it for the next.</summary>
         private const float BULLET_SKIP = 1.5f;
 
         /// <summary>How far (m) out of the struck monster the bounced bullet starts, so it does not strike it again.</summary>
         private const float BULLET_CLEAR = 0.8f;
 
-        /// <summary>A random way to bounce off to: round the horizon, a little up.</summary>
-        private static Vector3 RandomWay()
+        /// <summary>How a random bounce rises (y of its way before it is normalized), lowest and highest.</summary>
+        private const float RANDOM_RISE_MIN = 0.05f;
+        private const float RANDOM_RISE_MAX = 0.3f;
+
+        /// <summary>A random way to bounce off to: round the horizon, a little up (see <see cref="BounceWay"/>).</summary>
+        private static Vector3 RandomWay() =>
+            BounceWay(Random.insideUnitCircle, Random.Range(RANDOM_RISE_MIN, RANDOM_RISE_MAX));
+
+        /// <summary>
+        /// A way round the horizon along <paramref name="flat"/> (x, z; any length, zero: +x), lifted by
+        /// <paramref name="rise"/>, normalized.
+        /// </summary>
+        public static Vector3 BounceWay(Vector2 flat, float rise)
         {
-            Vector2 flat = Random.insideUnitCircle.normalized;
-            if (flat.sqrMagnitude < 0.5f)
-                flat = Vector2.right;
-            return new Vector3(flat.x, Random.Range(0.05f, 0.3f), flat.y);
+            flat = flat.sqrMagnitude > 1e-6f ? flat.normalized : Vector2.right;
+            return new Vector3(flat.x, rise, flat.y).normalized;
+        }
+
+        /// <summary>
+        /// Where a bounce goes (normalized): at the enemy found (<paramref name="toTarget"/>, from the bounce's start), or,
+        /// with none found, <paramref name="random"/> when <paramref name="randomWhenAlone"/> (the user, 2026-11-25).
+        /// False: no bounce (none found and no random one, or no way to go).
+        /// </summary>
+        public static bool PickWay(bool found, Vector3 toTarget, bool randomWhenAlone, Vector3 random, out Vector3 way)
+        {
+            way = found ? toTarget : randomWhenAlone ? random : Vector3.zero;
+            if (way.sqrMagnitude < 0.0001f)
+                return false;
+            way.Normalize();
+            return true;
         }
 
         /// <summary>
         /// The ricochet skill on a machine-gun bullet that struck a monster at <paramref name="point"/>: while its tank's
         /// bounces are above those it made, the bullet turns from there towards the nearest other enemy within
-        /// <see cref="Range"/>, or a random side with none, and flies on. True when it turned (its step ends here).
+        /// <see cref="Range"/>, or a random side with none (DeathFxConfig), and flies on. True when it turned (its step
+        /// ends here).
         /// </summary>
         public static bool TryRedirect(IEntity bullet, Vector3 point)
         {
-            if (!MachineGun || bullet == null)
+            DeathFxConfig config = DeathFxConfig.Load();
+            if (!config.ricochetMachineGun || bullet == null)
                 return false;
             if (!bullet.TryGetBulletWeapon(out IVariable<IEntity> weaponHolder) || weaponHolder.Value == null)
                 return false;
@@ -108,18 +121,13 @@ namespace Game
             if (!ShouldBounce(modifiers.RicochetBounces, done))
                 return false;
 
-            Vector3 direction;
-            if (GameContext.TryGetInstance(out GameContext context) && context.TryGetEnemyTargets(out IEnemyTargets targets) &&
-                targets is EnemyTargets enemyTargets &&
-                enemyTargets.TryFindNearestBeyond(point, BULLET_SKIP, Range, out _, out Vector3 aim))
-                direction = aim - point;
-            else if (RandomWhenAlone)
-                direction = RandomWay();
-            else
+            Vector3 aim = default;
+            bool found = GameContext.TryGetInstance(out GameContext context) &&
+                         context.TryGetEnemyTargets(out IEnemyTargets targets) && targets is EnemyTargets enemyTargets &&
+                         enemyTargets.TryFindNearestBeyond(point, BULLET_SKIP, Range, out _, out aim);
+            Vector3 toTarget = found ? aim - point : Vector3.zero;
+            if (!PickWay(found, toTarget, config.ricochetRandomWhenAlone, RandomWay(), out Vector3 direction))
                 return false;
-            if (direction.sqrMagnitude < 0.0001f)
-                return false;
-            direction.Normalize();
 
             Transform transform = bullet.GetTransform();
             transform.SetPositionAndRotation(point + direction * BULLET_CLEAR, Quaternion.LookRotation(direction));
