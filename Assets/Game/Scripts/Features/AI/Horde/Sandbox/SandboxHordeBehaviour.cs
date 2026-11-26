@@ -1,7 +1,7 @@
+using System.Collections.Generic;
 using Atomic.Entities;
 using Game.Horde;
 using Unity.Mathematics;
-using UnityEngine;
 
 namespace Game.AIKit.Adapters
 {
@@ -10,16 +10,13 @@ namespace Game.AIKit.Adapters
     /// whole sandbox map, releases a group of crawlers on open ground a short drive from the tank (they rise out of the
     /// ground, come at the tank and leap on it, HordeRiders), and a new group <see cref="SandboxHordeConfig.respawnDelay"/>
     /// after the last one is wiped out. Off (<see cref="SandboxHorde.Enabled"/>): the horde is cleared without deaths and
-    /// nothing comes. No allocations per frame.
+    /// nothing comes. The rules are <see cref="HordeGroupUseCase"/>'s and <see cref="HordeMapUseCase"/>'s. No allocations per frame.
     /// </summary>
     public sealed class SandboxHordeBehaviour : IEntityInit, IEntityTick, IEntityDispose
     {
-        private const int SPAWN_TRIES = 12;
-        /// <summary>A spawn cell higher than the centre's ground by this is a roof or a ramp, not the grass, m.</summary>
-        private const float MAX_RISE = 0.6f;
-
         private readonly SandboxHordeConfig _config;
         private readonly HordeBehaviour _horde;
+        private readonly List<float> _heights = new(25);
         private Unity.Mathematics.Random _random = new(0x5A9D80u);
         private float _timer;
         private bool _wasOn = true;
@@ -88,17 +85,7 @@ namespace Game.AIKit.Adapters
                 SpawnGroup();
 
             // Groups on their own only with SandboxHorde.AutoGroups (off by default: the crowd comes on H).
-            if (!SandboxHorde.AutoGroups)
-                return;
-
-            if (_horde.AliveCount > 0)
-            {
-                _timer = _config.respawnDelay;
-                return;
-            }
-
-            _timer -= deltaTime;
-            if (_timer <= 0f)
+            if (SandboxHorde.AutoGroups && HordeGroupUseCase.CountDown(ref _timer, _horde.AliveCount, _config.respawnDelay, deltaTime))
                 SpawnGroup();
         }
 
@@ -110,68 +97,13 @@ namespace Game.AIKit.Adapters
             if (grid == null)
                 return 0;
 
-            int size = SandboxHorde.GroupSize;
-            float3 centre = SpawnCentre(_config);
-            float baseHeight = GroundHeight(grid, centre, _config.spawnRadius);
-            HordeFlowField flow = _horde.FlowField;
-            int spawned = 0;
-            for (int n = 0; n < size; n++)
-            {
-                for (int attempt = 0; attempt < SPAWN_TRIES; attempt++)
-                {
-                    float2 offset = _random.NextFloat2Direction() * (_config.spawnRadius * math.sqrt(_random.NextFloat()));
-                    var at = new float3(centre.x + offset.x, baseHeight, centre.z + offset.y);
-                    float h = grid.HeightAt(at);
-                    if (float.IsNaN(h) || h > baseHeight + MAX_RISE || h < baseHeight - 2f)
-                        continue;
-                    if (flow != null && flow.HasField && flow.IsUnreachable(at))
-                        continue;
-                    at.y = h;
-                    if (_horde.Spawn(EnemyKind.Crawler, at, 1f, 1f))
-                        spawned++;
-                    break;
-                }
-            }
-
+            float3 centre = HordeGroupUseCase.SpawnCentre(_config.spawnCenter);
+            float baseHeight = HordeGroupUseCase.GroundHeight(grid, centre, _config.spawnRadius, _heights);
+            int spawned = HordeGroupUseCase.SpawnGroup(_horde, grid, _horde.FlowField, centre, baseHeight, _config.spawnRadius,
+                HordeGroupUseCase.MAX_RISE, HordeGroupUseCase.SPAWN_TRIES, SandboxHorde.GroupSize, ref _random);
             if (spawned > 0)
                 Groups++;
             return spawned;
-        }
-
-        /// <summary>Where groups and swarms come out: the map's HordeSpawnSite (the village), else the config's spawnCenter.</summary>
-        public static float3 SpawnCentre(SandboxHordeConfig config)
-        {
-            HordeSpawnSite site = Object.FindFirstObjectByType<HordeSpawnSite>(); // perf-ok: prototype, on H / Y only
-            return site != null ? (float3)site.transform.position : (float3)config.spawnCenter;
-        }
-
-        /// <summary>
-        /// The ground level round a spawn point: the median of the grid's heights on a few rings round it, so a house
-        /// standing on the point (its roof is the grid's height there) does not lift the base and reject every street
-        /// spot (the SimplePoly town put House03 on the sandbox's spawn centre). <paramref name="centre"/>.y when the grid has none.
-        /// </summary>
-        public static float GroundHeight(HordeNavGrid grid, float3 centre, float radius)
-        {
-            var heights = new System.Collections.Generic.List<float>(25);
-            float h0 = grid.HeightAt(centre);
-            if (!float.IsNaN(h0))
-                heights.Add(h0);
-            for (int ring = 1; ring <= 3; ring++)
-            {
-                float r = radius * ring / 6f;
-                for (int k = 0; k < 8; k++)
-                {
-                    float a = k * math.PI / 4f + ring * 0.4f;
-                    float h = grid.HeightAt(centre + new float3(math.cos(a) * r, 0f, math.sin(a) * r));
-                    if (!float.IsNaN(h))
-                        heights.Add(h);
-                }
-            }
-
-            if (heights.Count == 0)
-                return centre.y;
-            heights.Sort();
-            return heights[heights.Count / 2];
         }
 
         /// <summary>
@@ -184,19 +116,9 @@ namespace Game.AIKit.Adapters
             IEntity level = LevelAI.Current;
             if (level == null || !level.TryGetLevelNavigation(out LevelNav nav) || nav == null || !nav.IsBuilt)
                 return;
-
-            HordeNavGridSettings s = nav.Grid.Settings;
-            float2 min = s.Origin;
-            float2 max = s.Origin + (float2)s.Size * s.CellSize;
-            const float slack = 0.5f;
-            if (min.x <= _config.mapMin.x + slack && min.y <= _config.mapMin.y + slack
-                && max.x >= _config.mapMax.x - slack && max.y >= _config.mapMax.y - slack)
+            if (HordeMapUseCase.CoversMap(nav.Grid.Settings, _config.mapMin, _config.mapMax))
                 return;
-
-            var bounds = new Bounds();
-            bounds.SetMinMax(new Vector3(_config.mapMin.x, _config.groundBottom, _config.mapMin.y),
-                new Vector3(_config.mapMax.x, _config.groundTop, _config.mapMax.y));
-            nav.Rebuild(bounds, 0f);
+            nav.Rebuild(HordeMapUseCase.MapBounds(_config.mapMin, _config.mapMax, _config.groundBottom, _config.groundTop), 0f);
             NavRestores++;
         }
     }
