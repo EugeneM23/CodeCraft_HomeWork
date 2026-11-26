@@ -84,7 +84,7 @@ namespace Game.AIKit.Adapters
 
         /// <summary>
         /// Simulation tuning from these options (the kinds are set apart, <see cref="Kind"/>). No crush threshold: the
-        /// horde takes the player's vehicle's every frame (<see cref="HordeBehaviour.CrushSpeedOf"/>).
+        /// horde takes the player's vehicle's every frame (<see cref="HordeUseCase.CrushSpeedOf"/>).
         /// </summary>
         public HordeSettings ToSettings()
         {
