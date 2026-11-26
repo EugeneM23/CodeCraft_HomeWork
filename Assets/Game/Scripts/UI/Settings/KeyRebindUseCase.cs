@@ -103,5 +103,66 @@ namespace Game
             else
                 slot.Action.ApplyBindingOverride(slot.BindingIndex, path);
         }
+
+        // ---------- One row's rebind ----------
+
+        /// <summary>Seconds the key waits for a second control after the first matched (a modifier, a held key).</summary>
+        public const float MATCH_WAIT_SECONDS = 0.1f;
+
+        /// <summary>The row edits a real binding.</summary>
+        public static bool CanEdit(InputAction action, int bindingIndex) => action != null && bindingIndex >= 0;
+
+        /// <summary>
+        /// The interactive rebind of one binding, not started yet: Esc cancels, mouse movement does not count as a key,
+        /// a match waits <see cref="MATCH_WAIT_SECONDS"/> for another.
+        /// </summary>
+        public static InputActionRebindingExtensions.RebindingOperation CreateRebind(InputAction action, int bindingIndex,
+            Action<InputActionRebindingExtensions.RebindingOperation> onComplete,
+            Action<InputActionRebindingExtensions.RebindingOperation> onCancel) =>
+            action.PerformInteractiveRebinding(bindingIndex)
+                .WithCancelingThrough("<Keyboard>/escape")
+                .WithControlsExcluding("<Mouse>/position")
+                .WithControlsExcluding("<Mouse>/delta")
+                .WithControlsExcluding("<Pointer>/position")
+                .OnMatchWaitForAnother(MATCH_WAIT_SECONDS)
+                .OnComplete(onComplete)
+                .OnCancel(onCancel);
+
+        /// <summary>
+        /// Switches every map of the asset off, so the key pressed for a rebind does nothing else, and remembers which
+        /// were on. Reuses the array while the map count stays.
+        /// </summary>
+        public static bool[] DisableMaps(InputActionAsset asset, bool[] wereEnabled)
+        {
+            var maps = asset.actionMaps;
+            if (wereEnabled == null || wereEnabled.Length != maps.Count)
+                wereEnabled = new bool[maps.Count];
+
+            for (int i = 0; i < maps.Count; i++)
+            {
+                wereEnabled[i] = maps[i].enabled;
+                maps[i].Disable();
+            }
+
+            return wereEnabled;
+        }
+
+        /// <summary>Switches back on the maps that were on before <see cref="DisableMaps"/>.</summary>
+        public static void RestoreMaps(InputActionAsset asset, bool[] wereEnabled)
+        {
+            if (wereEnabled == null)
+                return;
+
+            var maps = asset.actionMaps;
+            for (int i = 0; i < maps.Count && i < wereEnabled.Length; i++)
+            {
+                if (wereEnabled[i])
+                    maps[i].Enable();
+            }
+        }
+
+        /// <summary>The row's colour while it flashes: the accent fading back to its own over the flash.</summary>
+        public static UnityEngine.Color FlashColor(UnityEngine.Color own, UnityEngine.Color accent, float left, float duration) =>
+            UnityEngine.Color.Lerp(own, accent, duration > 0f ? left / duration : 0f);
     }
 }

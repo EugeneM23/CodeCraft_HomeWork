@@ -49,5 +49,9 @@ namespace Game
             owed -= count;
             return count;
         }
+
+        /// <summary>Share of <paramref name="duration"/> passed, 0..1; a zero duration is done at once.</summary>
+        public static float Progress(float elapsed, float duration) =>
+            duration > 0f ? UnityEngine.Mathf.Clamp01(elapsed / duration) : 1f;
     }
 }

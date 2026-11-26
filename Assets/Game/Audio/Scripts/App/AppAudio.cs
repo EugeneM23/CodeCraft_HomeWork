@@ -22,11 +22,6 @@ namespace Game.AudioEngine.Adapters
     [DisallowMultipleComponent]
     public sealed class AppAudio : MonoBehaviour
     {
-        /// <summary>Seconds a track must have played before a silent source counts as finished, not still starting.</summary>
-        private const float TRACK_START_GRACE = 0.5f;
-
-        private enum MusicFade { None, Out, In }
-
         [SerializeField] private AudioMixer _mixer;
 
         [Header("UI")]
@@ -104,7 +99,7 @@ namespace Game.AudioEngine.Adapters
         public void PlayHangarMusic()
         {
             LeaveBattle();
-            RequestMusic(HasClips(_hangarMusic) ? _hangarMusic : _menuMusic, false);
+            RequestMusic(AudioPlaybackUseCase.Fallback(_hangarMusic, _menuMusic), false);
         }
 
         /// <summary>The layers when they have clips, else the battle catalog. A new battle starts calm.</summary>
@@ -169,9 +164,9 @@ namespace Game.AudioEngine.Adapters
             Instance = this;
             DontDestroyOnLoad(gameObject);
 
-            Route(_uiSource, _uiGroup);
-            Route(_musicSource, _musicGroup);
-            Route(_stingerSource, _musicGroup);
+            AudioPlaybackUseCase.Route(_uiSource, _uiGroup);
+            AudioPlaybackUseCase.Route(_musicSource, _musicGroup);
+            AudioPlaybackUseCase.Route(_stingerSource, _musicGroup);
             _layers = new LayeredMusic(_musicGroup,
                 _calmSource, _battleCalm, _hordeSource, _battleHorde, _peakSource, _battlePeak);
 
@@ -234,21 +229,9 @@ namespace Game.AudioEngine.Adapters
             if (_musicPlayer == null)
                 return;
 
-            float step = _musicFade > 0f ? deltaTime / _musicFade : 1f;
-
-            switch (_fade)
-            {
-                case MusicFade.Out:
-                    _fadeLevel = Mathf.Max(0f, _fadeLevel - step);
-                    if (_fadeLevel <= 0f || _currentCatalog == null)
-                        SwitchToNext();
-                    break;
-                case MusicFade.In:
-                    _fadeLevel = Mathf.Min(1f, _fadeLevel + step);
-                    if (_fadeLevel >= 1f)
-                        _fade = MusicFade.None;
-                    break;
-            }
+            float step = AudioPlaybackUseCase.FadeStep(deltaTime, _musicFade);
+            if (AudioPlaybackUseCase.StepFade(ref _fade, ref _fadeLevel, step, _currentCatalog != null))
+                SwitchToNext();
 
             _musicPlayer.Volume = _musicVolume * _fadeLevel;
 
@@ -260,22 +243,22 @@ namespace Game.AudioEngine.Adapters
         // music player have their own sources, so going between them is a crossfade.
         private void ApplyBattleMusic()
         {
-            bool eliteCatalog = _elite && HasClips(_eliteMusic);
-            _intensity.Forced = _elite && !eliteCatalog;
+            bool eliteHasClips = AudioPlaybackUseCase.HasClips(_eliteMusic);
+            _intensity.Forced = AudioPlaybackUseCase.ForcesPeak(_elite, eliteHasClips);
 
-            if (eliteCatalog)
+            switch (AudioPlaybackUseCase.PickBattleMusic(_elite, eliteHasClips, _layers != null && _layers.HasClips))
             {
-                _layers?.Stop(_musicFade);
-                RequestMusic(_eliteMusic, false);
-            }
-            else if (_layers != null && _layers.HasClips)
-            {
-                RequestMusic(null, false);
-                _layers.Play(_musicFade);
-            }
-            else
-            {
-                RequestMusic(_battleMusic, true);
+                case BattleMusic.Elite:
+                    _layers?.Stop(_musicFade);
+                    RequestMusic(_eliteMusic, false);
+                    break;
+                case BattleMusic.Layers:
+                    RequestMusic(null, false);
+                    _layers.Play(_musicFade);
+                    break;
+                default:
+                    RequestMusic(_battleMusic, true);
+                    break;
             }
         }
 
@@ -287,15 +270,10 @@ namespace Game.AudioEngine.Adapters
             _layers?.Stop(_musicFade);
         }
 
-        private static bool HasClips(MusicCatalog catalog) => catalog != null && catalog.Count > 0;
-
         private void RequestMusic(MusicCatalog catalog, bool shuffled)
         {
-            if (catalog != null && catalog.Count == 0)
-                catalog = null;
-
-            bool same = _hasNext ? catalog == _nextCatalog : catalog == _currentCatalog;
-            if (same)
+            catalog = AudioPlaybackUseCase.Playable(catalog);
+            if (AudioPlaybackUseCase.IsSameRequest(catalog, _hasNext, _nextCatalog, _currentCatalog))
                 return;
 
             _nextCatalog = catalog;
@@ -320,9 +298,7 @@ namespace Game.AudioEngine.Adapters
             }
 
             // One enumerator per catalog switch, not per frame.
-            _tracks = _nextShuffled
-                ? new RandomTrackEnumerator(_currentCatalog)
-                : new SequenceTrackEnumerator(_currentCatalog, true, false);
+            _tracks = AudioPlaybackUseCase.Tracks(_currentCatalog, _nextShuffled);
             _fadeLevel = 0f;
             _fade = MusicFade.In;
             PlayNextTrack();
@@ -331,11 +307,8 @@ namespace Game.AudioEngine.Adapters
         private void AdvanceTrackIfFinished(float deltaTime)
         {
             _trackTime += deltaTime;
-            MusicPlayer.State state = _musicPlayer.CurrentState;
-            bool finished = state == MusicPlayer.State.FINISHED ||
-                            state == MusicPlayer.State.PLAYING && _trackTime > TRACK_START_GRACE &&
-                            _musicSource != null && !_musicSource.isPlaying;
-            if (!finished)
+            bool hasSource = _musicSource != null;
+            if (!AudioPlaybackUseCase.IsTrackFinished(_musicPlayer.CurrentState, _trackTime, hasSource, hasSource && _musicSource.isPlaying))
                 return;
 
             StopTrack();
@@ -353,16 +326,6 @@ namespace Game.AudioEngine.Adapters
         {
             if (_musicPlayer.CurrentState != MusicPlayer.State.IDLE)
                 _musicPlayer.Stop();
-        }
-
-        private static void Route(AudioSource source, AudioMixerGroup group)
-        {
-            if (source == null)
-                return;
-
-            if (group != null)
-                source.outputAudioMixerGroup = group;
-            source.ignoreListenerPause = true;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

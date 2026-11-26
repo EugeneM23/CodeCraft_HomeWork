@@ -4,7 +4,6 @@ using Unity.Collections;
 using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Rendering;
-using Random = UnityEngine.Random;
 
 namespace Game
 {
@@ -18,13 +17,13 @@ namespace Game
     /// One object per blast, from a pool (<see cref="Warm"/>), back in it when its last cube is gone. The cubes' frame
     /// runs in Burst (<see cref="VoxelBlastSmokeStepJob"/>, <see cref="VoxelBlastSmokeDrawJob"/>): in C# an air
     /// strike's clouds took 1.2 ms a frame (perf-check 2026-11-22).
+    /// How each blast's cloud is laid out is <see cref="VoxelBlastSmokeUseCase"/>.
     /// </summary>
     public sealed class VoxelBlastSmoke : MonoBehaviour
     {
         private const int MAX = 900;
         private const int CAP = 320;
         private const int STEM = 160;
-        private const float LIFETIME = 6f; // the user: gone twice as fast (was 12)
         private const float CLEARER = 0.75f; // the user: 25 % more see-through
         private const float GRID = 0.1f;
 
@@ -32,9 +31,9 @@ namespace Game
         private const float OFFSET_DRAG = 2.5f;
         private const float OFFSET_HEAL = 0.45f;
 
-        private const byte ROLE_CAP = VoxelBlastSmokeStepJob.ROLE_CAP;
-        private const byte ROLE_STEM = VoxelBlastSmokeStepJob.ROLE_STEM;
-        private const byte ROLE_SKIRT = 2;
+        private const byte ROLE_CAP = VoxelBlastSmokeUseCase.ROLE_CAP;
+        private const byte ROLE_STEM = VoxelBlastSmokeUseCase.ROLE_STEM;
+        private const byte ROLE_SKIRT = VoxelBlastSmokeUseCase.ROLE_SKIRT;
 
         /// <summary>Clouds made at the level's start (CombatPoolPrewarm): an air strike sets six off at once.</summary>
         public const int WARM = 6;
@@ -194,50 +193,41 @@ namespace Game
             _time = 0f;
             _origin = point;
             _radius = radius;
-            _drift = Random.insideUnitCircle * 0.25f; // a light wind leans the cloud a little
-            _height = Random.Range(0.8f, 1.2f);
-            _capWidth = Random.Range(0.75f, 1.3f);
-            _stemWidth = Random.Range(0.7f, 1.35f);
-            _skirtReach = Random.Range(0.8f, 1.2f);
-            _rise = Random.Range(0.8f, 1.25f);
-            _tilt = Random.insideUnitCircle * Random.Range(0.05f, 0.22f); // the cap sits off the stem's axis
-            _lobes = Random.Range(2, 4);
-            _waves = new Vector4(Random.Range(0.1f, 0.3f), Random.Range(0f, 6.3f), Random.Range(0.12f, 0.35f), Random.Range(0f, 6.3f));
+            VoxelBlastSmokeUseCase.Cloud cloud = VoxelBlastSmokeUseCase.RollCloud();
+            _drift = cloud.Drift; // a light wind leans the cloud a little
+            _height = cloud.Height;
+            _capWidth = cloud.CapWidth;
+            _stemWidth = cloud.StemWidth;
+            _skirtReach = cloud.SkirtReach;
+            _rise = cloud.Rise;
+            _tilt = cloud.Tilt;
+            _lobes = cloud.Lobes;
+            _waves = cloud.Waves;
             _count[0] = MAX;
 
             // Lumps: cubes share a lump's place and scatter round it, so the cloud is made of billows.
             int i = 0;
             while (i < CAP)
             {
-                float phi = Random.Range(0f, Mathf.PI * 2f);
-                float theta = Random.Range(0f, Mathf.PI * 2f);
-                float tube = Random.Range(0.35f, 1f);
-                float spin = Random.Range(0.8f, 1.2f);
-                float lump = Random.Range(0.35f, 0.6f) * radius / 3.4f;
-                int n = Mathf.Min(Random.Range(8, 16), CAP - i);
-                for (int k = 0; k < n; k++, i++)
-                    Seed(i, ROLE_CAP, phi, theta, tube, spin, Random.insideUnitSphere * lump);
+                VoxelBlastSmokeUseCase.Lump lump = VoxelBlastSmokeUseCase.CapLump(radius, CAP - i);
+                for (int k = 0; k < lump.Count; k++, i++)
+                    Seed(i, ROLE_CAP, lump.Phi, lump.Theta, lump.Tube, lump.Spin, VoxelBlastSmokeUseCase.Scatter(lump.Size));
             }
 
             while (i < CAP + STEM)
             {
-                float phi = Random.Range(0f, Mathf.PI * 2f);
-                float height = Random.Range(0.05f, 0.95f);
-                float tube = Random.Range(0.2f, 1f);
-                float lump = Random.Range(0.25f, 0.45f) * radius / 3.4f;
-                int n = Mathf.Min(Random.Range(6, 12), CAP + STEM - i);
-                for (int k = 0; k < n; k++, i++)
-                    Seed(i, ROLE_STEM, phi, height, tube, Random.Range(0.8f, 1.2f), Random.insideUnitSphere * lump);
+                VoxelBlastSmokeUseCase.Lump lump = VoxelBlastSmokeUseCase.StemLump(radius, CAP + STEM - i);
+                for (int k = 0; k < lump.Count; k++, i++)
+                    Seed(i, ROLE_STEM, lump.Phi, lump.Theta, lump.Tube, VoxelBlastSmokeUseCase.CubeSpin(),
+                        VoxelBlastSmokeUseCase.Scatter(lump.Size));
             }
 
             while (i < MAX)
             {
-                float phi = Random.Range(0f, Mathf.PI * 2f);
-                float reach = Mathf.Sqrt(Random.Range(0.02f, 1f));
-                float lump = Random.Range(0.45f, 0.8f) * radius / 3.4f;
-                int n = Mathf.Min(Random.Range(6, 12), MAX - i);
-                for (int k = 0; k < n; k++, i++)
-                    Seed(i, ROLE_SKIRT, phi, Random.Range(0f, 1f), reach, Random.Range(0.8f, 1.2f), Random.insideUnitSphere * lump);
+                VoxelBlastSmokeUseCase.Lump lump = VoxelBlastSmokeUseCase.SkirtLump(radius, MAX - i);
+                for (int k = 0; k < lump.Count; k++, i++)
+                    Seed(i, ROLE_SKIRT, lump.Phi, VoxelBlastSmokeUseCase.SkirtTheta(), lump.Tube, VoxelBlastSmokeUseCase.CubeSpin(),
+                        VoxelBlastSmokeUseCase.Scatter(lump.Size));
             }
 
             // Every cube at its place in the shape at the blast's moment.
@@ -247,7 +237,7 @@ namespace Game
         private void Seed(int i, byte role, float phi, float theta, float tube, float spin, Vector3 lump)
         {
             _role[i] = role;
-            _phi[i] = phi + Random.Range(-0.12f, 0.12f);
+            _phi[i] = VoxelBlastSmokeUseCase.JitterPhi(phi);
             _theta[i] = theta;
             _tube[i] = tube;
             _spin[i] = spin;
@@ -255,13 +245,8 @@ namespace Game
             _offset[i] = float3.zero;
             _velocity[i] = float3.zero;
             _age[i] = 0f;
-            _life[i] = role switch
-            {
-                ROLE_CAP => LIFETIME * Random.Range(0.75f, 1f),
-                ROLE_STEM => LIFETIME * Random.Range(0.6f, 0.9f),
-                _ => LIFETIME * Random.Range(0.6f, 0.95f)
-            };
-            _size[i] = role == ROLE_STEM ? Random.Range(0.25f, 0.45f) : Random.Range(0.35f, 0.6f);
+            _life[i] = VoxelBlastSmokeUseCase.Life(role);
+            _size[i] = VoxelBlastSmokeUseCase.Size(role);
         }
 
         private void Step(float dt)
