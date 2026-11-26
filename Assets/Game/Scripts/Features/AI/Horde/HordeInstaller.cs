@@ -55,7 +55,8 @@ namespace Game.AIKit.Adapters
             entity.AddBehaviour(corpses);
             entity.AddBehaviour(gore);
             entity.AddBehaviour(sound);
-            Behaviour = new HordeBehaviour(_art, _options, render, corpses, gore, sound);
+            Behaviour = new HordeBehaviour(_art, _options, render, corpses, gore, sound,
+                GameContext.TryGetInstance(out GameContext game) ? game : null);
             entity.AddBehaviour(Behaviour);
         }
     }

@@ -27,6 +27,20 @@ namespace Game.Tests
         /// <summary>Game seconds after the load before a test starts: the level grid is moved back over the map by then.</summary>
         private const float SETTLE = 2f;
 
+        /// <summary>The scene's GameContext (null: none).</summary>
+        public static GameContext Game => GameContext.TryGetInstance(out GameContext game) ? game : null;
+
+        /// <summary>The sandbox horde the scene's GameContext keeps (AIContextAPI.SandboxHorde), null without one.</summary>
+        public static SandboxHordeBehaviour Horde =>
+            Game is { } game && game.TryGetSandboxHorde(out SandboxHordeBehaviour horde) ? horde : null;
+
+        /// <summary>The tank spawner the scene's GameContext keeps while it is enabled, null without one.</summary>
+        public static EnemyTankSpawner Spawner =>
+            Game is { } game && game.TryGetEnemyTankSpawner(out EnemyTankSpawner spawner) && spawner != null ? spawner : null;
+
+        /// <summary>The scene's sandbox alarm (SandboxAlarm.Attacked).</summary>
+        public static bool Attacked => SandboxAlarm.Attacked(Game);
+
         public static IEntity Tank { get; private set; }
 
         public static Transform TankTransform { get; private set; }
@@ -81,8 +95,8 @@ namespace Game.Tests
             context.TryGetRun(out IRunService run);
             Run = run;
 
-            Assert.That(SandboxHorde.Active, Is.Not.Null, "the sandbox made its horde (SandboxHorde.Create)");
-            Assert.That(EnemyTankSpawner.Active, Is.Not.Null, "the sandbox has its EnemyTankSpawner");
+            Assert.That(SandboxSceneRig.Horde, Is.Not.Null, "the sandbox made its horde (SandboxHorde.Create)");
+            Assert.That(SandboxSceneRig.Spawner, Is.Not.Null, "the sandbox has its EnemyTankSpawner");
 
             yield return Wait(SETTLE, "the sandbox settling");
         }
@@ -140,7 +154,7 @@ namespace Game.Tests
         {
             SpiderBoss.KillAll();
             CentipedeBoss.KillAll();
-            SandboxHorde.Active?.Horde?.KillAll();
+            SandboxSceneRig.Horde?.Horde?.KillAll();
             SandboxRoaches.Active?.Horde?.KillAll();
             SandboxHorde.Enabled = true;
             SandboxHorde.AutoGroups = false;

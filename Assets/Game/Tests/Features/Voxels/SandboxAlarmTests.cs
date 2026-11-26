@@ -11,7 +11,7 @@ namespace Game.Tests
         {
             Assume.That(GameContext.TryGetInstance(out _), Is.False, "a GameContext is open in the editor");
 
-            Assert.IsFalse(SandboxAlarm.Attacked);
+            Assert.IsFalse(SandboxAlarm.Attacked(null));
         }
 
         [Test]

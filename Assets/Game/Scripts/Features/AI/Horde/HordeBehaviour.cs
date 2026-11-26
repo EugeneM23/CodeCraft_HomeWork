@@ -53,6 +53,7 @@ namespace Game.AIKit.Adapters
         /// <summary>Monsters on the tank (HordeRiders.cs).</summary>
         private HordeRiders _riders;
 
+        private readonly IGameContext _game;   // keeps the level AI (null: none, tests)
         private IEntity _level;
         private IReactiveVariable<int> _alive;
         private IReactiveVariable<int> _kills;
@@ -80,7 +81,7 @@ namespace Game.AIKit.Adapters
         private HordeEliteTrack _elite = HordeEliteTrack.None;
 
         public HordeBehaviour(HordeArtConfig art, HordeOptions options, HordeRenderView renderView, HordeCorpseView corpseView,
-            HordeGoreView goreView, HordeSoundView soundView)
+            HordeGoreView goreView, HordeSoundView soundView, IGameContext game)
         {
             _art = art;
             _options = options ?? new HordeOptions();
@@ -88,7 +89,11 @@ namespace Game.AIKit.Adapters
             _corpseView = corpseView;
             _goreView = goreView;
             _soundView = soundView;
+            _game = game;
         }
+
+        /// <summary>The level's AI entity it works in (null before Init).</summary>
+        public IEntity Level => _level;
 
         public HordeSimulation Simulation => _simulation;
         public HordeNavGrid Grid => _grid;
@@ -156,7 +161,7 @@ namespace Game.AIKit.Adapters
                 rayTop = _options.rayTop,
                 rayLength = _options.rayLength
             };
-            _level = LevelAI.Ensure(navOptions);
+            _level = LevelAIUseCase.Ensure(_game, navOptions);
             _nav = _level.GetLevelNavigation();
             BindGrid();
             _riders = new HordeRiders(_options.riders, _art, _options, HordeUseCase.BodyScaleOf(_art));

@@ -34,7 +34,7 @@ namespace Game.Tests
             CentipedeBoss.KillAll();
             yield return null;
 
-            CentipedeBoss boss = EnemyTankSpawner.Active.SpawnCentipede();
+            CentipedeBoss boss = SandboxSceneRig.Spawner.SpawnCentipede();
             Assert.That(boss, Is.Not.Null, "SpawnCentipede found ground round the player");
             _spawned = boss.gameObject;
             Assert.AreEqual(1, CentipedeBoss.Alive, "one centipede alive");

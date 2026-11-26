@@ -16,6 +16,7 @@ namespace Game.AIKit.Adapters
         private const string FOLDER = "Sounds/House";
 
         private AudioClip[] _clips;
+        private GameContext _game;   // the level whose alarm hushes it (SandboxHorde.Create gives it)
         private AudioSource _source;
         private float _nextAt;
         private float _cutAt = float.MaxValue;
@@ -30,6 +31,9 @@ namespace Game.AIKit.Adapters
         private readonly PlayerTank _player = new();
         private readonly List<Transform> _ours = new();
         private bool _looped;
+
+        /// <summary>The level whose alarm (<see cref="SandboxAlarm"/>) it listens to; null: never a fight.</summary>
+        public void Init(GameContext game) => _game = game;
 
         private void Start()
         {
@@ -74,7 +78,7 @@ namespace Game.AIKit.Adapters
             if (_source == null)
                 return; // Start has not run yet
             // Monsters on the player (the user): the houses hush - what plays fades out, nothing new starts.
-            bool fight = SandboxAlarm.Attacked;
+            bool fight = SandboxAlarm.Attacked(_game);
             if (_source.isPlaying)
             {
                 _source.volume = HouseSoundUseCase.FadedVolume(_source.volume, fight, Time.time >= _cutAt, deltaTime);

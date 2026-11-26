@@ -30,7 +30,7 @@ namespace Game.Tests
             Assert.That(roaches, Is.Not.Null, "SandboxHorde.Create made the roaches (SandboxHordeConfig.roachArt set?)");
             HordeBehaviour horde = roaches.Horde;
             Assert.That(horde, Is.Not.Null, "the roach horde");
-            Assert.AreNotSame(SandboxHorde.Active.Horde, horde, "the roaches are a horde of their own");
+            Assert.AreNotSame(SandboxSceneRig.Horde.Horde, horde, "the roaches are a horde of their own");
             horde.KillAll();
             yield return SandboxSceneRig.Wait(0.5f, "the roach horde emptied");
             int before = horde.AliveCount;

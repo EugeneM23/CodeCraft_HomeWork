@@ -17,11 +17,12 @@ namespace Game.AIKit.Adapters
 
         public override void Install(IEntity entity)
         {
-            Behaviour = new ZombieChaseBehaviour();
+            IEntity level = LevelAIUseCase.Ensure(GameContext.TryGetInstance(out GameContext game) ? game : null);
+            Behaviour = new ZombieChaseBehaviour(level);
             entity.AddBehaviour(Behaviour);
 
             MonoEntity mono = entity as MonoEntity ?? GetComponent<MonoEntity>();
-            AIAgentInstaller.AddTo(mono, new ZombieActuator(Behaviour, mono.transform), Graph(), LevelAI.Ensure());
+            AIAgentInstaller.AddTo(mono, new ZombieActuator(Behaviour, mono.transform), Graph(), level);
         }
 
         /// <summary>

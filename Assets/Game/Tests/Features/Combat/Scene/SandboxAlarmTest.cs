@@ -7,7 +7,7 @@ using UnityEngine.TestTools;
 namespace Game.Tests
 {
     /// <summary>
-    /// The sandbox's alarm (SandboxAlarm.Attacked): a zombie of the main horde within 10 m of the player's tank sets it;
+    /// The sandbox's alarm (SandboxSceneRig.Attacked): a zombie of the main horde within 10 m of the player's tank sets it;
     /// 6 s after it is gone it is off again (still on at 5.5 s, off by 7 s). A boss (the spider) close by does not set it.
     /// Attacked is polled every frame, as the sandbox's sounds poll it.
     /// </summary>
@@ -32,14 +32,14 @@ namespace Game.Tests
         public IEnumerator ZombieNearTheTank_SetsTheAlarm_ItClearsSixSecondsAfter_AndASpiderDoesNot()
         {
             yield return SandboxSceneRig.Load();
-            HordeBehaviour horde = SandboxHorde.Active.Horde;
+            HordeBehaviour horde = SandboxSceneRig.Horde.Horde;
             Transform tank = SandboxSceneRig.TankTransform;
             horde.KillAll();
             SandboxRoaches.Active?.Horde?.KillAll();
 
             // Quiet first (nothing about since the load, or what was there has been gone 6 s).
             yield return WaitFor(false, HOLD + 2f, "the alarm off before the test");
-            Assert.IsFalse(SandboxAlarm.Attacked, "no alarm with nobody about (an enemy placed near the tank's start?)");
+            Assert.IsFalse(SandboxSceneRig.Attacked, "no alarm with nobody about (an enemy placed near the tank's start?)");
 
             // 1. A zombie of the main horde 5 m from the tank: the alarm.
             Vector3 at = SandboxSceneRig.Ground(tank.position + Flat(tank.forward) * NEAR);
@@ -53,7 +53,7 @@ namespace Game.Tests
                 SandboxSceneRig.TendSkills();
                 yield return null;
                 t += Time.deltaTime;
-                if (SandboxAlarm.Attacked)
+                if (SandboxSceneRig.Attacked)
                 {
                     setAfter = t;
                     break;
@@ -73,7 +73,7 @@ namespace Game.Tests
                 SandboxSceneRig.Within(deadline, "the alarm going off");
                 SandboxSceneRig.TendSkills();
                 yield return null;
-                bool on = SandboxAlarm.Attacked;
+                bool on = SandboxSceneRig.Attacked;
                 float since = Time.time - killedAt;
                 if (!on && offAt < 0f)
                     offAt = since;
@@ -100,7 +100,7 @@ namespace Game.Tests
                 yield return null;
                 t += Time.deltaTime;
                 nearest = Mathf.Min(nearest, Vector3.Distance(spider.transform.position, tank.position));
-                Assert.IsFalse(SandboxAlarm.Attacked, $"a spider {Vector3.Distance(spider.transform.position, tank.position):0.0} m off set the alarm");
+                Assert.IsFalse(SandboxSceneRig.Attacked, $"a spider {Vector3.Distance(spider.transform.position, tank.position):0.0} m off set the alarm");
             }
 
             Debug.Log($"[SandboxAlarmTest] spider came within {nearest:0.0} m: no alarm");
@@ -115,7 +115,7 @@ namespace Game.Tests
         {
             float t = 0f;
             float deadline = SandboxSceneRig.Deadline();
-            while (t < seconds && SandboxAlarm.Attacked != value)
+            while (t < seconds && SandboxSceneRig.Attacked != value)
             {
                 SandboxSceneRig.Within(deadline, what);
                 SandboxSceneRig.TendSkills();

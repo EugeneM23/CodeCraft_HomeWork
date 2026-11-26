@@ -71,7 +71,7 @@ namespace Game.Tests
             if (_houseRoaches != null)
                 _houseRoaches.enabled = false;
 
-            AllyTankBrain brain = EnemyTankSpawner.Active.SpawnAlly();
+            AllyTankBrain brain = SandboxSceneRig.Spawner.SpawnAlly();
             Assert.That(brain, Is.Not.Null, "SpawnAlly put a friendly tank down (SandboxHordeConfig.enemyTank)");
             _ally = brain.gameObject;
             var ally = brain.GetComponent<MonoEntity>();
@@ -124,7 +124,7 @@ namespace Game.Tests
                 for (int shot = 0; shot < SHOTS; shot++)
                 {
                     // Nobody about: no enemy for it to shoot at on its own.
-                    SandboxHorde.Active.Horde.KillAll();
+                    SandboxSceneRig.Horde.Horde.KillAll();
                     SandboxRoaches.Active?.Horde?.KillAll();
                     yield return SandboxSceneRig.Wait(QUIET, "the ally going quiet");
                     if (targets.TryFindNearest(_ally.transform.position, 25f, out EnemyRef _, out Vector3 enemy))

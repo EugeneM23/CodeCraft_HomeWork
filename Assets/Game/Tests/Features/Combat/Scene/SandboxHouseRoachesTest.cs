@@ -30,7 +30,7 @@ namespace Game.Tests
         public IEnumerator RoachHouses_HaveRunnersOnTheWalls_AndABlastPoursThemIntoTheSwarm()
         {
             yield return SandboxSceneRig.Load();
-            HouseZombies houses = SandboxHorde.Active.Houses;
+            HouseZombies houses = SandboxSceneRig.Horde.Houses;
             Assert.That(houses, Is.Not.Null, "the sandbox's house zombies");
             SandboxHouseRoaches runners = Object.FindFirstObjectByType<SandboxHouseRoaches>();
             Assert.That(runners, Is.Not.Null, "SandboxHorde.Create added SandboxHouseRoaches");

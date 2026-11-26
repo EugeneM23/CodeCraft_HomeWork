@@ -15,13 +15,17 @@ namespace Game.AIKit.Adapters
         private int _shown = -1;
         private string _text = string.Empty;
         private GUIStyle _style;
+        private SandboxHordeBehaviour _horde;   // the sandbox horde it counts (SandboxHorde.Create gives it)
+
+        /// <summary>The sandbox horde it counts.</summary>
+        public void Init(SandboxHordeBehaviour horde) => _horde = horde;
 
         // Only GUI.Box with a rect: no GUILayout, so the Layout pass is skipped.
         private void Awake() => useGUILayout = false;
 
         private void OnGUI()
         {
-            SandboxHordeBehaviour horde = SandboxHorde.Active;
+            SandboxHordeBehaviour horde = _horde;
             if (horde == null)
                 return;
 

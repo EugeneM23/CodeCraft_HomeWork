@@ -32,7 +32,7 @@ namespace Game.Tests
             SpiderBoss.KillAll();
             yield return null;
 
-            SpiderBoss spider = EnemyTankSpawner.Active.SpawnSpider();
+            SpiderBoss spider = SandboxSceneRig.Spawner.SpawnSpider();
             Assert.That(spider, Is.Not.Null, "SpawnSpider found ground round the player");
             _spawned = spider.gameObject;
 

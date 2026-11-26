@@ -63,8 +63,8 @@ namespace Game.AIKit.Adapters
         /// <summary>Where the other skinned zombies stand, filled before each push (ZombieChaseUseCase.Separation).</summary>
         private readonly List<Vector3> _others = new(32);
 
-        /// <param name="level">The level's AI entity; null â€” <see cref="LevelAI.Ensure"/> at start.</param>
-        public ZombieChaseBehaviour(IEntity level = null) => _level = level;
+        /// <param name="level">The level's AI entity (its installer finds it: <see cref="LevelAIUseCase.Ensure"/>).</param>
+        public ZombieChaseBehaviour(IEntity level) => _level = level;
 
 
         /// <summary>Its place on the hull ring, -1 none (<see cref="ZombieRing"/>).</summary>
@@ -86,7 +86,7 @@ namespace Game.AIKit.Adapters
             _transform = entity.GetTransform();
             _health = entity.TryGetHealth(out Health health) ? health : null;
 
-            IEntity level = _level ?? LevelAI.Ensure();
+            IEntity level = _level;
             _tank = level.GetPlayerVehicle();
             _nav = level.GetLevelNavigation();
 
