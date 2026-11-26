@@ -100,10 +100,6 @@ namespace Game.Voxels.Tests
         }
 
         [Test]
-        [Ignore("bug: since 8b2f7eaba/667b89bef (2026-11-25, darker crimson blood) the darkest shade fully churned - " +
-                "VoxelBlood.Colour(2, 3), Fresh[2] (0.065, 0.003, 0.003) 45 % toward Earth = (0.148, 0.069, 0.038) - has red " +
-                "only ~2.1x its green (38 / 18 as bytes), under IsRed's 2.2x: IsBlood says no, so a shot cleans that shade off the tank " +
-                "(VoxelBody keepBlood). Runtime (VoxelBlood.Fresh / Earth / IsRed), not the test.")]
         public void ChurnedBlood_StaysRedBrown()
         {
             for (int s = 0; s < VoxelBlood.SHADES; s++)
