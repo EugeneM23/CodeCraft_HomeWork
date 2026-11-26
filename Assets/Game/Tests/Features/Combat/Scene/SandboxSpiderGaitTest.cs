@@ -34,7 +34,7 @@ namespace Game.Tests
         private sealed class Gait
         {
             public float Moved, FootPop, KneePop, Slip, Closest = float.MaxValue;
-            public int Crossings, Frames, TouchFrames;
+            public int Crossings, Frames, TouchFrames, TouchFramesGround;
             public readonly int[] TouchBy = new int[8];   // bone pairs touching, by the front leg of the pair
             public string FootPopAt = "", KneePopAt = "", SlipAt = "", ClosestAt = "", CrossAt = "";
 
@@ -55,7 +55,7 @@ namespace Game.Tests
             public float GroundMeanSpeed => GroundFrames > 0 ? GroundSpeed / GroundFrames : 0f;
 
             public override string ToString() =>
-                $"{Frames} frames, moved {Moved:0.0} m; order broken {Crossings} times ({CrossAt}); closest neighbours {Closest:0.000} m, touching in {TouchFrames} frames (by front leg {string.Join("/", TouchBy)}) "
+                $"{Frames} frames, moved {Moved:0.0} m; order broken {Crossings} times ({CrossAt}); closest neighbours {Closest:0.000} m, touching in {TouchFrames} frames on the house, {TouchFramesGround} on the ground (by front leg {string.Join("/", TouchBy)}) "
                 + $"({ClosestAt}); worst foot pop {FootPop:0.000} m ({FootPopAt}); worst knee pop {KneePop:0.000} m ({KneePopAt}); "
                 + $"planted foot slip {Slip:0.000} m ({SlipAt}); on a house {HouseFrames} frames: feet planted min {PlantedMin} "
                 + $"avg {PlantedAvg:0.0}, 5+ in {FiveShare:P0}, 2 or fewer in {FewFrames} frames; speed on the house {HouseMeanSpeed:0.00} m/s, on the ground "
@@ -385,8 +385,11 @@ namespace Game.Tests
                     }
                 }
                 g.Frames++;
-                if (touching)
+                // On the house only (TouchFrames: its bar goes by the frames on the house); on the ground apart.
+                if (touching && onHouse)
                     g.TouchFrames++;
+                else if (touching)
+                    g.TouchFramesGround++;
 
                 if (frame % (FPS * 2) == FPS)
                 {
