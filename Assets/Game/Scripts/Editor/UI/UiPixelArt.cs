@@ -13,14 +13,14 @@ namespace Game.EditorTools
     /// border and pivot kept and its pixels-per-unit divided by the block, so it draws at the same size and the
     /// pack's layout and animations stay as they are. White HUD sprites (tinted by the builders) keep their grunge
     /// as four grey steps; coloured art (rusty metal, glass) is muted and mapped to the voxel palette.
-    /// Copies live in Assets/Game/Art/UI/Pixel/ (named by sprite and block) and are made once; Tools/UI/Pixel
+    /// Copies live in Assets/Game/Sprites/UI/Pixel/ (named by sprite and block) and are made once; Tools/UI/Pixel
     /// Art/Rebake makes them again. UiFactory.SavePrefab calls Apply on every UI prefab it saves.
     /// </summary>
     public static class UiPixelArt
     {
         /// <summary>Screen pixels of one UI pixel at 1080p.</summary>
         public const float GRID = 4f;
-        public const string FOLDER = "Assets/Game/Art/UI/Pixel";
+        public const string FOLDER = "Assets/Game/Sprites/UI/Pixel";
         private const float CANVAS_PPU = 100f;
         private const int MAX_BLOCK = 64;
 

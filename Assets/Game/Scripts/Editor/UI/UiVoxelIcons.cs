@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Game.EditorTools
 {
     /// <summary>
-    /// Voxel icons, made offline as small pixel-art PNGs (point-filtered sprites in Assets/Game/Art/UI/Pixel/Icons):
+    /// Voxel icons, made offline as small pixel-art PNGs (point-filtered sprites in Assets/Game/Sprites/UI/Pixel/Icons):
     /// little cubes seen from above at three quarters, each face shaded (top, left, right), each cube a touch
     /// lighter or darker, with a dark outline. Three sources:
     /// - our own voxel models: the parts of the tank (Tank_01's VoxelizedModel.Voxelize) for the weapon and module

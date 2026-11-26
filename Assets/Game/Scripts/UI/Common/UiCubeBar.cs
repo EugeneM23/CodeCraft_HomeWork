@@ -42,7 +42,7 @@ namespace Game
         public Vector2 CubeCentre(int col, int row) =>
             _origin + new Vector2((col + 0.5f) * _size, (row + 0.5f) * _size);
 
-        private void LateUpdate()
+        private void LateUpdate() // perf-ok: ticks during pause (UI cube bar follows its fill under the pause screen)
         {
             if (_source == null)
                 return;

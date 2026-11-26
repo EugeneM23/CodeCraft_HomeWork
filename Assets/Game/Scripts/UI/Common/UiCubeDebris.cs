@@ -48,7 +48,7 @@ namespace Game
             }
         }
 
-        private void Update()
+        private void Update() // perf-ok: ticks during pause (UI cube debris, unscaled time)
         {
             if (_alive == 0)
                 return;
