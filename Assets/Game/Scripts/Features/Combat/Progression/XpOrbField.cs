@@ -55,7 +55,8 @@ namespace Game
         {
             _settings = settings ?? new XpSettings();
             _buffer = new XpOrbBuffer(_settings.capacity, _settings.gravity, _settings.collectDistance,
-                _settings.flySpeedMin, _settings.flySpeedMax, _settings.flyAcceleration);
+                _settings.flySpeedMin, _settings.flySpeedMax, _settings.flyAcceleration, _settings.flyArcFactor,
+                _settings.flyArcMax);
             _matrices = new Matrix4x4[_buffer.Capacity];
         }
 

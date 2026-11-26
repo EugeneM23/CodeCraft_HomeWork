@@ -15,7 +15,7 @@ namespace Game
         public int capacity = 512;
 
         [Tooltip("Orbs closer than this (m) to the tank fly to it; times the magnet's PickupRadiusFactor")]
-        public float pickupRadius = 4f;
+        public float pickupRadius = 8f;
 
         [Tooltip("An orb this close (m) to the tank is collected")]
         public float collectDistance = 0.6f;
@@ -28,6 +28,12 @@ namespace Game
 
         [Tooltip("How fast (m/s²) a flying orb gains speed")]
         public float flyAcceleration = 40f;
+
+        [Tooltip("Height of the flight's arc over the line to the tank, as a share of that line's length")]
+        public float flyArcFactor = 0.35f;
+
+        [Tooltip("Highest (m) the flight's arc rises over the line to the tank")]
+        public float flyArcMax = 3f;
 
         [Tooltip("Pull (m/s²) on an orb hopping out of a dead enemy")]
         public float gravity = 20f;
