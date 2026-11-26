@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Game
@@ -40,10 +41,13 @@ namespace Game
         public const float CATCH_PAD = 0.15f;
 
         /// <summary>Dark reds: fresh, darker, almost black. Few, as every colour takes a palette slot of a skin part.</summary>
-        public static readonly Color32[] Blood =
+        private static readonly Color32[] BloodShades =
         {
             new Color(0.34f, 0.025f, 0.02f), new Color(0.24f, 0.015f, 0.012f), new Color(0.15f, 0.01f, 0.008f)
         };
+
+        /// <summary>The reds, read-only: <c>Blood[0]</c> is the fresh one the wet clots take.</summary>
+        public static IReadOnlyList<Color32> Blood => BloodShades;
 
         /// <summary>A stain waiting to be laid, in the tank's frame.</summary>
         public struct LocalStain
@@ -135,7 +139,7 @@ namespace Game
         public static bool IsTrackPart(string parentName) => parentName != null && parentName.StartsWith("Track");
 
         /// <summary>A blood colour for a stain.</summary>
-        public static Color32 PickBlood() => Blood[Random.Range(0, Blood.Length)];
+        public static Color32 PickBlood() => BloodShades[Random.Range(0, BloodShades.Length)];
 
         /// <summary>Whether a part whose bounds lie <paramref name="sqrDistance"/> from a stain is inside its sphere.</summary>
         public static bool Reaches(float sqrDistance, float radius) => sqrDistance <= radius * radius;
@@ -149,14 +153,6 @@ namespace Game
             Vector3 toMiddle = middle - point;
             float distance = toMiddle.magnitude;
             return distance > 1e-3f ? toMiddle / distance * (radius * 0.8f) : Vector3.zero;
-        }
-
-        /// <summary>Corner <paramref name="k"/> (0..7) of a box.</summary>
-        public static Vector3 Corner(Bounds box, int k)
-        {
-            Vector3 c = box.center;
-            Vector3 e = box.extents;
-            return c + new Vector3((k & 1) != 0 ? e.x : -e.x, (k & 2) != 0 ? e.y : -e.y, (k & 4) != 0 ? e.z : -e.z);
         }
 
         /// <summary>Grows the catch box by a point (the first point starts it).</summary>

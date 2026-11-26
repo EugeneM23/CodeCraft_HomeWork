@@ -271,7 +271,7 @@ namespace Game
                 part.ReserveStains();
                 Bounds world = part.WorldBounds;
                 for (int k = 0; k < 8; k++)
-                    TankBloodUseCase.Grow(ref box, ref any, frame.InverseTransformPoint(TankBloodUseCase.Corner(world, k)));
+                    TankBloodUseCase.Grow(ref box, ref any, frame.InverseTransformPoint(BoundsUseCase.Corner(world, k)));
             }
 
             if (!any)

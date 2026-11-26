@@ -149,15 +149,6 @@ namespace Game.Tests
         }
 
         [Test]
-        public void Corner_WalksTheEightCorners()
-        {
-            var box = new Bounds(Vector3.zero, new Vector3(2f, 4f, 6f));
-            Assert.That(TankBloodUseCase.Corner(box, 0), Is.EqualTo(new Vector3(-1f, -2f, -3f)));
-            Assert.That(TankBloodUseCase.Corner(box, 7), Is.EqualTo(new Vector3(1f, 2f, 3f)));
-            Assert.That(TankBloodUseCase.Corner(box, 1), Is.EqualTo(new Vector3(1f, -2f, -3f)));
-        }
-
-        [Test]
         public void Grow_FirstPointStartsTheBox_NextGrowIt()
         {
             var box = new Bounds(new Vector3(9f, 9f, 9f), Vector3.one);
