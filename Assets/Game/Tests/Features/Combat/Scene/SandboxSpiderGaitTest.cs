@@ -43,7 +43,9 @@ namespace Game.Tests
             public float HouseSpeed, GroundSpeed;
 
             // Bones (hip-knee, knee-ankle, ankle-claw) inside the houses' colliders: frames x bones past PIERCE, the deepest.
-            public int Pierced, PiercedDeep;
+            // Past 0.2 m they are counted on the house only (PiercedDeep, as its bar goes by the frames on the house) and
+            // apart on the ground (PiercedDeepGround: at the house's foot, before the body is up on it).
+            public int Pierced, PiercedDeep, PiercedDeepGround;
             public float Deepest;
             public string DeepestAt = "";
 
@@ -57,7 +59,7 @@ namespace Game.Tests
                 + $"({ClosestAt}); worst foot pop {FootPop:0.000} m ({FootPopAt}); worst knee pop {KneePop:0.000} m ({KneePopAt}); "
                 + $"planted foot slip {Slip:0.000} m ({SlipAt}); on a house {HouseFrames} frames: feet planted min {PlantedMin} "
                 + $"avg {PlantedAvg:0.0}, 5+ in {FiveShare:P0}, 2 or fewer in {FewFrames} frames; speed on the house {HouseMeanSpeed:0.00} m/s, on the ground "
-                + $"{GroundMeanSpeed:0.00} m/s; bones inside a collider past {PIERCE} m: {Pierced}, past 0.2 m: {PiercedDeep} (deepest {Deepest:0.00} m, {DeepestAt})";
+                + $"{GroundMeanSpeed:0.00} m/s; bones inside a collider past {PIERCE} m: {Pierced}, past 0.2 m: {PiercedDeep} on the house, {PiercedDeepGround} on the ground (deepest {Deepest:0.00} m, {DeepestAt})";
         }
 
         private const float PIERCE = 0.05f;   // m of a bone inside a collider that counts
@@ -324,8 +326,10 @@ namespace Game.Tests
                     if (s == 2)
                         b = Vector3.MoveTowards(b, a, 0.12f); // the claw's very tip goes into the surface: it stands there
                     float inside = Inside(a, b);
-                    if (inside > 0.2f)
+                    if (inside > 0.2f && onHouse)
                         g.PiercedDeep++;
+                    else if (inside > 0.2f)
+                        g.PiercedDeepGround++;
                     if (inside > PIERCE)
                         g.Pierced++;
                     if (inside > g.Deepest)
