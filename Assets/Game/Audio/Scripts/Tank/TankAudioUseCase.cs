@@ -1,3 +1,4 @@
+using Atomic.Entities;
 using UnityEngine;
 
 namespace Game.AudioEngine.Adapters
@@ -5,6 +6,7 @@ namespace Game.AudioEngine.Adapters
     /// <summary>
     /// The tank's sound parameters worked out from what the drive knows: it has no gearbox and no revs, so the
     /// engine speed is made up from the hull's speed, the throttle and the boost.
+    /// The guns: which muzzle a shot is heard at, which cooldown is a reload and when its clank is due.
     /// </summary>
     public static class TankAudioUseCase
     {
@@ -46,5 +48,28 @@ namespace Game.AudioEngine.Adapters
             float rate = target > current ? RPM_RISE : RPM_FALL;
             return Mathf.Lerp(current, target, 1f - Mathf.Exp(-rate * deltaTime));
         }
+
+        // ---------- Guns ----------
+
+        /// <summary>Cooldowns shorter than this (s) are a rate of fire, not a reload.</summary>
+        public const float MIN_RELOAD = 0.5f;
+
+        /// <summary>The gun's fire point, else its own transform, else null.</summary>
+        public static Transform FindMuzzle(IEntity weapon)
+        {
+            if (weapon.TryGetFirePoint(out Transform firePoint) && firePoint != null)
+                return firePoint;
+            return weapon.TryGetTransform(out Transform transform) ? transform : null;
+        }
+
+        /// <summary>The gun's cooldown when it is long enough to be a reload; null for a rate of fire or none.</summary>
+        public static CooldownTimer ReloadCooldown(IEntity weapon) =>
+            weapon.TryGetWeaponCooldown(out CooldownTimer cooldown) && cooldown != null && cooldown.Duration >= MIN_RELOAD
+                ? cooldown
+                : null;
+
+        /// <summary>A shot was fired and its reload has just run out: the clank is due.</summary>
+        public static bool IsReloadDone(bool awaitingReload, CooldownTimer cooldown) =>
+            awaitingReload && cooldown != null && cooldown.IsExpired();
     }
 }

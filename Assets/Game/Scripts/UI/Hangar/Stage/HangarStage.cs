@@ -56,7 +56,7 @@ namespace Game
         private void Start()
         {
             _started = true;
-            Snap(_target != null ? _target : _hangar ? _hangarPose : _menuPose);
+            Snap(HangarStageUseCase.StartPose(_target, _hangar, _hangarPose, _menuPose));
 
             if (_tankVisual != null)
                 BuildSkin(_tankVisual, _skinVoxelSize);
@@ -108,28 +108,8 @@ namespace Game
                 BuildSkin(visual, voxelSize);
         }
 
-        /// <summary>
-        /// Parents the visual to the mount with its renderers' bounds centred on the mount's axis and their
-        /// bottom on the mount's origin.
-        /// </summary>
-        public static void Seat(Transform visual, Transform mount)
-        {
-            visual.SetParent(null, false);
-            visual.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-
-            bool any = false;
-            Bounds bounds = default;
-            foreach (MeshRenderer renderer in visual.GetComponentsInChildren<MeshRenderer>())
-            {
-                if (!any) bounds = renderer.bounds;
-                else bounds.Encapsulate(renderer.bounds);
-                any = true;
-            }
-
-            visual.SetParent(mount, false);
-            visual.localRotation = Quaternion.identity;
-            visual.localPosition = any ? new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z) : Vector3.zero;
-        }
+        /// <inheritdoc cref="HangarStageUseCase.Seat"/>
+        public static void Seat(Transform visual, Transform mount) => HangarStageUseCase.Seat(visual, mount);
 
         private void Update() // perf-ok: menu stage, ticks while the game is paused or not running
         {
@@ -143,9 +123,9 @@ namespace Game
             if (!_moving || _camera == null || _target == null)
                 return;
 
-            _moveElapsed += dt;
-            float t = _moveTime > 0f ? Mathf.Clamp01(_moveElapsed / _moveTime) : 1f;
-            float eased = t * t * (3f - 2f * t);
+            TimerUseCase.Elapse(ref _moveElapsed, dt, _moveTime);
+            float t = TimerUseCase.Progress(_moveElapsed, _moveTime);
+            float eased = HangarStageUseCase.Ease(t);
             _camera.SetPositionAndRotation(
                 Vector3.LerpUnclamped(_fromPosition, _target.position, eased),
                 Quaternion.SlerpUnclamped(_fromRotation, _target.rotation, eased));
@@ -159,30 +139,20 @@ namespace Game
                 return;
 
             Mouse mouse = Mouse.current;
-            if (_hangar && mouse != null)
-            {
-                if (mouse.leftButton.wasPressedThisFrame && !PointerOverUi())
-                    _dragging = true;
-                else if (!mouse.leftButton.isPressed)
-                    _dragging = false;
-            }
-            else
-            {
-                _dragging = false;
-            }
+            bool hasMouse = mouse != null;
+            _dragging = HangarStageUseCase.IsDragging(_dragging, _hangar, hasMouse,
+                _hangar && hasMouse && mouse.leftButton.wasPressedThisFrame && !PointerOverUi(), hasMouse && mouse.leftButton.isPressed);
 
             float degrees;
             if (_dragging)
             {
-                degrees = -mouse.delta.ReadValue().x * _dragDegreesPerPixel;
+                degrees = HangarStageUseCase.DragDegrees(mouse.delta.ReadValue().x, _dragDegreesPerPixel);
                 _sinceDrag = 0f;
             }
             else
             {
                 _sinceDrag += dt;
-                // Back to full speed over a second once the delay is over.
-                float resume = Mathf.Clamp01(_sinceDrag - _spinResumeDelay);
-                degrees = _spinSpeed * resume * dt;
+                degrees = HangarStageUseCase.SpinDegrees(_sinceDrag, _spinResumeDelay, _spinSpeed, dt);
             }
 
             if (degrees != 0f)
