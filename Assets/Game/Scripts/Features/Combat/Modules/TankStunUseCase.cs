@@ -8,7 +8,7 @@ namespace Game
     /// </summary>
     public static class TankStunUseCase
     {
-        public static void Stun(IEntity tank, float seconds)
+        public static void Stun(IGameContext context, IEntity tank, float seconds)
         {
             if (tank == null || seconds <= 0f)
                 return;
@@ -23,7 +23,7 @@ namespace Game
             if (until > stun.Until)
                 stun.Until = until;
 
-            CombatSignals.RaiseTankStunned(seconds);
+            CombatSignalsUseCase.RaiseTankStunned(context, seconds);
         }
 
         public static bool IsStunned(IEntity tank) =>

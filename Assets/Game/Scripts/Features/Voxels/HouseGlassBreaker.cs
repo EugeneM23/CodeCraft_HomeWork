@@ -5,7 +5,7 @@ namespace Game
 {
     /// <summary>
     /// A high-explosive shell or an air bomb going off near a house blows its windows out (user, 2026-11-20): every
-    /// blast in the level (ExplosionEvents) of at least <see cref="MIN_BLAST"/> m shatters the glass of the houses
+    /// blast in the level (ExplosionEventsUseCase, which makes every level's blast event with this as its first listener) of at least <see cref="MIN_BLAST"/> m shatters the glass of the houses
     /// round it (VoxelDamage.ShatterGlass) — all of it within <see cref="SURE"/> of the reach, fewer panes further
     /// off, none past <see cref="REACH"/> times the blast's radius (<see cref="MIN_REACH"/> at least). An armour-piercing
     /// shell's small blast does not.
@@ -24,13 +24,6 @@ namespace Game
         /// <summary>Within this share of the reach every pane goes; past it fewer and fewer.</summary>
         public const float SURE = 0.4f;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void Install()
-        {
-            ExplosionEvents.Exploded -= OnExploded;
-            ExplosionEvents.Exploded += OnExploded;
-        }
-
         /// <summary>The windows a blast of <paramref name="radius"/> m at <paramref name="point"/> breaks.</summary>
         public static int Break(Vector3 point, float radius)
         {
@@ -40,6 +33,7 @@ namespace Game
             return VoxelDamage.ShatterGlass(point, reach * SURE, reach);
         }
 
-        private static void OnExploded(Vector3 point, float radius) => Break(point, radius);
+        /// <summary>A blast of the level (ExplosionEventsUseCase.Exploded): its windows go.</summary>
+        public static void OnExploded(Vector3 point, float radius) => Break(point, radius);
     }
 }

@@ -87,7 +87,7 @@ namespace Game
         /// <param name="combat">The level's combat numbers: area damage, the ricochet skill's range.</param>
         /// <param name="ammo">The cannon's shell types, for a shell the ricochet skill sends on.</param>
         /// <param name="sparks">The level's hit sparks; null throws none.</param>
-        public static void Explode(IEntity projectile, Vector3 point, Collider hit, GameFactory factory, CombatConfig combat,
+        public static void Explode(IGameContext context, IEntity projectile, Vector3 point, Collider hit, GameFactory factory, CombatConfig combat,
             TankAmmoConfig ammo, VoxelSparks sparks, Vector3 normal = default, bool flesh = false)
         {
             float radius = projectile.GetExplosionRadius();
@@ -108,8 +108,8 @@ namespace Game
                 DamageEnemiesWithoutColliders(projectile, point, creatures);
             }
             // The shell's own blast sound (weapons.shell_hit); the generic one for this Exploded is skipped then.
-            GameSignals.RaiseShellExploded(point);
-            ExplosionEvents.Raise(point, radius);
+            GameSignalsUseCase.RaiseShellExploded(context, point);
+            ExplosionEventsUseCase.Raise(context, point, radius);
 
             // The «Мощный фугас» skill of the tank that fired an HE shell (1: none): faster gore and debris, a bigger bite
             float power = ShellPowerUseCase.Of(projectile);
@@ -161,7 +161,7 @@ namespace Game
             SpawnCrumbs(projectile, point, hit, factory);
 
             // A crater and a fountain of mud, when it went off on or just above mud.
-            MudImpactUseCase.Blast(point, radius);
+            MudImpactUseCase.Blast(context, point, radius);
 
             if (projectile.TryGetCameraShakeArgs(out CameraShakeArgs shake))
                 CameraShakeUseCase.ShakePlayerCamera(shake);
@@ -190,7 +190,7 @@ namespace Game
         /// <summary>
         /// The blast's damage to the enemies without colliders (the horde) through the level's EnemyTargets; entity
         /// enemies already took theirs from <see cref="DamageInRadius"/>. The horde ALSO still takes its own fixed
-        /// damage from <see cref="ExplosionEvents.Exploded"/> (HordeBehaviour) until the AI team drops it.
+        /// damage from <see cref="ExplosionEventsUseCase.Exploded"/> (HordeBehaviour) until the AI team drops it.
         /// </summary>
         private static void DamageEnemiesWithoutColliders(IEntity projectile, Vector3 point, float radius)
         {

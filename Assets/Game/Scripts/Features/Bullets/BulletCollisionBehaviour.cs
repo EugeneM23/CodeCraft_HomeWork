@@ -38,6 +38,7 @@ namespace Game
 
         private CollisionEventReceiver _collisionEventReceiver;
         private IEntity _bullet;
+        private GameContext _context;
         private GameFactory _gameFactory;
         private CombatConfig _combat;
         private TankAmmoConfig _ammo;
@@ -51,10 +52,10 @@ namespace Game
 
         public void Init(IEntity entity)
         {
-            GameContext context = GameContext.Instance;
-            _gameFactory = context.GetGameFactory();
-            context.TryGetCombatConfig(out _combat);
-            context.TryGetAmmoConfig(out _ammo);
+            _context = GameContext.Instance;
+            _gameFactory = _context.GetGameFactory();
+            _context.TryGetCombatConfig(out _combat);
+            _context.TryGetAmmoConfig(out _ammo);
             _collisionEventReceiver = entity.GetCollisionReceiver();
             _bullet = entity;
             _collisionEventReceiver.OnEntered += OnCollision;
@@ -125,7 +126,7 @@ namespace Game
 
             // A blast marks the mud itself (ExplosionUseCase); a plain bullet leaves a dent here.
             if (mud && !ExplosionUseCase.IsExplosive(_bullet))
-                MudImpactUseCase.Bullet(collision.collider, collision.GetContact(0).point,
+                MudImpactUseCase.Bullet(_context, collision.collider, collision.GetContact(0).point,
                     _bullet.GetMoveDirection().Value);
 
             if (ExplosionUseCase.IsExplosive(_bullet))
@@ -137,7 +138,7 @@ namespace Game
                 // No area damage (WeaponSettings.shellAreaDamage off): the enemy hit takes the shell's damage itself.
                 if (!ExplosionUseCase.HitsArea(_bullet, _combat) && target != null && target.HasDamageableTag())
                     DamageUseCase.TakeDamage(target, new TakeDamageArgs(_bullet));
-                ExplosionUseCase.Explode(_bullet, contact.point, collision.collider, _gameFactory, _combat, _ammo,
+                ExplosionUseCase.Explode(_context, _bullet, contact.point, collision.collider, _gameFactory, _combat, _ammo,
                     CombatVfxUseCase.Find(ref _sparks), contact.normal, flesh);
             }
             else if (target != null && target.HasDamageableTag())
@@ -310,7 +311,7 @@ namespace Game
         private bool TryArmour(Collision collision)
         {
             ContactPoint contact = collision.GetContact(0);
-            switch (ShellArmourUseCase.Resolve(_bullet, collision.collider, contact.point, contact.normal, _ammo,
+            switch (ShellArmourUseCase.Resolve(_context, _bullet, collision.collider, contact.point, contact.normal, _ammo,
                         CombatVfxUseCase.Find(ref _sparks), ref _armour))
             {
                 case ShellArmourUseCase.Step.Ricocheted:

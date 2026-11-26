@@ -1,3 +1,4 @@
+using Atomic.Elements;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -58,7 +59,7 @@ namespace Game.Voxels.Tests
                 Vector3 impact = new(6f, 0f, -14f);
                 IEntity shell = factory.Create(shellPrefab);
                 shell.SetDamage(new Atomic.Elements.ReactiveVariable<int>(150));
-                ExplosionUseCase.Explode(shell, impact, null, factory, game.GetCombatConfig(), game.GetAmmoConfig(),
+                ExplosionUseCase.Explode(game, shell, impact, null, factory, game.GetCombatConfig(), game.GetAmmoConfig(),
                     game.GetHitSparks());
                 SpawnUseCase.UnSpawnEntity(factory, shell);
 
@@ -163,13 +164,15 @@ namespace Game.Voxels.Tests
                     exploded++;
             };
             Application.logMessageReceived += collect;
-            GameSignals.AirBombDropped += onDropped;
-            ExplosionEvents.Exploded += onExploded;
+            Atomic.Elements.Subscription<Transform> drops = default;
+            Atomic.Elements.Subscription<Vector3, float> blasts = default;
 
             try
             {
                 yield return EditorSceneManager.LoadSceneAsyncInPlayMode(SCENE, new LoadSceneParameters(LoadSceneMode.Single));
                 yield return null;
+                drops = GameSignalsUseCase.AirBombDropped(GameContext.Instance).Subscribe(onDropped);
+                blasts = ExplosionEventsUseCase.Exploded(GameContext.Instance).Subscribe(onExploded);
 
                 VoxelAirStrike strike = Object.FindFirstObjectByType<VoxelAirStrike>();
                 Assert.IsNotNull(strike, "the sandbox has its air strike");
@@ -194,8 +197,8 @@ namespace Game.Voxels.Tests
             finally
             {
                 Application.logMessageReceived -= collect;
-                GameSignals.AirBombDropped -= onDropped;
-                ExplosionEvents.Exploded -= onExploded;
+                drops.Dispose();
+                blasts.Dispose();
                 LogAssert.ignoreFailingMessages = false;
             }
         }
@@ -215,7 +218,7 @@ namespace Game.Voxels.Tests
             bool on = (bool)onField.GetValue(strike);
             float next = (float)nextField.GetValue(strike);
             if (AirStrikeUseCase.ToggleStrikes(ref on, ref next, GameTicks.Time, (float)resumeField.GetValue(strike)))
-                GameSignals.RaiseAirStrikeCalled();
+                GameSignalsUseCase.RaiseAirStrikeCalled(GameContext.Instance);
             onField.SetValue(strike, on);
             nextField.SetValue(strike, next);
         }

@@ -10,7 +10,7 @@ namespace Game.AudioEngine.Adapters
     ///   the run ended — the battle music fades for the menu's victory or defeat stinger;
     ///   a death — the crunch and the crush streak when crushed, else the kind's death cry.
     /// A new level, the skill choice and the skill taken are the menu's UI sounds (they play over the paused battle);
-    /// the elite's arrival is AI's EliteStatus (<see cref="GameSignalAudio"/>). Either service may be missing (the
+    /// the elite's arrival is AI's EliteStatusUseCase (<see cref="GameSignalAudio"/>). Either service may be missing (the
     /// sandbox has no run): what is there is listened to.
     /// </summary>
     public sealed class RunEventAudio : IDisposable

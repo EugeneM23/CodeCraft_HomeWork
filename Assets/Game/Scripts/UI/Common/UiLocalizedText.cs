@@ -1,4 +1,4 @@
-using System;
+using Atomic.Elements;
 using TMPro;
 using UnityEngine;
 
@@ -16,7 +16,8 @@ namespace Game
         [SerializeField] private string _key;
 
         private TMP_Text _text;
-        private Action _onLanguageChanged;
+        private System.Action _onLanguageChanged;
+        private Subscription _languageChanged; // the app's (UiStrings.LanguageChanged)
 
         public string Key
         {
@@ -37,11 +38,16 @@ namespace Game
 
         private void OnEnable()
         {
-            UiStrings.LanguageChanged += _onLanguageChanged;
+            if (AppContext.TryGet(out AppContext app))
+                _languageChanged = UiStrings.LanguageChanged(app).Subscribe(_onLanguageChanged);
             Refresh();
         }
 
-        private void OnDisable() => UiStrings.LanguageChanged -= _onLanguageChanged;
+        private void OnDisable()
+        {
+            _languageChanged.Dispose();
+            _languageChanged = default;
+        }
 
         private void Refresh()
         {

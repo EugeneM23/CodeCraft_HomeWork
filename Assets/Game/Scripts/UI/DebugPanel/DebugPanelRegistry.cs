@@ -14,6 +14,7 @@ namespace Game
     /// DebugPanelRegistry.AddSlider("Мир", "Время", 0f, 2f, () => Time.timeScale, v => Time.timeScale = v);
     /// </code>
     /// </summary>
+    // usecase-ok: отладочный реестр, живёт во всех сценах, в том числе без AppContext
     public static class DebugPanelRegistry
     {
         private static readonly List<DebugEntry> s_entries = new();

@@ -231,7 +231,7 @@ namespace Game
                 return launcher;
             }
 
-            launcher = new SmokeLauncherModule(transform, screen, duration, cooldown);
+            launcher = new SmokeLauncherModule(transform, screen, duration, cooldown, _context);
             _launchers[tank] = launcher;
             return launcher;
         }

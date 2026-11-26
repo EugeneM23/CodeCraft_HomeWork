@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Atomic.Elements;
 using Atomic.Entities;
 using NUnit.Framework;
 using UnityEngine;
@@ -9,6 +10,14 @@ namespace Game.AIKit.Adapters.Tests
     public sealed class ArenaDirectorTests
     {
         private const float DT = 0.1f;
+
+        private sealed class TestContext : Entity, IGameContext
+        {
+        }
+
+        private TestContext _signals;
+        private Subscription<int> _waveListener;
+        private Subscription _clearedListener;
 
         private sealed class FakeHorde : IArenaHorde
         {
@@ -62,17 +71,18 @@ namespace Game.AIKit.Adapters.Tests
             _level.AddPlayerVehicle(vehicle);
             _horde = new FakeHorde();
             _level.AddLevelHorde(_horde);
-            _director = new ArenaDirector { UseGameContext = false };
+            _signals = new TestContext();
+            _director = new ArenaDirector { UseGameContext = false, Signals = _signals };
             _director.Init(_level);
-            AIEvents.WaveStarted += OnWave;
-            AIEvents.ArenaCleared += OnCleared;
+            _waveListener = AIEventsUseCase.WaveStarted(_signals).Subscribe(OnWave);
+            _clearedListener = AIEventsUseCase.ArenaCleared(_signals).Subscribe(OnCleared);
         }
 
         [TearDown]
         public void TearDown()
         {
-            AIEvents.WaveStarted -= OnWave;
-            AIEvents.ArenaCleared -= OnCleared;
+            _waveListener.Dispose();
+            _clearedListener.Dispose();
             _director.Dispose(_level);
             Object.DestroyImmediate(_tank);
             foreach (Object asset in _assets)
@@ -188,7 +198,7 @@ namespace Game.AIKit.Adapters.Tests
         public void Waves_AListenerThatStopsTheArena_StopsTheWaveLoop()
         {
             void Stop(int wave) => _director.End();
-            AIEvents.WaveStarted += Stop;
+            Subscription<int> stopper = AIEventsUseCase.WaveStarted(_signals).Subscribe(Stop);
             try
             {
                 _director.Begin(1, Waves(40,
@@ -198,7 +208,7 @@ namespace Game.AIKit.Adapters.Tests
             }
             finally
             {
-                AIEvents.WaveStarted -= Stop;
+                stopper.Dispose();
             }
 
             CollectionAssert.AreEqual(new[] { 0 }, _wavesStarted, "the second wave does not start after the stop");

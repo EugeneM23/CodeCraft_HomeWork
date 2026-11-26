@@ -17,6 +17,12 @@ namespace Game.AIKit.Adapters.Tests
     /// </summary>
     public sealed class HordeUseCaseTests
     {
+        private sealed class HudContext : Entity, IGameContext
+        {
+        }
+
+        private HudContext _hud; // the level whose elite bar the horde reports to (EliteStatusUseCase)
+
         private HordeNavGrid _grid;
         private HordeFlowField _flow;
         private HordeSimulation _sim;
@@ -27,6 +33,7 @@ namespace Game.AIKit.Adapters.Tests
         [SetUp]
         public void SetUp()
         {
+            _hud = new HudContext();
             _spawnsOffWas = SpawnSwitch.Off;
             SpawnSwitch.Off = false;
             _grid = new HordeNavGrid(HordeNavGridSettings.Cover(float2.zero, new float2(40f, 40f), 1f));
@@ -47,7 +54,6 @@ namespace Game.AIKit.Adapters.Tests
         public void TearDown()
         {
             SpawnSwitch.Off = _spawnsOffWas;
-            EliteStatus.ReportDied();
             _flow.Complete();
             _sim.Dispose();
             _flow.Dispose();
@@ -270,6 +276,7 @@ namespace Game.AIKit.Adapters.Tests
             };
             int count = pending.Length;
             HordeEliteTrack elite = HordeEliteTrack.None;
+            elite.Hud = _hud;
 
             HordeUseCase.SpawnPending(_sim, _grid, pending, ref count, Tank(new float3(10f, 0f, 20f)), ref elite);
 
@@ -288,7 +295,7 @@ namespace Game.AIKit.Adapters.Tests
             Assert.AreEqual(4f, _sim.GetTargetPosition(dropper).y, 1e-5f, "its height kept");
             Assert.AreEqual(SlotAt(20f), elite.Slot, "the big one is on the HUD");
             Assert.AreEqual(1, elite.Count);
-            Assert.IsTrue(EliteStatus.IsAlive);
+            Assert.IsTrue(EliteStatusUseCase.IsAlive(_hud));
         }
 
         [Test]
@@ -470,6 +477,7 @@ namespace Game.AIKit.Adapters.Tests
             };
             var feed = new FakeDeaths();
             HordeEliteTrack elite = HordeEliteTrack.None;
+            elite.Hud = _hud;
             var crushed = new HordeDeathEvent { Index = 3, Position = new float3(1f, 0f, 2f), Cause = HordeDeathCause.Crushed, Kind = HordeKinds.CRAWLER };
 
             HordeUseCase.ReportDeath(killed, feed, crushed, HordeKinds.CRAWLER, new Vector3(1f, 0.6f, 2f), ref elite, _sim);
@@ -490,7 +498,7 @@ namespace Game.AIKit.Adapters.Tests
 
             Assert.AreEqual(2, heardCount, "no feed: the event still hears it");
             Assert.AreEqual(-1, elite.Slot, "the HUD's bar dropped");
-            Assert.IsFalse(EliteStatus.IsAlive);
+            Assert.IsFalse(EliteStatusUseCase.IsAlive(_hud));
         }
 
         [Test]

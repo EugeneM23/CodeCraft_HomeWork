@@ -10,7 +10,7 @@ namespace Game
     /// (entities included: the prototype's bomb damages none). From level 5 a second bomb falls on the nearest enemy
     /// outside the first one's blast. The bombs are the sandbox's <see cref="VoxelAirStrike"/> (crater, fireballs,
     /// shake), whose own random timer is held while the skill is on; a level without it gets the damage and an
-    /// <see cref="ExplosionEvents"/> blast without the bomb. On the tank; added by <see cref="TargetingSetup"/>.
+    /// <see cref="ExplosionEventsUseCase"/> blast without the bomb. On the tank; added by <see cref="TargetingSetup"/>.
     /// </summary>
     public sealed class AirStrikeSkillBehaviour : IEntityInit, IEntityTick, IEntityDispose
     {
@@ -81,7 +81,8 @@ namespace Game
             }
 
             _targets.DamageArea(point, _settings.airStrikeRadius, _settings.airStrikeDamage, _settings.airStrikeMinFactor);
-            ExplosionEvents.Raise(point, _settings.airStrikeRadius);
+            GameContext.TryGetInstance(out GameContext game);
+            ExplosionEventsUseCase.Raise(game, point, _settings.airStrikeRadius);
         }
 
         private void Suppress(bool on)

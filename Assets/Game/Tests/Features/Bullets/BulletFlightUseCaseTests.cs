@@ -39,7 +39,7 @@ namespace Game.Tests
             targets.Register(source);
             EnemyRef pierced = EnemyRef.None;
 
-            Assert.IsFalse(BulletFlightUseCase.HitEnemies(new Entity("Bullet"), targets, null, null, null, null, Vector3.zero,
+            Assert.IsFalse(BulletFlightUseCase.HitEnemies(null, new Entity("Bullet"), targets, null, null, null, null, Vector3.zero,
                 new Vector3(0f, 0f, 10f), ref pierced));
             Assert.AreEqual(0f, source.Dealt[0]);
         }
@@ -53,7 +53,7 @@ namespace Game.Tests
             int id = targets.Register(source);
             var pierced = new EnemyRef(id, index, source.Versions[index]);
 
-            Assert.IsFalse(BulletFlightUseCase.HitEnemies(new Entity("Bullet"), targets, null, null, null, null, Vector3.zero,
+            Assert.IsFalse(BulletFlightUseCase.HitEnemies(null, new Entity("Bullet"), targets, null, null, null, null, Vector3.zero,
                 new Vector3(0f, 0f, 10f), ref pierced));
             Assert.AreEqual(0f, source.Dealt[index], "went through it on an earlier step");
         }
@@ -62,7 +62,7 @@ namespace Game.Tests
         public void HitEnemies_NoStep_NoHit()
         {
             EnemyRef pierced = EnemyRef.None;
-            Assert.IsFalse(BulletFlightUseCase.HitEnemies(new Entity("Bullet"), new EnemyTargets(), null, null, null, null, Vector3.one,
+            Assert.IsFalse(BulletFlightUseCase.HitEnemies(null, new Entity("Bullet"), new EnemyTargets(), null, null, null, null, Vector3.one,
                 Vector3.one, ref pierced));
         }
 

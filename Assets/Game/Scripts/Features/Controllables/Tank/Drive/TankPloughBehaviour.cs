@@ -42,6 +42,7 @@ namespace Game
         private readonly IEarthThrow _earth;
         private Rigidbody _body;
         private IValue<IEntity> _driver;
+        private IGameContext _game; // where a hard impact is announced (TankPloughEventsUseCase.Ploughed)
         private TankSuspension _suspension;
 
         // The plough's clock, bite and bounce timers, climb cap and tallies (TankPloughUseCase.Hit).
@@ -72,6 +73,7 @@ namespace Game
 
         public void Init(IEntity entity)
         {
+            _game = GameContext.TryGetInstance(out GameContext game) ? game : null;
             _body = entity.GetRiggedBody();
             _driver = entity.TryGetDriver(out IReactiveVariable<IEntity> driver) ? driver : null;
             _suspension = entity.TryGetSuspension(out TankSuspension suspension) ? suspension : null;
@@ -109,7 +111,7 @@ namespace Game
         }
 
         private void Hit(RaycastHit hit, Vector3 velocity, TankPloughConfig config) =>
-            TankPloughUseCase.Hit(ref _state, _earth, _body, _hull, hit, velocity, config, _driver != null && _driver.Value != null);
+            TankPloughUseCase.Hit(_game, ref _state, _earth, _body, _hull, hit, velocity, config, _driver != null && _driver.Value != null);
 
         /// <summary>The terrain body whose bounds hold <paramref name="point"/>, or null (TankPloughUseCase.FindGround).</summary>
         public static VoxelBody FindGround(Vector3 point) => TankPloughUseCase.FindGround(point);

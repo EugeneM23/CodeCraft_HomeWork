@@ -1,4 +1,5 @@
 using System;
+using Atomic.Elements;
 using AudioEngine;
 using Game.Voxels;
 using UnityEngine;
@@ -8,8 +9,8 @@ namespace Game.AudioEngine.Adapters
 {
     /// <summary>
     /// Sounds of the moments without an entity event: blasts, carved and broken voxels, mud hits, crushes, the
-    /// air strike, the tank's nose ploughing in. Listens to <see cref="GameSignals"/>, <see cref="VoxelSignals"/>,
-    /// <see cref="ExplosionEvents"/> and <see cref="TankPloughEvents"/> while its GameAudio is
+    /// air strike, the tank's nose ploughing in. Listens to the GameContext's GameSignalsUseCase and CombatSignalsUseCase.XpPicked, <see cref="VoxelSignals"/>,
+    /// the GameContext's blasts (ExplosionEventsUseCase), TankPloughEventsUseCase while its GameAudio is
     /// enabled. Debris landing after a big carve and the bombs whistling are kept in fixed buffers: no
     /// allocation per signal or per frame.
     /// </summary>
@@ -39,7 +40,7 @@ namespace Game.AudioEngine.Adapters
         private readonly Action<Vector3, float, int> _onAirBlasted;
         private readonly Action<Vector3, float> _onFractured;
         private readonly Action<Vector3, float> _onPloughed;
-        private readonly Action<Vector3> _onXpPicked;
+        private readonly Action<Vector3, int> _onXpPicked;
         private readonly Action _onEliteAppeared;
         private readonly Action _onEliteGone;
 
@@ -52,8 +53,9 @@ namespace Game.AudioEngine.Adapters
         private int _bombCount;
 
         private bool _subscribed;
+        private readonly System.Collections.Generic.List<IDisposable> _subscriptions = new(); // to the GameContext's events
 
-        /// <summary>An ExplosionEvents blast this close (m²) to the frame's air blast is that same bomb.</summary>
+        /// <summary>An ExplosionEventsUseCase blast this close (m²) to the frame's air blast is that same bomb.</summary>
         private const float AIR_BLAST_MATCH_SQR = 1f;
 
         private int _airBlastFrame = -1;
@@ -79,25 +81,28 @@ namespace Game.AudioEngine.Adapters
             _onEliteGone = GameAudio.Elite.Gone;
         }
 
-        public void Subscribe()
+        public void Subscribe(IGameContext context)
         {
             if (_subscribed)
                 return;
 
             _subscribed = true;
-            ExplosionEvents.Exploded += _onExploded;
-            GameSignals.ShellExploded += _onShellExploded;
-            GameSignals.MudHit += _onMudHit;
-            GameSignals.Crushed += _onCrushed;
-            GameSignals.AirStrikeCalled += _onAirStrikeCalled;
-            GameSignals.AirBombDropped += _onAirBombDropped;
+            if (context != null)
+            {
+                _subscriptions.Add(ExplosionEventsUseCase.Exploded(context).Subscribe(_onExploded));
+                _subscriptions.Add(GameSignalsUseCase.ShellExploded(context).Subscribe(_onShellExploded));
+                _subscriptions.Add(GameSignalsUseCase.MudHit(context).Subscribe(_onMudHit));
+                _subscriptions.Add(GameSignalsUseCase.Crushed(context).Subscribe(_onCrushed));
+                _subscriptions.Add(GameSignalsUseCase.AirStrikeCalled(context).Subscribe(_onAirStrikeCalled));
+                _subscriptions.Add(GameSignalsUseCase.AirBombDropped(context).Subscribe(_onAirBombDropped));
+                _subscriptions.Add(CombatSignalsUseCase.XpPicked(context).Subscribe(_onXpPicked));
+                _subscriptions.Add(TankPloughEventsUseCase.Ploughed(context).Subscribe(_onPloughed));
+                _subscriptions.Add(EliteStatusUseCase.Appeared(context).Subscribe(_onEliteAppeared));
+                _subscriptions.Add(EliteStatusUseCase.Died(context).Subscribe(_onEliteGone));
+            }
             VoxelSignals.Carved += _onCarved;
             VoxelSignals.AirBlasted += _onAirBlasted;
             VoxelSignals.Fractured += _onFractured;
-            TankPloughEvents.Ploughed += _onPloughed;
-            GameSignals.XpPicked += _onXpPicked;
-            EliteStatus.Appeared += _onEliteAppeared;
-            EliteStatus.Died += _onEliteGone;
         }
 
         public void Unsubscribe()
@@ -106,19 +111,12 @@ namespace Game.AudioEngine.Adapters
                 return;
 
             _subscribed = false;
-            ExplosionEvents.Exploded -= _onExploded;
-            GameSignals.ShellExploded -= _onShellExploded;
-            GameSignals.MudHit -= _onMudHit;
-            GameSignals.Crushed -= _onCrushed;
-            GameSignals.AirStrikeCalled -= _onAirStrikeCalled;
-            GameSignals.AirBombDropped -= _onAirBombDropped;
+            foreach (IDisposable subscription in _subscriptions)
+                subscription.Dispose();
+            _subscriptions.Clear();
             VoxelSignals.Carved -= _onCarved;
             VoxelSignals.AirBlasted -= _onAirBlasted;
             VoxelSignals.Fractured -= _onFractured;
-            TankPloughEvents.Ploughed -= _onPloughed;
-            GameSignals.XpPicked -= _onXpPicked;
-            EliteStatus.Appeared -= _onEliteAppeared;
-            EliteStatus.Died -= _onEliteGone;
 
             _debrisCount = 0;
             for (int i = 0; i < _bombCount; i++)
@@ -162,7 +160,7 @@ namespace Game.AudioEngine.Adapters
             }
         }
 
-        // Every blast comes through the AI team's ExplosionEvents, the air bomb and the shell too: the bomb already
+        // Every blast comes through the ExplosionEventsUseCase, the air bomb and the shell too: the bomb already
         // sounded as the large explosion from its AirBlasted, the shell as weapons.shell_hit from ShellExploded
         // (both raised first, in the same frame and at the same point), so skip those.
         private void OnExploded(Vector3 point, float radius)
@@ -210,7 +208,7 @@ namespace Game.AudioEngine.Adapters
             GameAudio.Play(AudioKeys.Tank.PLOUGH, point);
         }
 
-        private static void OnXpPicked(Vector3 point) => GameAudio.Run.XpPicked();
+        private static void OnXpPicked(Vector3 point, int value) => GameAudio.Run.XpPicked();
 
         private void OnAirBlasted(Vector3 point, float radius, int voxels)
         {

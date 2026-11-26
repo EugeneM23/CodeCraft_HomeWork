@@ -12,7 +12,7 @@ namespace Game.Tests
         {
             IEntity tank = new Entity();
 
-            TankStunUseCase.Stun(tank, 1f);
+            TankStunUseCase.Stun(null, tank, 1f);
 
             Assert.That(TankStunUseCase.IsStunned(tank), Is.True);
             Assert.That(tank.GetTankStun().Until, Is.EqualTo(GameTicks.Time + 1f).Within(EPS));
@@ -23,8 +23,8 @@ namespace Game.Tests
         {
             IEntity tank = new Entity();
 
-            TankStunUseCase.Stun(tank, 1f);
-            TankStunUseCase.Stun(tank, 3f);
+            TankStunUseCase.Stun(null, tank, 1f);
+            TankStunUseCase.Stun(null, tank, 3f);
 
             Assert.That(tank.GetTankStun().Until, Is.EqualTo(GameTicks.Time + 3f).Within(EPS));
         }
@@ -34,8 +34,8 @@ namespace Game.Tests
         {
             IEntity tank = new Entity();
 
-            TankStunUseCase.Stun(tank, 3f);
-            TankStunUseCase.Stun(tank, 1f);
+            TankStunUseCase.Stun(null, tank, 3f);
+            TankStunUseCase.Stun(null, tank, 1f);
 
             Assert.That(tank.GetTankStun().Until, Is.EqualTo(GameTicks.Time + 3f).Within(EPS));
         }
@@ -61,7 +61,7 @@ namespace Game.Tests
         {
             IEntity tank = new Entity();
 
-            TankStunUseCase.Stun(tank, 0f);
+            TankStunUseCase.Stun(null, tank, 0f);
 
             Assert.That(tank.HasTankStun(), Is.False);
         }

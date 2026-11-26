@@ -48,7 +48,7 @@ namespace Game.AIKit.Adapters
         [Tooltip("Seconds a monster takes to climb out of its burrow.")]
         public float emergeTime = 1f;
 
-        [Tooltip("Knockback of a blast (ExplosionEvents.Exploded) at its centre, m. Blast damage comes from the weapons (the target source).")]
+        [Tooltip("Knockback of a blast (ExplosionEventsUseCase.Exploded) at its centre, m. Blast damage comes from the weapons (the target source).")]
         public float explosionPush = 1.5f;
 
         [Tooltip("Crowd casts shadows. Off by default: see the horde measurement.")]
