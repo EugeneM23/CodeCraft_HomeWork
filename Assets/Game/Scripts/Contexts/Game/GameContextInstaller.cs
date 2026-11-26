@@ -45,7 +45,15 @@ namespace Game
             context.AddBehaviour(new ExhaustCubeMeshBehaviour(context));
 
             // Combat systems of milestone 1: enemy targets, experience, skills, modules, smoke (Features/Combat).
-            CombatConfig combat = CombatConfig.Load();
+            // The app's combat numbers; a level played without the app loads its own and destroys them with itself.
+            if (!AppContext.TryGet(out AppContext app) || app == null || !app.TryGetAppCombatConfig(out CombatConfig combat) ||
+                combat == null)
+            {
+                combat = CombatConfig.Load(out bool made);
+                if (made)
+                    context.AddBehaviour(new CombatConfigOwnerBehaviour(combat));
+            }
+
             context.AddCombatConfig(combat);
             context.AddAmmoConfig(TankAmmoConfig.Load());
             context.AddBehaviour(new CombatBehaviour(combat));

@@ -143,7 +143,9 @@ namespace Game
                     if (s_hangarAdapter == null || !ReferenceEquals(s_hangarAdapter.Meta, meta))
                     {
                         s_hangarAdapter?.Dispose();
-                        s_hangarAdapter = new MetaProgressHangarSource(meta, catalog, CombatConfig.Load());
+                        // The app's combat numbers (AppInstaller); none: the code defaults.
+                        app.TryGetAppCombatConfig(out CombatConfig combat);
+                        s_hangarAdapter = new MetaProgressHangarSource(meta, catalog, combat);
                     }
                     return s_hangarAdapter;
                 }

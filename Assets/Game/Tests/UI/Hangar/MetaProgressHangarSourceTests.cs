@@ -56,7 +56,10 @@ namespace Game.Tests
             _meta.LockedModules.Add(ModuleIds.GunHowitzer);
 
             _flow = new FakeFlow();
-            _source = new MetaProgressHangarSource(_meta, _catalog, CombatConfig.Load(), _flow);
+            CombatConfig combat = CombatConfig.Load(out bool made);
+            if (made)
+                _created.Add(combat);
+            _source = new MetaProgressHangarSource(_meta, _catalog, combat, _flow);
         }
 
         [TearDown]

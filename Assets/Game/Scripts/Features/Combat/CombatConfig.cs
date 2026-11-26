@@ -28,13 +28,17 @@ namespace Game
         public WeaponSettings Weapons = new();
 
         /// <summary>
-        /// The asset from Resources, or one made with the code defaults. Only the installer calls it (GameContextInstaller:
-        /// GameContext key CombatConfig, and CombatBehaviour); everything else is given the config.
+        /// The asset from Resources, or one made with the code defaults. Only the roots call it: AppInstaller (AppContext
+        /// key AppCombatConfig) and, for a level played without the app, GameContextInstaller; everything else is given it.
         /// </summary>
-        public static CombatConfig Load()
+        public static CombatConfig Load() => Load(out _);
+
+        /// <summary><see cref="Load()"/>; <paramref name="made"/>: the defaults were made here, the caller destroys them.</summary>
+        public static CombatConfig Load(out bool made)
         {
             CombatConfig config = Resources.Load<CombatConfig>(RESOURCE_PATH);
-            if (config != null)
+            made = config == null;
+            if (!made)
                 return config;
 
             config = CreateInstance<CombatConfig>();
