@@ -98,7 +98,7 @@ namespace Game
             }
 
             KnockdownUseCase.Hold(_transform, _lyingAt);
-            if (KnockdownUseCase.LieOn(ref _lying, deltaTime, _lie))
+            if (TimerUseCase.Elapse(ref _lying, deltaTime, _lie))
                 GetUp();
         }
 

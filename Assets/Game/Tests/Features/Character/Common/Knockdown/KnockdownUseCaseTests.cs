@@ -117,16 +117,6 @@ namespace Game.Tests
         }
 
         [Test]
-        public void LieOn_GetsUpOnceTheLieTimeHasPassed()
-        {
-            float lying = 0f;
-            Assert.IsFalse(KnockdownUseCase.LieOn(ref lying, 1f, 2.5f));
-            Assert.IsFalse(KnockdownUseCase.LieOn(ref lying, 1f, 2.5f));
-            Assert.IsTrue(KnockdownUseCase.LieOn(ref lying, 1f, 2.5f));
-            Assert.AreEqual(3f, lying);
-        }
-
-        [Test]
         public void IsDead_OnlyWithHealthAtZero()
         {
             var alive = new Entity("Alive");

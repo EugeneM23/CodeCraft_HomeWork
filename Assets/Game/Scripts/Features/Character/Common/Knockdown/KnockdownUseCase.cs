@@ -74,13 +74,6 @@ namespace Game
                 body.position = at;
         }
 
-        /// <summary>One more frame on the ground; true once it has lain <paramref name="lie"/> seconds and gets up.</summary>
-        public static bool LieOn(ref float lying, float deltaTime, float lie)
-        {
-            lying += deltaTime;
-            return lying >= lie;
-        }
-
         /// <summary>Dead where it lies (popped, shot): it stays down, its death takes the pose from there.</summary>
         public static bool IsDead(IEntity body) => body.TryGetHealth(out Health health) && health.IsEmpty();
     }
