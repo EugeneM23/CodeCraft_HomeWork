@@ -59,7 +59,7 @@ namespace Game
             const float far = ArenaPlan.BURROW_MIN_DISTANCE * ArenaPlan.BURROW_MIN_DISTANCE;
             int count = 0;
             for (int i = 0; i < points.Count; i++)
-                if (FlatDistanceSq(points[i], tank) >= far)
+                if (GeometryUseCase.FlatSqrMagnitude(points[i] - tank) >= far)
                     count++;
             if (count == 0)
                 return false;
@@ -67,7 +67,7 @@ namespace Game
             int pick = random.Next(count);
             for (int i = 0; i < points.Count; i++)
             {
-                if (FlatDistanceSq(points[i], tank) < far)
+                if (GeometryUseCase.FlatSqrMagnitude(points[i] - tank) < far)
                     continue;
                 if (pick-- == 0)
                 {
@@ -84,14 +84,6 @@ namespace Game
         {
             at = entry + Vector3.up * ENTRY_LIFT;
             facing = Quaternion.LookRotation(Vector3.forward, Vector3.up);
-        }
-
-        /// <summary>Squared distance between two points on the ground plane (Y ignored).</summary>
-        public static float FlatDistanceSq(Vector3 a, Vector3 b)
-        {
-            float dx = a.x - b.x;
-            float dz = a.z - b.z;
-            return dx * dx + dz * dz;
         }
     }
 }

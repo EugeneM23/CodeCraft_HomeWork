@@ -99,7 +99,7 @@ namespace Game.AIKit.Adapters
             bool clod = Random.value < 0.125f;
             Color32 c = Random.value < 0.4f ? top : soil;
             float k = Random.Range(0.8f, 1.15f);
-            colour = new Color32((byte)Mathf.Min(255, c.r * k), (byte)Mathf.Min(255, c.g * k), (byte)Mathf.Min(255, c.b * k), 255);
+            colour = ColourUseCase.Shade(c, k);
             velocity = dir * speed;
             size = clod ? Random.Range(0.18f, 0.3f) : Random.Range(0.07f, 0.13f);
         }

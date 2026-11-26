@@ -136,12 +136,5 @@ namespace Game.Tests
             Assert.Less(Vector3.Distance(new Vector3(3f, 1.6f, -7f), at), 1e-5f);
             Assert.Less(Quaternion.Angle(Quaternion.identity, facing), 1e-3f);
         }
-
-        [Test]
-        public void FlatDistanceSq_IgnoresHeight()
-        {
-            Assert.AreEqual(25f, ArenaUseCase.FlatDistanceSq(new Vector3(3f, 100f, 4f), Vector3.zero), 1e-6f);
-            Assert.AreEqual(0f, ArenaUseCase.FlatDistanceSq(new Vector3(1f, 2f, 3f), new Vector3(1f, -9f, 3f)));
-        }
     }
 }

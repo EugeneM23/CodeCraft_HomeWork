@@ -150,28 +150,7 @@ namespace Game.AIKit.Adapters.Tests
             Assert.IsTrue(VoxelChunkUseCase.IsEmpty(grid, 0, 0, -1));
         }
 
-        // ---- Colours ----
-
-        [Test]
-        public void Darker_SeventyPercent()
-        {
-            Assert.AreEqual(new Color32(70, 142, 38, 255), VoxelChunkUseCase.Darker(new Color32(101, 203, 55, 10)));
-        }
-
-        [Test]
-        public void Vary_AShadeOff_NeverOverWhite()
-        {
-            Random.InitState(6);
-            for (int i = 0; i < 50; i++)
-            {
-                Color32 c = VoxelChunkUseCase.Vary(new Color32(100, 250, 0, 7));
-
-                Assert.That((int)c.r, Is.InRange(84, 110));
-                Assert.That((int)c.g, Is.InRange(212, 255));
-                Assert.AreEqual(0, c.b);
-                Assert.AreEqual(255, c.a);
-            }
-        }
+        // ---- Colours (the shade itself: ColourUseCase) ----
 
         [Test]
         public void LumpColour_TurfOnlyOnTop()

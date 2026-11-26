@@ -39,7 +39,7 @@ namespace Game.AIKit.Adapters
                 Vector3 local = VoxelChunkUseCase.ColumnCentre(x, z, nx, nz, voxel);
                 Vector3 world = flatCentre + flatRotation * local;
                 top[x, z] = Sample(ground, world + Vector3.up * 0.05f, new Color32(70, 66, 60, 255));
-                soil[x, z] = Sample(ground, world + Vector3.down * DEPTH, VoxelChunkUseCase.Darker(top[x, z]));
+                soil[x, z] = Sample(ground, world + Vector3.down * DEPTH, ColourUseCase.Shade(top[x, z], 0.7f));
             }
 
             s_mesh.Clear();
@@ -148,7 +148,7 @@ namespace Game.AIKit.Adapters
                 Vector3 local = VoxelChunkUseCase.ColumnCentre(x, z, nx, nz, voxel);
                 Vector3 world = flatCentre + flatRotation * local;
                 Color32 top = Sample(ground, world + Vector3.up * 0.05f, new Color32(70, 66, 60, 255));
-                Color32 soil = Sample(ground, world + Vector3.down * DEPTH, VoxelChunkUseCase.Darker(top));
+                Color32 soil = Sample(ground, world + Vector3.down * DEPTH, ColourUseCase.Shade(top, 0.7f));
                 for (int y = 0; y < ny; y++)
                     voxels[x + nx * (y + ny * z)] = VoxelChunkUseCase.PaletteEntry(palette, index, y == ny - 1 ? top : soil);
             }

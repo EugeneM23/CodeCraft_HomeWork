@@ -74,18 +74,8 @@ namespace Game.AIKit.Adapters
 
         // ---- Colours ----
 
-        /// <summary>The soil under a top colour, when the ground cannot be read: 70 % of it.</summary>
-        public static Color32 Darker(Color32 c) => new((byte)(c.r * 0.7f), (byte)(c.g * 0.7f), (byte)(c.b * 0.7f), 255);
-
-        /// <summary>A colour a shade lighter or darker (−15 %..+10 %).</summary>
-        public static Color32 Vary(Color32 c)
-        {
-            float k = Random.Range(0.85f, 1.1f);
-            return new Color32((byte)Mathf.Min(255, c.r * k), (byte)Mathf.Min(255, c.g * k), (byte)Mathf.Min(255, c.b * k), 255);
-        }
-
         /// <summary>A lump's voxel at height <paramref name="y"/> of <paramref name="n"/>: a bit of turf left on top of some, the soil a shade off.</summary>
-        public static Color32 LumpColour(int y, int n, Color32 top, Color32 soil) => y >= n - 2 && Random.value < 0.5f ? top : Vary(soil);
+        public static Color32 LumpColour(int y, int n, Color32 top, Color32 soil) => y >= n - 2 && Random.value < 0.5f ? top : ColourUseCase.Shade(soil, Random.Range(0.85f, 1.1f));
 
         /// <summary>A palette entry for a colour: colours a few shades apart share one (255 entries at most; full — entry 1).</summary>
         public static byte PaletteEntry(NativeArray<Color32> palette, Dictionary<int, byte> index, Color32 c)
