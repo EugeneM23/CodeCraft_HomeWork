@@ -7,6 +7,19 @@ namespace Game.Tests
     public sealed class HealthUseCaseTests
     {
         [Test]
+        public void IsAlive_WithHealthLeft()
+        {
+            IEntity alive = new Entity();
+            alive.AddHealth(new Health(5, 10));
+            IEntity dead = new Entity();
+            dead.AddHealth(new Health(0, 10));
+
+            Assert.That(HealthUseCase.IsAlive(alive), Is.True);
+            Assert.That(HealthUseCase.IsAlive(dead), Is.False);
+            Assert.That(HealthUseCase.IsAlive(new Entity()), Is.False, "no health at all");
+        }
+
+        [Test]
         public void AddHealthWithEvents_GivesFullHealthAndBothEvents()
         {
             IEntity entity = new Entity();

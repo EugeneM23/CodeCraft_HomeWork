@@ -56,5 +56,17 @@ namespace Game
         /// <paramref name="deltaTime"/>: <c>1 − e^(−dt/τ)</c>, the same whatever the frame rate.
         /// </summary>
         public static float SmoothFactor(float deltaTime, float timeConstant) => 1f - Mathf.Exp(-deltaTime / timeConstant);
+
+        /// <summary>
+        /// Share of a value left after <paramref name="deltaTime"/> of decay at <paramref name="rate"/> (1/s): <c>e^(−rate·dt)</c>
+        /// — the velocity drag keeps, or <c>1 − Decay</c> eased toward a target given as a rate, not a time constant.
+        /// </summary>
+        public static float Decay(float deltaTime, float rate) => Mathf.Exp(-rate * deltaTime);
+
+        /// <summary>
+        /// Share of the way to its target a value eased at <paramref name="rate"/> (1/s) goes in <paramref name="deltaTime"/>:
+        /// <c>1 − e^(−rate·dt)</c> — <see cref="SmoothFactor"/> for an ease given as a rate, not a time constant.
+        /// </summary>
+        public static float SmoothRate(float deltaTime, float rate) => 1f - Mathf.Exp(-rate * deltaTime);
     }
 }

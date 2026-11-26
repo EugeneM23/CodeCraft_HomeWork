@@ -18,6 +18,7 @@ namespace Game
     /// </summary>
     public sealed class TankInstaller : MonoEntityInstaller
     {
+        // usecase-ok: the registry of live tanks (Live, OnEnable/OnDisable) is wave 2b's singleton debt, not game logic.
         private static readonly List<TankInstaller> s_live = new();
 
         /// <summary>The tanks enabled in the scene now (a registry instead of a scene search). Iterate by index.</summary>
@@ -132,6 +133,9 @@ namespace Game
 
         private TankPloughBehaviour _plough;
 
+        // usecase-ok: public API below (Cannon, TurretCentreLocal, MuzzleSmoke, ExplosionVfx, PloughPreset, Plough,
+        // NextPloughPreset) is read by the camera, the pool prewarm and the sandbox; it forwards to UseCases. Wave 2b's debt.
+
         /// <summary>The main gun. For CombatPoolPrewarm: the muzzle smoke comes as often as it fires.</summary>
         public MonoEntity Cannon => _cannon;
 
@@ -139,49 +143,19 @@ namespace Game
         /// The middle of the turret's own meshes (not the gun's), in the hull's frame: the third-person camera orbits it.
         /// The turret pivot's spot when there are no meshes.
         /// </summary>
-        public Vector3 TurretCentreLocal()
-        {
-            Transform turret = _turretVisual != null ? _turretVisual : _turretPivot;
-            if (turret == null)
-                return Vector3.up * 2f;
-            Bounds bounds = default;
-            bool any = false;
-            // The meshes, not the renderers: a renderer switched off (the voxel skin replaces them) has empty bounds.
-            foreach (MeshFilter filter in turret.GetComponentsInChildren<MeshFilter>(true))
-            {
-                if (filter.sharedMesh == null || (_gunVisual != null && filter.transform.IsChildOf(_gunVisual)))
-                    continue;
-                Bounds local = filter.sharedMesh.bounds;
-                Vector3 c = local.center;
-                Vector3 e = local.extents;
-                for (int i = 0; i < 8; i++)
-                {
-                    Vector3 corner = filter.transform.TransformPoint(c + new Vector3(
-                        (i & 1) == 0 ? -e.x : e.x, (i & 2) == 0 ? -e.y : e.y, (i & 4) == 0 ? -e.z : e.z));
-                    if (!any)
-                    {
-                        bounds = new Bounds(corner, Vector3.zero);
-                        any = true;
-                    }
-                    else
-                        bounds.Encapsulate(corner);
-                }
-            }
-            return transform.InverseTransformPoint(any ? bounds.center : turret.position);
-        }
+        public Vector3 TurretCentreLocal() => TankTurretUseCase.CentreLocal(transform, _turretVisual, _turretPivot, _gunVisual);
 
         /// <summary>
         /// Pooled particle burst put at the muzzle on every shot of the cannon, or null while it is switched off
         /// (Muzzle Smoke (voxel) → Particle Burst; the voxel fire and smoke replace it). For CombatPoolPrewarm.
         /// </summary>
-        public MonoEntity MuzzleSmoke => _voxelMuzzleSmoke == null || _voxelMuzzleSmoke.ParticleBurst ? _muzzleSmoke : null;
+        public MonoEntity MuzzleSmoke => TankMuzzleSmokeUseCase.UsesParticleBurst(_voxelMuzzleSmoke) ? _muzzleSmoke : null;
 
         /// <summary>Pooled blast the tank goes up in. For CombatPoolPrewarm.</summary>
         public MonoEntity ExplosionVfx => _explosionVfx;
 
         /// <summary>The plough preset in use, or null without one.</summary>
-        public TankPloughConfig PloughPreset =>
-            _ploughPresets != null && _ploughPresets.Length > 0 ? _ploughPresets[_ploughPreset % _ploughPresets.Length] : null;
+        public TankPloughConfig PloughPreset => CycleUseCase.At(_ploughPresets, _ploughPreset);
 
         /// <summary>The nose's ploughing, or null without a hull collider or a preset. For tests.</summary>
         public TankPloughBehaviour Plough => _plough;
@@ -189,16 +163,41 @@ namespace Game
         /// <summary>The next plough preset, round and round. For the sandbox.</summary>
         public void NextPloughPreset()
         {
-            if (_ploughPresets == null || _ploughPresets.Length == 0)
-                return;
-            _ploughPreset = (_ploughPreset + 1) % _ploughPresets.Length;
+            _ploughPreset = CycleUseCase.Next(_ploughPreset, _ploughPresets != null ? _ploughPresets.Length : 0);
             if (_plough != null)
                 _plough.Config = PloughPreset;
         }
 
+        /// <summary>
+        /// Puts the tank together from its parts — Drive, Suspension, Gun, Vfx, Audio — each with its own installer in
+        /// its folder. Values and behaviours go on in the order they always did: the behaviours tick in it (the
+        /// suspension before the drive, the drive before the plough, the track view before the ruts).
+        /// </summary>
         public override void Install(IEntity entity)
         {
             GameContext gameContext = GameContext.Instance;
+            var drive = new TankDriveInstaller
+            {
+                MoveSpeed = _moveSpeed, TurnSpeed = _turnSpeed, Acceleration = _acceleration, Braking = _braking,
+                TurnAcceleration = _turnAcceleration, PitchLean = _pitchLean, BoostMultiplier = _boostMultiplier,
+                DriftSpeed = _driftSpeed, SideGrip = _sideGrip, Body = _rigidbody, Hull = _hullCollider,
+                Plough = PloughPreset, Contacts = _contacts, Crush = _crush
+            };
+            var suspension = new TankSuspensionInstaller
+            {
+                Mounts = _wheelMounts, Visuals = _wheelVisuals, WheelRadius = _wheelRadius, MaxLength = _springMaxLength,
+                MinLength = _springMinLength, StaticSag = _staticSag, DampingRatio = _dampingRatio
+            };
+            var gun = new TankGunInstaller
+            {
+                TurretPivot = _turretPivot, TurretVisual = _turretVisual, TurretSpeed = _turretSpeed, Cannon = _cannon,
+                MachineGun = _machineGun, RecoilImpulse = _recoilImpulse, GunVisual = _gunVisual,
+                GunRecoilDistance = _gunRecoilDistance, GunKickTime = _gunKickTime, GunHoldTime = _gunHoldTime,
+                GunReturnTime = _gunReturnTime, GunSwayLimit = _gunSwayLimit, GunSwayFrequency = _gunSwayFrequency,
+                GunSwayDamping = _gunSwayDamping, GunSwayInertia = _gunSwayInertia, GunSwayHeave = _gunSwayHeave,
+                GunSwaySurge = _gunSwaySurge, GunSwayShotKick = _gunSwayShotKick, MuzzleSmoke = _muzzleSmoke,
+                MuzzleWisp = _muzzleWisp, VoxelMuzzleSmoke = _voxelMuzzleSmoke, Hull = _hullCollider, Body = _rigidbody
+            };
 
             // Core
             entity.AddVehicleTag();
@@ -206,111 +205,32 @@ namespace Game
             entity.AddGameObject(gameObject);
             entity.AddTransform(transform);
             entity.AddRiggedBody(_rigidbody);
-
-            // Health
             HealthUseCase.AddHealthWithEvents(entity, _health);
 
-            // Drive
-            entity.AddDriver(new ReactiveVariable<IEntity>());
-            entity.AddDriveInput(new ReactiveVariable<Vector2>());
-            entity.AddDriveBoost(new ReactiveVariable<bool>());
-            entity.AddMoveSpeed(new ReactiveFloat(_moveSpeed));
-            entity.AddRotationSpeed(new Const<float>(_turnSpeed));
-            entity.AddSuspension(new TankSuspension(_wheelMounts, _wheelVisuals, _wheelRadius,
-                _springMaxLength, _springMinLength, _staticSag, _dampingRatio));
-
-            // Turret
-            entity.AddRotateDirection(new ReactiveVariable<Vector3>(transform.forward));
-            entity.AddTurretPivot(_turretPivot);
-            if (_turretVisual != null)
-                entity.AddTurretVisual(_turretVisual);
-            // A variable, not a constant: the loadout (LoadoutApplyUseCase) sets it.
-            entity.AddTurretRotationSpeed(new ReactiveFloat(_turretSpeed));
-
-            // Combat: the cannon is a weapon entity of its own; the tank fires it only while
-            // somebody drives it and the hull is intact.
-            entity.AddWeapon(new ReactiveVariable<IEntity>(_cannon));
-            entity.AddFireCondition(new AndExpression(
-                new ExpressionMember<bool>(entity.GetHealth().Exists),
-                new ExpressionMember<bool>(() => entity.GetDriver().Value != null),
-                new ExpressionMember<bool>(() => _cannon.GetFireCondition().Invoke())
-            ));
-            entity.AddFireAction(new InlineAction(() => _cannon.GetFireAction().Invoke()));
-
-            if (_machineGun != null)
-            {
-                entity.AddSecondaryWeapon(new ReactiveVariable<IEntity>(_machineGun));
-                entity.AddSecondaryFireCondition(new AndExpression(
-                    new ExpressionMember<bool>(entity.GetHealth().Exists),
-                    new ExpressionMember<bool>(() => entity.GetDriver().Value != null),
-                    new ExpressionMember<bool>(() => _machineGun.GetFireCondition().Invoke())
-                ));
-                entity.AddSecondaryFireAction(new InlineAction(() => _machineGun.GetFireAction().Invoke()));
-            }
+            drive.InstallValues(entity);
+            suspension.InstallValues(entity);
+            gun.InstallValues(entity, transform.forward);
 
             // Camera and visuals
             entity.AddCameraPoint(_cameraPoint);
             entity.AddCameraDistance(_cameraDistance);
             entity.AddHullVisual(_hullVisual);
 
-            // Behaviours. The suspension goes first: the drive reads what it found under the wheels
+            // Behaviours, in tick order. The suspension goes first: the drive reads what it found under the wheels
             // in the same physics step.
-            // The engine cranks for two seconds after it gets a driver; the drive waits for it.
-            TankEngine engine = new();
-            entity.AddBehaviour(engine);
-            entity.AddBehaviour<TankSuspensionBehaviour>();
-            entity.AddBehaviour(new TankDriveBehaviour(_acceleration, _braking, _turnAcceleration, _pitchLean,
-                _boostMultiplier, engine, _driftSpeed, _sideGrip));
-            // After the drive: the nose rips a chunk out of ground it is about to hit, and the hull's
-            // bounce off it is set here, over the drive's push.
-            if (_hullCollider != null && PloughPreset != null)
+            TankEngine engine = drive.InstallEngine(entity);
+            suspension.InstallBehaviours(entity);
+            _plough = drive.InstallBehaviours(entity);
+            gun.InstallBehaviours(entity, gameContext);
+            new TankVfxInstaller
             {
-                _plough = new TankPloughBehaviour(_hullCollider, PloughPreset, new DebrisEarthThrow());
-                entity.AddBehaviour(_plough);
-            }
-            if (_contacts != null)
-            {
-                // Enemies it runs into fast enough die under it, in blood (TankCrushBehaviour).
-                entity.AddBehaviour(new TankCrushBehaviour(_contacts, _rigidbody, _crush));
-            }
-            // Debris and voxel flesh on the ground no longer touch the hull.
-            entity.AddBehaviour(new PassThroughLoosePiecesBehaviour());
-            // Voxel flesh the tracks run over bursts into goo (TankSquashBehaviour).
-            entity.AddBehaviour(new TankSquashBehaviour(_rigidbody));
-            // Death goo and burst body parts bloody the skin where they hit (TankBloodBehaviour).
-            entity.AddBehaviour(new TankBloodBehaviour(_rigidbody));
-            entity.AddBehaviour<TurretAimBehaviour>();
-            entity.AddBehaviour(new TankRecoilBehaviour(_recoilImpulse));
-            if (_gunVisual != null)
-            {
-                entity.AddBehaviour(new GunRecoilBehaviour(_gunVisual, _gunRecoilDistance, _gunKickTime, _gunHoldTime,
-                    _gunReturnTime));
-                // The gun nods on its trunnion with the hull's rocking (visual only; the fire point stays level).
-                if (_gunSwayLimit > 0f)
-                    entity.AddBehaviour(new TankGunSwayBehaviour(_gunVisual, _gunSwayLimit, _gunSwayFrequency,
-                        _gunSwayDamping, _gunSwayInertia, _gunSwayHeave, _gunSwaySurge, _gunSwayShotKick));
-            }
-            entity.AddBehaviour(new TankMuzzleSmokeBehaviour(gameContext, _muzzleSmoke, _muzzleWisp, _voxelMuzzleSmoke));
-            entity.AddBehaviour(new TankVoxelMuzzleSmokeBehaviour(_voxelMuzzleSmoke));
-            // Voxel flame, sparks and a flash at the muzzle on every shot, in front of the voxel smoke.
-            entity.AddBehaviour(new MuzzleFireBehaviour(true));
-            if (_hullCollider != null)
-                entity.AddBehaviour(new TankSmokeHullBehaviour(_hullCollider, _rigidbody));
-            // Shift on the gas: the tracks spin and throw earth back; full gas rams harder.
-            TankWheelSpinBehaviour wheelSpin = new(engine, _boostMultiplier);
-            entity.AddBehaviour(wheelSpin);
-            entity.AddBehaviour(new TankTrackView(_leftTrack, _rightTrack, wheelSpin));
-            // After the view: the ruts go where the wheels were just drawn.
-            TankDirtBehaviour dirt = new();
-            entity.AddBehaviour(dirt);
-            entity.AddBehaviour(new TankTrackMarksBehaviour(_leftTrack, _rightTrack, dirt));
-            entity.AddBehaviour(new TankMuzzleMudBehaviour(dirt));
-            if (_exhaust != null && _exhaust.Length > 0)
-                entity.AddBehaviour(new TankExhaustBehaviour(_exhaust, engine, _acceleration, _boostMultiplier,
-                    _voxelExhaust));
+                BoostMultiplier = _boostMultiplier, Acceleration = _acceleration, LeftTrack = _leftTrack,
+                RightTrack = _rightTrack, Exhaust = _exhaust, VoxelExhaust = _voxelExhaust
+            }.Install(entity, engine);
             entity.AddBehaviour(new TankDestroyBehaviour(gameContext, _explosionVfx, _destroyShake));
-            entity.AddBehaviour(new DriverAudioListenerBehaviour());
+            TankAudioInstaller.Install(entity);
         }
+
 
         private void OnEnable()
         {

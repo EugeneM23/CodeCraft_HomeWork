@@ -1,4 +1,3 @@
-using System;
 using Ticking;
 using UnityEngine;
 
@@ -11,11 +10,10 @@ namespace Game
     /// The run ticks from the game loop, so it stands on pause; without the app (tests, a sandbox) it ticks from Update.
     /// When the run ends its result goes into the meta progress. Without the game catalog only the deaths feed is
     /// added (no run: <c>TryGetRun</c> is false). The arena team's builder is not wired yet (an arena is ready at once).
+    /// The steps themselves are <see cref="RunUseCase"/>.
     /// </summary>
     public sealed class RunBootstrap : MonoBehaviour, IUpdateListener
     {
-        private const string HANGAR_SCREEN = "Hangar";
-
         /// <summary>A level-up offers skills. Off for now (the user): levels still go up, with no choice screen and no pause.</summary>
         private const bool SKILL_OFFERS = false;
 
@@ -28,7 +26,7 @@ namespace Game
         private IMetaProgress _meta;
         private GameFlow _flow;
         private GameCatalog _catalog;
-        private Action<RunResult> _onRunEnded;
+        private System.Action<RunResult> _onRunEnded;
         private bool _looped;
         private bool _ownsDeaths;
         private bool _waiting;
@@ -54,30 +52,16 @@ namespace Game
 
         private void Setup()
         {
-
             // Combat may have installed first: it adds the deaths feed and a stand-in run when the level has none.
-            // The feed is kept (its listeners are already on it); the stand-in gives way to the real run below.
-            if (_context.HasEnemyDeaths() && _context.GetEnemyDeaths() is EnemyDeaths existing)
-                _deaths = existing;
-            else
-            {
-                _deaths = new EnemyDeaths();
-                if (_context.HasEnemyDeaths())
-                    _context.DelEnemyDeaths();
-                _context.AddEnemyDeaths(_deaths);
-                _ownsDeaths = true;
-            }
+            _deaths = RunUseCase.InstallDeaths(_context, out _ownsDeaths);
 
             IGameLoop loop = null;
             if (AppContext.TryGet(out AppContext app))
             {
                 app.TryGetGameCatalog(out _catalog);
-                if (app.TryGetMetaProgress(out IMetaProgress meta))
-                    _meta = meta;
-                if (app.TryGetGameFlow(out GameFlow flow))
-                    _flow = flow;
-                if (app.TryGetGameLoop(out IGameLoop found))
-                    loop = found;
+                app.TryGetMetaProgress(out _meta);
+                app.TryGetGameFlow(out _flow);
+                app.TryGetGameLoop(out loop);
             }
 
             if (_catalog == null)
@@ -86,35 +70,10 @@ namespace Game
                 return;
             }
 
-            IMetaProgress progress = _meta;
-            GameFlow gameFlow = _flow;
-            Func<ChapterId, bool> isCompleted = null;
-            Func<ChapterId, int> bestArenaOf = null;
-            Action leaveToHangar = null;
-            if (progress != null)
-            {
-                isCompleted = c => progress.GetChapter(c).Completed;
-                bestArenaOf = c => progress.GetChapter(c).BestArena;
-            }
-
-            if (gameFlow != null)
-                leaveToHangar = () => gameFlow.ReturnToMenu(HANGAR_SCREEN);
-
-            _run = new RunService(_catalog, _deaths, new System.Random(), _timings, new ArenaServiceBuilder(_context), loop, isCompleted,
-                bestArenaOf, leaveToHangar) { OffersSkills = SKILL_OFFERS };
+            _run = RunUseCase.CreateRun(_context, _catalog, _deaths, _timings, loop, _meta, _flow, SKILL_OFFERS);
             _onRunEnded = OnRunEnded;
             _run.RunEnded += _onRunEnded;
-            if (_context.TryGetRun(out IRunService standIn))
-            {
-                (standIn as IDisposable)?.Dispose();
-                loop?.Resume(standIn); // a pause the stand-in held must not outlive it
-                _context.DelRun();
-            }
-            _context.AddRun(_run);
-
-            // Combat may have attached the tank before the run was here: its defeat and skill effects bind now.
-            if (_context.TryGetBehaviour(out CombatBehaviour combat))
-                combat.RebindRun();
+            RunUseCase.InstallRun(_context, _run, loop);
         }
 
         private void OnEnable() => _looped = GameTicks.TryAdd(this);
@@ -134,15 +93,14 @@ namespace Game
                 return;
             _started = true;
 
-            ChapterId chapter = PickChapter();
+            ChapterId chapter = RunUseCase.PickChapter(_flow != null ? _flow.CurrentChapter : default, _catalog);
             if (chapter.IsNone)
             {
                 Debug.LogWarning($"{nameof(RunBootstrap)}: the catalog has no chapter, the run is not started", this);
                 return;
             }
 
-            TankId tank = _meta != null && !_meta.SelectedTank.IsNone ? _meta.SelectedTank : TankIds.Tiger;
-            if (!_run.StartRun(chapter, tank))
+            if (!_run.StartRun(chapter, RunUseCase.PickTank(_meta)))
                 Debug.LogWarning($"{nameof(RunBootstrap)}: the run of '{chapter}' did not start (no arenas?)", this);
         }
 
@@ -166,14 +124,7 @@ namespace Game
                 _run.Dispose();
             }
 
-            if (_context != null)
-            {
-                if (_run != null)
-                    _context.DelRun();
-                if (_deaths != null && _ownsDeaths)
-                    _context.DelEnemyDeaths();
-            }
-
+            RunUseCase.UninstallRun(_context, _run, _deaths, _ownsDeaths);
             _run = null;
             _deaths = null;
             _context = null;
@@ -191,26 +142,11 @@ namespace Game
             }
 
             _waited += Time.unscaledDeltaTime;
-            if (_waited > 5f)
+            if (RunUseCase.HasWaitedTooLong(_waited))
             {
                 _waiting = false;
                 Debug.LogWarning($"{nameof(RunBootstrap)}: no GameContext in the level, the run is off", this);
             }
-        }
-
-        // The game flow's chapter if it is in the catalog, otherwise the catalog's first
-        private ChapterId PickChapter()
-        {
-            if (_flow != null && !_flow.CurrentChapter.IsNone && _catalog.FindChapter(_flow.CurrentChapter) != null)
-                return _flow.CurrentChapter;
-
-            foreach (ChapterConfig chapter in _catalog.Chapters)
-            {
-                if (chapter != null)
-                    return chapter.Id;
-            }
-
-            return default;
         }
 
         private void OnRunEnded(RunResult result) => _meta?.ApplyRun(result);

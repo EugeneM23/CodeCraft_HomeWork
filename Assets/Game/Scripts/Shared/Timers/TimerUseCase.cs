@@ -37,5 +37,21 @@ namespace Game
             elapsed += deltaTime;
             return elapsed >= duration;
         }
+
+        /// <summary>
+        /// Something done at a rate (spawning, throwing, emitting): <paramref name="amount"/> (rate × time, per metre ×
+        /// metres...) is added to what is owed, the whole ones are taken off and returned, the fraction waits for next time.
+        /// </summary>
+        public static int TakeWhole(ref float owed, float amount)
+        {
+            owed += amount;
+            int count = UnityEngine.Mathf.FloorToInt(owed);
+            owed -= count;
+            return count;
+        }
+
+        /// <summary>Share of <paramref name="duration"/> passed, 0..1; a zero duration is done at once.</summary>
+        public static float Progress(float elapsed, float duration) =>
+            duration > 0f ? UnityEngine.Mathf.Clamp01(elapsed / duration) : 1f;
     }
 }
