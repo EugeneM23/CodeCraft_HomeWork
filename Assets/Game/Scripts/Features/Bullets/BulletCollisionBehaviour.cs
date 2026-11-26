@@ -304,7 +304,7 @@ namespace Game
         private bool TryArmour(Collision collision)
         {
             ContactPoint contact = collision.GetContact(0);
-            switch (ShellArmourUseCase.Resolve(_bullet, collision.collider, contact.point, contact.normal, ref _armour))
+            switch (ShellArmourUseCase.Resolve(_context, _bullet, collision.collider, contact.point, contact.normal, ref _armour))
             {
                 case ShellArmourUseCase.Step.Ricocheted:
                     StopSolverPush();

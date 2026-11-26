@@ -166,7 +166,7 @@ namespace Game
             if (mark.Width > 0f)
                 Mark(hit, mark);
 
-            hit.Armour.Report(hit);
+            hit.Armour.Report(GameContext.TryGetInstance(out GameContext game) ? game : null, hit);
             string line = Line(kind, hit);
             ArmourLabUseCase.AddCapped(_log, line, _lines);
             Debug.Log("[Armour] " + line);

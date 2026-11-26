@@ -20,7 +20,13 @@ namespace Game.Tests
         private static readonly Vector3 Front = TankAt + new Vector3(0f, 0f, -0.1f);
 
         private readonly List<GameObject> _objects = new();
+        private sealed class TestContext : Entity, IGameContext
+        {
+        }
+
         private readonly List<ArmourHit> _reported = new();
+        private readonly TestContext _context = new();
+        private Subscription<ArmourHit> _listener;
         private TankArmour _armour;
         private TankArmourConfig _config;
         private Collider _hull;
@@ -43,13 +49,13 @@ namespace Game.Tests
             _hull = Body("Hull", tank.transform, Vector3.zero, new Vector3(4f, 4f, 0.2f));
             _module = Body("Ammo", tank.transform, new Vector3(0f, 0f, 0.8f), new Vector3(1f, 1f, 0.4f));
             Physics.SyncTransforms();
-            TankArmour.Hit += _reported.Add;
+            _listener = TankArmourEventsUseCase.Hit(_context).Subscribe(_reported.Add);
         }
 
         [TearDown]
         public void TearDown()
         {
-            TankArmour.Hit -= _reported.Add;
+            _listener.Dispose();
             _reported.Clear();
             foreach (GameObject go in _objects)
                 if (go != null)
@@ -101,9 +107,9 @@ namespace Game.Tests
         public void HighExplosiveOrUntypedShell_IsNotArmoursBusiness()
         {
             ShellArmourUseCase.State state = ShellArmourUseCase.State.Fresh;
-            Assert.That(ShellArmourUseCase.Resolve(Shell(ShellKind.HighExplosive, Vector3.forward), _hull, Front, Vector3.back,
+            Assert.That(ShellArmourUseCase.Resolve(_context, Shell(ShellKind.HighExplosive, Vector3.forward), _hull, Front, Vector3.back,
                 ref state), Is.EqualTo(ShellArmourUseCase.Step.NotArmour));
-            Assert.That(ShellArmourUseCase.Resolve(Shell(null, Vector3.forward), _hull, Front, Vector3.back, ref state),
+            Assert.That(ShellArmourUseCase.Resolve(_context, Shell(null, Vector3.forward), _hull, Front, Vector3.back, ref state),
                 Is.EqualTo(ShellArmourUseCase.Step.NotArmour));
             Assert.That(state.Penetration, Is.LessThan(0f), "nothing rolled");
             Assert.That(_reported, Is.Empty);
@@ -119,9 +125,9 @@ namespace Game.Tests
             IEntity shell = Shell(ShellKind.ArmourPiercing, Vector3.forward);
 
             ShellArmourUseCase.State state = ShellArmourUseCase.State.Fresh;
-            Assert.That(ShellArmourUseCase.Resolve(shell, null, Front, Vector3.back, ref state),
+            Assert.That(ShellArmourUseCase.Resolve(_context, shell, null, Front, Vector3.back, ref state),
                 Is.EqualTo(ShellArmourUseCase.Step.NotArmour));
-            Assert.That(ShellArmourUseCase.Resolve(shell, wall.GetComponent<Collider>(), wall.transform.position, Vector3.back,
+            Assert.That(ShellArmourUseCase.Resolve(_context, shell, wall.GetComponent<Collider>(), wall.transform.position, Vector3.back,
                 ref state), Is.EqualTo(ShellArmourUseCase.Step.NotArmour));
             Assert.That(_reported, Is.Empty);
         }
@@ -136,7 +142,7 @@ namespace Game.Tests
             Physics.SyncTransforms();
 
             ShellArmourUseCase.State state = ShellArmourUseCase.State.Fresh;
-            Assert.That(ShellArmourUseCase.Resolve(Shell(ShellKind.ArmourPiercing, Vector3.forward), box,
+            Assert.That(ShellArmourUseCase.Resolve(_context, Shell(ShellKind.ArmourPiercing, Vector3.forward), box,
                 plain.transform.position + new Vector3(0f, 0f, -0.5f), Vector3.back, ref state),
                 Is.EqualTo(ShellArmourUseCase.Step.NotArmour));
             Assert.That(_reported, Is.Empty);
@@ -148,7 +154,7 @@ namespace Game.Tests
         public void HeadOn_FreshShell_PunchesThrough_AndIsInsideTheTank()
         {
             ShellArmourUseCase.State state = ShellArmourUseCase.State.Fresh;
-            ShellArmourUseCase.Step step = ShellArmourUseCase.Resolve(Shell(ShellKind.ArmourPiercing, Vector3.forward), _hull,
+            ShellArmourUseCase.Step step = ShellArmourUseCase.Resolve(_context, Shell(ShellKind.ArmourPiercing, Vector3.forward), _hull,
                 Front, Vector3.back, ref state);
 
             Assert.That(step, Is.EqualTo(ShellArmourUseCase.Step.PassedOn));
@@ -166,7 +172,7 @@ namespace Game.Tests
         public void PenetrationAlreadyRolled_IsNotRolledAgain()
         {
             var state = new ShellArmourUseCase.State { Penetration = 100f };
-            ShellArmourUseCase.Resolve(Shell(ShellKind.ArmourPiercing, Vector3.forward), _hull, Front, Vector3.back, ref state);
+            ShellArmourUseCase.Resolve(_context, Shell(ShellKind.ArmourPiercing, Vector3.forward), _hull, Front, Vector3.back, ref state);
             Assert.That(state.Penetration, Is.EqualTo(60f).Within(0.01f), "100 mm less the 40 mm plate head-on");
         }
 
@@ -174,7 +180,7 @@ namespace Game.Tests
         public void SpentShell_StopsInThePlate()
         {
             var state = new ShellArmourUseCase.State { Penetration = 30f };
-            ShellArmourUseCase.Step step = ShellArmourUseCase.Resolve(Shell(ShellKind.ArmourPiercing, Vector3.forward), _hull,
+            ShellArmourUseCase.Step step = ShellArmourUseCase.Resolve(_context, Shell(ShellKind.ArmourPiercing, Vector3.forward), _hull,
                 Front, Vector3.back, ref state);
 
             Assert.That(step, Is.EqualTo(ShellArmourUseCase.Step.Stopped));
@@ -189,7 +195,7 @@ namespace Game.Tests
             Vector3 dir = AtAngle(80f);
             IEntity shell = Shell(ShellKind.ArmourPiercing, dir);
             var state = new ShellArmourUseCase.State { Penetration = 100f };
-            ShellArmourUseCase.Step step = ShellArmourUseCase.Resolve(shell, _hull, Front, Vector3.back, ref state);
+            ShellArmourUseCase.Step step = ShellArmourUseCase.Resolve(_context, shell, _hull, Front, Vector3.back, ref state);
 
             Assert.That(step, Is.EqualTo(ShellArmourUseCase.Step.Ricocheted));
             Assert.That(state.Penetration, Is.EqualTo(100f * ArmourRules.Default.ricochetKeep).Within(0.01f));
@@ -207,7 +213,7 @@ namespace Game.Tests
             Vector3 dir = AtAngle(80f);
             IEntity shell = Shell(ShellKind.ArmourPiercing, dir, Ap.maxRicochets);
             var state = new ShellArmourUseCase.State { Penetration = 100f };
-            ShellArmourUseCase.Step step = ShellArmourUseCase.Resolve(shell, _hull, Front, Vector3.back, ref state);
+            ShellArmourUseCase.Step step = ShellArmourUseCase.Resolve(_context, shell, _hull, Front, Vector3.back, ref state);
 
             Assert.That(step, Is.EqualTo(ShellArmourUseCase.Step.Stopped));
             Assert.That(shell.GetRicochetCount(), Is.EqualTo(Ap.maxRicochets), "no ricochet counted");
@@ -221,7 +227,7 @@ namespace Game.Tests
         {
             Vector3 face = TankAt + new Vector3(0f, 0f, 0.6f);
             var state = new ShellArmourUseCase.State { Penetration = 80f, Inside = _armour, Entry = Front };
-            ShellArmourUseCase.Step step = ShellArmourUseCase.Resolve(Shell(ShellKind.ArmourPiercing, Vector3.forward), _module,
+            ShellArmourUseCase.Step step = ShellArmourUseCase.Resolve(_context, Shell(ShellKind.ArmourPiercing, Vector3.forward), _module,
                 face, Vector3.back, ref state);
 
             Assert.That(step, Is.EqualTo(ShellArmourUseCase.Step.PassedOn));
@@ -236,7 +242,7 @@ namespace Game.Tests
         {
             var state = new ShellArmourUseCase.State { Penetration = 80f, Inside = _armour, Entry = Front };
             Vector3 farFace = Front + new Vector3(0f, 0f, 0.2f);
-            ShellArmourUseCase.Step step = ShellArmourUseCase.Resolve(Shell(ShellKind.ArmourPiercing, Vector3.forward), _hull,
+            ShellArmourUseCase.Step step = ShellArmourUseCase.Resolve(_context, Shell(ShellKind.ArmourPiercing, Vector3.forward), _hull,
                 farFace, Vector3.forward, ref state);
 
             Assert.That(step, Is.EqualTo(ShellArmourUseCase.Step.PassedOn));
@@ -247,7 +253,7 @@ namespace Game.Tests
         public void Inside_TheFarWall_StopsIt()
         {
             var state = new ShellArmourUseCase.State { Penetration = 80f, Inside = _armour, Entry = Front - new Vector3(0f, 0f, 2f) };
-            ShellArmourUseCase.Step step = ShellArmourUseCase.Resolve(Shell(ShellKind.ArmourPiercing, Vector3.forward), _hull,
+            ShellArmourUseCase.Step step = ShellArmourUseCase.Resolve(_context, Shell(ShellKind.ArmourPiercing, Vector3.forward), _hull,
                 Front, Vector3.back, ref state);
 
             Assert.That(step, Is.EqualTo(ShellArmourUseCase.Step.Stopped));

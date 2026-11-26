@@ -17,12 +17,6 @@ namespace Game
 
         private readonly Dictionary<string, int> _moduleHits = new();
 
-        /// <summary>Every armour hit on any tank (the lab's readout, sounds, a future damage model).</summary>
-        public static event Action<ArmourHit> Hit;
-
-        /// <summary>A module or crewman inside a tank was hit: the tank, the zone's name, the hits it has taken.</summary>
-        public static event Action<TankArmour, string, int> ModuleDamaged;
-
         public TankArmourConfig Config
         {
             get => _config;
@@ -78,22 +72,18 @@ namespace Game
                 size.z > 0f ? local.z / size.z : 0f);
         }
 
-        /// <summary>Reports a hit on this tank: the readout event, and the module tally for hits inside.</summary>
-        public void Report(in ArmourHit hit)
+        /// <summary>
+        /// Reports a hit on this tank: the level's readout event (TankArmourEventsUseCase.Hit), and the module tally for
+        /// hits inside (TankArmourEventsUseCase.ModuleDamaged).
+        /// </summary>
+        public void Report(IGameContext context, in ArmourHit hit)
         {
-            Hit?.Invoke(hit);
+            TankArmourEventsUseCase.RaiseHit(context, hit);
             if (hit.Result.Outcome != ArmourOutcome.ModuleHit || hit.Zone == null)
                 return;
             _moduleHits.TryGetValue(hit.Zone, out int count);
             _moduleHits[hit.Zone] = ++count;
-            ModuleDamaged?.Invoke(this, hit.Zone, count);
-        }
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatic()
-        {
-            Hit = null;
-            ModuleDamaged = null;
+            TankArmourEventsUseCase.RaiseModuleDamaged(context, this, hit.Zone, count);
         }
     }
 }
