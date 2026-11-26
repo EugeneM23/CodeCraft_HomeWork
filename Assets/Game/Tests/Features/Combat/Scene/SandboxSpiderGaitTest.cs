@@ -78,7 +78,7 @@ namespace Game.Tests
         [UnityTest, Timeout(300000)]
         [Ignore("bug: on open flat ground (houses put away), turning on the spot at the end of the run, the feet sometimes " +
                 "cross their neighbours - green in 3 of 5 batchmode runs with the feet kept in order on a side (uc-bosses, " +
-                "2026-11-26): order 0/3/0/0/4 (bar 0), foot pop <= 0.111 and knee pop <= 0.100 m (bar 0.12). Before the " +
+                "2026-11-26): order 4/1/0/0/0 (bar 0), foot pop <= 0.111 and knee pop <= 0.105 m (bar 0.12). Before the " +
                 "tuning for 5.3 m/s: order 32, foot pop 0.21, knee pop 0.16. Spider runtime (LegGaitUseCase), not the test.")]
         public IEnumerator OnFlatGround_TurningRound_LegsKeepTheirOrder_DoNotTouch_AndDoNotPop()
         {
@@ -112,10 +112,10 @@ namespace Game.Tests
         }
 
         [UnityTest, Timeout(300000)]
-        [Ignore("bug: climbing a house the spider's legs go deep through its walls - bone-frames more than 0.2 m inside a " +
-                "house's chunk colliders 189/190/198/221/362 in 5 batchmode runs with the body foreseen up onto the wall " +
-                "(uc-bosses, 2026-11-26; 239-388 before the tuning for 5.3 m/s), the bar 3 % of the bones on the house (~125); " +
-                "neighbouring legs touch 4-19 frames (bar ~17); 5+ feet planted 60-70 % (bar 70 %). Most deep bones are legs in " +
+        [Ignore("bug: climbing a house the spider is green in 1 of 5 batchmode runs (uc-bosses, 2026-11-26, the body foreseen " +
+                "up onto the wall, five feet kept on the house): bone-frames more than 0.2 m inside the house on the house's " +
+                "frames 115/59/142/178/133 (bar 3 % of its bones there, ~117-130); neighbouring legs touch 12/20/18/24/15 frames " +
+                "(bar ~16-19); 5+ feet planted 70-77 % (bar 70 %). Most deep bones are legs in " +
                 "mid-swing from the ground onto a wall or over a roof's edge: at 5.5 m/s the body rolls over the edge quicker " +
                 "than a foot (a swing of 0.22 s at least) can be set anew. Spider runtime (LegGaitUseCase), not the test.")]
         public IEnumerator UpAHouse_LegsDoNotTouch_NoPopsAndNoKneeFlips()
