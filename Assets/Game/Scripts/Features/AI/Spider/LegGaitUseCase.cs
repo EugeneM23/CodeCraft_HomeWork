@@ -77,9 +77,14 @@ namespace Game.AIKit.Adapters
                 // Crowding a neighbour (its foot on the neighbour's, its bones against the neighbour's, or its foot swept
                 // under the body to the other side) is as urgent as a torn foot: held by the rule of three up at a run, a
                 // lagging foot ran into its neighbour and the legs crossed (the user).
-                bool urgent = Torn(s.root, leg) || leg.Blocked > BlockedFor(leg)
+                bool torn = Torn(s.root, leg);
+                bool urgent = torn || leg.Blocked > BlockedFor(leg)
                               || (leg.PlantedFor >= MIN_STANCE && leg.Crowded(Vector3.Cross(s.up, s.root.forward).normalized))
                               || OrderGap(s, leg) < ORDER_URGENT;
+                // Up on a house with no more feet to spare (it holds on with five): only a foot through the house or torn
+                // off goes at once; one crowding a neighbour or out of order waits for a foot to come down.
+                if (urgent && HoldsOn(off, maxOff) && !leg.ThroughHouse && !torn)
+                    urgent = false;
                 if (urgent)
                     strain += 10f;
                 bool neighbourUp = (leg.Ahead != null && leg.Ahead.Stepping) || (leg.Behind != null && leg.Behind.Stepping);
@@ -171,6 +176,9 @@ namespace Game.AIKit.Adapters
         }
 
         public const float WALL_COMING_TILT = 0.97f;   // cos of the tilt onto a wall ahead from which the planted legs are looked at
+
+        /// <summary>Up on a house (a cap under the ground's) with <paramref name="off"/> feet already up to that cap: no more go.</summary>
+        public static bool HoldsOn(int off, int maxOff) => maxOff < SpiderTuning.MaxOff && off >= maxOff;
 
         /// <summary>Seconds a leg with no clear bend holds on: through a house <see cref="BLOCKED_STEP"/>, crowding a neighbour <see cref="CROWDED_STEP"/>.</summary>
         public static float BlockedFor(SpiderLeg leg) => leg.ThroughHouse ? BLOCKED_STEP : CROWDED_STEP;

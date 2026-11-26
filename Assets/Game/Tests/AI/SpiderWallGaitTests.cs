@@ -164,6 +164,15 @@ namespace Game.AIKit.Adapters.Tests
         }
 
         [Test]
+        public void HoldsOn_OnAHouse_AtItsCap_NoMoreFeetGo_OnTheGroundNever()
+        {
+            int ground = SpiderTuning.MaxOff, house = SpiderTuning.MaxOff - 1;
+            Assert.IsTrue(LegGaitUseCase.HoldsOn(house, house), "on a house with its cap of feet up");
+            Assert.IsFalse(LegGaitUseCase.HoldsOn(house - 1, house), "one more may go");
+            Assert.IsFalse(LegGaitUseCase.HoldsOn(ground, ground), "on the ground the urgent ones still go");
+        }
+
+        [Test]
         public void BlockedFor_CrowdingANeighbour_TheLongerWait()
         {
             SpiderLeg[] legs = _rig.MakeLegs();
