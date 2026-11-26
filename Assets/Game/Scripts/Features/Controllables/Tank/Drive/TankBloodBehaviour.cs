@@ -17,23 +17,14 @@ namespace Game
     /// <see cref="STAINS_PER_STEP"/> a physics step: a burst of sixty deaths spreads its blood over a few tenths of a
     /// second instead of one frame. The plate keeps the stain for the run (VoxelBody.Paint); the wet clots laid on top
     /// by a squash (VoxelBody.Deposit) are loose like mud, and come off as the tank drives on.
+    /// The rules (queue, joins, budget, colours, catch box) are <see cref="TankBloodUseCase"/>; this class walks the skin.
     /// </summary>
     public sealed class TankBloodBehaviour : IEntityInit, IEntityFixedTick, IEntityDispose
     {
         private static readonly Unity.Profiling.ProfilerMarker StainMarker = new("Crush.BloodStains");
 
-        /// <summary>
-        /// Stains laid a physics step at most. A Paint itself is cheap, but every skin chunk it touches is rebuilt that
-        /// frame: three keep a crush burst under the horde benchmark's p95; a squash's stains go on over a few tenths of a second.
-        /// </summary>
-        public const int STAINS_PER_STEP = 3;
-
-        /// <summary>
-        /// Past <see cref="STAINS_PER_STEP"/>, one more a step for every this many waiting (up to <see cref="MAX_STAINS_PER_STEP"/>):
-        /// a squash fountain landing on the deck in half a second (hundreds of drops) is laid in a few tenths, not lost.
-        /// </summary>
-        private const int BACKLOG_PER_STAIN = 12;
-        private const int MAX_STAINS_PER_STEP = 8;
+        /// <summary>Stains laid a physics step at most (<see cref="TankBloodUseCase.STAINS_PER_STEP"/>).</summary>
+        public const int STAINS_PER_STEP = TankBloodUseCase.STAINS_PER_STEP;
 
         /// <summary>
         /// Time (ms) a step lays stains for at most, past the first: a splat scans the skin round it (~0.2 ms in the editor), and
@@ -42,45 +33,12 @@ namespace Game
         private const double STEP_BUDGET_MS = 1.5;
         private static readonly System.Diagnostics.Stopwatch s_clock = new();
 
-        /// <summary>A splat this close (m, in the tank's frame) to one still waiting joins it (a bigger splat) instead of queueing.</summary>
-        private const float MERGE_DISTANCE = 0.2f;
-        /// <summary>How many of the newest waiting stains a splat looks at to join.</summary>
-        private const int MERGE_LOOK = 64;
-        private const float MAX_MERGED_RADIUS = 0.2f;
-
-        /// <summary>Squashes (track stains) laid a step at most, and how near (m) two under one track join.</summary>
-        private const int TRACK_STAINS_PER_STEP = 2;
-        private const float TRACK_MERGE_DISTANCE = 1f;
-
         /// <summary>Size (m) of the splat a goo drop leaves: small, as each costs a scan of the skin round it (drops that land
-        /// close join into bigger ones, MAX_MERGED_RADIUS).</summary>
+        /// close join into bigger ones, TankBloodUseCase.MAX_MERGED_RADIUS).</summary>
         private const float GOO_SPLAT = 0.15f;
 
-        /// <summary>Share of the voxels in a stain's sphere that take the blood: a speckled splat, not a ball.</summary>
-        private const float PAINT_CHANCE = 0.55f;
-        private const float CLOT_CHANCE = 0.3f;
-
-        /// <summary>How far (m) past the skin's bounds goo is caught: what the hull would meet a step later.</summary>
-        private const float CATCH_PAD = 0.15f;
-
-        /// <summary>Dark reds: fresh, darker, almost black. Few, as every colour takes a palette slot of a skin part.</summary>
-        private static readonly Color32[] Blood =
-        {
-            new Color(0.34f, 0.025f, 0.02f), new Color(0.24f, 0.015f, 0.012f), new Color(0.15f, 0.01f, 0.008f)
-        };
-
-        private struct LocalStain
-        {
-            public Vector3 Local;
-            public float Radius;
-            public bool Clots;
-            public bool Track;
-            public float Amount;
-            public bool Slime;
-        }
-
         private readonly Rigidbody _body;
-        private readonly LocalStain[] _queue = new LocalStain[TankBloodStains.CAPACITY];
+        private readonly TankBloodUseCase.LocalStain[] _queue = new TankBloodUseCase.LocalStain[TankBloodStains.CAPACITY];
         private readonly List<Vector3> _hits = new(64);
         private readonly List<VoxelBody> _near = new(16);
         private VoxelizedModel _skin;
@@ -143,80 +101,28 @@ namespace Game
 
                 // Into the tank's frame as they come: they land where they hit.
                 while (TankBloodStains.TryTake(out TankBloodStains.Stain stain))
-                    Enqueue(new LocalStain
-                    {
-                        Local = frame.InverseTransformPoint(stain.Point), Radius = stain.Radius, Clots = stain.Clots,
-                        Track = stain.Track, Amount = stain.Amount, Slime = stain.Slime
-                    });
+                    TankBloodUseCase.Enqueue(_queue, ref _head, ref _count,
+                        TankBloodUseCase.ToLocal(stain, frame.InverseTransformPoint(stain.Point)));
 
                 if (_count == 0)
                     return;
 
                 CacheBounds();
-                int budget = Mathf.Min(MAX_STAINS_PER_STEP, STAINS_PER_STEP + _count / BACKLOG_PER_STAIN);
+                int budget = TankBloodUseCase.StepBudget(_count);
                 s_clock.Restart();
                 int tracks = 0;
                 for (int i = 0; i < budget && _count > 0; i++)
                 {
                     if (i > 0 && s_clock.Elapsed.TotalMilliseconds > STEP_BUDGET_MS)
                         break;
-                    LocalStain next = _queue[_head];
-                    // A squash paints a big sphere of the track's parts: TRACK_STAINS_PER_STEP a step, the rest wait their turn.
-                    if (next.Track && tracks >= TRACK_STAINS_PER_STEP)
+                    if (!TankBloodUseCase.TryDequeue(_queue, ref _head, ref _count, ref tracks, out TankBloodUseCase.LocalStain next))
                         break;
-                    if (next.Track)
-                        tracks++;
-                    _head = (_head + 1) % _queue.Length;
-                    _count--;
                     if (next.Track)
                         LayOnTrack(frame.TransformPoint(next.Local), next.Radius, next.Amount, next.Slime);
                     else
                         Lay(frame.TransformPoint(next.Local), next.Radius, next.Clots);
                 }
             }
-        }
-
-        private void Enqueue(in LocalStain stain)
-        {
-            // A splat right by one still waiting joins it: a fountain's drops land in clumps, and each costs a skin repaint.
-            if (!stain.Track)
-            {
-                for (int k = 0; k < MERGE_LOOK && k < _count; k++)
-                {
-                    int j = (_head + _count - 1 - k) % _queue.Length;
-                    LocalStain other = _queue[j];
-                    if (other.Track || (other.Local - stain.Local).sqrMagnitude > MERGE_DISTANCE * MERGE_DISTANCE)
-                        continue;
-                    other.Radius = Mathf.Min(MAX_MERGED_RADIUS, Mathf.Max(other.Radius, stain.Radius) * 1.08f);
-                    other.Clots |= stain.Clots;
-                    _queue[j] = other;
-                    return;
-                }
-            }
-            else
-            {
-                // Squashes under one track a metre apart join: the track is as bloody, its parts painted once.
-                for (int k = 0; k < MERGE_LOOK && k < _count; k++)
-                {
-                    int j = (_head + _count - 1 - k) % _queue.Length;
-                    LocalStain other = _queue[j];
-                    if (!other.Track || Mathf.Sign(other.Local.x) != Mathf.Sign(stain.Local.x) ||
-                        (other.Local - stain.Local).sqrMagnitude > TRACK_MERGE_DISTANCE * TRACK_MERGE_DISTANCE)
-                        continue;
-                    other.Amount = Mathf.Min(1f, Mathf.Max(other.Amount, stain.Amount) + 0.1f);
-                    _queue[j] = other;
-                    return;
-                }
-            }
-
-            if (_count == _queue.Length)
-            {
-                _head = (_head + 1) % _queue.Length;
-                _count--;
-            }
-
-            _queue[(_head + _count) % _queue.Length] = stain;
-            _count++;
         }
 
         /// <summary>A squash under a track: that track's voxel parts round the spot, and its belt and prints.</summary>
@@ -233,17 +139,17 @@ namespace Game
                 {
                     VoxelBody part = parts[b];
                     Transform parent = part != null ? part.transform.parent : null;
-                    if (parent != null && parent.name.StartsWith("Track"))
+                    if (parent != null && TankBloodUseCase.IsTrackPart(parent.name))
                         _trackParts.Add(part);
                 }
             }
 
-            Color32 colour = Blood[Random.Range(0, Blood.Length)];
+            Color32 colour = TankBloodUseCase.PickBlood();
             for (int i = 0; i < _trackParts.Count; i++)
             {
                 VoxelBody part = _trackParts[i];
-                if (part != null && part.IsCreated && part.WorldBounds.SqrDistance(point) <= radius * radius)
-                    part.Paint(point, radius, colour, PAINT_CHANCE);
+                if (part != null && part.IsCreated && TankBloodUseCase.Reaches(part.WorldBounds.SqrDistance(point), radius))
+                    part.Paint(point, radius, colour, TankBloodUseCase.PAINT_CHANCE);
             }
 
             Laid++;
@@ -264,7 +170,7 @@ namespace Game
         /// </summary>
         private void Lay(Vector3 point, float radius, bool clots)
         {
-            Color32 fall = Blood[Random.Range(0, Blood.Length)];
+            Color32 fall = TankBloodUseCase.PickBlood();
             Vector3 down = -_body.transform.up * DROP_STEP;
             for (int s = 0; s <= DROP_STEPS; s++)
             {
@@ -279,11 +185,8 @@ namespace Game
                 return;
             }
 
-            Vector3 middle = _body.transform.TransformPoint(_localBox.center);
-            Vector3 toMiddle = middle - point;
-            float distance = toMiddle.magnitude;
-            Vector3 step = distance > 1e-3f ? toMiddle / distance * (radius * 0.8f) : Vector3.zero;
-            Color32 colour = Blood[Random.Range(0, Blood.Length)];
+            Vector3 step = TankBloodUseCase.MarchStep(point, _body.transform.TransformPoint(_localBox.center), radius);
+            Color32 colour = TankBloodUseCase.PickBlood();
             for (int s = 0; s <= MARCH_STEPS; s++)
             {
                 if (!OnSkin(point + step * s))
@@ -334,16 +237,17 @@ namespace Game
             for (int b = 0; b < parts.Count; b++)
             {
                 VoxelBody part = parts[b];
-                if (part != null && part.IsCreated && part.SolidCount > 0 && _partBounds[b].SqrDistance(point) <= radius * radius)
+                if (part != null && part.IsCreated && part.SolidCount > 0 &&
+                    TankBloodUseCase.Reaches(_partBounds[b].SqrDistance(point), radius))
                     _near.Add(part);
             }
 
             int painted = 0;
             for (int i = 0; i < _near.Count; i++)
             {
-                painted += _near[i].Paint(point, radius, colour, PAINT_CHANCE);
+                painted += _near[i].Paint(point, radius, colour, TankBloodUseCase.PAINT_CHANCE);
                 if (clots)
-                    painted += _near[i].Deposit(point, radius * 0.6f, Blood[0], CLOT_CHANCE);
+                    painted += _near[i].Deposit(point, radius * 0.6f, TankBloodUseCase.Blood[0], TankBloodUseCase.CLOT_CHANCE);
             }
 
             return painted;
@@ -366,28 +270,13 @@ namespace Game
                     continue;
                 part.ReserveStains();
                 Bounds world = part.WorldBounds;
-                Vector3 c = world.center;
-                Vector3 e = world.extents;
                 for (int k = 0; k < 8; k++)
-                {
-                    Vector3 corner = c + new Vector3((k & 1) != 0 ? e.x : -e.x, (k & 2) != 0 ? e.y : -e.y, (k & 4) != 0 ? e.z : -e.z);
-                    Vector3 local = frame.InverseTransformPoint(corner);
-                    if (!any)
-                    {
-                        box = new Bounds(local, Vector3.zero);
-                        any = true;
-                    }
-                    else
-                    {
-                        box.Encapsulate(local);
-                    }
-                }
+                    TankBloodUseCase.Grow(ref box, ref any, frame.InverseTransformPoint(TankBloodUseCase.Corner(world, k)));
             }
 
             if (!any)
                 return false;
-            box.Expand(CATCH_PAD * 2f);
-            _localBox = box;
+            _localBox = TankBloodUseCase.Pad(box);
             _boxReady = true;
             return true;
         }
