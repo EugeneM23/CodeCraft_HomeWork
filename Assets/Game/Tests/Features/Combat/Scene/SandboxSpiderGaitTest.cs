@@ -75,9 +75,9 @@ namespace Game.Tests
 
         [UnityTest, Timeout(300000)]
         [Ignore("bug: on open flat ground (houses put away), turning on the spot at the end of the run, the feet sometimes " +
-                "cross their neighbours - green in 2 of 3 batchmode runs after the gait was tuned for 5.3 m/s (uc-bosses, " +
-                "2026-11-26): order 0/0/4 (bar 0), bones >= 0.20 m apart, foot pop <= 0.105 and knee pop <= 0.092 m (bar 0.12). " +
-                "Before the tuning: order 32, foot pop 0.21, knee pop 0.16. Spider runtime (LegGaitUseCase), not the test.")]
+                "cross their neighbours - green in 3 of 5 batchmode runs with the feet kept in order on a side (uc-bosses, " +
+                "2026-11-26): order 0/3/0/0/4 (bar 0), foot pop <= 0.111 and knee pop <= 0.100 m (bar 0.12). Before the " +
+                "tuning for 5.3 m/s: order 32, foot pop 0.21, knee pop 0.16. Spider runtime (LegGaitUseCase), not the test.")]
         public IEnumerator OnFlatGround_TurningRound_LegsKeepTheirOrder_DoNotTouch_AndDoNotPop()
         {
             yield return SandboxSceneRig.Load();
@@ -111,10 +111,11 @@ namespace Game.Tests
 
         [UnityTest, Timeout(300000)]
         [Ignore("bug: climbing a house the spider's legs go deep through its walls - bone-frames more than 0.2 m inside a " +
-                "house's chunk colliders 181-346 in 3 of 3 batchmode runs after the gait was tuned for 5.3 m/s (uc-bosses, " +
-                "2026-11-26; 239-388 before), the bar 3 % of the bones on the house (~125); neighbouring legs touch 9-19 frames " +
-                "(bar ~17); 5+ feet planted 53-70 % (bar 70 %). Most deep bones are the femurs and shins of legs in mid-swing: " +
-                "the swing's path cuts through the house's corner. Spider runtime (SpiderLeg swing / LegGaitUseCase), not the test.")]
+                "house's chunk colliders 189/190/198/221/362 in 5 batchmode runs with the body foreseen up onto the wall " +
+                "(uc-bosses, 2026-11-26; 239-388 before the tuning for 5.3 m/s), the bar 3 % of the bones on the house (~125); " +
+                "neighbouring legs touch 4-19 frames (bar ~17); 5+ feet planted 60-70 % (bar 70 %). Most deep bones are legs in " +
+                "mid-swing from the ground onto a wall or over a roof's edge: at 5.5 m/s the body rolls over the edge quicker " +
+                "than a foot (a swing of 0.22 s at least) can be set anew. Spider runtime (LegGaitUseCase), not the test.")]
         public IEnumerator UpAHouse_LegsDoNotTouch_NoPopsAndNoKneeFlips()
         {
             yield return SandboxSceneRig.Load();
