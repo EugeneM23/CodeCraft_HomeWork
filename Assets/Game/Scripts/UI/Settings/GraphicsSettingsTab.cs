@@ -9,7 +9,7 @@ namespace Game
     /// <summary>
     /// The Graphics tab: resolution, window mode, quality, vSync, FPS limit. Edits the GraphicsSettingsData it
     /// is bound to (the settings screen's copy); nothing takes effect before Apply. The options and the edits are
-    /// <see cref="GraphicsSettingsUseCase"/>.
+    /// <see cref="SettingsApplyUseCase"/>.
     /// </summary>
     public sealed class GraphicsSettingsTab : MonoBehaviour
     {
@@ -33,24 +33,24 @@ namespace Game
             _graphics = graphics;
 
             Resolution current = Screen.currentResolution;
-            GraphicsSettingsUseCase.CollectResolutions(Screen.resolutions, current, graphics, _resolutions);
-            GraphicsSettingsUseCase.ResolutionNames(_resolutions, _options);
+            SettingsApplyUseCase.CollectResolutions(Screen.resolutions, current, graphics, _resolutions);
+            SettingsApplyUseCase.ResolutionNames(_resolutions, _options);
             _resolution.ClearOptions();
             _resolution.AddOptions(_options);
-            Show(_resolution, GraphicsSettingsUseCase.FindResolution(_resolutions, graphics, current));
+            Show(_resolution, SettingsApplyUseCase.FindResolution(_resolutions, graphics, current));
 
             EnsureNames();
             Fill(_windowMode, _windowModeNames);
-            Show(_windowMode, GraphicsSettingsUseCase.WindowModeIndex(graphics.windowMode));
+            Show(_windowMode, SettingsApplyUseCase.WindowModeIndex(graphics.windowMode));
 
             Fill(_quality, QualitySettings.names);
-            Show(_quality, GraphicsSettingsUseCase.QualityIndex(graphics.qualityLevel, QualitySettings.GetQualityLevel(),
+            Show(_quality, SettingsApplyUseCase.QualityIndex(graphics.qualityLevel, QualitySettings.GetQualityLevel(),
                 QualitySettings.names.Length));
 
             _vSync.SetIsOnWithoutNotify(graphics.vSync);
 
             Fill(_frameLimit, _frameLimitNames);
-            Show(_frameLimit, GraphicsSettingsUseCase.FrameLimitIndex(graphics.frameRateLimit));
+            Show(_frameLimit, SettingsApplyUseCase.FrameLimitIndex(graphics.frameRateLimit));
         }
 
         // Option names from UiStrings, once (Bind may come before this tab's Awake: the tab starts switched off)
@@ -59,16 +59,16 @@ namespace Game
             if (_windowModeNames != null)
                 return;
 
-            string[] keys = GraphicsSettingsUseCase.WindowModeKeys;
+            string[] keys = SettingsApplyUseCase.WindowModeKeys;
             _windowModeNames = new string[keys.Length];
             for (int i = 0; i < keys.Length; i++)
                 _windowModeNames[i] = UiStrings.Get(keys[i]);
 
-            int[] limits = GraphicsSettingsUseCase.FrameLimits;
+            int[] limits = SettingsApplyUseCase.FrameLimits;
             string noLimit = UiStrings.Get("settings.frame_limit_none");
             _frameLimitNames = new string[limits.Length];
             for (int i = 0; i < limits.Length; i++)
-                _frameLimitNames[i] = GraphicsSettingsUseCase.FrameLimitName(limits[i], noLimit);
+                _frameLimitNames[i] = SettingsApplyUseCase.FrameLimitName(limits[i], noLimit);
         }
 
         private void OnEnable()
@@ -89,15 +89,15 @@ namespace Game
             _frameLimit.onValueChanged.RemoveListener(HandleFrameLimit);
         }
 
-        private void HandleResolution(int index) => Report(GraphicsSettingsUseCase.SetResolution(_graphics, _resolutions, index));
+        private void HandleResolution(int index) => Report(SettingsApplyUseCase.SetResolution(_graphics, _resolutions, index));
 
-        private void HandleWindowMode(int index) => Report(GraphicsSettingsUseCase.SetWindowMode(_graphics, index));
+        private void HandleWindowMode(int index) => Report(SettingsApplyUseCase.SetWindowMode(_graphics, index));
 
-        private void HandleQuality(int index) => Report(GraphicsSettingsUseCase.SetQuality(_graphics, index));
+        private void HandleQuality(int index) => Report(SettingsApplyUseCase.SetQuality(_graphics, index));
 
-        private void HandleVSync(bool isOn) => Report(GraphicsSettingsUseCase.SetVSync(_graphics, isOn));
+        private void HandleVSync(bool isOn) => Report(SettingsApplyUseCase.SetVSync(_graphics, isOn));
 
-        private void HandleFrameLimit(int index) => Report(GraphicsSettingsUseCase.SetFrameLimit(_graphics, index));
+        private void HandleFrameLimit(int index) => Report(SettingsApplyUseCase.SetFrameLimit(_graphics, index));
 
         private void Report(bool changed)
         {
