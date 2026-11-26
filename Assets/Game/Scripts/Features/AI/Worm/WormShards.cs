@@ -8,17 +8,17 @@ namespace Game.AIKit.Adapters
     /// angular slabs. Along the rift they heave up, the edge at the rift lifted and the far edge still in the ground,
     /// one side of the rift higher than the other (a step).
     /// The pieces pop up as the rift passes and sink away after a while, so they do not pile up.
+    /// Their shapes and moves are <see cref="WormShardsUseCase"/>'s; here they are built and moved over time.
     /// </summary>
     public sealed class WormShards : MonoBehaviour
     {
         private const float LIFE = 20f;             // s a slab stays before it sinks
         private const float SINK = 3f;
         private const float POP = 0.12f;            // s it takes to heave up
-        private const float THICK = 0.25f;     // m: two or three of the ground's voxels
-        private const float HIGH_SIDE = 1f;         // the side of the rift that heaves higher (the step)
 
         private static WormShards s_root;
         private static Material[] s_slabs;
+        private static readonly RaycastHit[] s_hits = new RaycastHit[16];
 
         /// <summary>
         /// A slab heaved up beside the rift at <paramref name="at"/>, which runs along <paramref name="along"/>, on
@@ -26,7 +26,7 @@ namespace Game.AIKit.Adapters
         /// </summary>
         public static void Heave(Vector3 at, Vector3 along, float side, float scale = 1f)
         {
-            if (WormPrototype.Covered(at))
+            if (WormGroundUseCase.IsCovered(at, s_hits))
                 return; // under a house: the crack runs on beneath it, nothing heaves up
             Root().StartCoroutine(s_root.Slab(at, along, side, scale));
         }
@@ -50,59 +50,43 @@ namespace Game.AIKit.Adapters
 
         private IEnumerator Slab(Vector3 at, Vector3 along, float side, float scale)
         {
-            Vector3 dir = along.sqrMagnitude > 1e-4f ? along.normalized : Vector3.forward;
-            Vector3 across = Vector3.Cross(Vector3.up, dir) * side;
-            bool high = side * HIGH_SIDE > 0f;
-
-            // Flat and angular: longer along the rift than across, a little skewed off it.
-            float length = Random.Range(1f, 2.2f) * scale;
-            float width = Random.Range(0.7f, 1.4f) * scale;
-            float skew = Random.Range(-25f, 25f);
-            float tilt = Random.Range(high ? 18f : 8f, high ? 38f : 20f); // the rift's edge up, the far edge down
-
-            // Hinged on its far edge, in the ground; the near edge, at the rift, lifts.
-            Quaternion flat = Quaternion.LookRotation(Quaternion.AngleAxis(skew, Vector3.up) * dir, Vector3.up);
-            Vector3 hinge = at + across * (width * 0.5f + 0.15f) + Vector3.down * (THICK * 0.5f);
+            // Flat and angular, hinged on its far edge in the ground; the near edge, at the rift, lifts.
+            WormSlab plan = WormShardsUseCase.PlanSlab(at, along, side, scale);
 
             // Our own ground (the user): built of its voxels, coloured as it lay there flat.
-            Vector3 flatCentre = hinge + flat * (Vector3.right * (-side * width * 0.5f));
-            Transform slab = VoxelChunkMesh.SlabBody(new Vector3(width, THICK, length), flatCentre, flat, transform);
-            Vector3 axis = flat * Vector3.forward;
-            Quaternion lifted = Quaternion.AngleAxis(tilt * -side, axis) * flat;
+            Transform slab = VoxelChunkMesh.SlabBody(WormShardsUseCase.SlabSize(plan), plan.FlatCentre, plan.Flat, transform);
             // A corner knocked off now and then: a second, smaller piece standing on the first.
-            if (Random.value < 0.3f)
+            if (WormShardsUseCase.RollChip())
             {
-                Transform chip = VoxelChunkMesh.SlabBody(new Vector3(width * 0.4f, THICK, length * 0.35f), flatCentre, flat, transform);
-                StartCoroutine(Sink(chip, at + across * (width * 0.3f) + Vector3.up * 0.1f,
-                    Quaternion.AngleAxis(Random.Range(30f, 60f) * -side, axis) * flat * Quaternion.Euler(0f, Random.Range(-40f, 40f), 0f)));
+                Transform chip = VoxelChunkMesh.SlabBody(WormShardsUseCase.ChipSize(plan), plan.FlatCentre, plan.Flat, transform);
+                WormShardsUseCase.ChipPose(plan, at, side, out Vector3 chipAt, out Quaternion chipTurn);
+                StartCoroutine(Sink(chip, chipAt, chipTurn));
             }
 
             for (float t = 0f; t < POP; t += Time.deltaTime)
             {
-                Place(slab, hinge, Quaternion.Slerp(flat, lifted, t / POP), width, side);
+                Place(slab, plan.Hinge, WormShardsUseCase.PopRotation(plan, t / POP), plan.Width, side);
                 yield return null;
             }
-            Place(slab, hinge, lifted, width, side);
+            Place(slab, plan.Hinge, plan.Lifted, plan.Width, side);
             yield return Sink(slab, slab.position, slab.rotation);
         }
 
         // The slab's far edge sits on the hinge; it swings up about it.
         private static void Place(Transform slab, Vector3 hinge, Quaternion rotation, float width, float side)
         {
-            Vector3 toCentre = rotation * (Vector3.right * (-side * width * 0.5f));
-            slab.SetPositionAndRotation(hinge + toCentre, rotation);
+            slab.SetPositionAndRotation(WormShardsUseCase.HingedCentre(hinge, rotation, width, side), rotation);
         }
 
         private IEnumerator Sink(Transform piece, Vector3 position, Quaternion rotation)
         {
             piece.SetPositionAndRotation(position, rotation);
             yield return new WaitForSeconds(LIFE);
-            Vector3 down = position + Vector3.down * 0.8f;
             for (float t = 0f; t < SINK; t += Time.deltaTime)
             {
                 if (piece == null)
                     yield break;
-                piece.position = Vector3.Lerp(position, down, t / SINK);
+                piece.position = WormShardsUseCase.SinkPosition(position, t / SINK);
                 yield return null;
             }
             if (piece != null)
@@ -122,58 +106,49 @@ namespace Game.AIKit.Adapters
         public static void Erupt(Vector3 at, float radius, float scale = 1f, bool inward = false)
         {
             WormShards root = Root();
-            int slabs = Mathf.RoundToInt(Random.Range(8, 13) * Mathf.Lerp(0.6f, 1f, scale));
-            float a0 = Random.value * 360f;
+            int slabs = WormShardsUseCase.LipSlabCount(scale);
+            float a0 = WormShardsUseCase.RollRingStart();
             for (int i = 0; i < slabs; i++)
             {
-                float a = a0 + i * 360f / slabs + Random.Range(-12f, 12f);
-                Vector3 outward = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
+                Vector3 outward = WormShardsUseCase.LipOutward(a0, i, slabs);
                 root.StartCoroutine(root.LipSlab(at, outward, radius, scale, inward));
             }
 
-            int rocks = Mathf.RoundToInt(Random.Range(6, 10) * scale);
+            int rocks = WormShardsUseCase.BoulderCount(scale);
             for (int i = 0; i < rocks; i++)
             {
-                Vector3 p = at + Quaternion.Euler(0f, Random.value * 360f, 0f) * Vector3.forward * Random.Range(0f, radius * 1.1f);
-                root.StartCoroutine(root.Boulder(p, Random.Range(0.35f, 0.9f) * scale, false));
+                Vector3 p = WormShardsUseCase.BoulderSpot(at, radius);
+                root.StartCoroutine(root.Boulder(p, WormShardsUseCase.BoulderSize(scale), false));
             }
 
-            int thrown = Mathf.RoundToInt(Random.Range(5, 9) * scale);
+            int thrown = WormShardsUseCase.ThrownCount(scale);
             for (int i = 0; i < thrown; i++)
-                root.StartCoroutine(root.Boulder(at, Random.Range(0.3f, 0.7f) * scale, true));
+                root.StartCoroutine(root.Boulder(at, WormShardsUseCase.ThrownSize(scale), true));
         }
 
         // A slab of the crater's lip: hinged on its outer edge, its inner edge thrown up steeply over the hole.
         private IEnumerator LipSlab(Vector3 at, Vector3 outward, float radius, float scale, bool inward)
         {
-            float length = Random.Range(1.4f, 2.8f) * scale;   // across the ring
-            float width = Random.Range(1f, 1.8f) * scale;      // round it
-            float tilt = Random.Range(35f, 75f);
-            Vector3 hingePoint = at + outward * (radius + length * Random.Range(0.6f, 0.9f));
-            if (WormPrototype.Ground(hingePoint, out Vector3 g) && Mathf.Abs(g.y - at.y) < 1.5f)
-                hingePoint = g;
-            if (WormPrototype.Covered(hingePoint))
+            if (!WormShardsUseCase.TryPlanLip(at, outward, radius, scale, s_hits, out float length, out float width,
+                    out float tilt, out Vector3 hingePoint))
                 yield break; // a house stands there: no slab heaves up into it
-            hingePoint += Vector3.down * 0.15f;
 
             // Facing in: its length runs from the hinge towards the hole; it swings up about its right axis.
-            Quaternion flat = Quaternion.LookRotation(-outward, Vector3.up) * Quaternion.Euler(0f, Random.Range(-15f, 15f), 0f);
+            Quaternion flat = WormShardsUseCase.LipFlat(outward);
             // Our own ground, coloured as it lay flat there before the burst.
-            Transform slab = VoxelChunkMesh.SlabBody(new Vector3(width, THICK * 1.6f * scale, length),
-                hingePoint + flat * (Vector3.forward * (length * 0.5f)), flat, transform);
+            Transform slab = VoxelChunkMesh.SlabBody(WormShardsUseCase.LipSize(width, length, scale),
+                WormShardsUseCase.LipCentre(hingePoint, flat, length), flat, transform);
             // Out of the ground (the burst) the inner edge is thrown up; caving in (the dive, the user) it drops into the hole.
-            float lean = inward ? Random.Range(25f, 55f) : -tilt;
-            Quaternion up = flat * Quaternion.Euler(lean, 0f, Random.Range(-10f, 10f));
+            Quaternion up = WormShardsUseCase.LipRaised(flat, tilt, inward);
             const float pop = 0.18f;
             for (float t = 0f; t < pop; t += Time.deltaTime)
             {
                 // Overshooting a little before it settles.
-                float k = t / pop;
-                Quaternion r = Quaternion.SlerpUnclamped(flat, up, 1f + 0.25f * Mathf.Sin(k * Mathf.PI) - (1f - k) * (1f - k));
-                slab.SetPositionAndRotation(hingePoint + r * (Vector3.forward * (length * 0.5f)), r);
+                Quaternion r = WormShardsUseCase.LipSwing(flat, up, t / pop);
+                slab.SetPositionAndRotation(WormShardsUseCase.LipCentre(hingePoint, r, length), r);
                 yield return null;
             }
-            slab.SetPositionAndRotation(hingePoint + up * (Vector3.forward * (length * 0.5f)), up);
+            slab.SetPositionAndRotation(WormShardsUseCase.LipCentre(hingePoint, up, length), up);
             yield return SinkAfter(slab, ERUPT_LIFE);
         }
 
@@ -183,28 +158,19 @@ namespace Game.AIKit.Adapters
             Transform rock = VoxelChunkMesh.LumpBody(size, at, transform);
             rock.rotation = Random.rotation;
 
-            Vector3 land = at;
-            if (thrown)
-                land = at + Quaternion.Euler(0f, Random.value * 360f, 0f) * Vector3.forward * Random.Range(3f, 8f);
-            if (WormPrototype.Ground(land, out Vector3 g) && Mathf.Abs(g.y - at.y) < 3f)
-                land = g;
-            if (WormPrototype.Covered(land))
+            if (!WormShardsUseCase.TryLandBoulder(at, size, thrown, s_hits, out Vector3 land))
             {
                 Destroy(rock.gameObject); // it would land in a house
                 yield break;
             }
-            land += Vector3.up * (size * 0.3f);
 
             if (thrown)
             {
-                float flight = Random.Range(0.7f, 1.2f);
-                float height = Random.Range(4f, 9f);
-                Quaternion spin = Quaternion.Euler(Random.Range(-400f, 400f), Random.Range(-400f, 400f), 0f);
+                WormShardsUseCase.RollThrow(out float flight, out float height, out Quaternion spin);
                 for (float t = 0f; t < flight; t += Time.deltaTime)
                 {
-                    float k = t / flight;
-                    rock.position = Vector3.Lerp(at, land, k) + Vector3.up * (4f * height * k * (1f - k));
-                    rock.rotation = Quaternion.SlerpUnclamped(Quaternion.identity, spin, Time.deltaTime) * rock.rotation;
+                    rock.position = WormShardsUseCase.ThrowArc(at, land, height, t / flight);
+                    rock.rotation = WormShardsUseCase.Spin(rock.rotation, spin, Time.deltaTime);
                     yield return null;
                 }
             }
@@ -218,7 +184,7 @@ namespace Game.AIKit.Adapters
             Vector3 from = piece != null ? piece.position : default;
             for (float t = 0f; t < SINK && piece != null; t += Time.deltaTime)
             {
-                piece.position = from + Vector3.down * (t / SINK * 1.5f);
+                piece.position = WormShardsUseCase.SinkAfterPosition(from, t, SINK);
                 yield return null;
             }
             if (piece != null)

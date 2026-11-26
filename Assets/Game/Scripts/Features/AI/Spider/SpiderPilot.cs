@@ -19,14 +19,6 @@ namespace Game.AIKit.Adapters
     {
         public const string TAB = "Паук";
 
-        private const float SPAWN_AHEAD = 12f;    // m in front of the tank a new spider is put
-        private const float LOOK_SENSITIVITY = 0.12f; // deg per pixel of mouse
-        private const float MIN_PITCH = -10f, MAX_PITCH = 75f;
-        private const float MIN_DISTANCE = 6f, MAX_DISTANCE = 40f;
-        private const float PIVOT_UP = 1.2f;      // m over the body's middle the camera looks at
-        private const float CAMERA_RADIUS = 0.3f;
-        private const float FOLLOW = 12f;         // how fast the camera's centre catches up, 1/s
-
         private static SpiderPilot s_instance;
         private static bool s_registered;
         private static readonly RaycastHit[] s_hits = new RaycastHit[16];
@@ -133,9 +125,8 @@ namespace Game.AIKit.Adapters
             _savedLocalPosition = _camera.localPosition;
             _savedLocalRotation = _camera.localRotation;
             // Start from where the camera looks now, behind the spider's back.
-            Vector3 back = _camera.forward;
-            _yaw = Mathf.Atan2(back.x, back.z) * Mathf.Rad2Deg;
-            _pivot = spider.transform.position + Vector3.up * PIVOT_UP;
+            _yaw = SpiderPilotUseCase.YawOf(_camera.forward);
+            _pivot = spider.transform.position + Vector3.up * SpiderPilotUseCase.PIVOT_UP;
         }
 
         private void Release()
@@ -156,18 +147,7 @@ namespace Game.AIKit.Adapters
         private static SpiderBoss Nearest()
         {
             Vector3 from = TankPosition(out bool hasTank) ? s_tankAt : Vector3.zero;
-            SpiderBoss best = null;
-            float bestDistance = float.MaxValue;
-            foreach (SpiderBoss spider in FindObjectsByType<SpiderBoss>(FindObjectsSortMode.None))
-            {
-                float d = hasTank ? (spider.transform.position - from).sqrMagnitude : 0f;
-                if (d < bestDistance)
-                {
-                    bestDistance = d;
-                    best = spider;
-                }
-            }
-            return best;
+            return SpiderPilotUseCase.Nearest(FindObjectsByType<SpiderBoss>(FindObjectsSortMode.None), from, hasTank); // perf-ok: once per F8 press
         }
 
         private static Vector3 s_tankAt;
@@ -192,10 +172,8 @@ namespace Game.AIKit.Adapters
             Transform root = DebugLookup.RootOf(tank);
             if (root == null)
                 return null;
-            Vector3 forward = root.forward;
-            forward.y = 0f;
-            forward = forward.sqrMagnitude > 0.01f ? forward.normalized : Vector3.forward;
-            Vector3 at = DebugLookup.Ground(root.position + forward * SPAWN_AHEAD);
+            Vector3 forward = SpiderPilotUseCase.SpawnFacing(root.forward);
+            Vector3 at = DebugLookup.Ground(root.position + forward * SpiderPilotUseCase.SPAWN_AHEAD);
             return SpiderBoss.Spawn(at, forward);
         }
 
@@ -219,14 +197,8 @@ namespace Game.AIKit.Adapters
             if (mouse != null)
             {
                 if (Cursor.lockState == CursorLockMode.Locked || mouse.rightButton.isPressed)
-                {
-                    Vector2 delta = mouse.delta.ReadValue();
-                    _yaw += delta.x * LOOK_SENSITIVITY;
-                    _pitch = Mathf.Clamp(_pitch - delta.y * LOOK_SENSITIVITY, MIN_PITCH, MAX_PITCH);
-                }
-                float wheel = mouse.scroll.ReadValue().y;
-                if (Mathf.Abs(wheel) > 0.01f)
-                    _distance = Mathf.Clamp(_distance * (wheel > 0f ? 0.88f : 1.12f), MIN_DISTANCE, MAX_DISTANCE);
+                    SpiderPilotUseCase.Look(ref _yaw, ref _pitch, mouse.delta.ReadValue());
+                _distance = SpiderPilotUseCase.Zoom(_distance, mouse.scroll.ReadValue().y);
             }
 
             // The keys, along the camera's view on the flat.
@@ -241,13 +213,10 @@ namespace Game.AIKit.Adapters
                 run = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
                 crouch = keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
             }
-            Quaternion yaw = Quaternion.Euler(0f, _yaw, 0f);
-            Vector3 move = yaw * new Vector3(stick.x, 0f, stick.y);
-            _spider.PilotMove = Vector3.ClampMagnitude(move, 1f);
+            _spider.PilotMove = SpiderPilotUseCase.Drive(stick, _yaw, out bool reverse);
             _spider.PilotRun = run;
             _spider.PilotCrouch = crouch;
-            // S without W: it backs up, still facing ahead (S+A / S+D: back and to the side).
-            _spider.PilotReverse = stick.y < -0.1f;
+            _spider.PilotReverse = reverse;
         }
 
         private void LateUpdate()
@@ -256,36 +225,8 @@ namespace Game.AIKit.Adapters
                 return;
 
             float dt = Time.unscaledDeltaTime;
-            Vector3 target = _spider.transform.position + Vector3.up * PIVOT_UP;
-            _pivot = Vector3.Lerp(_pivot, target, 1f - Mathf.Exp(-FOLLOW * dt));
-            Quaternion look = Quaternion.Euler(_pitch, _yaw, 0f);
-            Vector3 back = look * Vector3.back;
-            float distance = _distance;
-            // Walls and roofs pull the camera in (the spider's own parts have no colliders).
-            int count = Physics.SphereCastNonAlloc(_pivot, CAMERA_RADIUS, back, s_hits, _distance, ~0, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++)
-            {
-                Rigidbody body = s_hits[i].rigidbody;
-                if (body != null && !body.isKinematic)
-                    continue;
-                if (s_hits[i].distance > 0f)
-                    distance = Mathf.Min(distance, s_hits[i].distance);
-            }
-            // Pulled in close by a wall (a narrow street, the spider up a house): it rises over the spider instead and looks
-            // down at it, so it never ends up in the bricks.
-            Vector3 eye = _pivot + back * distance;
-            float squeeze = Mathf.Clamp01((MIN_DISTANCE - distance) / MIN_DISTANCE);
-            if (squeeze > 0f)
-            {
-                float rise = MIN_DISTANCE * 1.5f * squeeze;
-                if (Physics.SphereCast(_pivot, CAMERA_RADIUS, Vector3.up, out RaycastHit roof, rise, ~0, QueryTriggerInteraction.Ignore))
-                    rise = Mathf.Max(0f, roof.distance - CAMERA_RADIUS);
-                eye += Vector3.up * rise;
-                _rise = Mathf.Lerp(_rise, rise, 1f - Mathf.Exp(-6f * dt));
-            }
-            else
-                _rise = Mathf.Lerp(_rise, 0f, 1f - Mathf.Exp(-6f * dt));
-            eye = _pivot + back * distance + Vector3.up * _rise;
+            _pivot = SpiderPilotUseCase.Follow(_pivot, _spider.transform.position, dt);
+            Vector3 eye = SpiderPilotUseCase.Orbit(s_hits, _pivot, _pitch, _yaw, _distance, ref _rise, dt);
             _camera.SetPositionAndRotation(eye, Quaternion.LookRotation(_pivot - eye, Vector3.up));
         }
 
@@ -297,12 +238,8 @@ namespace Game.AIKit.Adapters
             if (s == null)
                 return "";
             s.CountLegs(out int planted, out int stepping, out int hanging);
-            string where = s.OnWall ? "на стене" : s.OnHouse ? "на доме" : "на земле";
-            string mode = (s.PilotReverse ? "назад, " : "") + (s.PilotCrouch ? "низко" : s.PilotRun ? "бег" : "шаг");
-            string height = s.GapNow >= 0f ? $"{s.GapNow:0.00} м" : "нет опоры под телом";
-            return $"Скорость {s.SpeedNow:0.0} м/с ({mode}), поворот {s.TurnRateNow:0}°/с\n"
-                   + $"Лапы: на опоре {planted}, в шаге {stepping}, висят {hanging}\n"
-                   + $"Высота над поверхностью {height}, наклон {s.TiltNow:0}°, {where}";
+            return SpiderPilotUseCase.Readout(s.SpeedNow, s.TurnRateNow, s.PilotReverse, s.PilotCrouch, s.PilotRun, planted, stepping, hanging,
+                s.GapNow, s.TiltNow, s.OnWall, s.OnHouse);
         }
 
         private void OnGUI()
