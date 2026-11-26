@@ -51,7 +51,8 @@ namespace Game
         {
             if (cubes == null || config == null || deltaTime <= 0f)
                 return;
-            float damp = Mathf.Exp(-config.mistDrag * deltaTime);
+            // The air's brake: the speed eases to nothing with time constant 1 / drag (SpringUseCase.SmoothFactor).
+            float damp = config.mistDrag > 0f ? 1f - SpringUseCase.SmoothFactor(deltaTime, 1f / config.mistDrag) : 1f;
             var drift = new Vector3(0f, config.mistSettle * deltaTime, 0f);
             for (int i = 0; i < cubes.Count; i++)
             {

@@ -132,17 +132,26 @@ namespace Game
         private IEnumerator Cleanup()
         {
             // Game time: the pieces lie still and do not sink while the game is paused
-            float until = GameTicks.Time + _lifetime;
-            while (GameTicks.Time < until)
+            float lain = 0f;
+            float last = GameTicks.Time;
+            while (!TimerUseCase.Elapse(ref lain, GameTicks.Time - last, _lifetime))
+            {
+                last = GameTicks.Time;
                 yield return null;
+            }
 
             GibsUseCase.Freeze(_pieces);
             Vector3 start = transform.position;
-            float sinkStart = GameTicks.Time;
-            for (float t = 0f; t < _sinkTime; t = GameTicks.Time - sinkStart)
+            float sunk = 0f;
+            last = GameTicks.Time;
+            bool sank = _sinkTime <= 0f;
+            while (!sank)
             {
-                transform.position = start + GibsUseCase.SinkOffset(t, _sinkTime, _sinkDepth);
+                transform.position = start + GibsUseCase.SinkOffset(sunk, _sinkTime, _sinkDepth);
                 yield return null;
+                float now = GameTicks.Time;
+                sank = TimerUseCase.Elapse(ref sunk, now - last, _sinkTime);
+                last = now;
             }
 
             Destroy(gameObject);
