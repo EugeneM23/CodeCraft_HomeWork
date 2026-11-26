@@ -43,7 +43,9 @@ namespace Game.Tests
             public float HouseSpeed, GroundSpeed;
 
             // Bones (hip-knee, knee-ankle, ankle-claw) inside the houses' colliders: frames x bones past PIERCE, the deepest.
-            public int Pierced, PiercedDeep;
+            // Past 0.2 m they are counted on the house only (PiercedDeep, as its bar goes by the frames on the house) and
+            // apart on the ground (PiercedDeepGround: at the house's foot, before the body is up on it).
+            public int Pierced, PiercedDeep, PiercedDeepGround;
             public float Deepest;
             public string DeepestAt = "";
 
@@ -57,7 +59,7 @@ namespace Game.Tests
                 + $"({ClosestAt}); worst foot pop {FootPop:0.000} m ({FootPopAt}); worst knee pop {KneePop:0.000} m ({KneePopAt}); "
                 + $"planted foot slip {Slip:0.000} m ({SlipAt}); on a house {HouseFrames} frames: feet planted min {PlantedMin} "
                 + $"avg {PlantedAvg:0.0}, 5+ in {FiveShare:P0}, 2 or fewer in {FewFrames} frames; speed on the house {HouseMeanSpeed:0.00} m/s, on the ground "
-                + $"{GroundMeanSpeed:0.00} m/s; bones inside a collider past {PIERCE} m: {Pierced}, past 0.2 m: {PiercedDeep} (deepest {Deepest:0.00} m, {DeepestAt})";
+                + $"{GroundMeanSpeed:0.00} m/s; bones inside a collider past {PIERCE} m: {Pierced}, past 0.2 m: {PiercedDeep} on the house, {PiercedDeepGround} on the ground (deepest {Deepest:0.00} m, {DeepestAt})";
         }
 
         private const float PIERCE = 0.05f;   // m of a bone inside a collider that counts
@@ -75,9 +77,9 @@ namespace Game.Tests
 
         [UnityTest, Timeout(300000)]
         [Ignore("bug: on open flat ground (houses put away), turning on the spot at the end of the run, the feet sometimes " +
-                "cross their neighbours - green in 2 of 3 batchmode runs after the gait was tuned for 5.3 m/s (uc-bosses, " +
-                "2026-11-26): order 0/0/4 (bar 0), bones >= 0.20 m apart, foot pop <= 0.105 and knee pop <= 0.092 m (bar 0.12). " +
-                "Before the tuning: order 32, foot pop 0.21, knee pop 0.16. Spider runtime (LegGaitUseCase), not the test.")]
+                "cross their neighbours - green in 3 of 5 batchmode runs with the feet kept in order on a side (uc-bosses, " +
+                "2026-11-26): order 0/3/0/0/4 (bar 0), foot pop <= 0.111 and knee pop <= 0.100 m (bar 0.12). Before the " +
+                "tuning for 5.3 m/s: order 32, foot pop 0.21, knee pop 0.16. Spider runtime (LegGaitUseCase), not the test.")]
         public IEnumerator OnFlatGround_TurningRound_LegsKeepTheirOrder_DoNotTouch_AndDoNotPop()
         {
             yield return SandboxSceneRig.Load();
@@ -111,10 +113,11 @@ namespace Game.Tests
 
         [UnityTest, Timeout(300000)]
         [Ignore("bug: climbing a house the spider's legs go deep through its walls - bone-frames more than 0.2 m inside a " +
-                "house's chunk colliders 181-346 in 3 of 3 batchmode runs after the gait was tuned for 5.3 m/s (uc-bosses, " +
-                "2026-11-26; 239-388 before), the bar 3 % of the bones on the house (~125); neighbouring legs touch 9-19 frames " +
-                "(bar ~17); 5+ feet planted 53-70 % (bar 70 %). Most deep bones are the femurs and shins of legs in mid-swing: " +
-                "the swing's path cuts through the house's corner. Spider runtime (SpiderLeg swing / LegGaitUseCase), not the test.")]
+                "house's chunk colliders 189/190/198/221/362 in 5 batchmode runs with the body foreseen up onto the wall " +
+                "(uc-bosses, 2026-11-26; 239-388 before the tuning for 5.3 m/s), the bar 3 % of the bones on the house (~125); " +
+                "neighbouring legs touch 4-19 frames (bar ~17); 5+ feet planted 60-70 % (bar 70 %). Most deep bones are legs in " +
+                "mid-swing from the ground onto a wall or over a roof's edge: at 5.5 m/s the body rolls over the edge quicker " +
+                "than a foot (a swing of 0.22 s at least) can be set anew. Spider runtime (LegGaitUseCase), not the test.")]
         public IEnumerator UpAHouse_LegsDoNotTouch_NoPopsAndNoKneeFlips()
         {
             yield return SandboxSceneRig.Load();
@@ -323,8 +326,10 @@ namespace Game.Tests
                     if (s == 2)
                         b = Vector3.MoveTowards(b, a, 0.12f); // the claw's very tip goes into the surface: it stands there
                     float inside = Inside(a, b);
-                    if (inside > 0.2f)
+                    if (inside > 0.2f && onHouse)
                         g.PiercedDeep++;
+                    else if (inside > 0.2f)
+                        g.PiercedDeepGround++;
                     if (inside > PIERCE)
                         g.Pierced++;
                     if (inside > g.Deepest)

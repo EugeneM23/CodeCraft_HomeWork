@@ -144,7 +144,7 @@ namespace Game.AIKit.Adapters
             // Towards the latest aim a little every frame (it is looked for every few frames: no jump when it moves), less
             // and less as the foot comes down: a landing spot still sliding after the body (at a run) made the foot meet the
             // surface at speed and stop dead (a pop).
-            float settle = Mathf.Clamp01(1f - _t);
+            float settle = _throughHouse ? 1f : Mathf.Clamp01(1f - _t); // through a house: off to the new spot at full speed
             _to = Vector3.MoveTowards(_to, _aim, _aimSpeed * dt * settle);
             _toNormal = Vector3.RotateTowards(_toNormal, _aimNormal, _aimSpeed * dt * settle, 0f).normalized;
             if (_t >= 1f)
@@ -204,6 +204,7 @@ namespace Game.AIKit.Adapters
             _poseDt = dt;
             _blockedBefore = _blockedFor;
             _blockedFor = 0f;
+            _throughHouse = false;
             _shy = true;
             float want = ClearBend(hip, ankle, legOut, bodyUp, _bendWant);
             _shy = false;
@@ -257,6 +258,11 @@ namespace Game.AIKit.Adapters
         /// <summary>Seconds the leg has gone through something with every bend of its knee (0 while one is clear).</summary>
         public float Blocked { get => _blockedFor; private set => _blockedFor = value; }
 
+        /// <summary>It is <see cref="Blocked"/> by a house, not only by crowding a neighbour: every bend goes through a house.</summary>
+        public bool ThroughHouse => _throughHouse;
+
+        private bool _throughHouse;
+
         // The knee for a bend (deg about the hip → ankle line off the plain one); returns the tibia's end.
         private Vector3 Solve(Vector3 hip, Vector3 ankle, Vector3 legOut, Vector3 up, float bend, out Vector3 knee)
         {
@@ -279,7 +285,90 @@ namespace Game.AIKit.Adapters
                 if (Clear(hip, ankle, legOut, up, BENDS[i]))
                     return BENDS[i];
             _blockedFor = _blockedBefore + _poseDt; // no bend clear: the foot has to go (SpiderBoss steps it anew)
-            return 0f;
+            // Through a house (not only crowding a neighbour): no bend is clear of the houses alone.
+            bool shy = _shy;
+            _shy = false;
+            _throughHouse = true;
+            for (int i = 0; i < BENDS.Length && _throughHouse; i++)
+                _throughHouse = !Clear(hip, ankle, legOut, up, BENDS[i]);
+            _shy = shy;
+            return _throughHouse ? LeastDeep(hip, ankle, legOut, up, last) : 0f;
+        }
+
+        // No bend is clear (the body ran on past a house's corner): till the foot steps anew, the bend whose bones go the
+        // least deep into the house (the plain one went straight through the corner, metres deep at a run). The last one
+        // kept unless another is clearly shallower, so the knee does not hop between two.
+        private float LeastDeep(Vector3 hip, Vector3 ankle, Vector3 legOut, Vector3 up, float last)
+        {
+            float best = Allowed(hip, ankle, legOut, up, last) ? BonesDeep(hip, ankle, legOut, up, last) - DEEP_KEEP : float.MaxValue;
+            float bend = best < float.MaxValue ? last : 0f;
+            for (int i = 0; i < BENDS.Length; i++)
+            {
+                if (Mathf.Abs(BENDS[i] - last) < 0.01f || !Allowed(hip, ankle, legOut, up, BENDS[i]))
+                    continue;
+                float deep = BonesDeep(hip, ankle, legOut, up, BENDS[i]);
+                if (deep < best)
+                {
+                    best = deep;
+                    bend = BENDS[i];
+                }
+            }
+            return bend;
+        }
+
+        private const float DEEP_KEEP = 0.1f;   // m shallower another bend must be to be taken over the last one
+
+        // How far the femur and the tibia of a bend go inside a house, together.
+        private float BonesDeep(Vector3 hip, Vector3 ankle, Vector3 legOut, Vector3 up, float bend)
+        {
+            Vector3 end = Solve(hip, ankle, legOut, up, bend, out Vector3 knee);
+            return Inside(hip, knee) + Inside(knee, end);
+        }
+
+        // The bend keeps the leg's own rules (Clear without the houses): a front knee forward, a back one back, a middle
+        // one plain; the knee on its own side of the body.
+        private bool Allowed(Vector3 hip, Vector3 ankle, Vector3 legOut, Vector3 up, float bend)
+        {
+            Solve(hip, ankle, legOut, up, bend, out Vector3 knee);
+            if (Mathf.Abs(bend) > 0.01f)
+            {
+                if (_bendSide == 0)
+                    return false;
+                Solve(hip, ankle, legOut, up, 0f, out Vector3 plain);
+                if (Vector3.Dot(knee - plain, _bodyForward * _bendSide) <= 0f)
+                    return false;
+            }
+            Vector3 right = Vector3.Cross(up, _bodyForward);
+            return right.sqrMagnitude <= 1e-4f || Vector3.Dot(knee - hip, right.normalized) * _sideSign >= -KNEE_OVER;
+        }
+
+        // How much of a → b lies inside solid colliders: from its first way in from either end (a ray started inside a
+        // collider does not see it, so each end is looked at from the other).
+        private static float Inside(Vector3 a, Vector3 b)
+        {
+            Vector3 span = b - a;
+            float length = span.magnitude;
+            if (length < 1e-3f)
+                return 0f;
+            Vector3 dir = span / length;
+            float fromA = FirstSolid(a, dir, length), fromB = FirstSolid(b, -dir, length);
+            if (fromA >= length && fromB >= length)
+                return 0f;
+            return Mathf.Max(0f, length - (fromA < length ? fromA : 0f) - (fromB < length ? fromB : 0f));
+        }
+
+        // The distance to the first solid (not loose) collider along a ray, length when none.
+        private static float FirstSolid(Vector3 from, Vector3 dir, float length)
+        {
+            int count = Physics.RaycastNonAlloc(from, dir, s_hits, length, ~0, QueryTriggerInteraction.Ignore);
+            float nearest = length;
+            for (int i = 0; i < count; i++)
+            {
+                Rigidbody body = s_hits[i].rigidbody;
+                if ((body == null || body.isKinematic) && s_hits[i].distance < nearest)
+                    nearest = s_hits[i].distance;
+            }
+            return nearest;
         }
 
         private bool Clear(Vector3 hip, Vector3 ankle, Vector3 legOut, Vector3 up, float bend)

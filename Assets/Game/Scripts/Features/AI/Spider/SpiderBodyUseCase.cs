@@ -25,6 +25,39 @@ namespace Game.AIKit.Adapters
         public const float BOB_PITCH = 2.5f;       // deg it noses down while the front legs are up
         public const float BOB_EASE = 10f;         // 1/s
 
+        public const float TILT_RUN = 2.2f;   // m it runs on past where it stands off a wall ahead while its body turns up onto it
+        public const float FORESEE_RUN = FootholdUseCase.STRIDE * 1.5f;   // m it is foreseen to go at most
+
+        /// <summary>
+        /// Where the body will be <paramref name="ahead"/> s on (a foot's landing): turned on about its up as it turns now,
+        /// gone on along its plane - and, with a wall ahead in that run (s.wallDistance), stopped short of it by its stand-off
+        /// and turned up onto it over <see cref="TILT_RUN"/>, climbing it. At a run the body is up on the wall by the time a
+        /// foot lands: a foot chosen for the level body's pose put the leg straight through the house's corner.
+        /// </summary>
+        public static void Foresee(SpiderBodyState s, float ahead, out Vector3 position, out Quaternion rotation)
+        {
+            Transform root = s.root;
+            float yaw = Vector3.Dot(s.spin, s.up);
+            float turn = Mathf.Clamp(yaw * ahead * Mathf.Rad2Deg, -45f, 45f);
+            rotation = Quaternion.AngleAxis(turn, s.up) * root.rotation;
+            Vector3 run = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(s.velocity, s.up) * ahead, FORESEE_RUN);
+            position = root.position + run;
+            if (s.wallDistance == float.MaxValue || Vector3.Dot(s.wallNormal, root.forward) > -0.5f)
+                return;
+            float along = Vector3.Dot(run, root.forward);
+            float reach = Mathf.Max(0f, s.wallDistance - SpiderTuning.BodyHeight * STAND_OFF);
+            float past = along - reach;
+            if (past <= 0f)
+                return;
+            float k = Mathf.Clamp01(past / TILT_RUN);
+            Vector3 upTo = Vector3.Slerp(s.up, s.wallNormal, k).normalized;
+            rotation = Quaternion.FromToRotation(s.up, upTo) * rotation;
+            Vector3 climb = Vector3.ProjectOnPlane(s.up, s.wallNormal);
+            climb = climb.sqrMagnitude > 1e-4f ? climb.normalized : s.up;
+            position = root.position + Vector3.ProjectOnPlane(run, root.forward) + root.forward * reach
+                       + Vector3.Lerp(root.forward, climb, k).normalized * past;
+        }
+
         // The legs round the body in order (L1 L2 L3 L4 R4 R3 R2 R1).
         private static readonly int[] RING = { 0, 2, 4, 6, 7, 5, 3, 1 };
 

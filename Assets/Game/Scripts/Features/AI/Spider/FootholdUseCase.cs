@@ -11,6 +11,7 @@ namespace Game.AIKit.Adapters
     public static class FootholdUseCase
     {
         public const float STRIDE = 1.9f;          // m, how far ahead a landing spot is foreseen, a share of it
+        public const float ANKLE_UP = 0.35f;       // m the ankle stands off the surface a foot is on (the claw goes in steeply)
         public const float SECTOR = 6f;            // deg a landing spot may lie off its rest bearing from the hip
         public const float HIT_SECTOR = 12f;       // deg more a found spot may lie off the rest bearing than SECTOR
         public const float MIN_SPAN = 0.5f;        // share of a leg's reach a foot stands off its hip at least
@@ -39,13 +40,10 @@ namespace Game.AIKit.Adapters
             search.lastLoose = false;
             search.wallPrefer = s.wallDistance < float.MaxValue && leg.RestLocal.z > 1f;
             search.wallPreferNormal = s.wallNormal;
-            // Where the body will be.
-            // Turning on about its up only: a tilt (onto a wall, over a ridge) comes and goes, foreseeing it threw feet
-            // under the body.
-            float yaw = Vector3.Dot(s.spin, s.up);
-            float turn = Mathf.Clamp(yaw * ahead * Mathf.Rad2Deg, -45f, 45f);
-            Quaternion rotation = Quaternion.AngleAxis(turn, s.up) * s.root.rotation;
-            Vector3 position = s.root.position + Vector3.ClampMagnitude(Vector3.ProjectOnPlane(s.velocity, s.up) * ahead, STRIDE * 1.5f);
+            // Where the body will be when the foot lands: turned on about its up, and up onto a wall ahead it will have
+            // reached by then (SpiderBodyUseCase.Foresee). Other tilts (over a ridge) come and go: foreseeing them threw
+            // feet under the body.
+            SpiderBodyUseCase.Foresee(s, ahead, out Vector3 position, out Quaternion rotation);
 
             // The spot in the body's space, kept in its sector.
             Vector3 off = leg.RestLocal + leg.Jitter - leg.HipLocal;
@@ -184,7 +182,7 @@ namespace Game.AIKit.Adapters
             for (int i = 0; i < search.found.Count; i++)
             {
                 SpiderFootholdSearch.Found f = search.found[i];
-                Vector3 ankle = f.Point + f.Normal * 0.35f;
+                Vector3 ankle = f.Point + f.Normal * ANKLE_UP;
                 if (!(pass % 2 == 0 ? leg.ClearAt(hip, ankle, legOut, up) : leg.CanReach(hip, ankle, legOut, up)))
                     continue;
                 if (pass < 2 && Tangles(leg, hip, ankle, legOut, up))
