@@ -17,12 +17,13 @@ namespace Game.AIKit.Adapters
         public const float FOLLOW = 12f;         // how fast the camera's centre catches up, 1/s
 
         /// <summary>The spider nearest the tank (any, when there is no tank).</summary>
-        public static SpiderBoss Nearest(SpiderBoss[] spiders, Vector3 from, bool hasTank)
+        public static T Nearest<T>(System.Collections.Generic.IReadOnlyList<T> spiders, Vector3 from, bool hasTank) where T : Component
         {
-            SpiderBoss best = null;
+            T best = null;
             float bestDistance = float.MaxValue;
-            foreach (SpiderBoss spider in spiders)
+            for (int i = 0; i < spiders.Count; i++)
             {
+                T spider = spiders[i];
                 float d = hasTank ? (spider.transform.position - from).sqrMagnitude : 0f;
                 if (d < bestDistance)
                 {
@@ -103,6 +104,15 @@ namespace Game.AIKit.Adapters
         public static Vector3 Follow(Vector3 pivot, Vector3 spider, float dt) => Vector3.Lerp(pivot, spider + Vector3.up * PIVOT_UP, SpringUseCase.SmoothRate(dt, FOLLOW));
 
         /// <summary>The readout: its speed, feet, height and tilt.</summary>
+        /// <summary>The readout of a driven spider from its walking state and legs.</summary>
+        public static string Readout(SpiderBodyState s, SpiderLeg[] legs)
+        {
+            LegGaitUseCase.CountLegs(legs, out int planted, out int stepping, out int hanging);
+            return Readout(SpiderBodyUseCase.Speed(s), s.turnRate, s.pilotReverse, s.pilotCrouch, s.pilotRun, planted, stepping,
+                hanging, s.gap, Vector3.Angle(s.up, Vector3.up), s.up.y < 0.6f,
+                SpiderSteerUseCase.OnHouse(s.root.position.y, s.groundY, s.up));
+        }
+
         public static string Readout(float speed, float turnRate, bool reverse, bool crouch, bool run, int planted, int stepping, int hanging,
             float gap, float tilt, bool onWall, bool onHouse)
         {

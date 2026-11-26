@@ -1,4 +1,5 @@
 using System.Collections;
+using Atomic.Entities;
 using Game.AIKit.Adapters;
 using NUnit.Framework;
 using UnityEngine;
@@ -34,15 +35,15 @@ namespace Game.Tests
             CentipedeBoss.KillAll();
             yield return null;
 
-            CentipedeBoss boss = SandboxSceneRig.Spawner.SpawnCentipede();
+            MonoEntity boss = SandboxSceneRig.Spawner.SpawnCentipede();
             Assert.That(boss, Is.Not.Null, "SpawnCentipede found ground round the player");
             _spawned = boss.gameObject;
             Assert.AreEqual(1, CentipedeBoss.Alive, "one centipede alive");
 
-            int segments = SandboxSceneRig.Const<int>(typeof(CentipedeBoss), "SEGMENTS");
-            float gap = SandboxSceneRig.Const<float>(typeof(CentipedeBoss), "GAP");
-            float size = SandboxSceneRig.Const<float>(typeof(CentipedeBoss), "SIZE");
-            float speed = SandboxSceneRig.Const<float>(typeof(CentipedeBoss), "SPEED");
+            int segments = CentipedeBodyUseCase.SEGMENTS;
+            float gap = CentipedeBodyUseCase.GAP;
+            float size = CentipedeBodyUseCase.SIZE;
+            float speed = CentipedeBodyUseCase.WALKER.speed;
             float link = gap * size * 1.6f;
 
             Transform head = boss.transform.Find("Head");
@@ -51,7 +52,7 @@ namespace Game.Tests
             yield return null;
             Vector3 start = head.position;
 
-            var segmentArray = (IList)SandboxSceneRig.Field(boss, "_segments");
+            var segmentArray = (IList)boss.GetCentipedeBody().segments;
             Assert.AreEqual(segments, segmentArray.Count, "the segments");
             var roots = new Transform[segments];
             for (int s = 0; s < segments; s++)

@@ -1,4 +1,5 @@
 using System.Collections;
+using Atomic.Entities;
 using Game.AIKit.Adapters;
 using NUnit.Framework;
 using UnityEngine;
@@ -32,11 +33,11 @@ namespace Game.Tests
             SpiderBoss.KillAll();
             yield return null;
 
-            SpiderBoss spider = SandboxSceneRig.Spawner.SpawnSpider();
+            MonoEntity spider = SandboxSceneRig.Spawner.SpawnSpider();
             Assert.That(spider, Is.Not.Null, "SpawnSpider found ground round the player");
             _spawned = spider.gameObject;
 
-            var legs = (IList)SandboxSceneRig.Field(spider, "_legs");
+            var legs = (IList)spider.GetSpiderLegs();
             Assert.AreEqual(8, legs.Count, "eight legs");
 
             int hairs = 0;

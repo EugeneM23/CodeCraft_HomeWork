@@ -1,4 +1,5 @@
 using System.Collections;
+using Atomic.Entities;
 using Game.AIKit.Adapters;
 using NUnit.Framework;
 using UnityEngine;
@@ -87,7 +88,7 @@ namespace Game.Tests
 
             // 3. The spider close by: no alarm.
             Vector3 spiderAt = SandboxSceneRig.Ground(tank.position - Flat(tank.forward) * NEAR);
-            SpiderBoss spider = SpiderBoss.Spawn(spiderAt, tank.position - spiderAt);
+            MonoEntity spider = SpiderBoss.Spawn(spiderAt, tank.position - spiderAt);
             Assert.That(spider, Is.Not.Null, "a spider put down by the tank");
             _spider = spider.gameObject;
             float nearest = float.MaxValue;

@@ -17,16 +17,16 @@ namespace Game.AIKit.Adapters.Tests
         [Test]
         public void Nearest_TheOneByTheTank_AnyWithoutATank()
         {
-            // AddComponent in edit mode runs no Awake: bare spiders, only their positions.
-            var near = new GameObject("near").AddComponent<SpiderBoss>();
-            var far = new GameObject("far").AddComponent<SpiderBoss>();
+            // Only their positions count: bare transforms stand in for the spiders.
+            Transform near = new GameObject("near").transform;
+            Transform far = new GameObject("far").transform;
             try
             {
-                near.transform.position = new Vector3(3f, 0f, 0f);
-                far.transform.position = new Vector3(30f, 0f, 0f);
+                near.position = new Vector3(3f, 0f, 0f);
+                far.position = new Vector3(30f, 0f, 0f);
                 Assert.AreSame(near, SpiderPilotUseCase.Nearest(new[] { far, near }, Vector3.zero, true));
                 Assert.AreSame(far, SpiderPilotUseCase.Nearest(new[] { far, near }, Vector3.zero, false), "no tank: the first");
-                Assert.IsNull(SpiderPilotUseCase.Nearest(new SpiderBoss[0], Vector3.zero, true));
+                Assert.IsNull(SpiderPilotUseCase.Nearest(new Transform[0], Vector3.zero, true));
             }
             finally
             {

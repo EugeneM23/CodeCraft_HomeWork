@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Game.AIKit.Adapters
 {
     /// <summary>
-    /// The body of <see cref="SpiderBoss"/>: it turns towards where it wants to go, its up follows the surface and its
+    /// The body of a spider (<see cref="SpiderBoss"/>): it turns towards where it wants to go, its up follows the surface and its
     /// planted feet, it keeps its height over them, off walls, out of houses, and sways a little as it walks.
     /// </summary>
     public static class SpiderBodyUseCase
@@ -24,6 +24,38 @@ namespace Game.AIKit.Adapters
         public const float BOB_ROLL = 3.5f;        // deg it leans away from the side whose legs are up
         public const float BOB_PITCH = 2.5f;       // deg it noses down while the front legs are up
         public const float BOB_EASE = 10f;         // 1/s
+
+        // The legs round the body in order (L1 L2 L3 L4 R4 R3 R2 R1).
+        private static readonly int[] RING = { 0, 2, 4, 6, 7, 5, 3, 1 };
+
+        /// <summary>
+        /// One frame of the body (SpiderBodyBehaviour): its intent read (<see cref="SpiderSteerUseCase.ReadIntent"/>),
+        /// the way it wants on its plane, what it feels round it and on its planted feet, the move and turn, swept out of
+        /// walls, put on its root.
+        /// </summary>
+        public static void Walk(SpiderBodyState s, SpiderLeg[] legs, Atomic.Elements.IValue<Vector3> goal,
+            Atomic.Elements.IValue<bool> halted, Vector2 mapMin, Vector2 mapMax, float dt)
+        {
+            if (dt <= 0f)
+                return;
+            Transform root = s.root;
+            Vector3 start = root.position;
+            SpiderSteerUseCase.ReadIntent(s, goal, halted);
+            Vector3 p = root.position;
+
+            Vector3 want = SpiderSteerUseCase.Desired(s, s.goal, p, mapMin, mapMax, out bool stop);
+            Steer(s, want, dt);
+            Vector3 upBefore = s.up;
+
+            Vector3 normals = SpiderSurfaceUseCase.Sense(s, p, dt, out bool hasSurface, out Vector3 surface, out float ahead);
+            LeanOnFeet(s, legs, RING, ahead, dt, ref normals, out int planted, out Vector3 onFeet);
+            Move(s, ref p, normals, hasSurface, surface, ahead, planted, onFeet, stop, dt);
+
+            Quaternion rotation = Rotate(s, upBefore, root.rotation, dt);
+            p = Swept(s.sweep, start, p, rotation);
+            root.SetPositionAndRotation(p, rotation);
+            s.velocity = (p - start) / dt;
+        }
 
         /// <summary>Its height over the surface: lower crouching (the crouch eased on by <paramref name="dt"/> each ask).</summary>
         public static float Height(SpiderBodyState s, float dt)

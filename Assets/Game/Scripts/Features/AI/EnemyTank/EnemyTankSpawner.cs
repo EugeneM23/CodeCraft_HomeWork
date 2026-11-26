@@ -97,16 +97,16 @@ namespace Game.AIKit.Adapters
         /// <summary>A friendly tank behind the player (K), following it and shooting at the enemies.</summary>
         public AllyTankBrain SpawnAlly() => Place<AllyTankBrain>("[AllyTank]", ALLY_DISTANCE, false);
 
-        /// <summary>The spider boss (P): on the ground some way off the player, on a random side, facing it.</summary>
         /// <summary>The scolopendra boss (I): on the ground some way off the player, on a random side, facing it.</summary>
-        public CentipedeBoss SpawnCentipede()
+        public MonoEntity SpawnCentipede()
         {
             if (SpawnSwitch.Off || !TryFindSpot(SPIDER_DISTANCE, true, out Vector3 at, out Vector3 center))
                 return null;
             return CentipedeBoss.Spawn(SpawnUseCase.OnGround(at, LIFT), center - at);
         }
 
-        public SpiderBoss SpawnSpider()
+        /// <summary>The spider boss (P): on the ground some way off the player, on a random side, facing it.</summary>
+        public MonoEntity SpawnSpider()
         {
             if (SpawnSwitch.Off)
                 return null; // the debug panel's «Все спавны выкл.»

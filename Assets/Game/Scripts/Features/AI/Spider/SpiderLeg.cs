@@ -9,7 +9,7 @@ namespace Game.AIKit.Adapters
     /// <para>The knee bends in the leg's own upright plane (hip, foot and the body's up), so legs whose feet keep their
     /// order round the body never cross (the user: the legs tangled).</para>
     /// </summary>
-    internal sealed class SpiderLeg
+    public sealed class SpiderLeg
     {
         // A widow's legs (the user: much longer, thin, no hair): long femur and tibia, a fine tip.
         private const float FEMUR_THICK = 0.15f;

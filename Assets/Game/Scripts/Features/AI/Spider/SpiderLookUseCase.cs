@@ -125,5 +125,156 @@ namespace Game.AIKit.Adapters
             for (int z = 0; z < grid.GetLength(2); z++)
                 grid[x, y, z] = c;
         }
+
+        // ---- The whole spider put together under its root (SpiderInstaller): the voxel body, the fangs, the eyes and
+        // their glare, eight long thin legs ----
+
+        private static readonly Color SKIN = new(0.035f, 0.03f, 0.035f);   // a widow's black
+        private static readonly Color CLAWS = new(0.05f, 0.05f, 0.05f);
+        private static readonly Color EYES = new(1f, 0.04f, 0.02f);
+        private const float REST_OUT = 1.12f;   // the rest spots a little further out (the user: put the feet further)
+
+        /// <summary>
+        /// Builds the spider's look under <paramref name="root"/> (its parts and materials into <paramref name="parts"/>)
+        /// and its eight legs, each knowing the legs either side of it, for a body <paramref name="bodyHeight"/> m up.
+        /// </summary>
+        public static SpiderLeg[] Build(Transform root, SpiderLookParts parts, float bodyHeight)
+        {
+            Material skin = NewMaterial(parts, SKIN, false, 0.75f);   // the legs: glossy black
+            Material claws = NewMaterial(parts, CLAWS, false, 0.6f);
+            Material eyes = NewMaterial(parts, EYES, true, 0.9f);
+
+            Transform look = new GameObject("Body").transform;
+            look.SetParent(root, false);
+            parts.body = look;
+            Color32[,,] abdomen = Abdomen(out Vector3 abdomenOrigin);
+            VoxelChunkMesh.FromGrid("Abdomen", abdomen, VOXEL, ABDOMEN_AT + abdomenOrigin, look);
+            Cephalothorax(look);
+            parts.fangL = FangPivot(look, -1);
+            parts.fangR = FangPivot(look, 1);
+            Eyes(look, eyes);
+            // Their glow on what is in front of it (the user: brighter, bigger eyes).
+            Light glare = new GameObject("EyeGlow").AddComponent<Light>();
+            glare.transform.SetParent(look, false);
+            glare.transform.localPosition = new Vector3(0f, 0.25f, 2.3f); // ahead, off its own body
+            glare.type = LightType.Point;
+            glare.color = EYES;
+            glare.intensity = 2.5f;
+            glare.range = 3.5f;
+            glare.shadows = LightShadows.None;
+
+            var legsRoot = new GameObject("Legs").transform;
+            legsRoot.SetParent(root, false);
+            float h = bodyHeight;
+            // Eight legs from the cephalothorax's sides, long (the user: much longer): the first and the last pairs the
+            // longest, as a widow's. The rest spots fan out round the body ~30-50 deg apart as seen from the hips, so the
+            // feet's sweeps never meet. A wave gait (the user: on a house it stood on 1-2 feet): one leg lifts every eighth
+            // of the cycle, each side back to front (L4 L3 L2 L1, the right half a cycle and a beat on), so at most three
+            // are up and five or more stand: the phase in the gait cycle each foot lifts at.
+            SpiderLeg[] legs =
+            {
+                Leg(legsRoot, -1, 0.85f, new Vector3(-2.6f, -h, 3.8f), 0.75f, skin, claws, 2.7f, 3.1f),
+                Leg(legsRoot, 1, 0.85f, new Vector3(2.6f, -h, 3.8f), 0.375f, skin, claws, 2.7f, 3.1f),
+                Leg(legsRoot, -1, 0.6f, new Vector3(-3.7f, -h, 1.6f), 0.5f, skin, claws, 2.3f, 2.6f),
+                Leg(legsRoot, 1, 0.6f, new Vector3(3.7f, -h, 1.6f), 0.125f, skin, claws, 2.3f, 2.6f),
+                Leg(legsRoot, -1, 0.3f, new Vector3(-3.5f, -h, -1.4f), 0.25f, skin, claws, 2.2f, 2.5f),
+                Leg(legsRoot, 1, 0.3f, new Vector3(3.5f, -h, -1.4f), 0.875f, skin, claws, 2.2f, 2.5f),
+                Leg(legsRoot, -1, 0.05f, new Vector3(-2.5f, -h, -3.6f), 0f, skin, claws, 2.6f, 3.0f),
+                Leg(legsRoot, 1, 0.05f, new Vector3(2.5f, -h, -3.6f), 0.625f, skin, claws, 2.6f, 3.0f),
+            };
+            // Each knows the legs either side of it on its side, to keep off them.
+            for (int i = 0; i < legs.Length; i++)
+            {
+                legs[i].Ahead = i >= 2 ? legs[i - 2] : null;
+                legs[i].Behind = i + 2 < legs.Length ? legs[i + 2] : null;
+            }
+            return legs;
+        }
+
+        // A leg from the cephalothorax's flank at z.
+        private static SpiderLeg Leg(Transform parent, int side, float z, Vector3 rest, float phase, Material skin, Material claws,
+            float femur, float tibia) =>
+            new(parent, new Vector3(side * (THORAX_R.x - 0.05f), THORAX_AT.y, z),
+                new Vector3(rest.x * REST_OUT, rest.y, rest.z * REST_OUT), phase, skin, claws, femur, tibia, 0.5f);
+
+        // The cephalothorax and the head in front of it (one rounded piece), the waist to the abdomen.
+        private static void Cephalothorax(Transform parent)
+        {
+            Color32[,,] grid = Ellipsoid(THORAX_R, out Vector3 origin);
+            VoxelChunkMesh.FromGrid("Cephalothorax", grid, VOXEL, THORAX_AT + origin, parent);
+
+            // The waist (pedicel): a short narrow neck between the two.
+            var waist = new Color32[2, 2, 3];
+            Fill(waist, BLACK_DULL);
+            VoxelChunkMesh.FromGrid("Waist", waist, VOXEL, new Vector3(-0.1f, 0f, THORAX_AT.z - THORAX_R.z - 0.25f), parent);
+        }
+
+        // A chelicera hangs from a pivot at its root under the front of the head, a little apart, and works slowly open
+        // and shut (SpiderLegsBehaviour).
+        private static Transform FangPivot(Transform parent, int side)
+        {
+            Color32[,,] grid = Fang(side);
+            var pivot = new GameObject(side < 0 ? "FangL" : "FangR").transform;
+            pivot.SetParent(parent, false);
+            pivot.localPosition = new Vector3(side * 0.17f, THORAX_AT.y - 0.08f, THORAX_AT.z + THORAX_R.z - 0.3f);
+            VoxelChunkMesh.FromGrid("Chelicera", grid, VOXEL, new Vector3(-FANG_W * 0.5f, -FANG_H, 0f) * VOXEL, pivot);
+            return pivot;
+        }
+
+        // Eight eyes: two rows of four on the front of the head, glowing red, the middle pair the biggest.
+        private static void Eyes(Transform parent, Material eyes)
+        {
+            float front = THORAX_AT.z + THORAX_R.z - 0.12f;
+            float top = THORAX_AT.y + THORAX_R.y - 0.02f;
+            float[] across = { -0.24f, -0.08f, 0.08f, 0.24f };
+            for (int i = 0; i < 4; i++)
+            {
+                float big = i == 1 || i == 2 ? 0.1f : 0.07f;
+                Box(parent, "Eye", new Vector3(across[i], top, front), Vector3.one * big, eyes);
+                Box(parent, "Eye", new Vector3(across[i] * 1.15f, top - 0.1f, front + 0.06f), Vector3.one * 0.07f, eyes);
+            }
+        }
+
+        private static Material NewMaterial(SpiderLookParts parts, Color color, bool glow, float smoothness)
+        {
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+            var m = new Material(lit != null ? lit : Shader.Find("Standard")) { color = color };
+            m.SetFloat("_Smoothness", smoothness);
+            if (glow)
+            {
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", color * 3f); // bright, still red (at 12 the bloom washed them white)
+            }
+            parts.materials.Add(m);
+            return m;
+        }
+
+        private static void Box(Transform parent, string name, Vector3 at, Vector3 size, Material material)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            DestroyNow(go.GetComponent<Collider>());
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = at;
+            go.transform.localScale = size;
+            go.GetComponent<Renderer>().sharedMaterial = material;
+        }
+
+        // Destroy in Play (as ever); at once in edit mode, where Destroy is not allowed (the EditMode tests build one).
+        private static void DestroyNow(Object o)
+        {
+            if (Application.isPlaying)
+                Object.Destroy(o);
+            else
+                Object.DestroyImmediate(o);
+        }
+
+        /// <summary>The spider's look taken apart with it: its materials destroyed.</summary>
+        public static void Release(SpiderLookParts parts)
+        {
+            foreach (Material m in parts.materials)
+                DestroyNow(m);
+            parts.materials.Clear();
+        }
     }
 }
