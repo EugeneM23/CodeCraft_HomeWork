@@ -13,7 +13,7 @@
     then deletes empty folders under Assets (nothing but .meta files in them), and checks:
       - every Unity editor on this project is closed (before anything else);
       - no old pack folder is left, no GUID is used by two .meta files;
-      - the GUID scan Tools/Cleanup/check-pack-refs.sh (UI -> Synty hits are expected until claude/ui-voxel lands);
+      - the GUID scan Tools/Cleanup/check-pack-refs.sh: nothing of ours may point into a pack;
       - what git status shows afterwards.
     Without -Apply it only prints what it would do (dry run). A log goes to Logs/finish-pack-move.txt.
 
@@ -248,10 +248,8 @@ if ($bash) {
     try { $scan = & $bash -c 'Tools/Cleanup/check-pack-refs.sh Assets/3rdParty' 2>&1 | ForEach-Object { "$_" }; $scanCode = $LASTEXITCODE }
     finally { Pop-Location; $ErrorActionPreference = 'Stop' }
     $hits = @($scan | Where-Object { $_ -like '* <- *' })
-    $nonUi = @($hits | Where-Object { $_ -notlike '*<- Assets/3rdParty/Synty/InterfaceApocalypseHUD/*' })
     Say "  $($scan | Select-Object -First 1)"
-    if ($nonUi.Count -gt 0) { $nonUi | ForEach-Object { Say "  FAIL: $_" 'Red' }; $problems++ }
-    elseif ($hits.Count -gt 0) { Say "  $($hits.Count) UI -> Synty references: expected until claude/ui-voxel lands" 'Yellow' }
+    if ($hits.Count -gt 0) { $hits | ForEach-Object { Say "  FAIL: $_" 'Red' }; $problems++ }
     elseif ($scanCode -ne 0) { $scan | Select-Object -Skip 1 | ForEach-Object { Say "  $_" 'Red' }; $problems++ }
     else { Say '  ok: nothing of ours points into a pack' 'Green' }
 }
