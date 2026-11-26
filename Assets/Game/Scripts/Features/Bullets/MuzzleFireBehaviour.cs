@@ -9,6 +9,7 @@ namespace Game
     /// FireEvent. On the tank for its cannon (<c>cannon</c> true: the big burst and flash), on the machine-gun weapon
     /// itself for its rounds (the small one). The fire keeps the muzzle's own speed, measured frame to frame, so a
     /// tank firing on the move does not leave it hanging behind.
+    /// The fire is the level's (GameContext key MuzzleFire), found on the first shot.
     /// </summary>
     public sealed class MuzzleFireBehaviour : IEntityInit, IEntityLateTick, IEntityDispose
     {
@@ -19,6 +20,7 @@ namespace Game
         private Transform _tracked;
         private Vector3 _lastPosition;
         private Vector3 _velocity;
+        private VoxelMuzzleFire _fire;
 
         /// <param name="cannon">
         /// True: on the tank, for the weapon in its Weapon slot (the cannon). False: on the gun's own weapon entity.
@@ -74,10 +76,13 @@ namespace Game
 
             // A turret's swing makes a jump of a metre a frame look like speed: keep only what a moving hull gives.
             Vector3 carry = _velocity.sqrMagnitude < 30f * 30f ? _velocity : Vector3.zero;
+            VoxelMuzzleFire fire = CombatVfxUseCase.Find(ref _fire);
+            if (fire == null)
+                return;
             if (_cannon)
-                VoxelMuzzleFire.Cannon(muzzle, carry);
+                fire.Cannon(muzzle, carry);
             else
-                VoxelMuzzleFire.MachineGun(muzzle, carry);
+                fire.MachineGun(muzzle, carry);
         }
     }
 }

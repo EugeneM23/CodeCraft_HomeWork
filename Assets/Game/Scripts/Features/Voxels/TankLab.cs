@@ -46,11 +46,32 @@ namespace Game
         private int _bulletCount;
         private readonly RaycastHit[] _hits = new RaycastHit[8];
 
+        // The level's sparks when there is a level; the lab scene has none, so it makes its own and destroys them with itself.
+        private VoxelSparks _sparks;
+        private bool _ownsSparks;
+
         private TankArmourLab _armourLab;
 
         private static Material s_tracer;
 
         private bool IsArmourStandOn() => _armourLab != null && _armourLab.isActiveAndEnabled;
+
+        private VoxelSparks Sparks()
+        {
+            if (CombatVfxUseCase.Find(ref _sparks) == null)
+            {
+                _sparks = VoxelSparks.Create();
+                _ownsSparks = true;
+            }
+
+            return _sparks;
+        }
+
+        private void OnDestroy()
+        {
+            if (_ownsSparks && _sparks != null)
+                Destroy(_sparks.gameObject);
+        }
 
         private void Awake()
         {
@@ -127,7 +148,7 @@ namespace Game
         {
             for (int i = 0; i < _bulletCount; i++)
             {
-                if (TankLabUseCase.FlyBullet(ref _bullets[i], _bulletSpeed, dt, _hits, _numbers))
+                if (TankLabUseCase.FlyBullet(ref _bullets[i], _bulletSpeed, dt, _hits, _numbers, Sparks()))
                     continue;
                 if (_bullets[i].Tracer != null)
                     Destroy(_bullets[i].Tracer.gameObject);

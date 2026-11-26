@@ -72,20 +72,23 @@ namespace Game
         /// damage to the enemy it hit (BulletCollisionBehaviour, BulletEnemyHitUseCase) and the blast only digs, pushes,
         /// flashes and shakes.
         /// </summary>
-        public static bool AreaDamage => CombatConfig.Load().Weapons.shellAreaDamage;
+        public static bool AreaDamage(CombatConfig combat) => combat.Weapons.shellAreaDamage;
 
         /// <summary>
         /// Whether this projectile's blast damages what is round it: every shell with <see cref="AreaDamage"/> on, and an
         /// HE shell always (the user), though with the switch off an HE blast only damages enemies, never the player's
         /// tank or other friendly things. The callers skip the direct hit's own damage then: the blast deals it.
         /// </summary>
-        public static bool HitsArea(IEntity projectile) =>
-            AreaDamage || ShellHitSparksUseCase.IsHighExplosive(projectile);
+        public static bool HitsArea(IEntity projectile, CombatConfig combat) =>
+            AreaDamage(combat) || ShellHitSparksUseCase.IsHighExplosive(projectile);
 
         /// <param name="normal">The struck surface's normal where known (zero: up); the HE spark burst fans out of it.</param>
         /// <param name="flesh">It struck a monster: blood and flesh fly instead of the HE sparks.</param>
-        public static void Explode(IEntity projectile, Vector3 point, Collider hit, GameFactory factory,
-            Vector3 normal = default, bool flesh = false)
+        /// <param name="combat">The level's combat numbers: area damage, the ricochet skill's range.</param>
+        /// <param name="ammo">The cannon's shell types, for a shell the ricochet skill sends on.</param>
+        /// <param name="sparks">The level's hit sparks; null throws none.</param>
+        public static void Explode(IEntity projectile, Vector3 point, Collider hit, GameFactory factory, CombatConfig combat,
+            TankAmmoConfig ammo, VoxelSparks sparks, Vector3 normal = default, bool flesh = false)
         {
             float radius = projectile.GetExplosionRadius();
             // The creatures are hit over a share of the blast's area (the user, 2026-11-25: half); the crater, the push and
@@ -93,12 +96,12 @@ namespace Game
             DeathFxConfig fx = DeathFxConfig.Load();
             float creatures = CreatureRadius(radius, fx.creatureArea);
 
-            if (AreaDamage)
+            if (AreaDamage(combat))
             {
                 DamageInRadius(projectile, point, radius, false);
                 DamageEnemiesWithoutColliders(projectile, point, creatures);
             }
-            else if (HitsArea(projectile))
+            else if (HitsArea(projectile, combat))
             {
                 // An HE shell with the general switch off: the blast takes down the monsters round it, not the tank.
                 DamageInRadius(projectile, point, creatures, true);
@@ -118,7 +121,7 @@ namespace Game
                 if (flesh)
                     ShellHitSparksUseCase.EmitFlesh(point, normal, power, fx);
                 else
-                    ShellHitSparksUseCase.Emit(point, normal);
+                    ShellHitSparksUseCase.Emit(sparks, point, normal);
             }
 
             // A crater in anything made of voxels: walls, buildings, the tank's skin. An HE shell hits a house's
@@ -146,9 +149,9 @@ namespace Game
                 effect.SetPositionAndRotation(point, Quaternion.identity);
                 // On a monster the blast throws blood and flesh, not sparks: the effect's own spark particles are off
                 // for that burst (the effect is pooled: set every time).
-                Transform sparks = effect.Find(SPARKS_CHILD);
-                if (sparks != null)
-                    sparks.gameObject.SetActive(!flesh);
+                Transform sparkParticles = effect.Find(SPARKS_CHILD);
+                if (sparkParticles != null)
+                    sparkParticles.gameObject.SetActive(!flesh);
                 // Smoke only off the ground (the user, 2026-11-25): not on a monster, not on a wall.
                 Transform smoke = FindChild(effect, SMOKE_CHILD);
                 if (smoke != null)
@@ -164,7 +167,7 @@ namespace Game
                 CameraShakeUseCase.ShakePlayerCamera(shake);
 
             // The ricochet skill: a cannon shell bounces on to the next enemy outside its blast.
-            ShellBounceUseCase.TryBounce(projectile, point, radius, CombatConfig.Load().Weapons.ricochetRange, factory,
+            ShellBounceUseCase.TryBounce(projectile, point, radius, combat.Weapons.ricochetRange, factory, ammo,
                 fx.ricochetRandomWhenAlone);
         }
 

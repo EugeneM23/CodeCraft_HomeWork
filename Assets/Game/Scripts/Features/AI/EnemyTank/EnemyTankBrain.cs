@@ -42,8 +42,9 @@ namespace Game.AIKit.Adapters
             Entity.AddEnemyTag();
 
             // Armour-piercing: an HE blast hurts only monsters (ExplosionUseCase), so HE would never scratch us.
-            if (Entity.TryGetWeapon(out IReactiveVariable<IEntity> cannon) && cannon.Value != null)
-                AmmoUseCase.GetOrAdd(cannon.Value).Value = ShellKind.ArmourPiercing;
+            if (Entity.TryGetWeapon(out IReactiveVariable<IEntity> cannon) && cannon.Value != null &&
+                GameContext.TryGetInstance(out GameContext game) && game.TryGetAmmoConfig(out TankAmmoConfig ammo))
+                AmmoUseCase.GetOrAdd(cannon.Value, ammo).Value = ShellKind.ArmourPiercing;
         }
 
         protected override BehaviorGraph BuildGraph() => Graph();

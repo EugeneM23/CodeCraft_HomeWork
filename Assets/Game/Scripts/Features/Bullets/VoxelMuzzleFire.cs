@@ -7,8 +7,8 @@ namespace Game
     /// Fire and sparks at a gun's muzzle on a shot, as voxels: a tongue of glowing cubes thrown forward in a cone
     /// (white-yellow, orange, red, dark, shrinking as they cool) and thin spark streaks flying on and falling. The
     /// cannon also puffs flame out sideways from its muzzle brake and lights a brief flash; the machine gun's round
-    /// is a much smaller copy whose flicker borrows <see cref="BulletHotSpots"/>' light ring. One shared object, made
-    /// on the first shot; its arrays are a fixed pool (the oldest cube is reused), drawn in one instanced call.
+    /// is a much smaller copy whose flicker borrows <see cref="BulletHotSpots"/>' light ring. One per level (GameContext key MuzzleFire, made
+    /// with the level by CombatVfxBehaviour); its arrays are a fixed pool (the oldest cube is reused), drawn in one instanced call.
     /// What a shot throws and how it flies and cools is <see cref="VoxelMuzzleFireUseCase"/>.
     /// </summary>
     public sealed class VoxelMuzzleFire : MonoBehaviour
@@ -28,7 +28,6 @@ namespace Game
         private const float MG_FLASH_RANGE = 9f;
 
         private static readonly int InstanceColorId = Shader.PropertyToID("_InstColor");
-        private static VoxelMuzzleFire s_instance;
 
         private readonly Vector3[] _position = new Vector3[MAX];
         private readonly Vector3[] _velocity = new Vector3[MAX];
@@ -46,32 +45,32 @@ namespace Game
         private MaterialPropertyBlock _block;
 
         /// <summary>Off: shots leave no voxel fire (A/B perf runs, the debug panel).</summary>
-        public static bool Enabled = true;
+        public bool Enabled = true;
 
         /// <summary>Cubes and sparks alive now (tests, the debug panel).</summary>
-        public static int Alive => s_instance == null ? 0 : s_instance._count;
+        public int Alive => _count;
 
         /// <summary>Cannon flash lights burning now (tests).</summary>
-        public static int ActiveLights => s_instance == null ? 0 : s_instance.CountLights();
+        public int ActiveLights => CountLights();
 
         /// <summary>
         /// The cannon fired from <paramref name="muzzle"/> (its forward along the barrel): a burst of flame, side
         /// jets from the muzzle brake, a spray of sparks and a flash. <paramref name="carry"/> is the gun's own
         /// velocity, which the fire keeps.
         /// </summary>
-        public static void Cannon(Transform muzzle, Vector3 carry)
+        public void Cannon(Transform muzzle, Vector3 carry)
         {
             if (!Enabled || muzzle == null)
                 return;
-            Instance.Burst(muzzle.position, muzzle.forward, muzzle.right, carry, true);
+            Burst(muzzle.position, muzzle.forward, muzzle.right, carry, true);
         }
 
         /// <summary>The machine gun fired a round from <paramref name="muzzle"/>: a small tongue, a few sparks.</summary>
-        public static void MachineGun(Transform muzzle, Vector3 carry)
+        public void MachineGun(Transform muzzle, Vector3 carry)
         {
             if (!Enabled || muzzle == null)
                 return;
-            Instance.Burst(muzzle.position, muzzle.forward, muzzle.right, carry, false);
+            Burst(muzzle.position, muzzle.forward, muzzle.right, carry, false);
             BulletHotSpots.Flicker(muzzle.position + muzzle.forward * 0.15f);
         }
 
@@ -81,28 +80,16 @@ namespace Game
         /// </summary>
         public static Color FlameColor(float t) => VoxelMuzzleFireUseCase.FlameColor(t);
 
-        private static VoxelMuzzleFire Instance
+        /// <summary>
+        /// A new one with its pool and flash lights made now (at the level's start: on the first shot it was 120 KB in that
+        /// frame). The level's context owns it (CombatVfxBehaviour) and destroys its object with the level.
+        /// </summary>
+        public static VoxelMuzzleFire Create()
         {
-            get
-            {
-                if (s_instance == null)
-                {
-                    var go = new GameObject("<VoxelMuzzleFire>");
-                    s_instance = go.AddComponent<VoxelMuzzleFire>();
-                    s_instance.Init();
-                }
-                return s_instance;
-            }
-        }
-
-        /// <summary>Makes the pool now (CombatPoolPrewarm, at the level's start): on the first shot it was 120 KB in that frame.</summary>
-        public static void Warm() => _ = Instance;
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatic()
-        {
-            s_instance = null;
-            Enabled = true;
+            var go = new GameObject("<VoxelMuzzleFire>");
+            var fire = go.AddComponent<VoxelMuzzleFire>();
+            fire.Init();
+            return fire;
         }
 
         /// <summary>Called right after AddComponent, not Awake: Awake does not run in edit mode (tests).</summary>

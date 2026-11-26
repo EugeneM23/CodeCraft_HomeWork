@@ -36,6 +36,7 @@ namespace Game
         private Health _health;
         private IReactiveVariable<IEntity> _driver;
         private GameFactory _factory;
+        private TankAmmoConfig _ammo;
         private ReactiveInt _damage;
         private int _shown;
         private Rigidbody _body;
@@ -54,7 +55,8 @@ namespace Game
             _tank = tank;
             if (!tank.TryGetCombatModifiers(out _modifiers) || _modifiers == null)
                 return;
-            if (!GameContext.TryGetInstance(out GameContext context) || !context.TryGetGameFactory(out _factory))
+            if (!GameContext.TryGetInstance(out GameContext context) || !context.TryGetGameFactory(out _factory) ||
+                !context.TryGetAmmoConfig(out _ammo))
                 return;
 
             MonoEntity bullet = TurretsUseCase.FindBulletPrefab(tank);
@@ -112,7 +114,7 @@ namespace Game
                 if (!TimerUseCase.TryFire(ref turret.NextShot, now, _settings.turretInterval))
                     continue;
 
-                BulletShotUseCase.Fire(turret.Weapon, _factory, turret.Muzzle);
+                BulletShotUseCase.Fire(turret.Weapon, _factory, turret.Muzzle, _ammo);
                 TurretsUseCase.EjectCasing(Casings, turret.Mount.transform, _settings.turretSize, _body);
             }
         }

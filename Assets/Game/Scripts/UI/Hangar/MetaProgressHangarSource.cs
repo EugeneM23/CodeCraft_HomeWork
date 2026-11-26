@@ -23,11 +23,14 @@ namespace Game
         private readonly List<HangarModule> _none = new();
         private readonly List<ModuleLevel> _loadout = new(TankConfig.SLOT_COUNT);
         private bool _listsDirty = true;
+        private readonly CombatConfig _combat;
 
         /// <summary>The flow StartChapter calls; null: AppServices.GameFlow at the time of the call.</summary>
-        public MetaProgressHangarSource(IMetaProgress meta, GameCatalog catalog, IGameFlow flow = null)
+        /// <param name="combat">The combat numbers the stats are worked out with (the Tiger's base, the modules' effects).</param>
+        public MetaProgressHangarSource(IMetaProgress meta, GameCatalog catalog, CombatConfig combat, IGameFlow flow = null)
         {
             _meta = meta ?? throw new ArgumentNullException(nameof(meta));
+            _combat = combat;
             _catalog = catalog;
             _flow = flow;
             for (int i = 0; i < _slotModules.Length; i++)
@@ -97,7 +100,8 @@ namespace Game
             ModuleConfig replacement = FindModule(replacementModuleId);
 
             FillLoadout(_meta, _meta.SelectedTank, replacement, _loadout);
-            TankCombatStats stats = TankStatsUseCase.Compute(tank, _loadout);
+            TankCombatStats stats = TankStatsUseCase.Compute(tank, _loadout, _combat != null ? _combat.Tiger : null,
+                _combat != null ? _combat.Modules : null);
             return new HangarTankStats(stats.Health, stats.Speed, stats.CannonDamage, stats.CannonReload);
         }
 

@@ -143,7 +143,7 @@ namespace Game
                     if (s_hangarAdapter == null || !ReferenceEquals(s_hangarAdapter.Meta, meta))
                     {
                         s_hangarAdapter?.Dispose();
-                        s_hangarAdapter = new MetaProgressHangarSource(meta, catalog);
+                        s_hangarAdapter = new MetaProgressHangarSource(meta, catalog, CombatConfig.Load());
                     }
                     return s_hangarAdapter;
                 }

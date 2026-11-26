@@ -67,9 +67,16 @@ namespace Game.Tests
         [Test]
         public void EmitFlesh_ThrowsNoSparks()
         {
-            int before = VoxelSparks.Alive;
-            ShellHitSparksUseCase.EmitFlesh(new Vector3(-2700f, 900f, 2700f), Vector3.up);
-            Assert.That(VoxelSparks.Alive, Is.EqualTo(before), "blood, not sparks");
+            VoxelSparks sparks = VoxelSparks.Create();
+            try
+            {
+                ShellHitSparksUseCase.EmitFlesh(new Vector3(-2700f, 900f, 2700f), Vector3.up);
+                Assert.That(sparks.Alive, Is.Zero, "blood, not sparks: the level's sparks stay dark");
+            }
+            finally
+            {
+                Object.DestroyImmediate(sparks.gameObject);
+            }
         }
 
         [Test]

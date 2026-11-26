@@ -75,7 +75,7 @@ namespace Game.Tests
             IEntity pooled = Pooled();
             IEntity weapon = Weapon(25, pierce: 2);
 
-            IEntity bullet = BulletShotUseCase.Fire(weapon, _factory, _firePoint.transform);
+            IEntity bullet = BulletShotUseCase.Fire(weapon, _factory, _firePoint.transform, TankAmmoConfig.Load());
 
             Assert.That(bullet, Is.SameAs(pooled));
             Assert.That(bullet.GetDamage().Value, Is.EqualTo(25));
@@ -90,7 +90,7 @@ namespace Game.Tests
         [Test]
         public void Prepare_NullBullet_DoesNothing()
         {
-            Assert.DoesNotThrow(() => BulletShotUseCase.Prepare(null, Weapon(), 0));
+            Assert.DoesNotThrow(() => BulletShotUseCase.Prepare(null, Weapon(), 0, TankAmmoConfig.Load()));
         }
 
         [Test]
@@ -99,7 +99,7 @@ namespace Game.Tests
             IEntity bullet = new Entity();
             IEntity weapon = Weapon(pierce: 3);
 
-            BulletShotUseCase.Prepare(bullet, weapon, 2);
+            BulletShotUseCase.Prepare(bullet, weapon, 2, TankAmmoConfig.Load());
 
             Assert.That(BulletShotUseCase.GetPierce(bullet), Is.EqualTo(3));
             Assert.That(Bounces(bullet), Is.EqualTo(2));
@@ -110,11 +110,11 @@ namespace Game.Tests
         public void Prepare_NegativePierce_IsZero_AndNoPierceKeyIsZero()
         {
             IEntity bullet = new Entity();
-            BulletShotUseCase.Prepare(bullet, Weapon(pierce: -4), 0);
+            BulletShotUseCase.Prepare(bullet, Weapon(pierce: -4), 0, TankAmmoConfig.Load());
             Assert.That(BulletShotUseCase.GetPierce(bullet), Is.Zero);
 
             IEntity other = new Entity();
-            BulletShotUseCase.Prepare(other, Weapon(), 0);
+            BulletShotUseCase.Prepare(other, Weapon(), 0, TankAmmoConfig.Load());
             Assert.That(BulletShotUseCase.GetPierce(other), Is.Zero);
         }
 
@@ -122,7 +122,7 @@ namespace Game.Tests
         public void Prepare_WithoutAWeapon_LeavesNoPierce_AndNoWeapon()
         {
             IEntity bullet = new Entity();
-            BulletShotUseCase.Prepare(bullet, null, 1);
+            BulletShotUseCase.Prepare(bullet, null, 1, TankAmmoConfig.Load());
 
             Assert.That(BulletShotUseCase.GetPierce(bullet), Is.Zero);
             Assert.That(Bounces(bullet), Is.EqualTo(1));
@@ -135,13 +135,13 @@ namespace Game.Tests
         {
             IEntity bullet = new Entity();
             IEntity first = Weapon(pierce: 3);
-            BulletShotUseCase.Prepare(bullet, first, 2);
+            BulletShotUseCase.Prepare(bullet, first, 2, TankAmmoConfig.Load());
             bullet.TryGetBulletPierce(out IVariable<int> pierce);
             bullet.TryGetShellBounces(out IVariable<int> bounces);
             bullet.TryGetBulletWeapon(out IVariable<IEntity> holder);
 
             IEntity second = Weapon(pierce: 1);
-            BulletShotUseCase.Prepare(bullet, second, 0);
+            BulletShotUseCase.Prepare(bullet, second, 0, TankAmmoConfig.Load());
 
             Assert.That(bullet.TryGetBulletPierce(out IVariable<int> pierceAfter) && pierceAfter == pierce, Is.True);
             Assert.That(bullet.TryGetShellBounces(out IVariable<int> bouncesAfter) && bouncesAfter == bounces, Is.True);
@@ -158,9 +158,9 @@ namespace Game.Tests
             shell.AddExplosionRadius(5f);
             IEntity weapon = Weapon(radius: 8f);
 
-            BulletShotUseCase.Prepare(shell, weapon, 0);
+            BulletShotUseCase.Prepare(shell, weapon, 0, TankAmmoConfig.Load());
 
-            float factor = TankAmmoConfig.Load().Get(AmmoUseCase.Loaded(weapon)).radiusFactor;
+            float factor = TankAmmoConfig.Load().Get(AmmoUseCase.Loaded(weapon, TankAmmoConfig.Load())).radiusFactor;
             Assert.That(shell.GetExplosionRadius(), Is.EqualTo(8f * Mathf.Max(0.05f, factor)).Within(1e-4f));
             Assert.That(AmmoUseCase.IsShell(shell), Is.True, "an explosive shell takes the loaded type");
         }
@@ -172,9 +172,9 @@ namespace Game.Tests
             shell.AddExplosionRadius(5f);
             IEntity weapon = Weapon(radius: 0f);
 
-            BulletShotUseCase.Prepare(shell, weapon, 0);
+            BulletShotUseCase.Prepare(shell, weapon, 0, TankAmmoConfig.Load());
 
-            float factor = TankAmmoConfig.Load().Get(AmmoUseCase.Loaded(weapon)).radiusFactor;
+            float factor = TankAmmoConfig.Load().Get(AmmoUseCase.Loaded(weapon, TankAmmoConfig.Load())).radiusFactor;
             Assert.That(shell.GetExplosionRadius(), Is.EqualTo(AmmoUseCase.DEFAULT_RADIUS * Mathf.Max(0.05f, factor)).Within(1e-4f));
         }
 
@@ -182,7 +182,7 @@ namespace Game.Tests
         public void Prepare_APlainBullet_GetsNoBlastRadius()
         {
             IEntity bullet = new Entity();
-            BulletShotUseCase.Prepare(bullet, Weapon(radius: 8f), 0);
+            BulletShotUseCase.Prepare(bullet, Weapon(radius: 8f), 0, TankAmmoConfig.Load());
 
             Assert.That(bullet.HasExplosionRadius(), Is.False);
             Assert.That(AmmoUseCase.IsShell(bullet), Is.False);

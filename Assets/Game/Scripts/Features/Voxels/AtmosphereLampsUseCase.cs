@@ -146,7 +146,8 @@ namespace Game
         };
 
         /// <summary>The sick lamp's level at <paramref name="t"/>: dead, in a fit, or humming between fits.</summary>
-        public static void StepFlicker(SickLamp lamp, float t)
+        /// <param name="sparks">The level's hit sparks (a flare sparks off the head); null throws none.</param>
+        public static void StepFlicker(SickLamp lamp, float t, VoxelSparks sparks)
         {
             if (t < lamp.DeadUntil)
             {
@@ -172,7 +173,7 @@ namespace Game
                     float roll = Random.value;
                     lamp.Level = roll < 0.45f ? 0f : roll < 0.75f ? Random.Range(0.15f, 0.4f) : Random.Range(1.05f, lamp.Flare);
                     if (lamp.Level > 1f || Random.value < 0.25f)
-                        VoxelSparks.Emit(lamp.Head, Vector3.down, Vector3.down + Random.insideUnitSphere * 0.6f,
+                        CombatVfxUseCase.Emit(sparks, lamp.Head, Vector3.down, Vector3.down + Random.insideUnitSphere * 0.6f,
                             Random.Range(5, 12), 0.5f);
                 }
             }
@@ -184,13 +185,13 @@ namespace Game
         }
 
         /// <summary>Every sick lamp still standing a step on at <paramref name="t"/>: its light and its glass with it.</summary>
-        public static void FlickerAll(List<SickLamp> lamps, float t)
+        public static void FlickerAll(List<SickLamp> lamps, float t, VoxelSparks sparks)
         {
             foreach (SickLamp lamp in lamps)
             {
                 if (lamp.Light == null || (lamp.Post != null && lamp.Post.Broken))
                     continue;
-                StepFlicker(lamp, t);
+                StepFlicker(lamp, t, sparks);
                 lamp.Light.intensity = LAMP_INTENSITY * lamp.Level;
                 lamp.Glass.SetColor(EmissionColorId, SODIUM * (3f * lamp.Level));
             }

@@ -103,7 +103,8 @@ namespace Game
         /// Flies a bullet on for <paramref name="dt"/> s: a voxel wall tough enough to be armour is bored through
         /// (up to the pierce count), the last thing struck is chipped and stops it. False once it is spent.
         /// </summary>
-        public static bool FlyBullet(ref LabBullet b, float speed, float dt, RaycastHit[] hits, in LabGunNumbers n)
+        public static bool FlyBullet(ref LabBullet b, float speed, float dt, RaycastHit[] hits, in LabGunNumbers n,
+            VoxelSparks sparks)
         {
             float step = speed * dt;
             b.Life -= dt;
@@ -134,7 +135,7 @@ namespace Game
                     continue;
                 }
 
-                VoxelSparks.Emit(hit.point, hit.normal, b.Direction);
+                CombatVfxUseCase.Emit(sparks, hit.point, hit.normal, b.Direction);
                 // Stopped by armour (or the ground): armour still gets a hole, chips flying in through it.
                 if (body != null && !body.IsTerrain)
                     VoxelDamage.Punch(hit.point, b.Direction, n.HoleRadius, n.ChipForce, n.Debris, body);

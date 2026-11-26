@@ -14,6 +14,7 @@ namespace Game.Tests
         public void SetUp()
         {
             _context = MonoEntity.Create<GameContext>(name: "GameContext");
+            _context.AddAmmoConfig(TankAmmoConfig.Load());
             _poolsParent = new GameObject("Pools");
         }
 
