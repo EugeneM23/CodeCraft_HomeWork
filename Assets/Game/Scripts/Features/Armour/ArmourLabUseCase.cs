@@ -112,7 +112,7 @@ namespace Game
         public static void Burst(in ArmourHit hit)
         {
             float radius = AmmoUseCase.DEFAULT_RADIUS * TankAmmoConfig.Load().Get(ShellKind.HighExplosive).radiusFactor;
-            TankLabUseCase.Blast(hit.Point, radius, HE_CRATER_SHARE, 9f, 0.7f);
+            LabRigUseCase.Blast(hit.Point, radius, HE_CRATER_SHARE, 9f, 0.7f);
         }
 
         /// <summary>

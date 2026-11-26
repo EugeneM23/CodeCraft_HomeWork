@@ -97,7 +97,7 @@ namespace Game
             if (keyboard != null)
             {
                 if (keyboard.spaceKey.wasPressedThisFrame && Physics.Raycast(ray, out RaycastHit hit, 200f, ~0, QueryTriggerInteraction.Ignore))
-                    TankLabUseCase.Blast(hit.point, _shellRadius, _numbers.CraterShare, _numbers.BlastSpeed, _numbers.SmokeShare);
+                    LabRigUseCase.Blast(hit.point, _shellRadius, _numbers.CraterShare, _numbers.BlastSpeed, _numbers.SmokeShare);
                 if (keyboard.rKey.wasPressedThisFrame)
                     Respawn();
             }
@@ -114,11 +114,11 @@ namespace Game
         {
             if (_bulletCount >= _bullets.Length)
                 return;
-            Vector3 from = TankLabUseCase.ComputeMuzzle(_camera.transform, 0.3f);
-            Vector3 to = TankLabUseCase.PickAimPoint(ray);
+            Vector3 from = LabRigUseCase.ComputeMuzzle(_camera.transform, 0.3f);
+            Vector3 to = LabRigUseCase.PickAimPoint(ray);
             if (s_tracer == null)
-                s_tracer = TankLabUseCase.CreateUnlitMaterial(new Color(1f, 0.8f, 0.3f));
-            Transform tracer = TankLabUseCase.CreateTracer(s_tracer, new Vector3(0.03f, 0.03f, 0.6f));
+                s_tracer = LabRigUseCase.CreateUnlitMaterial(new Color(1f, 0.8f, 0.3f));
+            Transform tracer = LabRigUseCase.CreateTracer(s_tracer, new Vector3(0.03f, 0.03f, 0.6f));
             _bullets[_bulletCount++] = TankLabUseCase.MakeBullet(from, to, tracer);
         }
 

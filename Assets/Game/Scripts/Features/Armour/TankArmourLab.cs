@@ -95,8 +95,8 @@ namespace Game
                 (keyboard == null || !keyboard.shiftKey.isPressed) && TimerUseCase.TryFire(ref _nextShot, Time.time, _reload))
             {
                 Ray ray = _camera.ScreenPointToRay(mouse.position.ReadValue());
-                Vector3 from = TankLabUseCase.ComputeMuzzle(_camera.transform, 0.25f);
-                Fire(from, TankLabUseCase.PickAimPoint(ray) - from);
+                Vector3 from = LabRigUseCase.ComputeMuzzle(_camera.transform, 0.25f);
+                Fire(from, LabRigUseCase.PickAimPoint(ray) - from);
             }
 
             if (keyboard != null && keyboard.bKey.wasPressedThisFrame)
@@ -141,7 +141,7 @@ namespace Game
 
                 if (shot.Tracer != null &&
                     ArmourLabUseCase.SampleAlongPath(shot.Path, shot.Played, out Vector3 position, out Vector3 direction))
-                    TankLabUseCase.PlaceTracer(shot.Tracer, position, direction);
+                    LabRigUseCase.PlaceTracer(shot.Tracer, position, direction);
                 if (shot.Played < shot.Length)
                     continue;
                 while (shot.Next < shot.Hits.Count)
@@ -234,8 +234,8 @@ namespace Game
         private static Transform MakeTracer()
         {
             if (s_tracer == null)
-                s_tracer = TankLabUseCase.CreateUnlitMaterial(new Color(4f, 2.6f, 1f));
-            return TankLabUseCase.CreateTracer(s_tracer, new Vector3(0.06f, 0.06f, 0.7f), "ArmourShell");
+                s_tracer = LabRigUseCase.CreateUnlitMaterial(new Color(4f, 2.6f, 1f));
+            return LabRigUseCase.CreateTracer(s_tracer, new Vector3(0.06f, 0.06f, 0.7f), "ArmourShell");
         }
 
         // ---------- The armour map ----------
