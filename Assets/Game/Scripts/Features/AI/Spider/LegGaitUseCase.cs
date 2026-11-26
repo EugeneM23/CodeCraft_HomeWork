@@ -23,6 +23,7 @@ namespace Game.AIKit.Adapters
         public const float REST_SETTLE = 0.3f;     // m, standing still it tidies feet further off than this
         public const float LEAD_SECTOR = 16f;      // deg ahead of its rest bearing a foot may land, the most
         public const float MIN_STANCE = 0.3f;      // s a foot stands at least once set down
+        public const float BLOCKED_STEP = 0.1f;    // s a leg may stay through a house with every bend before it steps anew (0.25 at 2.6 m/s let it go 1.4 m deep at a run)
 
         /// <summary>
         /// This frame's stepping decisions: flying feet re-aimed, hanging feet grab a hold, the most strained planted
@@ -67,7 +68,7 @@ namespace Game.AIKit.Adapters
                 // Crowding a neighbour (its foot on the neighbour's, its bones against the neighbour's, or its foot swept
                 // under the body to the other side) is as urgent as a torn foot: held by the rule of three up at a run, a
                 // lagging foot ran into its neighbour and the legs crossed (the user).
-                bool urgent = Torn(s.root, leg) || leg.Blocked > 0.25f
+                bool urgent = Torn(s.root, leg) || leg.Blocked > BLOCKED_STEP
                               || (leg.PlantedFor >= MIN_STANCE && leg.Crowded(Vector3.Cross(s.up, s.root.forward).normalized));
                 if (urgent)
                     strain += 10f;
@@ -160,7 +161,7 @@ namespace Game.AIKit.Adapters
                     leg.Loose = search.lastLoose;
                 }
             }
-            else if (leg.Planted && !Torn(s.root, leg) && leg.Blocked <= 0.25f)
+            else if (leg.Planted && !Torn(s.root, leg) && leg.Blocked <= BLOCKED_STEP)
                 leg.PlantedFor = 0f; // nothing better: it keeps what it stands on (lifted into the air it hung, looked, stepped back - the twitching)
             else // nothing to stand on: it still swings (no snap), to hang in the air where the spot would be
                 leg.Step(InTheOpen(s, leg, Tucked(s.root, leg)), normal, s.up, Outward(s, leg, at), duration, false);
