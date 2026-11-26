@@ -16,10 +16,25 @@ namespace Game.Tests
         }
 
         [Test]
-        public void Normal_UpWhenNone()
+        public void StepCoolingFlashes_CoolsThenGoesOff()
         {
-            Assert.That(UC.Normal(Vector3.zero), Is.EqualTo(Vector3.up));
-            Assert.That(UC.Normal(Vector3.right * 3f), Is.EqualTo(Vector3.right));
+            var go = new GameObject("flash", typeof(Light));
+            try
+            {
+                VfxUseCase.FlashRing ring = VfxUseCase.NewFlashRing(1, 0.3f);
+                ring.Lights[0] = go.GetComponent<Light>();
+                VfxUseCase.TakeFlash(ref ring, 1f, 4f);
+                ring.Lights[0].enabled = true;
+                UC.StepCoolingFlashes(ring, 0.5f);
+                Assert.That(ring.Lights[0].intensity, Is.EqualTo(4f * UC.Cooling(0.5f).a).Within(1e-5f));
+                Assert.That(ring.Lights[0].color.r, Is.EqualTo(UC.Cooling(0.5f).r).Within(1e-5f));
+                UC.StepCoolingFlashes(ring, 0.6f);
+                Assert.That(ring.Lights[0].enabled, Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
         }
 
         [Test]

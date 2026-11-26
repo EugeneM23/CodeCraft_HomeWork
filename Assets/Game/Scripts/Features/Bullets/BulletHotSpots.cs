@@ -36,12 +36,8 @@ namespace Game
         private readonly float[] _scale = new float[MAX];
         private readonly Matrix4x4[] _matrices = new Matrix4x4[MAX];
         private readonly Vector4[] _colors = new Vector4[MAX];
-        private readonly Light[] _lights = new Light[LIGHTS];
-        private readonly float[] _lightAge = new float[LIGHTS];
-        private readonly float[] _lightLife = new float[LIGHTS];
-        private readonly float[] _lightPeak = new float[LIGHTS];
+        private VfxUseCase.FlashRing _flashes = VfxUseCase.NewFlashRing(LIGHTS, LIFE);
         private int _next;
-        private int _nextLight;
         private Mesh _mesh;
         private Material _material;
         private MaterialPropertyBlock _block;
@@ -123,15 +119,13 @@ namespace Game
                 l.shadows = LightShadows.None;
                 l.renderMode = LightRenderMode.ForcePixel;
                 l.enabled = false;
-                _lights[i] = l;
-                _lightAge[i] = LIFE;
-                _lightLife[i] = LIFE;
+                _flashes.Lights[i] = l;
             }
         }
 
         private void Add(Vector3 point, Vector3 normal, float power)
         {
-            Vector3 n = BulletHotSpotsUseCase.Normal(normal);
+            Vector3 n = VfxUseCase.SurfaceNormal(normal);
             _position[_next] = BulletHotSpotsUseCase.SpotPoint(point, n, power);
             _rotation[_next] = Quaternion.LookRotation(n);
             _age[_next] = 0f;
@@ -144,16 +138,13 @@ namespace Game
         /// <summary>The next light of the ring, burning at <paramref name="peak"/> and cooling out over <paramref name="life"/> s.</summary>
         private void Ignite(Vector3 at, float life, float peak, float range)
         {
-            Light light = _lights[_nextLight];
-            _lightAge[_nextLight] = 0f;
-            _lightLife[_nextLight] = life;
-            _lightPeak[_nextLight] = peak;
+            int flash = VfxUseCase.TakeFlash(ref _flashes, life, peak);
+            Light light = _flashes.Lights[flash];
             light.transform.position = at;
             light.range = range;
             light.color = BulletHotSpotsUseCase.Cooling(0f);
             light.intensity = peak;
             light.enabled = true;
-            _nextLight = (_nextLight + 1) % LIGHTS;
         }
 
         private void Update()
@@ -162,20 +153,7 @@ namespace Game
             if (dt <= 0f)
                 return;
 
-            for (int i = 0; i < LIGHTS; i++)
-            {
-                if (_lightAge[i] >= _lightLife[i])
-                    continue;
-                _lightAge[i] += dt;
-                if (_lightAge[i] >= _lightLife[i])
-                {
-                    _lights[i].enabled = false;
-                    continue;
-                }
-                Color c = BulletHotSpotsUseCase.Cooling(_lightAge[i] / _lightLife[i]);
-                _lights[i].color = c;
-                _lights[i].intensity = _lightPeak[i] * c.a;
-            }
+            BulletHotSpotsUseCase.StepCoolingFlashes(_flashes, dt);
 
             int n = 0;
             for (int i = 0; i < MAX; i++)
@@ -214,13 +192,6 @@ namespace Game
             return n;
         }
 
-        private int CountLights()
-        {
-            int n = 0;
-            for (int i = 0; i < LIGHTS; i++)
-                if (_lights[i] != null && _lights[i].enabled)
-                    n++;
-            return n;
-        }
+        private int CountLights() => VfxUseCase.CountLit(_flashes);
     }
 }

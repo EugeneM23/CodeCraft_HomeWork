@@ -29,9 +29,6 @@ namespace Game
             return c;
         }
 
-        /// <summary>The surface's normal, straight up when there is none.</summary>
-        public static Vector3 Normal(Vector3 normal) => normal.sqrMagnitude > 1e-6f ? normal.normalized : Vector3.up;
-
         /// <summary>The hot voxel half sunk into the surface: a glowing voxel in the hole, not a cube stuck on the wall.</summary>
         public static Vector3 SpotPoint(Vector3 point, Vector3 n, float power) => point + n * (SIZE * power * 0.15f);
 
@@ -40,6 +37,27 @@ namespace Game
 
         /// <summary>The voxel's size at <paramref name="t"/>: it shrinks a third as it cools.</summary>
         public static float SpotSize(float scale, float t) => SIZE * scale * (1f - 0.35f * t);
+
+        /// <summary>
+        /// The ring of hit lights for a frame: each cools along <see cref="Cooling"/> (its colour, and its peak times the
+        /// brightness) and goes off once out.
+        /// </summary>
+        public static void StepCoolingFlashes(in VfxUseCase.FlashRing ring, float deltaTime)
+        {
+            for (int i = 0; i < ring.Lights.Length; i++)
+            {
+                if (!VfxUseCase.AgeFlash(ring, i, deltaTime))
+                    continue;
+                if (ring.Age[i] >= ring.Life[i])
+                {
+                    ring.Lights[i].enabled = false;
+                    continue;
+                }
+                Color c = Cooling(ring.Age[i] / ring.Life[i]);
+                ring.Lights[i].color = c;
+                ring.Lights[i].intensity = ring.Peak[i] * c.a;
+            }
+        }
 
         /// <summary>The voxel's drawn colour: bright enough to bloom while hot, a dim red ember at the end.</summary>
         public static Vector4 SpotColour(Color c)
