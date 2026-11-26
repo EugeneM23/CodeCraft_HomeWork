@@ -377,13 +377,20 @@ namespace Game.AIKit.Adapters
             if (Mathf.Abs(bend) > 0.01f)
             {
                 // Only away from its neighbours (the user: the legs tangled): a front leg's knee forward, a back one's
-                // back; a middle leg's not at all (its foot steps anew instead).
+                // back; a middle leg's only to keep off its neighbours (posing: either way, clear of both of them - up on a
+                // house its foot cannot always step anew at once), else not at all (its foot steps anew instead).
                 if (_bendSide == 0)
-                    return false;
-                Solve(hip, ankle, legOut, up, 0f, out Vector3 plain);
-                Vector3 forward = _bodyForward * _bendSide; // the body's own forward (from the leg's bearing it came out forward-inward: the knee went over to the other side)
-                if (Vector3.Dot(knee - plain, forward) <= 0f)
-                    return false;
+                {
+                    if (!_shy)
+                        return false;
+                }
+                else
+                {
+                    Solve(hip, ankle, legOut, up, 0f, out Vector3 plain);
+                    Vector3 forward = _bodyForward * _bendSide; // the body's own forward (from the leg's bearing it came out forward-inward: the knee went over to the other side)
+                    if (Vector3.Dot(knee - plain, forward) <= 0f)
+                        return false;
+                }
             }
             // The knee stays on its own side of the body: a right leg's to the right of its hip, give or take (the user: the
             // legs crossed - a front knee had swung over to the other side). None clear: the foot steps anew (Blocked).

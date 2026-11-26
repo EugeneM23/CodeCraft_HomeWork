@@ -34,7 +34,7 @@ namespace Game.Tests
         private sealed class Gait
         {
             public float Moved, FootPop, KneePop, Slip, Closest = float.MaxValue;
-            public int Crossings, Frames, TouchFrames;
+            public int Crossings, Frames, TouchFrames, TouchFramesGround;
             public readonly int[] TouchBy = new int[8];   // bone pairs touching, by the front leg of the pair
             public string FootPopAt = "", KneePopAt = "", SlipAt = "", ClosestAt = "", CrossAt = "";
 
@@ -55,7 +55,7 @@ namespace Game.Tests
             public float GroundMeanSpeed => GroundFrames > 0 ? GroundSpeed / GroundFrames : 0f;
 
             public override string ToString() =>
-                $"{Frames} frames, moved {Moved:0.0} m; order broken {Crossings} times ({CrossAt}); closest neighbours {Closest:0.000} m, touching in {TouchFrames} frames (by front leg {string.Join("/", TouchBy)}) "
+                $"{Frames} frames, moved {Moved:0.0} m; order broken {Crossings} times ({CrossAt}); closest neighbours {Closest:0.000} m, touching in {TouchFrames} frames on the house, {TouchFramesGround} on the ground (by front leg {string.Join("/", TouchBy)}) "
                 + $"({ClosestAt}); worst foot pop {FootPop:0.000} m ({FootPopAt}); worst knee pop {KneePop:0.000} m ({KneePopAt}); "
                 + $"planted foot slip {Slip:0.000} m ({SlipAt}); on a house {HouseFrames} frames: feet planted min {PlantedMin} "
                 + $"avg {PlantedAvg:0.0}, 5+ in {FiveShare:P0}, 2 or fewer in {FewFrames} frames; speed on the house {HouseMeanSpeed:0.00} m/s, on the ground "
@@ -78,7 +78,7 @@ namespace Game.Tests
         [UnityTest, Timeout(300000)]
         [Ignore("bug: on open flat ground (houses put away), turning on the spot at the end of the run, the feet sometimes " +
                 "cross their neighbours - green in 3 of 5 batchmode runs with the feet kept in order on a side (uc-bosses, " +
-                "2026-11-26): order 4/1/0/0/0 (bar 0), foot pop <= 0.111 and knee pop <= 0.105 m (bar 0.12). Before the " +
+                "2026-11-26): order 0/0/0/6/5 (bar 0), foot pop <= 0.112 and knee pop <= 0.103 m (bar 0.12). Before the " +
                 "tuning for 5.3 m/s: order 32, foot pop 0.21, knee pop 0.16. Spider runtime (LegGaitUseCase), not the test.")]
         public IEnumerator OnFlatGround_TurningRound_LegsKeepTheirOrder_DoNotTouch_AndDoNotPop()
         {
@@ -112,12 +112,12 @@ namespace Game.Tests
         }
 
         [UnityTest, Timeout(300000)]
-        [Ignore("bug: climbing a house the spider is green in 1 of 5 batchmode runs (uc-bosses, 2026-11-26, the body foreseen " +
-                "up onto the wall, five feet kept on the house): bone-frames more than 0.2 m inside the house on the house's " +
-                "frames 115/59/142/178/133 (bar 3 % of its bones there, ~117-130); neighbouring legs touch 12/20/18/24/15 frames " +
-                "(bar ~16-19); 5+ feet planted 70-77 % (bar 70 %). Most deep bones are legs in " +
-                "mid-swing from the ground onto a wall or over a roof's edge: at 5.5 m/s the body rolls over the edge quicker " +
-                "than a foot (a swing of 0.22 s at least) can be set anew. Spider runtime (LegGaitUseCase), not the test.")]
+        [Ignore("bug: climbing a house the spider is green in 1 of 5 batchmode runs (uc-bosses, 2026-11-26: the body foreseen " +
+                "up onto the wall, five feet kept on the house, a moment's braking rolling over an edge - EdgePace 0.75): legs " +
+                "touch 17/13/15/17/14 frames on the house (bar ~19, all pass); 5+ feet planted 69/82/78/81/84 % (bar 70 %); bone-" +
+                "frames more than 0.2 m inside the house 163/130/212/119/247 on its frames (bar ~135-142, 2 pass); its speed there " +
+                "4.94-5.19 m/s (bar 4.76). The deep bones are legs in mid-swing over a roof's or a wall's edge. Spider runtime " +
+                "(LegGaitUseCase), not the test.")]
         public IEnumerator UpAHouse_LegsDoNotTouch_NoPopsAndNoKneeFlips()
         {
             yield return SandboxSceneRig.Load();
@@ -385,8 +385,11 @@ namespace Game.Tests
                     }
                 }
                 g.Frames++;
-                if (touching)
+                // On the house only (TouchFrames: its bar goes by the frames on the house); on the ground apart.
+                if (touching && onHouse)
                     g.TouchFrames++;
+                else if (touching)
+                    g.TouchFramesGround++;
 
                 if (frame % (FPS * 2) == FPS)
                 {

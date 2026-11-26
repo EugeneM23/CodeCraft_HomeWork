@@ -58,6 +58,20 @@ namespace Game.AIKit.Adapters
                        + Vector3.Lerp(root.forward, climb, k).normalized * past;
         }
 
+        public const float EDGE_TILT = 30f;    // deg/s its up turns at: it is rolling over an edge (ground → wall, wall → roof)
+        public const float EDGE_RATE = 6f;     // share of its pace a second the edge's braking comes on and goes off at
+
+        /// <summary>
+        /// The share of its pace left this frame for rolling over an edge (the user allowed it): <see cref="SpiderTuning.EdgePace"/>
+        /// while it <paramref name="rolls"/> over an edge (<see cref="RollsOverEdge"/>), back to all of it once over - eased by <see cref="EDGE_RATE"/>, so the braking lasts a
+        /// moment: the feet get round the edge instead of the legs going through the house.
+        /// </summary>
+        public static float EdgePace(bool rolls, float edge, float dt) =>
+            Mathf.MoveTowards(edge, rolls ? SpiderTuning.EdgePace : 1f, EDGE_RATE * dt);
+
+        /// <summary>It is rolling over an edge (ground → wall, wall → roof): its up turns faster than <see cref="EDGE_TILT"/>.</summary>
+        public static bool RollsOverEdge(float tilting) => tilting > EDGE_TILT;
+
         // The legs round the body in order (L1 L2 L3 L4 R4 R3 R2 R1).
         private static readonly int[] RING = { 0, 2, 4, 6, 7, 5, 3, 1 };
 
@@ -82,6 +96,7 @@ namespace Game.AIKit.Adapters
 
             Vector3 normals = SpiderSurfaceUseCase.Sense(s, p, dt, out bool hasSurface, out Vector3 surface, out float ahead);
             LeanOnFeet(s, legs, RING, ahead, dt, ref normals, out int planted, out Vector3 onFeet);
+            s.edge = EdgePace(RollsOverEdge(s.tilting), s.edge, dt);
             Move(s, ref p, normals, hasSurface, surface, ahead, planted, onFeet, stop, dt);
 
             Quaternion rotation = Rotate(s, upBefore, root.rotation, dt);
@@ -197,7 +212,7 @@ namespace Game.AIKit.Adapters
                 Turn(s, normals.normalized, SpringUseCase.SmoothRate(dt, SpiderTuning.UpRate));
                 // Along the forward, unless jammed against a wall it is still turning up onto.
                 if (!stop && ahead > SpiderTuning.BodyHeight * 0.55f)
-                    p += s.forward * (SpiderSteerUseCase.Heading(s) * SpiderTuning.Speed * s.pace * SpiderSteerUseCase.PilotPace(s) * dt);
+                    p += s.forward * (SpiderSteerUseCase.Heading(s) * SpiderTuning.Speed * s.pace * s.edge * SpiderSteerUseCase.PilotPace(s) * dt);
                 // The height: over the surface, and over its feet - only up and down by them (their middle is always
                 // behind a walking body: taken whole it held the body back).
                 // Over a low thing ahead (Low): the body rises to clear its top - eased up and down at STEP_UP_RATE, as
@@ -234,7 +249,7 @@ namespace Game.AIKit.Adapters
                 if (normals.sqrMagnitude > 1e-4f)
                     Turn(s, normals.normalized, SpringUseCase.SmoothRate(dt, SpiderTuning.UpRate));
                 if (!stop)
-                    p += s.forward * (SpiderSteerUseCase.Heading(s) * SpiderTuning.Speed * s.pace * SpiderSteerUseCase.PilotPace(s) * 0.5f * dt);
+                    p += s.forward * (SpiderSteerUseCase.Heading(s) * SpiderTuning.Speed * s.pace * s.edge * SpiderSteerUseCase.PilotPace(s) * 0.5f * dt);
                 p += s.up * (Vector3.Dot(onFeet - p, s.up) * (SpringUseCase.SmoothRate(dt, SpiderTuning.HeightRate * 0.5f)));
             }
             else
