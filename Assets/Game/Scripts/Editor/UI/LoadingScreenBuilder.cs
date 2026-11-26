@@ -78,6 +78,7 @@ namespace Game.EditorTools
                 so.FindProperty("_barSlider").objectReferenceValue = null;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
+                UiPixelArt.Apply(root);
                 PrefabUtility.SaveAsPrefabAsset(root, APP_PREFAB);
                 Debug.Log("[LoadingScreenBuilder] Loading screen rebuilt in " + APP_PREFAB);
             }

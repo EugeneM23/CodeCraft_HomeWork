@@ -229,9 +229,10 @@ namespace Game.EditorTools
         {
             RectTransform rect = Rect(name, parent);
             TextMeshProUGUI label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            label.font = bold ? Bold : Regular;
+            // The voxel look: a pixel font drawn at a whole multiple of its raster size.
+            label.font = UiPixelFont.Snap(size, bold, out float pixelSize);
             label.text = text;
-            label.fontSize = size;
+            label.fontSize = pixelSize;
             label.alignment = align;
             label.color = color ?? UiStyle.Text;
             label.raycastTarget = false;
@@ -555,33 +556,42 @@ namespace Game.EditorTools
             Bar(name, parent, fill, size, UiPackSprites.BarFrameThin);
 
         /// <summary>
-        /// A bar under one of the pack's metal frames (rusty, boss, glass vial): the frame reaches out of the bar by
-        /// a part of its height and is scaled so its caps keep their shape.
+        /// A bar in the voxel look: a dark pixel plate, the source image named "Fill" (Image.Type.Filled, switched
+        /// off: the views keep setting its fillAmount and colour) and the UiCubeBar that draws it as little cubes,
+        /// with UiCubeDebris when lost cubes should break off (health). The frame skin is no longer drawn (the
+        /// pack's metal frames do not fit the cubes); it stays in the signature for the callers.
         /// </summary>
-        public static Image Bar(string name, Transform parent, Color fill, Vector2 size, UiPackSprites.Skin frameSkin)
+        public static Image Bar(string name, Transform parent, Color fill, Vector2 size, UiPackSprites.Skin frameSkin,
+            bool crumble = false)
         {
-            Image back = Frame(name, parent, UiPackSprites.BarBack, new Color(0.03f, 0.03f, 0.03f, 0.92f));
-            back.type = Image.Type.Simple;
+            Image back = Frame(name, parent, UiPackSprites.Row, new Color(0.02f, 0.02f, 0.02f, 0.9f));
             back.rectTransform.sizeDelta = size;
-            Image bar = Frame("Fill", back.transform, UiPackSprites.BarFill, fill);
-            Stretch(bar.rectTransform, 1, 1, 1, 1);
-            if (bar.sprite == null)
-                bar.sprite = WhiteSprite;
+            back.raycastTarget = false;
+            Image bar = Panel("Fill", back.transform, fill);
+            Stretch(bar.rectTransform, 2, 2, 2, 2);
+            bar.sprite = WhiteSprite;
             bar.type = Image.Type.Filled;
             bar.fillMethod = Image.FillMethod.Horizontal;
             bar.fillAmount = 1f;
             bar.raycastTarget = false;
-            back.raycastTarget = false;
+            bar.enabled = false;
 
-            Image frame = Frame("Frame", back.transform, frameSkin, Color.white); // its middle is a window or glass
-            frame.raycastTarget = false;
-            IgnoreLayout(frame);
-            float outY = Mathf.Round(size.y * 0.55f);
-            float outX = Mathf.Round(size.y * 0.7f);
-            Stretch(frame.rectTransform, -outX, -outX, -outY, -outY);
-            Sprite sprite = frame.sprite;
-            if (sprite != null)
-                frame.pixelsPerUnitMultiplier = sprite.rect.height / (size.y + 2f * outY);
+            UiCubeDebris debris = null;
+            if (crumble)
+            {
+                RectTransform debrisRect = Rect("Debris", back.transform);
+                Stretch(debrisRect, 2, 2, 2, 2);
+                debris = debrisRect.gameObject.AddComponent<UiCubeDebris>();
+                debris.raycastTarget = false;
+            }
+            RectTransform cubesRect = Rect("Cubes", back.transform);
+            Stretch(cubesRect, 2, 2, 2, 2);
+            UiCubeBar cubes = cubesRect.gameObject.AddComponent<UiCubeBar>();
+            float inner = Mathf.Max(4f, size.y - 4f);
+            float cube = inner >= 14f ? inner / Mathf.Round(inner / 6f) : inner >= 9f ? inner / 2f : inner;
+            cubes.Setup(bar, cube, new Color(0.11f, 0.11f, 0.1f, 1f), debris);
+            if (debris != null)
+                debris.transform.SetAsLastSibling(); // falling cubes over the bar
             return bar;
         }
 
@@ -644,8 +654,8 @@ namespace Game.EditorTools
             dropdown.colors = TintColors();
             foreach (TMP_Text text in go.GetComponentsInChildren<TMP_Text>(true))
             {
-                text.font = Regular;
-                text.fontSize = UiStyle.FONT_BODY;
+                text.font = UiPixelFont.Snap(UiStyle.FONT_BODY, false, out float pixelSize);
+                text.fontSize = pixelSize;
                 text.color = UiStyle.Text;
             }
             SkinChild(go.transform, "Template", UiPackSprites.PanelSolid, UiStyle.Background);
@@ -710,6 +720,7 @@ namespace Game.EditorTools
             Canvas canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = sortingOrder;
+            canvas.pixelPerfect = true; // the pixel UI snaps to whole screen pixels
             CanvasScaler scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(UiStyle.REFERENCE_WIDTH, UiStyle.REFERENCE_HEIGHT);
@@ -807,6 +818,7 @@ namespace Game.EditorTools
         {
             EnsureFolder(PREFAB_FOLDER);
             WrapEventScreens(root);
+            UiPixelArt.Apply(root);
             string path = $"{PREFAB_FOLDER}/{name}.prefab";
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
