@@ -39,12 +39,8 @@ namespace Game
         private readonly byte[] _kind = new byte[MAX];
         private readonly Matrix4x4[] _matrices = new Matrix4x4[MAX];
         private readonly Vector4[] _colors = new Vector4[MAX];
-        private readonly Light[] _lights = new Light[LIGHTS];
-        private readonly float[] _lightAge = new float[LIGHTS];
-        private readonly float[] _lightTime = new float[LIGHTS];
-        private readonly float[] _lightPeak = new float[LIGHTS];
+        private VfxUseCase.FlashRing _flashes = VfxUseCase.NewFlashRing(LIGHTS, FLASH_TIME);
         private int _count;
-        private int _nextLight;
         private Mesh _mesh;
         private Material _material;
         private MaterialPropertyBlock _block;
@@ -122,9 +118,7 @@ namespace Game
                 l.range = FLASH_RANGE;
                 l.shadows = LightShadows.None;
                 l.enabled = false;
-                _lights[i] = l;
-                _lightAge[i] = FLASH_TIME;
-                _lightTime[i] = FLASH_TIME;
+                _flashes.Lights[i] = l;
             }
         }
 
@@ -167,15 +161,12 @@ namespace Game
         // A flash of light at a muzzle: the next light of the pool, at full and fading out over its time.
         private void Flash(Vector3 at, float intensity, float range, float time)
         {
-            Light light = _lights[_nextLight];
-            _lightAge[_nextLight] = 0f;
-            _lightTime[_nextLight] = time;
-            _lightPeak[_nextLight] = intensity;
+            int flash = VfxUseCase.TakeFlash(ref _flashes, time, intensity);
+            Light light = _flashes.Lights[flash];
             light.transform.position = at;
             light.range = range;
             light.intensity = intensity;
             light.enabled = true;
-            _nextLight = (_nextLight + 1) % LIGHTS;
         }
 
         private void Update()
@@ -184,14 +175,7 @@ namespace Game
             if (dt <= 0f)
                 return;
 
-            for (int i = 0; i < LIGHTS; i++)
-            {
-                if (_lightAge[i] >= _lightTime[i])
-                    continue;
-                _lightAge[i] += dt;
-                _lights[i].intensity = VfxUseCase.FadeQuadratic(_lightPeak[i], _lightAge[i], _lightTime[i]);
-                _lights[i].enabled = _lightAge[i] < _lightTime[i];
-            }
+            VfxUseCase.StepFadingFlashes(_flashes, dt);
 
             float flameDamp = VoxelMuzzleFireUseCase.FlameDamp(dt);
             float sparkDamp = VoxelMuzzleFireUseCase.SparkDamp(dt);
@@ -235,13 +219,6 @@ namespace Game
             Graphics.DrawMeshInstanced(_mesh, 0, _material, _matrices, count, _block, ShadowCastingMode.Off, false);
         }
 
-        private int CountLights()
-        {
-            int n = 0;
-            for (int i = 0; i < LIGHTS; i++)
-                if (_lights[i] != null && _lights[i].enabled)
-                    n++;
-            return n;
-        }
+        private int CountLights() => VfxUseCase.CountLit(_flashes);
     }
 }

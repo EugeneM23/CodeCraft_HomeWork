@@ -10,13 +10,6 @@ namespace Game.Tests
         public void SetUp() => Random.InitState(42);
 
         [Test]
-        public void Cone_StaysNearTheAxis()
-        {
-            for (int i = 0; i < 50; i++)
-                Assert.That(Vector3.Angle(UC.Cone(Vector3.forward, 0.28f), Vector3.forward), Is.LessThan(20f));
-        }
-
-        [Test]
         public void CannonFlame_FlyForwardWithTheGunsVelocity()
         {
             UC.Puff p = UC.CannonFlame(Vector3.forward, new Vector3(0f, 0f, 100f));
@@ -84,7 +77,7 @@ namespace Game.Tests
         {
             Vector3 position = Vector3.zero, velocity = new(0f, 0f, 20f);
             UC.StepSpark(ref position, ref velocity, 0.03f, 0f, 1f, 0.1f, out Matrix4x4 m, out Vector4 c);
-            Assert.That(velocity.y, Is.EqualTo(-UC.GRAVITY * 0.1f).Within(1e-5f));
+            Assert.That(velocity.y, Is.EqualTo(-VfxUseCase.SPARK_GRAVITY * 0.1f).Within(1e-5f));
             Assert.That(m.lossyScale.z, Is.GreaterThan(m.lossyScale.x));
             Assert.That(c.x, Is.EqualTo(10f).Within(1e-4f));
         }

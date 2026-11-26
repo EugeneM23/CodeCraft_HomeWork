@@ -14,8 +14,6 @@ namespace Game
         public const int BRAKE_FLAMES = 16;
         public const int CANNON_SPARKS = 26;
 
-        public const float GRAVITY = 14f;
-
         /// <summary>Drag (1/s): flame brakes hard, sparks keep going.</summary>
         public const float FLAME_DRAG = 9f;
         public const float SPARK_DRAG = 1.2f;
@@ -36,13 +34,10 @@ namespace Game
             public float Size;
         }
 
-        /// <summary>A random direction within <paramref name="spread"/> of an axis.</summary>
-        public static Vector3 Cone(Vector3 axis, float spread) => (axis.normalized + Random.insideUnitSphere * spread).normalized;
-
         private static Puff Make(Vector3 axis, float spread, float minSpeed, float maxSpeed, Vector3 carry, float minLife,
             float maxLife, float minSize, float maxSize)
         {
-            Vector3 velocity = Cone(axis, spread) * Random.Range(minSpeed, maxSpeed);
+            Vector3 velocity = VfxUseCase.Cone(axis, spread) * Random.Range(minSpeed, maxSpeed);
             float life = Random.Range(minLife, maxLife);
             float size = Random.Range(minSize, maxSize);
             return new Puff { Velocity = velocity + carry, Life = life, Size = size };
@@ -113,11 +108,8 @@ namespace Game
         public static void StepSpark(ref Vector3 position, ref Vector3 velocity, float size, float t, float damp, float deltaTime,
             out Matrix4x4 matrix, out Vector4 colour)
         {
-            Vector3 v = velocity * damp;
-            v.y -= GRAVITY * deltaTime;
-            velocity = v;
-            position += v * deltaTime;
-            VfxUseCase.Streak(position, v, size, t, 0.014f, 10f, out matrix, out colour);
+            VfxUseCase.Fall(ref position, ref velocity, damp, VfxUseCase.SPARK_GRAVITY, deltaTime);
+            VfxUseCase.Streak(position, velocity, size, t, 0.014f, 10f, out matrix, out colour);
         }
     }
 }
