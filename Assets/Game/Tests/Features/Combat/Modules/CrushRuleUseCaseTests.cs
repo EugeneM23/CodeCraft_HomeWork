@@ -33,5 +33,38 @@ namespace Game.Tests
         {
             Assert.That(CrushRuleUseCase.CanCrush(1f, 1.5f, 0.1f, 0.25f), Is.False);
         }
+
+        [TestCase(0.25f, 0.25f, true)]
+        [TestCase(0.2f, 0.25f, true)]
+        [TestCase(0.3f, 0.25f, false)]
+        [TestCase(0f, 0.25f, true)]
+        [TestCase(0f, 0f, true)]
+        [TestCase(0.01f, 0f, false)]
+        [TestCase(1f, CrushRuleUseCase.NO_MARK, true)]
+        [TestCase(0.5f, CrushRuleUseCase.NO_MARK, true)]
+        [TestCase(0f, CrushRuleUseCase.NO_MARK, true)]
+        public void IsCrushable_AtOrBelowTheMark(float healthPercent, float mark, bool crushable)
+        {
+            Assert.That(CrushRuleUseCase.IsCrushable(healthPercent, mark), Is.EqualTo(crushable));
+        }
+
+        [Test]
+        public void IsCrushable_NegativeMark_NothingIsCrushable()
+        {
+            Assert.That(CrushRuleUseCase.IsCrushable(0f, -0.1f), Is.False);
+            Assert.That(CrushRuleUseCase.IsCrushable(0.5f, -0.1f), Is.False);
+        }
+
+        [Test]
+        public void IsCrushable_HealthOverFull_AboveNoMark_IsNot()
+        {
+            Assert.That(CrushRuleUseCase.IsCrushable(1.01f, CrushRuleUseCase.NO_MARK), Is.False);
+        }
+
+        [Test]
+        public void IsCrushable_NaNHealth_IsNot()
+        {
+            Assert.That(CrushRuleUseCase.IsCrushable(float.NaN, CrushRuleUseCase.NO_MARK), Is.False);
+        }
     }
 }

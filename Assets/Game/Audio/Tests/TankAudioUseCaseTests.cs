@@ -76,5 +76,34 @@ namespace Game.AudioEngine.Adapters.Tests
         [Test]
         public void Smoothing_ReachesTheTarget_AfterLongEnough() =>
             Assert.AreEqual(0.7f, TankAudioUseCase.SmoothRpm(0.2f, 0.7f, 10f), 0.001f);
+
+        // ---------- SpeedShare ----------
+
+        [TestCase(0f, 0f)]
+        [TestCase(2.5f, 0.25f)]
+        [TestCase(5f, 0.5f)]
+        [TestCase(10f, 1f)]
+        public void SpeedShare_IsTheSpeedOverTheTopSpeed(float speed, float share) =>
+            Assert.AreEqual(share, TankAudioUseCase.SpeedShare(speed, MAX_SPEED), EPSILON);
+
+        [Test]
+        public void SpeedShare_InReverse_CountsTheSameAsForward() =>
+            Assert.AreEqual(TankAudioUseCase.SpeedShare(4f, MAX_SPEED), TankAudioUseCase.SpeedShare(-4f, MAX_SPEED), EPSILON);
+
+        [Test]
+        public void SpeedShare_OverTheTopSpeed_StopsAtOne()
+        {
+            Assert.AreEqual(1f, TankAudioUseCase.SpeedShare(15f, MAX_SPEED), EPSILON);
+            Assert.AreEqual(1f, TankAudioUseCase.SpeedShare(-1000f, MAX_SPEED), EPSILON);
+        }
+
+        [Test]
+        public void SpeedShare_WithoutATopSpeed_DoesNotDivideByZero()
+        {
+            Assert.AreEqual(0f, TankAudioUseCase.SpeedShare(0f, 0f), EPSILON);
+            Assert.AreEqual(1f, TankAudioUseCase.SpeedShare(1f, 0f), EPSILON);
+            Assert.AreEqual(1f, TankAudioUseCase.SpeedShare(1f, -10f), EPSILON);
+            Assert.IsFalse(float.IsNaN(TankAudioUseCase.SpeedShare(0f, -10f)));
+        }
     }
 }

@@ -85,6 +85,52 @@ namespace Game.Tests
         }
 
         [Test]
+        public void LevelOf_TakenSkill_IsItsLevel()
+        {
+            var taken = new List<RunSkill> { new("turret", 1, true), new("armor", 4, false) };
+
+            Assert.AreEqual(1, SkillOfferUseCase.LevelOf(taken, "turret"));
+            Assert.AreEqual(4, SkillOfferUseCase.LevelOf(taken, "armor"));
+        }
+
+        [Test]
+        public void LevelOf_NotTaken_IsZero()
+        {
+            var taken = new List<RunSkill> { new("turret", 2, true) };
+
+            Assert.AreEqual(0, SkillOfferUseCase.LevelOf(taken, "magnet"));
+        }
+
+        [Test]
+        public void LevelOf_NothingTaken_IsZero() =>
+            Assert.AreEqual(0, SkillOfferUseCase.LevelOf(new List<RunSkill>(), "turret"));
+
+        [Test]
+        public void LevelOf_IdsAreCaseSensitive()
+        {
+            var taken = new List<RunSkill> { new("armor", 3, false) };
+
+            Assert.AreEqual(0, SkillOfferUseCase.LevelOf(taken, "Armor"));
+        }
+
+        [Test]
+        public void LevelOf_NullOrEmptyId_IsZeroWhenNoSkillHasIt()
+        {
+            var taken = new List<RunSkill> { new("armor", 3, false) };
+
+            Assert.AreEqual(0, SkillOfferUseCase.LevelOf(taken, null));
+            Assert.AreEqual(0, SkillOfferUseCase.LevelOf(taken, ""));
+        }
+
+        [Test]
+        public void LevelOf_SameIdTwice_TheFirstWins()
+        {
+            var taken = new List<RunSkill> { new("armor", 2, false), new("armor", 5, false) };
+
+            Assert.AreEqual(2, SkillOfferUseCase.LevelOf(taken, "armor"));
+        }
+
+        [Test]
         public void Apply_NewWeapon_GoesBeforeUpgrades()
         {
             var taken = new List<RunSkill> { new("turret", 1, true), new("armor", 1, false) };

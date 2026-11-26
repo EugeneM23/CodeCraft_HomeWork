@@ -110,6 +110,47 @@ namespace Game.Tests
             Assert.AreEqual(1f, skeleton, 1e-4f);
         }
 
+        // ---------- BiteRadius ----------
+
+        [TestCase(1f)]
+        [TestCase(0.5f)]
+        [TestCase(0f)]
+        [TestCase(-3f)]
+        public void BiteRadius_WithoutTheSkill_IsOne(float power)
+        {
+            Assert.AreEqual(1f, ShellPowerUseCase.BiteRadius(power), 1e-5f);
+        }
+
+        [Test]
+        public void BiteRadius_AtTheTopLevel_IsTopHole()
+        {
+            Assert.AreEqual(ShellPowerUseCase.TOP_HOLE, ShellPowerUseCase.BiteRadius(2.5f), 1e-4f);
+        }
+
+        [TestCase(1.3f, 1.26f)]
+        [TestCase(1.75f, 1.65f)]
+        [TestCase(2.2f, 2.04f)]
+        public void BiteRadius_WidensEvenlyWithTheLevel(float power, float expected)
+        {
+            Assert.AreEqual(expected, ShellPowerUseCase.BiteRadius(power), 1e-4f);
+        }
+
+        [Test]
+        public void BiteRadius_PastTheTopLevel_GoesOnWidening()
+        {
+            float top = ShellPowerUseCase.BiteRadius(2.5f);
+            Assert.Greater(ShellPowerUseCase.BiteRadius(4f), top);
+            Assert.AreEqual(1f + 3f * (ShellPowerUseCase.TOP_HOLE - 1f) / 1.5f, ShellPowerUseCase.BiteRadius(4f), 1e-4f);
+        }
+
+        [Test]
+        public void BiteRadius_JustOverOne_IsJustOverOne()
+        {
+            float r = ShellPowerUseCase.BiteRadius(1.0001f);
+            Assert.Greater(r, 1f);
+            Assert.Less(r, 1.001f);
+        }
+
         // ---------- The gore ----------
 
         [Test]
