@@ -59,15 +59,15 @@ namespace Game
             if (_windowModeNames != null)
                 return;
 
-            string[] keys = SettingsApplyUseCase.WindowModeKeys;
-            _windowModeNames = new string[keys.Length];
-            for (int i = 0; i < keys.Length; i++)
+            IReadOnlyList<string> keys = SettingsApplyUseCase.WindowModeKeys;
+            _windowModeNames = new string[keys.Count];
+            for (int i = 0; i < keys.Count; i++)
                 _windowModeNames[i] = UiStrings.Get(keys[i]);
 
-            int[] limits = SettingsApplyUseCase.FrameLimits;
+            IReadOnlyList<int> limits = SettingsApplyUseCase.FrameLimits;
             string noLimit = UiStrings.Get("settings.frame_limit_none");
-            _frameLimitNames = new string[limits.Length];
-            for (int i = 0; i < limits.Length; i++)
+            _frameLimitNames = new string[limits.Count];
+            for (int i = 0; i < limits.Count; i++)
                 _frameLimitNames[i] = SettingsApplyUseCase.FrameLimitName(limits[i], noLimit);
         }
 

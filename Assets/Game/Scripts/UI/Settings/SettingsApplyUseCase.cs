@@ -57,13 +57,19 @@ namespace Game
 
         // ---------- The Graphics tab's options ----------
 
-        public static readonly FullScreenMode[] WindowModes =
+        private static readonly FullScreenMode[] WindowModeTable =
             { FullScreenMode.ExclusiveFullScreen, FullScreenMode.FullScreenWindow, FullScreenMode.Windowed };
 
-        public static readonly string[] WindowModeKeys =
+        private static readonly string[] WindowModeKeyTable =
             { "settings.window_fullscreen", "settings.window_borderless", "settings.window_windowed" };
 
-        public static readonly int[] FrameLimits = { 0, 60, 120, 144 };
+        private static readonly int[] FrameLimitTable = { 0, 60, 120, 144 };
+
+        /// <summary>UiStrings keys of the window modes, in the dropdown's order.</summary>
+        public static readonly IReadOnlyList<string> WindowModeKeys = System.Array.AsReadOnly(WindowModeKeyTable);
+
+        /// <summary>The FPS limits, in the dropdown's order; 0 is no limit.</summary>
+        public static readonly IReadOnlyList<int> FrameLimits = System.Array.AsReadOnly(FrameLimitTable);
 
         /// <summary>Index shown for a mode the list does not have (MaximizedWindow): a window.</summary>
         public const int WINDOWED_INDEX = 2;
@@ -130,14 +136,14 @@ namespace Game
         /// <summary>The dropdown index of a window mode.</summary>
         public static int WindowModeIndex(FullScreenMode mode)
         {
-            int index = System.Array.IndexOf(WindowModes, mode);
+            int index = System.Array.IndexOf(WindowModeTable, mode);
             return index >= 0 ? index : WINDOWED_INDEX;
         }
 
         /// <summary>The dropdown index of an FPS limit; the first (no limit) for one not in the list.</summary>
         public static int FrameLimitIndex(int limit)
         {
-            int index = System.Array.IndexOf(FrameLimits, limit);
+            int index = System.Array.IndexOf(FrameLimitTable, limit);
             return index >= 0 ? index : 0;
         }
 
@@ -164,10 +170,10 @@ namespace Game
         /// <summary>Takes the chosen window mode into the settings; false for a bad index.</summary>
         public static bool SetWindowMode(GraphicsSettingsData graphics, int index)
         {
-            if (graphics == null || index < 0 || index >= WindowModes.Length)
+            if (graphics == null || index < 0 || index >= WindowModeTable.Length)
                 return false;
 
-            graphics.windowMode = WindowModes[index];
+            graphics.windowMode = WindowModeTable[index];
             return true;
         }
 
@@ -194,10 +200,10 @@ namespace Game
         /// <summary>Takes the chosen FPS limit into the settings; false for a bad index.</summary>
         public static bool SetFrameLimit(GraphicsSettingsData graphics, int index)
         {
-            if (graphics == null || index < 0 || index >= FrameLimits.Length)
+            if (graphics == null || index < 0 || index >= FrameLimitTable.Length)
                 return false;
 
-            graphics.frameRateLimit = FrameLimits[index];
+            graphics.frameRateLimit = FrameLimitTable[index];
             return true;
         }
     }

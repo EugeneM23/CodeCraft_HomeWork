@@ -13,7 +13,7 @@ namespace Game
     public static class DebugPanelUseCase
     {
         /// <summary>Scenes of the voxel sandbox: a release build allows the panel only there.</summary>
-        public static readonly string[] SandboxScenes = { "VoxelSandbox", "VoxelSandbox_Level", "VillageBlockout", "TestTown" };
+        private static readonly string[] SandboxScenes = { "VoxelSandbox", "VoxelSandbox_Level", "VillageBlockout", "TestTown" };
 
         /// <summary>Share of a new frame in the smoothed frame time.</summary>
         public const float FRAME_SMOOTHING = 0.05f;
