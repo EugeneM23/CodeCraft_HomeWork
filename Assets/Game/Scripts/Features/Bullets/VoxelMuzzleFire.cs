@@ -9,6 +9,7 @@ namespace Game
     /// cannon also puffs flame out sideways from its muzzle brake and lights a brief flash; the machine gun's round
     /// is a much smaller copy whose flicker borrows <see cref="BulletHotSpots"/>' light ring. One shared object, made
     /// on the first shot; its arrays are a fixed pool (the oldest cube is reused), drawn in one instanced call.
+    /// What a shot throws and how it flies and cools is <see cref="VoxelMuzzleFireUseCase"/>.
     /// </summary>
     public sealed class VoxelMuzzleFire : MonoBehaviour
     {
@@ -25,13 +26,8 @@ namespace Game
         private const float MG_FLASH_TIME = 0.07f;
         private const float MG_FLASH_INTENSITY = 30f;
         private const float MG_FLASH_RANGE = 9f;
-        private const float GRAVITY = 14f;
 
         private static readonly int InstanceColorId = Shader.PropertyToID("_InstColor");
-        private static readonly Color WhiteHot = new(1f, 0.92f, 0.62f);
-        private static readonly Color Orange = new(1f, 0.45f, 0.08f);
-        private static readonly Color Red = new(0.75f, 0.1f, 0.02f);
-        private static readonly Color Dark = new(0.12f, 0.06f, 0.05f);
         private static VoxelMuzzleFire s_instance;
 
         private readonly Vector3[] _position = new Vector3[MAX];
@@ -87,15 +83,7 @@ namespace Game
         /// Colour of a flame cube at <paramref name="t"/> (0 just out, 1 gone): white-yellow, orange, red, dark.
         /// The alpha is how bright it glows (0..1).
         /// </summary>
-        public static Color FlameColor(float t)
-        {
-            t = Mathf.Clamp01(t);
-            Color c = t < 0.25f ? Color.Lerp(WhiteHot, Orange, t / 0.25f)
-                : t < 0.6f ? Color.Lerp(Orange, Red, (t - 0.25f) / 0.35f)
-                : Color.Lerp(Red, Dark, (t - 0.6f) / 0.4f);
-            c.a = 1f - t * t;
-            return c;
-        }
+        public static Color FlameColor(float t) => VoxelMuzzleFireUseCase.FlameColor(t);
 
         private static VoxelMuzzleFire Instance
         {
@@ -144,55 +132,35 @@ namespace Game
         {
             if (cannon)
             {
-                // The main tongue: a cone out along the barrel, the core fastest.
-                for (int k = 0; k < 44; k++)
-                    Flame(origin, Cone(forward, 0.28f) * Random.Range(7f, 22f), carry, Random.Range(0.15f, 0.3f),
-                        Random.Range(0.09f, 0.2f));
-                // The muzzle brake: two short jets out sideways, a little forward.
-                for (int k = 0; k < 16; k++)
-                {
-                    Vector3 side = (k & 1) == 0 ? right : -right;
-                    Flame(origin, Cone(side * 0.9f + forward * 0.45f, 0.3f) * Random.Range(4f, 9f), carry,
-                        Random.Range(0.12f, 0.22f), Random.Range(0.08f, 0.15f));
-                }
-                for (int k = 0; k < 26; k++)
-                    Spark(origin, Cone(forward, 0.4f) * Random.Range(14f, 32f), carry, Random.Range(0.25f, 0.6f),
-                        Random.Range(0.025f, 0.045f));
+                for (int k = 0; k < VoxelMuzzleFireUseCase.CANNON_FLAMES; k++)
+                    Add(origin, VoxelMuzzleFireUseCase.CannonFlame(forward, carry), VoxelMuzzleFireUseCase.FLAME);
+                for (int k = 0; k < VoxelMuzzleFireUseCase.BRAKE_FLAMES; k++)
+                    Add(origin, VoxelMuzzleFireUseCase.BrakeFlame(k, forward, right, carry), VoxelMuzzleFireUseCase.FLAME);
+                for (int k = 0; k < VoxelMuzzleFireUseCase.CANNON_SPARKS; k++)
+                    Add(origin, VoxelMuzzleFireUseCase.CannonSpark(forward, carry), VoxelMuzzleFireUseCase.SPARK);
 
                 Flash(origin + forward * 1.2f, FLASH_INTENSITY, FLASH_RANGE, FLASH_TIME);
             }
             else
             {
-                int flames = Random.Range(5, 9);
+                int flames = VoxelMuzzleFireUseCase.MachineGunFlames();
                 for (int k = 0; k < flames; k++)
-                    Flame(origin, Cone(forward, 0.18f) * Random.Range(4f, 10f), carry, Random.Range(0.07f, 0.13f),
-                        Random.Range(0.07f, 0.12f));
-                int sparks = Random.Range(2, 5);
+                    Add(origin, VoxelMuzzleFireUseCase.MachineGunFlame(forward, carry), VoxelMuzzleFireUseCase.FLAME);
+                int sparks = VoxelMuzzleFireUseCase.MachineGunSparks();
                 for (int k = 0; k < sparks; k++)
-                    Spark(origin, Cone(forward, 0.35f) * Random.Range(10f, 22f), carry, Random.Range(0.12f, 0.3f),
-                        Random.Range(0.015f, 0.025f));
+                    Add(origin, VoxelMuzzleFireUseCase.MachineGunSpark(forward, carry), VoxelMuzzleFireUseCase.SPARK);
                 Flash(origin + forward * 0.5f, MG_FLASH_INTENSITY, MG_FLASH_RANGE, MG_FLASH_TIME);
             }
         }
 
-        private static Vector3 Cone(Vector3 axis, float spread) =>
-            (axis.normalized + Random.insideUnitSphere * spread).normalized;
-
-        private void Flame(Vector3 at, Vector3 velocity, Vector3 carry, float life, float size) =>
-            Add(at, velocity + carry, life, size, 0);
-
-        private void Spark(Vector3 at, Vector3 velocity, Vector3 carry, float life, float size) =>
-            Add(at, velocity + carry, life, size, 1);
-
-        private void Add(Vector3 at, Vector3 velocity, float life, float size, byte kind)
+        private void Add(Vector3 at, in VoxelMuzzleFireUseCase.Puff puff, byte kind)
         {
-            // Full: the oldest-looking one goes (any slot; the pool is a swap-remove list).
-            int i = _count < MAX ? _count++ : Random.Range(0, MAX);
+            int i = VfxUseCase.TakeSlot(ref _count, MAX);
             _position[i] = at;
-            _velocity[i] = velocity;
+            _velocity[i] = puff.Velocity;
             _age[i] = 0f;
-            _life[i] = life;
-            _size[i] = size;
+            _life[i] = puff.Life;
+            _size[i] = puff.Size;
             _kind[i] = kind;
         }
 
@@ -221,14 +189,12 @@ namespace Game
                 if (_lightAge[i] >= _lightTime[i])
                     continue;
                 _lightAge[i] += dt;
-                float f = 1f - Mathf.Clamp01(_lightAge[i] / _lightTime[i]);
-                _lights[i].intensity = _lightPeak[i] * f * f;
+                _lights[i].intensity = VfxUseCase.FadeQuadratic(_lightPeak[i], _lightAge[i], _lightTime[i]);
                 _lights[i].enabled = _lightAge[i] < _lightTime[i];
             }
 
-            // Flame brakes hard in the air and lifts a little; sparks keep going and fall.
-            float flameDamp = Mathf.Exp(-9f * dt);
-            float sparkDamp = Mathf.Exp(-1.2f * dt);
+            float flameDamp = VoxelMuzzleFireUseCase.FlameDamp(dt);
+            float sparkDamp = VoxelMuzzleFireUseCase.SparkDamp(dt);
             int n = 0;
             for (int i = 0; i < _count; i++)
             {
@@ -246,36 +212,13 @@ namespace Game
                     continue;
                 }
 
-                Vector3 v = _velocity[i];
                 float t = _age[i] / _life[i];
-                if (_kind[i] == 0)
-                {
-                    v *= flameDamp;
-                    v.y += 2f * dt;
-                    _velocity[i] = v;
-                    _position[i] += v * dt;
-                    Color c = FlameColor(t);
-                    // Swells a moment as it leaves the muzzle, then shrinks away as it cools.
-                    float size = _size[i] * (t < 0.2f ? Mathf.Lerp(0.6f, 1.2f, t / 0.2f) : Mathf.Lerp(1.2f, 0.2f, (t - 0.2f) / 0.8f));
-                    float glow = Mathf.Lerp(0.3f, 4.5f, c.a);
-                    _matrices[n] = Matrix4x4.TRS(_position[i], Quaternion.identity, new Vector3(size, size, size));
-                    _colors[n] = new Vector4(c.r * glow, c.g * glow, c.b * glow, Mathf.Clamp01(c.a * 1.5f));
-                }
+                if (_kind[i] == VoxelMuzzleFireUseCase.FLAME)
+                    VoxelMuzzleFireUseCase.StepFlame(ref _position[i], ref _velocity[i], _size[i], t, flameDamp, dt,
+                        out _matrices[n], out _colors[n]);
                 else
-                {
-                    v *= sparkDamp;
-                    v.y -= GRAVITY * dt;
-                    _velocity[i] = v;
-                    _position[i] += v * dt;
-                    float speed = v.magnitude;
-                    float length = _size[i] + speed * 0.014f;
-                    Quaternion look = speed > 0.01f ? Quaternion.LookRotation(v / speed) : Quaternion.identity;
-                    float width = _size[i] * (1f - 0.5f * t);
-                    _matrices[n] = Matrix4x4.TRS(_position[i], look, new Vector3(width, width, length));
-                    Color hot = Color.Lerp(new Color(1f, 0.95f, 0.75f), new Color(1f, 0.55f, 0.12f), Mathf.Clamp01(t * 1.6f));
-                    Color c = Color.Lerp(hot, new Color(0.9f, 0.18f, 0.04f), Mathf.Clamp01(t * 2f - 1f)) * Mathf.Lerp(10f, 3f, t);
-                    _colors[n] = new Vector4(c.r, c.g, c.b, 1f);
-                }
+                    VoxelMuzzleFireUseCase.StepSpark(ref _position[i], ref _velocity[i], _size[i], t, sparkDamp, dt,
+                        out _matrices[n], out _colors[n]);
                 n++;
             }
 
