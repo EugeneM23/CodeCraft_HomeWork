@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Atomic.Entities;
 using Unity.Profiling;
 using UnityEngine;
@@ -111,7 +110,7 @@ namespace Game.AIKit.Adapters
         /// <summary>Health and damage multiplier of this arena's enemies.</summary>
         public float Strength { get; private set; } = 1f;
 
-        public int LiveLimit => _waves != null && _waves.liveLimit > 0 ? _waves.liveLimit : DEFAULT_LIVE_LIMIT;
+        public int LiveLimit => ArenaWaveUseCase.LiveLimit(_waves);
 
         /// <summary>Waves started so far.</summary>
         public int WavesStarted => _nextWave;
@@ -161,8 +160,7 @@ namespace Game.AIKit.Adapters
         public void Begin(int arenaIndex, ArenaWaves waves, IArenaBurrows layout)
         {
             ResetForArena(layout?.Bounds);
-            float chapter = waves != null && waves.chapterMultiplier > 0f ? waves.chapterMultiplier : 1f;
-            StartArena(arenaIndex, waves, layout, LULL, chapter * (1f + ARENA_STRENGTH_STEP * (Mathf.Max(1, arenaIndex) - 1)));
+            StartArena(arenaIndex, waves, layout, LULL, ArenaWaveUseCase.Strength(waves, arenaIndex));
         }
 
         /// <summary>
@@ -216,7 +214,7 @@ namespace Game.AIKit.Adapters
                 ArenaWave[] waves = _waves != null ? _waves.waves : null;
                 int waveCount = waves?.Length ?? 0;
                 int serial = _arenaSerial;
-                while (_nextWave < waveCount && fight >= (waves[_nextWave]?.delay ?? 0f))
+                while (ArenaWaveUseCase.IsWaveDue(waves, waveCount, _nextWave, fight))
                 {
                     StartWave(waves[_nextWave], _nextWave++);
                     if (!_running || serial != _arenaSerial)
@@ -228,8 +226,7 @@ namespace Game.AIKit.Adapters
                 ReleaseSummons(horde, deltaTime);
                 ReleaseQueue(horde, hasTank, tank, deltaTime);
 
-                if (!_cleared && _nextWave >= waveCount && Queued == 0 && _summonCount == 0
-                    && (horde?.AliveCount ?? 0) == 0)
+                if (!_cleared && ArenaWaveUseCase.IsCleared(_nextWave, waveCount, Queued, _summonCount, horde))
                 {
                     _cleared = true;
                     End();
@@ -261,8 +258,9 @@ namespace Game.AIKit.Adapters
             _cleared = false;
 
             int total = waves != null ? waves.TotalCount : 0;
-            if (_queue.Length < total)
-                _queue = new EnemyKind[Mathf.NextPowerOfTwo(total)];
+            int capacity = ArenaWaveUseCase.QueueCapacity(_queue.Length, total);
+            if (capacity != _queue.Length)
+                _queue = new EnemyKind[capacity];
             int burrowCount = burrows?.BurrowPoints?.Count ?? 0;
             if (_opened.Length != burrowCount)
             {
@@ -270,11 +268,7 @@ namespace Game.AIKit.Adapters
                 _busyUntil = new float[burrowCount];
             }
 
-            for (int i = 0; i < burrowCount; i++)
-            {
-                _opened[i] = false;
-                _busyUntil[i] = float.MinValue;
-            }
+            ArenaBurrowUseCase.CloseAll(_opened, _busyUntil, burrowCount);
 
             if (waves == null && !_warnedNoWaves)
             {
@@ -291,24 +285,8 @@ namespace Game.AIKit.Adapters
         {
             if (wave != null)
             {
-                _interval = Mathf.Max(0f, wave.spawnInterval);
-                ArenaWaveEntry[] entries = wave.entries;
-                // Interleaved: a wave of crawlers and spitters comes out mixed, not kind after kind.
-                for (int round = 0; entries != null; round++)
-                {
-                    bool any = false;
-                    for (int e = 0; e < entries.Length; e++)
-                    {
-                        if (round >= entries[e].count)
-                            continue;
-                        any = true;
-                        if (_queueTail < _queue.Length)
-                            _queue[_queueTail++] = entries[e].kind;
-                    }
-
-                    if (!any)
-                        break;
-                }
+                _interval = ArenaWaveUseCase.SpawnInterval(wave);
+                ArenaWaveUseCase.Enqueue(wave, _queue, ref _queueTail);
             }
 
             AIEvents.RaiseWaveStarted(index);
@@ -319,19 +297,17 @@ namespace Game.AIKit.Adapters
         {
             int live = Live;
             int limit = LiveLimit;
-            if (live < limit * REFILL_SHARE)
-                _refilling = true;
-            if (live >= limit)
-                _refilling = false;
+            _refilling = ArenaWaveUseCase.Refill(_refilling, live, limit);
 
             _releaseTimer -= deltaTime;
             while (_queueHead < _queueTail && _refilling && _releaseTimer <= 0f)
             {
                 EnemyKind kind = _queue[_queueHead];
-                int burrow = PickFar(hasTank, tank);
+                int burrow = ArenaBurrowUseCase.PickFar(_burrows?.BurrowPoints, _busyUntil, _clock, hasTank, tank);
                 if (burrow < 0)
                     break;
-                if (!Spawn(horde, kind, burrow, out bool unsupported) && !unsupported)
+                if (!ArenaBurrowUseCase.TryEmerge(horde, _burrows, _opened, _busyUntil, _clock, kind, burrow, Strength, out bool unsupported)
+                    && !unsupported)
                     break; // the horde is full: try again next frame
                 _queueHead++;
                 if (unsupported)
@@ -351,10 +327,11 @@ namespace Game.AIKit.Adapters
             while (_summonCount > 0 && _summonTimer <= 0f)
             {
                 SummonRequest s = _summons[_summonHead];
-                int burrow = PickNear(s.Near);
+                int burrow = ArenaBurrowUseCase.PickNear(_burrows?.BurrowPoints, _busyUntil, _clock, s.Near);
                 if (burrow < 0)
                     break;
-                if (!Spawn(horde, s.Kind, burrow, out bool unsupported) && !unsupported)
+                if (!ArenaBurrowUseCase.TryEmerge(horde, _burrows, _opened, _busyUntil, _clock, s.Kind, burrow, Strength, out bool unsupported)
+                    && !unsupported)
                     break;
                 _summonHead = (_summonHead + 1) % MAX_SUMMONS;
                 _summonCount--;
@@ -363,81 +340,6 @@ namespace Game.AIKit.Adapters
 
             if (_summonTimer < 0f)
                 _summonTimer = 0f;
-        }
-
-        private bool Spawn(IArenaHorde horde, EnemyKind kind, int burrow, out bool unsupported)
-        {
-            unsupported = false;
-            if (horde == null)
-                return false;
-            if (!HordeKinds.TryGetRow(kind, out _))
-            {
-                unsupported = true; // a kind the horde does not have (yet): dropped
-                return false;
-            }
-
-            // An open burrow just gives its point again; a closed one is torn open (crater, sound) only once a monster
-            // really comes out of it, so a failed spawn leaves it closed and silent.
-            Vector3 at = _opened[burrow] ? _burrows.OpenBurrow(burrow) : _burrows.BurrowPoints[burrow];
-            if (!horde.Spawn(kind, at, Strength, Strength))
-                return false;
-            _busyUntil[burrow] = _clock + horde.EmergeSeconds;
-            if (!_opened[burrow])
-            {
-                _opened[burrow] = true;
-                horde.BurrowOpened(_burrows.OpenBurrow(burrow));
-            }
-
-            return true;
-        }
-
-        /// <summary>The free burrow farthest from the tank among those at least <see cref="MIN_BURROW_DISTANCE"/> from it; -1 if none.</summary>
-        private int PickFar(bool hasTank, Vector3 tank)
-        {
-            IReadOnlyList<Vector3> points = _burrows?.BurrowPoints;
-            if (points == null)
-                return -1;
-            int best = -1;
-            float bestSq = MIN_BURROW_DISTANCE * MIN_BURROW_DISTANCE;
-            for (int i = 0; i < points.Count && i < _busyUntil.Length; i++)
-            {
-                if (_busyUntil[i] > _clock)
-                    continue;
-                if (!hasTank)
-                    return i;
-                Vector3 d = points[i] - tank;
-                d.y = 0f;
-                float sq = d.sqrMagnitude;
-                if (sq < bestSq)
-                    continue;
-                bestSq = sq;
-                best = i;
-            }
-
-            return best;
-        }
-
-        /// <summary>The free burrow nearest <paramref name="near"/>; -1 if all are busy.</summary>
-        private int PickNear(Vector3 near)
-        {
-            IReadOnlyList<Vector3> points = _burrows?.BurrowPoints;
-            if (points == null)
-                return -1;
-            int best = -1;
-            float bestSq = float.MaxValue;
-            for (int i = 0; i < points.Count && i < _busyUntil.Length; i++)
-            {
-                if (_busyUntil[i] > _clock)
-                    continue;
-                Vector3 d = points[i] - near;
-                d.y = 0f;
-                if (d.sqrMagnitude >= bestSq)
-                    continue;
-                bestSq = d.sqrMagnitude;
-                best = i;
-            }
-
-            return best;
         }
 
         private bool TryGetTank(out Vector3 position)
@@ -526,7 +428,7 @@ namespace Game.AIKit.Adapters
                 // No arena service: a stand-in arena round the tank, the grid rebuilt over it first (its burrows stand
                 // on the new grid's ground).
                 TryGetTank(out Vector3 tank);
-                Bounds area = EdgeBurrowsLayout.Around(tank, FALLBACK_SIZE, 1).Bounds;
+                Bounds area = ArenaBurrowUseCase.StandInArea(tank, FALLBACK_SIZE);
                 ResetForArena(area);
                 GroundOf(out Func<Vector3, float> ground);
                 burrows = new EdgeBurrowsLayout(area, FALLBACK_BURROWS, ground);
