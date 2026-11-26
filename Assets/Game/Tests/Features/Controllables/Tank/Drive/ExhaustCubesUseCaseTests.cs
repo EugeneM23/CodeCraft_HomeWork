@@ -10,6 +10,9 @@ namespace Game.Tests
 
         private GameObject _pipeObject;
         private ParticleSystem _pipe;
+        private Mesh _mesh;
+        private Material _material;
+        private bool _madeMaterial;
 
         [SetUp]
         public void SetUp()
@@ -17,15 +20,23 @@ namespace Game.Tests
             _pipeObject = new GameObject("ExhaustPipe");
             _pipe = _pipeObject.AddComponent<ParticleSystem>();
             _pipe.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            _mesh = ExhaustCubesUseCase.BuildMesh();
+            _material = ExhaustCubesUseCase.LoadMaterial(out _madeMaterial);
         }
 
         [TearDown]
-        public void TearDown() => Object.DestroyImmediate(_pipeObject);
+        public void TearDown()
+        {
+            Object.DestroyImmediate(_pipeObject);
+            Object.DestroyImmediate(_mesh);
+            if (_madeMaterial)
+                Object.DestroyImmediate(_material);
+        }
 
         [Test]
         public void NullPipe_DoesNothing()
         {
-            Assert.DoesNotThrow(() => ExhaustCubesUseCase.Setup(null, new VoxelExhaustSettings()));
+            Assert.DoesNotThrow(() => ExhaustCubesUseCase.Setup(null, new VoxelExhaustSettings(), _mesh, _material));
         }
 
         [Test]
@@ -33,7 +44,7 @@ namespace Game.Tests
         {
             int before = _pipe.main.maxParticles;
 
-            ExhaustCubesUseCase.Setup(_pipe, null);
+            ExhaustCubesUseCase.Setup(_pipe, null, _mesh, _material);
 
             Assert.That(_pipe.main.maxParticles, Is.EqualTo(before));
             Assert.That(_pipe.GetComponent<ParticleSystemRenderer>().renderMode,
@@ -45,7 +56,7 @@ namespace Game.Tests
         {
             var s = new VoxelExhaustSettings { Lifetime = new Vector2(1.5f, 2.5f) };
 
-            ExhaustCubesUseCase.Setup(_pipe, s);
+            ExhaustCubesUseCase.Setup(_pipe, s, _mesh, _material);
 
             ParticleSystem.MainModule main = _pipe.main;
             Assert.That(main.startLifetime.mode, Is.EqualTo(ParticleSystemCurveMode.TwoConstants));
@@ -62,7 +73,7 @@ namespace Game.Tests
         {
             var s = new VoxelExhaustSettings { Cone = 20f };
 
-            ExhaustCubesUseCase.Setup(_pipe, s);
+            ExhaustCubesUseCase.Setup(_pipe, s, _mesh, _material);
 
             Assert.That(_pipe.shape.enabled, Is.True);
             Assert.That(_pipe.shape.shapeType, Is.EqualTo(ParticleSystemShapeType.Cone));
@@ -74,7 +85,7 @@ namespace Game.Tests
         {
             var s = new VoxelExhaustSettings { Grow = 4f };
 
-            ExhaustCubesUseCase.Setup(_pipe, s);
+            ExhaustCubesUseCase.Setup(_pipe, s, _mesh, _material);
 
             ParticleSystem.SizeOverLifetimeModule size = _pipe.sizeOverLifetime;
             Assert.That(size.enabled, Is.True);
@@ -91,7 +102,7 @@ namespace Game.Tests
         {
             var s = new VoxelExhaustSettings { Grow = grow };
 
-            ExhaustCubesUseCase.Setup(_pipe, s);
+            ExhaustCubesUseCase.Setup(_pipe, s, _mesh, _material);
 
             ParticleSystem.MinMaxCurve curve = _pipe.sizeOverLifetime.size;
             Assert.That(curve.curveMultiplier, Is.EqualTo(1f).Within(EPS));
@@ -104,7 +115,7 @@ namespace Game.Tests
         {
             var s = new VoxelExhaustSettings { Drag = 3f, Rise = 0.5f };
 
-            ExhaustCubesUseCase.Setup(_pipe, s);
+            ExhaustCubesUseCase.Setup(_pipe, s, _mesh, _material);
 
             Assert.That(_pipe.limitVelocityOverLifetime.enabled, Is.True);
             Assert.That(_pipe.limitVelocityOverLifetime.drag.constant, Is.EqualTo(3f).Within(EPS));
@@ -120,7 +131,7 @@ namespace Game.Tests
         {
             var s = new VoxelExhaustSettings { Noise = 2f };
 
-            ExhaustCubesUseCase.Setup(_pipe, s);
+            ExhaustCubesUseCase.Setup(_pipe, s, _mesh, _material);
 
             Assert.That(_pipe.noise.enabled, Is.True);
             Assert.That(_pipe.noise.strength.constant, Is.EqualTo(0.6f).Within(EPS));
@@ -132,7 +143,7 @@ namespace Game.Tests
         {
             var s = new VoxelExhaustSettings { Noise = noise };
 
-            ExhaustCubesUseCase.Setup(_pipe, s);
+            ExhaustCubesUseCase.Setup(_pipe, s, _mesh, _material);
 
             Assert.That(_pipe.noise.enabled, Is.False);
         }
@@ -142,7 +153,7 @@ namespace Game.Tests
         {
             var s = new VoxelExhaustSettings { FadeStart = 0.4f };
 
-            ExhaustCubesUseCase.Setup(_pipe, s);
+            ExhaustCubesUseCase.Setup(_pipe, s, _mesh, _material);
 
             Gradient gradient = _pipe.colorOverLifetime.color.gradient;
             Assert.That(_pipe.colorOverLifetime.enabled, Is.True);
@@ -157,7 +168,7 @@ namespace Game.Tests
         {
             var s = new VoxelExhaustSettings { FadeStart = -1f };
 
-            ExhaustCubesUseCase.Setup(_pipe, s);
+            ExhaustCubesUseCase.Setup(_pipe, s, _mesh, _material);
 
             Gradient gradient = _pipe.colorOverLifetime.color.gradient;
             Assert.That(gradient.Evaluate(0f).a, Is.EqualTo(1f).Within(1e-3f));
@@ -170,7 +181,7 @@ namespace Game.Tests
         {
             var s = new VoxelExhaustSettings { FadeStart = 2f };
 
-            ExhaustCubesUseCase.Setup(_pipe, s);
+            ExhaustCubesUseCase.Setup(_pipe, s, _mesh, _material);
 
             Gradient gradient = _pipe.colorOverLifetime.color.gradient;
             Assert.That(gradient.Evaluate(0f).a, Is.EqualTo(1f).Within(1e-3f));
@@ -180,7 +191,7 @@ namespace Game.Tests
         [Test]
         public void TumbleOn_CollisionTrailsLightsSheetOff()
         {
-            ExhaustCubesUseCase.Setup(_pipe, new VoxelExhaustSettings());
+            ExhaustCubesUseCase.Setup(_pipe, new VoxelExhaustSettings(), _mesh, _material);
 
             Assert.That(_pipe.rotationOverLifetime.enabled, Is.True);
             Assert.That(_pipe.rotationOverLifetime.separateAxes, Is.True);
@@ -193,7 +204,7 @@ namespace Game.Tests
         [Test]
         public void Renderer_DrawsInstancedCubeMeshes_WithoutShadows()
         {
-            ExhaustCubesUseCase.Setup(_pipe, new VoxelExhaustSettings());
+            ExhaustCubesUseCase.Setup(_pipe, new VoxelExhaustSettings(), _mesh, _material);
 
             var renderer = _pipe.GetComponent<ParticleSystemRenderer>();
             Assert.That(renderer.renderMode, Is.EqualTo(ParticleSystemRenderMode.Mesh));
@@ -206,6 +217,22 @@ namespace Game.Tests
         }
 
         [Test]
+        public void LoadMaterial_AnInstancedMaterial()
+        {
+            Assert.That(_material, Is.Not.Null);
+            Assert.That(_material.enableInstancing || !_madeMaterial, Is.True, "a made one is instanced");
+        }
+
+        [Test]
+        public void Renderer_TakesTheGivenMeshAndMaterial()
+        {
+            ExhaustCubesUseCase.Setup(_pipe, new VoxelExhaustSettings(), _mesh, _material);
+            var renderer = _pipe.GetComponent<ParticleSystemRenderer>();
+            Assert.That(renderer.mesh, Is.SameAs(_mesh));
+            Assert.That(renderer.sharedMaterial, Is.SameAs(_material));
+        }
+
+        [Test]
         public void TwoPipes_ShareTheMeshAndTheMaterial()
         {
             var other = new GameObject("OtherPipe");
@@ -213,8 +240,8 @@ namespace Game.Tests
             {
                 ParticleSystem second = other.AddComponent<ParticleSystem>();
 
-                ExhaustCubesUseCase.Setup(_pipe, new VoxelExhaustSettings());
-                ExhaustCubesUseCase.Setup(second, new VoxelExhaustSettings());
+                ExhaustCubesUseCase.Setup(_pipe, new VoxelExhaustSettings(), _mesh, _material);
+                ExhaustCubesUseCase.Setup(second, new VoxelExhaustSettings(), _mesh, _material);
 
                 var a = _pipe.GetComponent<ParticleSystemRenderer>();
                 var b = second.GetComponent<ParticleSystemRenderer>();

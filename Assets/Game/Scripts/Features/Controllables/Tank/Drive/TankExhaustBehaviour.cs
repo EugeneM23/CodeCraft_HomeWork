@@ -50,6 +50,11 @@ namespace Game
         private float[] _carry;
         private bool _pipesKnown;
 
+        // The particle cubes' mesh and material (ExhaustCubesUseCase), made at init when the pipes draw cubes.
+        private Mesh _cubeMesh;
+        private Material _cubeMaterial;
+        private bool _ownsCubeMaterial;
+
         public TankExhaustBehaviour(ParticleSystem[] pipes, TankEngine engine, float acceleration, float boostMultiplier,
             VoxelExhaustSettings voxel = null)
         {
@@ -69,13 +74,19 @@ namespace Game
             _boost = entity.TryGetDriveBoost(out IReactiveVariable<bool> boost) ? boost : null;
 
             bool cubes = Cubes;
+            if (cubes)
+            {
+                _cubeMesh = ExhaustCubesUseCase.BuildMesh();
+                _cubeMaterial = ExhaustCubesUseCase.LoadMaterial(out _ownsCubeMaterial);
+            }
+
             foreach (ParticleSystem pipe in _pipes)
             {
                 if (pipe == null)
                     continue;
 
                 if (cubes)
-                    ExhaustCubesUseCase.Setup(pipe, _voxel);
+                    ExhaustCubesUseCase.Setup(pipe, _voxel, _cubeMesh, _cubeMaterial);
                 var emission = pipe.emission;
                 emission.rateOverTime = 0f;
                 emission.rateOverDistance = 0f;
@@ -87,7 +98,16 @@ namespace Game
         private bool Cubes => _voxel != null && !_voxel.Voxel && _voxel.ParticleCubes;
 
         // The cloud's native copies (VoxelExhaustCloud.Burst).
-        public void Dispose(IEntity entity) => _cloud?.Dispose();
+        public void Dispose(IEntity entity)
+        {
+            _cloud?.Dispose();
+            if (_cubeMesh != null)
+                Object.Destroy(_cubeMesh);
+            if (_ownsCubeMaterial && _cubeMaterial != null)
+                Object.Destroy(_cubeMaterial);
+            _cubeMesh = null;
+            _cubeMaterial = null;
+        }
 
         public void Tick(IEntity entity, float deltaTime)
         {
