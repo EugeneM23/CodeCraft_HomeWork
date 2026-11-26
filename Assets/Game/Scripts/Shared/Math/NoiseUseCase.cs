@@ -5,7 +5,10 @@ namespace Game
     /// <summary>Procedural noise on the plane, shared by every feature that wants a natural-looking pattern (mud relief).</summary>
     public static class NoiseUseCase
     {
-        /// <summary>Three octaves of value noise at <paramref name="p"/>, 0..1; the same point always gives the same value.</summary>
+        /// <summary>
+        /// Three octaves of value noise at <paramref name="p"/>, 0..1; the same point always gives the same value. The same
+        /// sum as MudFbm in Shaders/Mud/MudCommon.hlsl, so the CPU and the GPU see the same ground: change both together.
+        /// </summary>
         public static float Fbm(Vector2 p)
         {
             float sum = 0f;
