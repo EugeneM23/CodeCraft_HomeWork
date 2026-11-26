@@ -21,15 +21,21 @@ namespace Game.AIKit.Adapters
         private float _timer;
         private bool _wasOn = true;
         private HouseZombies _houses;
+        private readonly IGameContext _game;   // keeps it while it lives (AIContextAPI.SandboxHorde); null: none
+        private DebugEntry[] _debug;           // its lines on the debug panel, gone with it
 
         /// <summary>The houses' zombies (HouseZombies): their stocks and streams.</summary>
         public HouseZombies Houses => _houses;
 
-        public SandboxHordeBehaviour(SandboxHordeConfig config, HordeBehaviour horde)
+        public SandboxHordeBehaviour(SandboxHordeConfig config, HordeBehaviour horde, IGameContext game)
         {
             _config = config;
             _horde = horde;
+            _game = game;
         }
+
+        /// <summary>Its lines on the debug panel (SandboxHorde.Create): taken off when it goes.</summary>
+        public void Own(DebugEntry[] debug) => _debug = debug;
 
         public HordeBehaviour Horde => _horde;
 
@@ -47,17 +53,26 @@ namespace Game.AIKit.Adapters
         /// <summary>How many times the level grid was moved back over the map.</summary>
         public int NavRestores { get; private set; }
 
+        // The context is there and not destroyed (it may go first when the scene unloads).
+        private bool HasGame() => _game != null && !(_game is UnityEngine.Object unity && unity == null);
+
         public void Init(IEntity entity)
         {
             _timer = _config.firstDelay;
             _houses = new HouseZombies(_horde);
-            SandboxHorde.SetActive(this);
+            if (HasGame())
+                _game.SetSandboxHorde(this);
         }
 
         public void Dispose(IEntity entity)
         {
             _houses?.Dispose();
-            SandboxHorde.ClearActive(this);
+            if (HasGame() && _game.TryGetSandboxHorde(out SandboxHordeBehaviour kept) && ReferenceEquals(kept, this))
+                _game.DelSandboxHorde();
+            if (_debug != null)
+                foreach (DebugEntry line in _debug)
+                    DebugPanelRegistry.Remove(line);
+            _debug = null;
         }
 
         public void Tick(IEntity entity, float deltaTime)
@@ -113,7 +128,7 @@ namespace Game.AIKit.Adapters
         /// </summary>
         private void KeepGridOverMap()
         {
-            IEntity level = LevelAI.Current;
+            IEntity level = _horde.Level;
             if (level == null || !level.TryGetLevelNavigation(out LevelNav nav) || nav == null || !nav.IsBuilt)
                 return;
             if (HordeMapUseCase.CoversMap(nav.Grid.Settings, _config.mapMin, _config.mapMax))

@@ -30,6 +30,33 @@ namespace Game.AIKit.Adapters
         }
 
         /// <summary>
+        /// An entity at <paramref name="position"/>, <paramref name="scale"/> times its size, put together at once by its
+        /// <typeparamref name="T"/> installer (a boss's body: its values and behaviours), which the entity also takes
+        /// apart when it is destroyed. Its behaviours tick from the world (on the game loop: they stand still on pause).
+        /// </summary>
+        public static MonoEntity Create<T>(string name, Vector3 position, Quaternion rotation, float scale = 1f)
+            where T : MonoEntityInstaller
+        {
+            // The list is the entity's own: the installer added to it after the GameObject exists is installed and
+            // uninstalled with the entity (MonoEntity.Install / Uninstall).
+            var installers = new System.Collections.Generic.List<MonoEntityInstaller>(1);
+            MonoEntity entity = MonoEntity.Create(new MonoEntity.CreateArgs
+            {
+                name = name,
+                installOnAwake = false,
+                uninstallOnDestroy = true,
+                disposeValues = true,
+                useUnityLifecycle = true,
+                sceneInstallers = installers
+            });
+            entity.transform.SetPositionAndRotation(position, rotation);
+            entity.transform.localScale = Vector3.one * scale;
+            installers.Add(entity.gameObject.AddComponent<T>());
+            entity.Install();
+            return entity;
+        }
+
+        /// <summary>
         /// Makes <paramref name="entity"/> an agent with <paramref name="graph"/>, the body's up being
         /// <paramref name="up"/>; gives back the intent its body reads.
         /// </summary>

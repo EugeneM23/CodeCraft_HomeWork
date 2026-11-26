@@ -33,7 +33,7 @@ namespace Game.Tests
             // (HouseZombies, HouseRoachCrawlUseCase): seeded, the run is the same from one test run to the next.
             Random.InitState(20261126);
             yield return SandboxSceneRig.Load();
-            HouseZombies houses = SandboxHorde.Active.Houses;
+            HouseZombies houses = SandboxSceneRig.Horde.Houses;
             Assert.That(houses, Is.Not.Null, "the sandbox's house zombies");
             SandboxHouseRoaches runners = Object.FindFirstObjectByType<SandboxHouseRoaches>();
             Assert.That(runners, Is.Not.Null, "SandboxHorde.Create added SandboxHouseRoaches");

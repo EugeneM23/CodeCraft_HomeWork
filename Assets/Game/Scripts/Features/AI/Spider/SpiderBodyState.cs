@@ -2,15 +2,15 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
-// The spider's and the centipede's UseCases work on their internal legs and track (SpiderLeg, CentipedeBoss.Segment):
+// The spider's and the centipede's UseCases have internal steps (LegGaitUseCase.Walk, CentipedeBodyUseCase.TrackPoint):
 // their EditMode tests call them directly.
 [assembly: InternalsVisibleTo("Game.AIKit.Adapters.Tests")]
 
 namespace Game.AIKit.Adapters
 {
     /// <summary>
-    /// The walking state of one <see cref="SpiderBoss"/>: its body's frame and motion, what it sensed round it this
-    /// frame, the keys of the player driving it and the eased sway of its look. Owned by the spider, handed to the
+    /// The walking state of one spider (the entity's SpiderBody, <see cref="SpiderInstaller"/>): its body's frame and motion, what it sensed round it this
+    /// frame, its agent's goal, the keys of the player driving it and the eased sway of its look. Handed to the
     /// spider's UseCases (<see cref="SpiderBodyUseCase"/>, <see cref="SpiderSurfaceUseCase"/>, <see cref="LegGaitUseCase"/>,
     /// <see cref="FootholdUseCase"/>, <see cref="SpiderSteerUseCase"/>), which hold no state of their own.
     /// </summary>
@@ -46,6 +46,10 @@ namespace Game.AIKit.Adapters
         public float sideFor;
         public Vector3 wallNormal, wallPoint;   // the wall ahead
         public float wallDistance = float.MaxValue;
+
+        // ---- What its agent wants (AI Kit) ----
+        public Vector3 goal;          // where it is going now (the agent's AgentGoal, read each frame)
+        public readonly Atomic.Elements.ReactiveVariable<Vector3> agentUp = new(Vector3.up);   // its up for the agent (AgentUp)
 
         // ---- Driven by the player (SpiderPilot) ----
         public bool piloted;

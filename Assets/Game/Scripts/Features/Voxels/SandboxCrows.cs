@@ -21,6 +21,7 @@ namespace Game
         private bool _built;
         private bool _looped;
         private float _buildAt;
+        private GameContext _game;   // the level whose alarm keeps the crows quiet
         private Material _black;
         private Material _beak;
         private System.Action<Vector3, float, int> _onCarved;
@@ -28,8 +29,9 @@ namespace Game
         private Vector2 _mapMin = new(-36f, -36f);
         private Vector2 _mapMax = new(36f, 36f);
 
-        public void Init(Vector2 mapMin, Vector2 mapMax)
+        public void Init(Vector2 mapMin, Vector2 mapMax, GameContext game)
         {
+            _game = game;
             _mapMin = mapMin;
             _mapMax = mapMax;
         }
@@ -81,9 +83,8 @@ namespace Game
                 _built = true;
             }
             // What the crows watch, read here and handed in: the scene's tanks and the sandbox's alarm.
-            GameContext.TryGetInstance(out GameContext game);
-            _context.LiveTanks = TankRegistryUseCase.Tanks(game);
-            _context.Alarm = SandboxAlarm.Attacked;
+            _context.LiveTanks = TankRegistryUseCase.Tanks(_game);
+            _context.Alarm = SandboxAlarm.Attacked(_game);
             CrowsUseCase.StepCrows(_context, t, deltaTime);
         }
 

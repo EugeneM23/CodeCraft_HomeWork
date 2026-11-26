@@ -86,7 +86,8 @@ onUpdate = () =>
         float t = Time.time - began;
         if (t < nextLine) return;
         nextLine = t + 0.5f;
-        var tankState = Game.AIKit.Adapters.LevelAI.Current != null ? Game.AIKit.Adapters.AIAPI.GetPlayerVehicle(Game.AIKit.Adapters.LevelAI.Current) : null;
+        var levelNow = Game.GameContext.TryGetInstance(out var gameNow) && Game.AIKit.Adapters.LevelAIUseCase.TryGet(gameNow, out var lv) ? lv : null;
+        var tankState = levelNow != null ? Game.AIKit.Adapters.AIAPI.GetPlayerVehicle(levelNow) : null;
         log.Append($"t={t.ToString("F1", inv)} hp={(tankHealth != null ? tankHealth.GetCurrent() : -1)}");
         foreach (var e in elites)
         {

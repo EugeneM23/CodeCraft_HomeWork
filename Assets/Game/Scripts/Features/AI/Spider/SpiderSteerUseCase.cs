@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Game.AIKit.Adapters
 {
     /// <summary>
-    /// Where <see cref="SpiderBoss"/> goes: towards its agent's goal on the plane it stands on (up and over a wall in
+    /// Where a spider (<see cref="SpiderBoss"/>) goes: towards its agent's goal on the plane it stands on (up and over a wall in
     /// the way, back onto the map when it climbed off it), or where the player's keys push it (<see cref="SpiderPilot"/>);
     /// and whether it stands.
     /// </summary>
@@ -17,6 +17,34 @@ namespace Game.AIKit.Adapters
             if (halted && !s.halted)
                 s.fidget = 0.8f;                   // it has just stopped: the first foot shifts soon
             s.halted = halted;
+        }
+
+        /// <summary>
+        /// This frame's intent: its up handed to its agent; driven by the player (<see cref="SpiderPilot"/>) the agent's
+        /// goal is not read and with no push on the keys it stands; else it takes the agent's goal and halt (none: it
+        /// keeps its goal and walks).
+        /// </summary>
+        public static void ReadIntent(SpiderBodyState s, Atomic.Elements.IValue<Vector3> goal, Atomic.Elements.IValue<bool> halted)
+        {
+            if (s.agentUp.Value != s.up)
+                s.agentUp.Value = s.up;
+            if (s.piloted)
+            {
+                Halt(s, s.pilotMove.sqrMagnitude < 0.01f);
+                return;
+            }
+            if (goal != null)
+                s.goal = goal.Value;
+            Halt(s, halted != null && halted.Value);
+        }
+
+        /// <summary>The player's keys this frame (<see cref="SpiderPilot"/>): the push on the flat, at a run, held low, backing up.</summary>
+        public static void Pilot(SpiderBodyState s, Vector3 move, bool run, bool crouch, bool reverse)
+        {
+            s.pilotMove = move;
+            s.pilotRun = run;
+            s.pilotCrouch = crouch;
+            s.pilotReverse = reverse;
         }
 
         /// <summary>The player takes the spider over or lets it go: the keys cleared.</summary>

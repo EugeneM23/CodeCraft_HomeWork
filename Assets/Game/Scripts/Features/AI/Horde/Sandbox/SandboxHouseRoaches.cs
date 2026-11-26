@@ -35,6 +35,10 @@ namespace Game.AIKit.Adapters
         private bool _looped;
         private bool _breaking;                      // our own bites out of the roof are not a new hit
         private float _tryAt;
+        private SandboxHordeBehaviour _sandbox;      // the sandbox horde whose houses they run in (SandboxHorde.Create)
+
+        /// <summary>The sandbox horde whose houses (HouseZombies) the crawlers run in.</summary>
+        public void Init(SandboxHordeBehaviour sandbox) => _sandbox = sandbox;
 
         private void OnEnable()
         {
@@ -78,7 +82,7 @@ namespace Game.AIKit.Adapters
             if (!_view.Ready)
                 return;
             float t = Time.time;
-            HouseRoachCrawlUseCase.StepAll(_runners, SandboxHorde.Active?.Houses, SearchlightBeams.All, _hits, t, deltaTime, HouseCrawlers.Visible);
+            HouseRoachCrawlUseCase.StepAll(_runners, _sandbox?.Houses, SearchlightBeams.All, _hits, t, deltaTime, HouseCrawlers.Visible);
             HouseRoachPourUseCase.StepAll(_pouring, _roofBreaks, SandboxRoaches.Active?.Horde, SpawnSwitch.Off, t, deltaTime, ref _breaking);
         }
 
@@ -87,7 +91,7 @@ namespace Game.AIKit.Adapters
         {
             if (voxels <= 0 || !_built || _breaking)
                 return;
-            HouseRoachPourUseCase.StartPour(_houses, SandboxHorde.Active?.Houses, point, radius, Time.time, _pouredAt, _roofBreaks,
+            HouseRoachPourUseCase.StartPour(_houses, _sandbox?.Houses, point, radius, Time.time, _pouredAt, _roofBreaks,
                 _brokenWindows, _pouring, _wallHits);
         }
 
@@ -95,8 +99,8 @@ namespace Game.AIKit.Adapters
 
         private void TryBuild()
         {
-            HouseZombies houses = SandboxHorde.Active?.Houses;
-            HordeArtConfig art = SandboxHorde.Active?.Config?.roachArt;
+            HouseZombies houses = _sandbox?.Houses;
+            HordeArtConfig art = _sandbox?.Config?.roachArt;
             if (houses == null || art == null || houses.RoachHouses.Count == 0)
                 return;
             _built = true;

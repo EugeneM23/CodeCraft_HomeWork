@@ -23,7 +23,8 @@ namespace Game.AIKit.Adapters
         private static bool s_registered;
         private static readonly RaycastHit[] s_hits = new RaycastHit[16];
 
-        private SpiderBoss _spider;
+        private MonoEntity _spider;          // the spider entity driven (SpiderBoss)
+        private SpiderBodyState _body;       // its walking state (SpiderBody): the keys go there
         private Transform _camera;
         private Vector3 _savedLocalPosition;
         private Quaternion _savedLocalRotation;
@@ -106,7 +107,7 @@ namespace Game.AIKit.Adapters
 
         private void Take()
         {
-            SpiderBoss spider = Nearest();
+            MonoEntity spider = Nearest();
             if (spider == null)
                 spider = PutOne();
             if (spider == null)
@@ -119,7 +120,8 @@ namespace Game.AIKit.Adapters
             if (view == null)
                 return;
             _spider = spider;
-            _spider.SetPiloted(true);
+            _body = spider.GetSpiderBody();
+            SpiderSteerUseCase.SetPiloted(_body, true);
             InputSystemPlayerInput.TankHandedOff = true;
             _camera = view.transform;
             _savedLocalPosition = _camera.localPosition;
@@ -132,8 +134,9 @@ namespace Game.AIKit.Adapters
         private void Release()
         {
             if (_spider != null)
-                _spider.SetPiloted(false);
+                SpiderSteerUseCase.SetPiloted(_body, false);
             _spider = null;
+            _body = null;
             InputSystemPlayerInput.TankHandedOff = false;
             if (_camera != null)
             {
@@ -144,10 +147,10 @@ namespace Game.AIKit.Adapters
             _camera = null;
         }
 
-        private static SpiderBoss Nearest()
+        private static MonoEntity Nearest()
         {
             Vector3 from = TankPosition(out bool hasTank) ? s_tankAt : Vector3.zero;
-            return SpiderPilotUseCase.Nearest(FindObjectsByType<SpiderBoss>(FindObjectsSortMode.None), from, hasTank); // perf-ok: once per F8 press
+            return SpiderPilotUseCase.Nearest(SpiderBoss.All, from, hasTank);
         }
 
         private static Vector3 s_tankAt;
@@ -165,7 +168,7 @@ namespace Game.AIKit.Adapters
             return true;
         }
 
-        private static SpiderBoss PutOne()
+        private static MonoEntity PutOne()
         {
             if (!DebugLookup.TryGetTank(out IEntity tank))
                 return null;
@@ -213,10 +216,7 @@ namespace Game.AIKit.Adapters
                 run = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
                 crouch = keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
             }
-            _spider.PilotMove = SpiderPilotUseCase.Drive(stick, _yaw, out bool reverse);
-            _spider.PilotRun = run;
-            _spider.PilotCrouch = crouch;
-            _spider.PilotReverse = reverse;
+            SpiderSteerUseCase.Pilot(_body, SpiderPilotUseCase.Drive(stick, _yaw, out bool reverse), run, crouch, reverse);
         }
 
         private void LateUpdate()
@@ -234,12 +234,8 @@ namespace Game.AIKit.Adapters
 
         private static string Readout()
         {
-            SpiderBoss s = s_instance != null ? s_instance._spider : null;
-            if (s == null)
-                return "";
-            s.CountLegs(out int planted, out int stepping, out int hanging);
-            return SpiderPilotUseCase.Readout(s.SpeedNow, s.TurnRateNow, s.PilotReverse, s.PilotCrouch, s.PilotRun, planted, stepping, hanging,
-                s.GapNow, s.TiltNow, s.OnWall, s.OnHouse);
+            MonoEntity s = s_instance != null ? s_instance._spider : null;
+            return s == null ? "" : SpiderPilotUseCase.Readout(s_instance._body, s.GetSpiderLegs());
         }
 
         private void OnGUI()

@@ -38,6 +38,7 @@ namespace Game
         private AtmosphereSkyUseCase.SkySnapshot _sky;
         private bool _moonAt;   // the moon has a direction (it swings from there)
 
+        private GameContext _game;   // the level whose alarm lights the windows red
         private Volume _volume;
         private VolumeProfile _profile;
         private VoxelSparks _sparks;
@@ -45,8 +46,9 @@ namespace Game
         private GameObject _headlight;      // the tank lamps (MakeHeadlight)
         private float _lampsAt;
 
-        public void Init(Vector2 mapMin, Vector2 mapMax)
+        public void Init(Vector2 mapMin, Vector2 mapMax, GameContext game)
         {
+            _game = game;
             _mapMin = mapMin + Vector2.one * 3f;
             _mapMax = mapMax - Vector2.one * 3f;
         }
@@ -80,7 +82,7 @@ namespace Game
                 if (_lamps != null && _windows == null)
                     MakeWindows();
             }
-            AtmosphereRedWindowsUseCase.StepWindows(_redWindows, Time.time, Time.deltaTime, SandboxAlarm.Attacked);
+            AtmosphereRedWindowsUseCase.StepWindows(_redWindows, Time.time, Time.deltaTime, SandboxAlarm.Attacked(_game));
             AtmosphereSkyUseCase.KeepFog(_sky.Camera, PlayerBody());
             KeepMoon(deltaTime);
             AtmosphereLampsUseCase.FlickerAll(_flicker, Time.time, CombatVfxUseCase.Find(ref _sparks));
