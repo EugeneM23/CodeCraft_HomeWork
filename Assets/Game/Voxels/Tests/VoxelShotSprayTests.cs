@@ -49,9 +49,26 @@ namespace Game.Voxels.Tests
             var shot = new Vector3(150f, 1f, 150f);
             HashSet<int> before = LyingNear(debris, shot, 10f).Select(p => p.GetHashCode()).ToHashSet();
 
+            // The spray rolls UnityEngine.Random (VoxelSpray): seeded right before the throws (the voxel world rolls it
+            // too as it starts up), every run throws the same drops.
+            Random.InitState(20261126);
             int plain = VoxelSpray.Goo(up, Vector3.up, DROPS, SPEED, 0.5f, Green, SIZE, default, 0.3f);
             // A shell coming down a little, as a tank's gun aims at a body: only its way along the ground counts.
-            int along = VoxelSpray.ShotGoo(shot, new Vector3(1f, -0.15f, 0f), DROPS, SPEED, 0.5f, Green, SIZE, default, 0.3f);
+            // The cone as it was made (carry 1, slope 0.47): in the game the user keeps it nearer the body since 2026-11-25
+            // (VoxelSpray.ShotCarry 0.45, ShotElevation 1.3, 667b89bef / a738064a9) - set for this throw only.
+            float carry = VoxelSpray.ShotCarry, elevation = VoxelSpray.ShotElevation;
+            VoxelSpray.ShotCarry = 1f;
+            VoxelSpray.ShotElevation = 0.47f;
+            int along;
+            try
+            {
+                along = VoxelSpray.ShotGoo(shot, new Vector3(1f, -0.15f, 0f), DROPS, SPEED, 0.5f, Green, SIZE, default, 0.3f);
+            }
+            finally
+            {
+                VoxelSpray.ShotCarry = carry;
+                VoxelSpray.ShotElevation = elevation;
+            }
             Assert.Greater(plain, 0);
             Assert.That(along, Is.InRange(plain * 0.85f, plain * 1.35f), "about the same goo, only thrown another way");
 

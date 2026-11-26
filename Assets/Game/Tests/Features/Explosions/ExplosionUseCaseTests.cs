@@ -20,22 +20,22 @@ namespace Game.Tests
         }
 
         private readonly List<GameObject> _objects = new();
-        private bool _areaWas;
+        private CombatConfig _combat;
         private TestContext _context;
 
         /// <summary>The damage pass is the shell's area damage: on for these tests (it is off in the game for now).</summary>
         [SetUp]
         public void SetUp()
         {
-            _areaWas = CombatConfig.Load().Weapons.shellAreaDamage;
-            CombatConfig.Load().Weapons.shellAreaDamage = true;
+            _combat = CombatConfig.Load();
+            _combat.Weapons.shellAreaDamage = true;
             _context = new TestContext();
         }
 
         [TearDown]
         public void TearDown()
         {
-            CombatConfig.Load().Weapons.shellAreaDamage = _areaWas;
+            Object.DestroyImmediate(_combat);
             foreach (GameObject gameObject in _objects)
                 if (gameObject != null)
                     Object.DestroyImmediate(gameObject);
@@ -82,7 +82,7 @@ namespace Game.Tests
         private void Explode(IEntity shell)
         {
             Physics.SyncTransforms();
-            ExplosionUseCase.Explode(_context, shell, Origin, null, null);
+            ExplosionUseCase.Explode(_context, shell, Origin, null, null, _combat, TankAmmoConfig.Load(), null);
         }
 
         [Test]
@@ -141,7 +141,7 @@ namespace Game.Tests
         [Test]
         public void AreaDamageOff_TheBlastHurtsNoOne()
         {
-            CombatConfig.Load().Weapons.shellAreaDamage = false;
+            _combat.Weapons.shellAreaDamage = false;
             var hits = new List<TakeDamageArgs>();
             Health health = Target(Vector3.zero, hits);
 
@@ -154,7 +154,7 @@ namespace Game.Tests
         [Test]
         public void AreaDamageOff_AnHeShell_StillHurtsTheEnemiesRound_ButNothingElse()
         {
-            CombatConfig.Load().Weapons.shellAreaDamage = false;
+            _combat.Weapons.shellAreaDamage = false;
             Health enemy = Target(new Vector3(-1f, 0f, 0f), enemy: true);
             Health friend = Target(new Vector3(1f, 0f, 0f));
 
@@ -167,16 +167,16 @@ namespace Game.Tests
         [Test]
         public void HitsArea_AnHeShellAlways_AnythingElseOnlyWithTheSwitch()
         {
-            CombatConfig.Load().Weapons.shellAreaDamage = false;
+            _combat.Weapons.shellAreaDamage = false;
             IEntity ap = Shell();
             ap.AddShellAmmoKind(new Variable<ShellKind>(ShellKind.ArmourPiercing));
 
-            Assert.That(ExplosionUseCase.HitsArea(HeShell()), Is.True);
-            Assert.That(ExplosionUseCase.HitsArea(ap), Is.False);
-            Assert.That(ExplosionUseCase.HitsArea(Shell()), Is.False, "an untyped explosive (a rocket, a bomb)");
+            Assert.That(ExplosionUseCase.HitsArea(HeShell(), _combat), Is.True);
+            Assert.That(ExplosionUseCase.HitsArea(ap, _combat), Is.False);
+            Assert.That(ExplosionUseCase.HitsArea(Shell(), _combat), Is.False, "an untyped explosive (a rocket, a bomb)");
 
-            CombatConfig.Load().Weapons.shellAreaDamage = true;
-            Assert.That(ExplosionUseCase.HitsArea(ap), Is.True);
+            _combat.Weapons.shellAreaDamage = true;
+            Assert.That(ExplosionUseCase.HitsArea(ap, _combat), Is.True);
         }
 
         [Test]

@@ -125,7 +125,7 @@ namespace Game.Tests
 
         private static ShellHouseUseCase.Step Resolve(IEntity shell, Collider collider, Vector3 point, ref float penetration,
             out Vector3 exit) =>
-            ShellHouseUseCase.Resolve(shell, collider, point, ref penetration, out exit);
+            ShellHouseUseCase.Resolve(shell, collider, point, TankAmmoConfig.Load(), null, ref penetration, out exit);
 
         // ---------- IsHouse ----------
 

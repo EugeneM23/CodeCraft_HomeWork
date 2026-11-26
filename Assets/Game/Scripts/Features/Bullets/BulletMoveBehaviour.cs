@@ -34,6 +34,9 @@ namespace Game
         private Collider _own;
 
         private GameFactory _factory;
+        private CombatConfig _combat;
+        private TankAmmoConfig _ammo;
+        private VoxelSparks _sparks;
         private GameContext _context;
         private IEnemyTargets _targetsSeen;
         private EnemyTargets _targets;
@@ -95,7 +98,8 @@ namespace Game
             // The sweep stopped the step at a wall: monsters behind it are not hit.
             LookUpTargets();
             if (_targets != null &&
-                BulletFlightUseCase.HitEnemies(_context, _entity, _targets, _factory, from, to, ref _pierced))
+                BulletFlightUseCase.HitEnemies(_context, _entity, _targets, _factory, _combat, _ammo, _sparks, from, to,
+                    ref _pierced))
                 return;
 
             BulletFlightUseCase.CutSmoke(entity, from, to, _smokeTunnel);
@@ -112,6 +116,9 @@ namespace Game
                 _targetsSeen = null;
                 _targets = null;
                 _factory = null;
+                _combat = null;
+                _ammo = null;
+                _sparks = null;
                 if (_noContextThisFlight)
                     return;
                 if (!GameContext.TryGetInstance(out _context) || _context == null)
@@ -122,6 +129,9 @@ namespace Game
                 }
 
                 _context.TryGetGameFactory(out _factory);
+                _context.TryGetCombatConfig(out _combat);
+                _context.TryGetAmmoConfig(out _ammo);
+                _context.TryGetHitSparks(out _sparks);
             }
 
             _context.TryGetEnemyTargets(out IEnemyTargets targets);
@@ -129,7 +139,7 @@ namespace Game
                 return;
 
             _targetsSeen = targets;
-            _targets = _factory != null ? targets as EnemyTargets : null;
+            _targets = _factory != null && _combat != null && _ammo != null ? targets as EnemyTargets : null;
         }
 
         // A projectile that has been on screen and flies off it, or has flown far enough, drops into the ground.

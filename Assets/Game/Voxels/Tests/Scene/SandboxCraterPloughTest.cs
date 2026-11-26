@@ -252,6 +252,20 @@ namespace Game.Voxels.Tests
                     done = along > RIM + PAST_RIM && farRimTime >= 0f && Time.time > farRimTime + WATCH_AFTER_RIM;
                     if (screenshots && shot < 12 && Time.frameCount % 4 == 0)
                         Capture($"{shot++:00}_crater");
+
+                    // The notch, every frame from the nose's hit on: the ground's collider is remeshed on workers a
+                    // frame or more after the carve, and the earth thrown up comes down on the slope again - looked at
+                    // only once, at the end, it read 0.00 in one run of two (121 cubes thrown, 2026-11-26).
+                    if (run.Ploughed > 0)
+                        run.Notch = Mathf.Max(run.Notch, Notch(slope, crater, forward));
+                }
+
+                // A few frames more for a carve whose collider is still on the workers.
+                for (int i = 0; i < 30 && run.Ploughed > 0 && run.Notch < 0.2f; i++)
+                {
+                    Within(deadline, $"{run.Preset}: the notch's collider");
+                    yield return null;
+                    run.Notch = Mathf.Max(run.Notch, Notch(slope, crater, forward));
                 }
 
                 if (exitTime >= 0f)
@@ -259,15 +273,8 @@ namespace Game.Voxels.Tests
                 run.SolidAfter = farGround.SolidCount;
                 run.Thrown = plough.ThrownCubes - thrownBefore;
                 run.Throws = plough.Throws - throwsBefore;
-
-                // The notch: how far the ground along the run's centre line on the far slope went down.
-                float[] after = Profile(crater, forward);
-                for (int i = 0; i < slope.Length; i++)
-                {
-                    float a = -RIM + i * PROFILE_STEP;
-                    if (a >= 0f && a <= RIM + 1.5f)
-                        run.Notch = Mathf.Max(run.Notch, slope[i] - after[i]);
-                }
+                float notchAtEnd = Notch(slope, crater, forward);
+                Debug.Log($"[CraterPlough] {run.Preset}: notch at the end {notchAtEnd:F2} m, far slope solid {run.SolidBefore} -> {run.SolidAfter}");
 
                 Debug.Log($"[CraterPlough] {run.Preset}: entry {run.EntrySpeed:F2} m/s, " +
                           $"min on far slope {run.MinFarSpeed:F2} m/s ({run.MinFarSpeed / Mathf.Max(0.01f, run.EntrySpeed):P0}), " +
@@ -418,6 +425,21 @@ namespace Game.Voxels.Tests
             }
 
             return heights;
+        }
+
+        /// <summary>How far the ground along the run's centre line on the far slope is down from <paramref name="slope"/>.</summary>
+        private static float Notch(float[] slope, Vector3 crater, Vector3 forward)
+        {
+            float[] now = Profile(crater, forward);
+            float notch = 0f;
+            for (int i = 0; i < slope.Length; i++)
+            {
+                float a = -RIM + i * PROFILE_STEP;
+                if (a >= 0f && a <= RIM + 1.5f && !float.IsNaN(slope[i]) && !float.IsNaN(now[i]))
+                    notch = Mathf.Max(notch, slope[i] - now[i]);
+            }
+
+            return notch;
         }
 
         /// <summary>The hull's box the plough sweeps: TankInstaller._hullCollider.</summary>

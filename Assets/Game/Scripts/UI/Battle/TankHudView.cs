@@ -83,7 +83,10 @@ namespace Game
         private void OnEnable()
         {
             if (GameContext.TryGetInstance(out GameContext context))
+            {
+                context.TryGetAmmoConfig(out _ammoConfig);
                 _characterSubscription = context.GetPlayerContext().GetCharacter().Observe(_onCharacterChanged);
+            }
             else
                 HandleCharacterChanged(null);
         }
@@ -107,6 +110,7 @@ namespace Game
 
         // The cannon's shell type in its label (ПУШКА · ОФ / ББ), switched by Q (AmmoUseCase).
         private IEntity _gunWeapon;
+        private TankAmmoConfig _ammoConfig;
         private UiLocalizedText _gunLabel;
         private int _shownAmmo = -1;
 
@@ -115,7 +119,7 @@ namespace Game
             bool ready = _gunCooldown.IsExpired();
             TickCooldownBar(_gunCooldown, _gunFill, _gunText, ref _gunTenths);
 
-            int ammo = (int)AmmoUseCase.Loaded(_gunWeapon);
+            int ammo = (int)AmmoUseCase.Loaded(_gunWeapon, _ammoConfig);
             if (ammo != _shownAmmo && _gunLabel != null)
             {
                 _shownAmmo = ammo;

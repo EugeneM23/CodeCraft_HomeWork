@@ -122,7 +122,7 @@ namespace Game.Tests
             IEntity weapon = Weapon(Tank(2));
             IEntity shell = Shell(weapon);
 
-            ShellBounceUseCase.TryBounce(shell, Blast, 4f, RANGE, _factory);
+            ShellBounceUseCase.TryBounce(shell, Blast, 4f, RANGE, _factory, TankAmmoConfig.Load());
 
             Assert.That(Parked, Is.Zero, "the parked shell flies again");
             Vector3 start = Blast + Vector3.up * 0.5f;
@@ -141,7 +141,7 @@ namespace Game.Tests
             Level();
             _enemies.Add(Blast + new Vector3(0f, 0.5f, 9f));
 
-            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(3)), done: 2), Blast, 4f, RANGE, _factory);
+            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(3)), done: 2), Blast, 4f, RANGE, _factory, TankAmmoConfig.Load());
 
             Assert.That(Parked, Is.Zero);
             Assert.That(Bounces(_parked), Is.EqualTo(3));
@@ -155,8 +155,8 @@ namespace Game.Tests
             Level();
             _enemies.Add(Blast + new Vector3(0f, 0.5f, 9f));
 
-            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2)), done: 2), Blast, 4f, RANGE, _factory);
-            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(0))), Blast, 4f, RANGE, _factory);
+            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2)), done: 2), Blast, 4f, RANGE, _factory, TankAmmoConfig.Load());
+            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(0))), Blast, 4f, RANGE, _factory, TankAmmoConfig.Load());
 
             Assert.That(Parked, Is.EqualTo(1));
         }
@@ -168,7 +168,7 @@ namespace Game.Tests
             _enemies.Add(Blast + new Vector3(2f, 0f, 0f));
             _enemies.Add(Blast + new Vector3(0f, 0f, 30f));
 
-            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2))), Blast, 4f, RANGE, _factory);
+            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2))), Blast, 4f, RANGE, _factory, TankAmmoConfig.Load());
 
             Assert.That(Parked, Is.EqualTo(1));
         }
@@ -179,10 +179,10 @@ namespace Game.Tests
             Level();
             _enemies.Add(Blast + new Vector3(0f, 0.5f, 20f));
 
-            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2))), Blast, 4f, RANGE, _factory);
+            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2))), Blast, 4f, RANGE, _factory, TankAmmoConfig.Load());
             Assert.That(Parked, Is.EqualTo(1), "20 m: past the 15 m range");
 
-            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2))), Blast, 4f, 25f, _factory);
+            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2))), Blast, 4f, 25f, _factory, TankAmmoConfig.Load());
             Assert.That(Parked, Is.Zero, "within a 25 m range");
         }
 
@@ -192,7 +192,7 @@ namespace Game.Tests
             Level();
             _enemies.Add(Blast + new Vector3(0f, 0f, 30f));
 
-            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2))), Blast, 4f, RANGE, _factory, randomWhenAlone: true);
+            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2))), Blast, 4f, RANGE, _factory, TankAmmoConfig.Load(), randomWhenAlone: true);
 
             Assert.That(Parked, Is.Zero, "off to a random side");
             Assert.That(_parked.GetMoveDirection().Value.y, Is.GreaterThan(0f), "a little up");
@@ -204,7 +204,7 @@ namespace Game.Tests
         {
             _enemies.Add(Blast + new Vector3(0f, 0.5f, 9f));
 
-            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2))), Blast, 4f, RANGE, _factory);
+            ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2))), Blast, 4f, RANGE, _factory, TankAmmoConfig.Load());
 
             Assert.That(Parked, Is.EqualTo(1));
         }
@@ -215,13 +215,13 @@ namespace Game.Tests
             Level();
             _enemies.Add(Blast + new Vector3(0f, 0.5f, 9f));
 
-            ShellBounceUseCase.TryBounce(Shell(null), Blast, 4f, RANGE, _factory);
-            ShellBounceUseCase.TryBounce(Shell(Weapon(null)), Blast, 4f, RANGE, _factory);
-            ShellBounceUseCase.TryBounce(Shell(Weapon(new Entity())), Blast, 4f, RANGE, _factory);
+            ShellBounceUseCase.TryBounce(Shell(null), Blast, 4f, RANGE, _factory, TankAmmoConfig.Load());
+            ShellBounceUseCase.TryBounce(Shell(Weapon(null)), Blast, 4f, RANGE, _factory, TankAmmoConfig.Load());
+            ShellBounceUseCase.TryBounce(Shell(Weapon(new Entity())), Blast, 4f, RANGE, _factory, TankAmmoConfig.Load());
 
             IEntity nullWeapon = new Entity();
             nullWeapon.AddBulletWeapon(new Variable<IEntity>(null));
-            ShellBounceUseCase.TryBounce(nullWeapon, Blast, 4f, RANGE, _factory);
+            ShellBounceUseCase.TryBounce(nullWeapon, Blast, 4f, RANGE, _factory, TankAmmoConfig.Load());
 
             Assert.That(Parked, Is.EqualTo(1));
         }
@@ -234,7 +234,7 @@ namespace Game.Tests
             IEntity weapon = new Entity();
             weapon.AddWeaponOwner(Tank(2));
 
-            Assert.DoesNotThrow(() => ShellBounceUseCase.TryBounce(Shell(weapon), Blast, 4f, RANGE, _factory));
+            Assert.DoesNotThrow(() => ShellBounceUseCase.TryBounce(Shell(weapon), Blast, 4f, RANGE, _factory, TankAmmoConfig.Load()));
             Assert.That(Parked, Is.EqualTo(1));
         }
 
@@ -244,8 +244,8 @@ namespace Game.Tests
             Level();
             _enemies.Add(Blast + new Vector3(0f, 0.5f, 9f));
 
-            Assert.DoesNotThrow(() => ShellBounceUseCase.TryBounce(null, Blast, 4f, RANGE, _factory));
-            Assert.DoesNotThrow(() => ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2))), Blast, 4f, RANGE, null));
+            Assert.DoesNotThrow(() => ShellBounceUseCase.TryBounce(null, Blast, 4f, RANGE, _factory, TankAmmoConfig.Load()));
+            Assert.DoesNotThrow(() => ShellBounceUseCase.TryBounce(Shell(Weapon(Tank(2))), Blast, 4f, RANGE, null, TankAmmoConfig.Load()));
             Assert.That(Parked, Is.EqualTo(1));
         }
 

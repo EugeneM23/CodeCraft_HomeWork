@@ -79,7 +79,7 @@ namespace Game.Tests
             Vector3 beside = entry + dir * 0.05f + side;
             bool besideSoft = Probe(house, beside) && !house.IsHard(Material(house, beside));
 
-            AmmoUseCase.GetOrAdd(_cannon).Value = ShellKind.ArmourPiercing;
+            AmmoUseCase.GetOrAdd(_cannon, TankAmmoConfig.Load()).Value = ShellKind.ArmourPiercing;
             IEntity shell = Fire(start, dir);
             float beyond = Vector3.Dot(exit - start, dir) + 1.5f;
             bool out_ = false;
@@ -106,7 +106,7 @@ namespace Game.Tests
         public IEnumerator HighExplosive_BurstsOnTheFirstWall()
         {
             Assert.That(FindLine(out VoxelBody _, out Vector3 start, out Vector3 dir, out Vector3 entry, out Vector3 _, out int _));
-            AmmoUseCase.GetOrAdd(_cannon).Value = ShellKind.HighExplosive;
+            AmmoUseCase.GetOrAdd(_cannon, TankAmmoConfig.Load()).Value = ShellKind.HighExplosive;
             Fire(start, dir);
             for (int i = 0; i < 120 && _blasts == 0; i++)
                 yield return new WaitForFixedUpdate();
@@ -119,7 +119,7 @@ namespace Game.Tests
         {
             _muzzle.transform.SetPositionAndRotation(from, Quaternion.LookRotation(dir));
             _blasts = 0;
-            IEntity shell = BulletShotUseCase.Fire(_cannon, _factory, _muzzle.transform);
+            IEntity shell = BulletShotUseCase.Fire(_cannon, _factory, _muzzle.transform, TankAmmoConfig.Load());
             Assert.That(AmmoUseCase.IsShell(shell), Is.True);
             return shell;
         }

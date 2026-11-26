@@ -161,11 +161,11 @@ namespace Game.Tests
         [Test]
         public void EmitSparks_NothingWithoutALampOrGlass()
         {
-            Assert.IsFalse(TownLampUseCase.EmitSparks(null, new[] { Vector3.zero }, 5));
+            Assert.IsFalse(TownLampUseCase.EmitSparks(null, new[] { Vector3.zero }, 5, null));
             var lamp = new GameObject("Lamp");
             try
             {
-                Assert.IsFalse(TownLampUseCase.EmitSparks(lamp.transform, new Vector3[0], 5));
+                Assert.IsFalse(TownLampUseCase.EmitSparks(lamp.transform, new Vector3[0], 5, null));
             }
             finally
             {

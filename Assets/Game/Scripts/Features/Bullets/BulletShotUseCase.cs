@@ -12,14 +12,15 @@ namespace Game
     public static class BulletShotUseCase
     {
         /// <summary>SpawnUseCase.SpawnBullet and <see cref="Prepare"/>.</summary>
-        public static IEntity Fire(IEntity weapon, GameFactory factory, Transform firePoint)
+        public static IEntity Fire(IEntity weapon, GameFactory factory, Transform firePoint, TankAmmoConfig ammo)
         {
             IEntity bullet = SpawnUseCase.SpawnBullet(weapon, factory, firePoint);
-            Prepare(bullet, weapon, 0);
+            Prepare(bullet, weapon, 0, ammo);
             return bullet;
         }
 
-        public static void Prepare(IEntity bullet, IEntity weapon, int bounces)
+        /// <param name="ammo">The cannon's shell types (the level's AmmoConfig).</param>
+        public static void Prepare(IEntity bullet, IEntity weapon, int bounces, TankAmmoConfig ammo)
         {
             if (bullet == null)
                 return;
@@ -44,7 +45,7 @@ namespace Game
                 bullet.AddBulletWeapon(new Variable<IEntity>(weapon));
 
             // The cannon's shell type: speed, damage, blast radius, ricochet rule, glow (HE / AP).
-            AmmoUseCase.Prepare(bullet, weapon);
+            AmmoUseCase.Prepare(bullet, weapon, ammo);
         }
 
         /// <summary>Enemies the bullet may still pass through.</summary>

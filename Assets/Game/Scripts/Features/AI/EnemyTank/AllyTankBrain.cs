@@ -55,8 +55,9 @@ namespace Game.AIKit.Adapters
             base.Start();
             // Every other one on the other side: two allies do not fight for one spot.
             _side = Alive % 2 == 1 ? 1f : -1f;
-            if (Entity.TryGetWeapon(out Atomic.Elements.IReactiveVariable<IEntity> cannon) && cannon.Value != null)
-                AmmoUseCase.GetOrAdd(cannon.Value).Value = ShellKind.HighExplosive;
+            if (Entity.TryGetWeapon(out Atomic.Elements.IReactiveVariable<IEntity> cannon) && cannon.Value != null &&
+                GameContext.TryGetInstance(out GameContext game) && game.TryGetAmmoConfig(out TankAmmoConfig ammo))
+                AmmoUseCase.GetOrAdd(cannon.Value, ammo).Value = ShellKind.HighExplosive;
             ArmMachineGun();
         }
 
@@ -64,11 +65,12 @@ namespace Game.AIKit.Adapters
         private void ArmMachineGun()
         {
             if (!Entity.TryGetSecondaryWeapon(out Atomic.Elements.IReactiveVariable<IEntity> mg) || mg.Value == null
-                || !GameContext.TryGetInstance(out GameContext context) || !context.TryGetEnemyTargets(out IEnemyTargets targets))
+                || !GameContext.TryGetInstance(out GameContext context) || !context.TryGetEnemyTargets(out IEnemyTargets targets)
+                || !context.TryGetCombatConfig(out CombatConfig combat))
                 return;
             mg.Value.SetWeaponOwner(Entity);
             // Its own aim and its own call (Point), not the player's cursor.
-            mg.Value.AddBehaviour(new AutoGunBehaviour(Entity, targets, CombatConfig.Load().Weapons) { Point = () => _mgPoint });
+            mg.Value.AddBehaviour(new AutoGunBehaviour(Entity, targets, combat.Weapons) { Point = () => _mgPoint });
             mg.Value.AddBehaviour(new MuzzleFireBehaviour(false));
             // Its rounds fly through its own hull (it turns to every side), as the player's do.
             if (!mg.Value.HasShooterColliders())

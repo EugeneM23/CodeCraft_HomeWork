@@ -29,6 +29,9 @@ namespace Game.Tests
         [UnityTest, Timeout(180000)]
         public IEnumerator RoachHouses_HaveRunnersOnTheWalls_AndABlastPoursThemIntoTheSwarm()
         {
+            // Which houses hold roaches, the runners on them and their every turn roll UnityEngine.Random
+            // (HouseZombies, HouseRoachCrawlUseCase): seeded, the run is the same from one test run to the next.
+            Random.InitState(20261126);
             yield return SandboxSceneRig.Load();
             HouseZombies houses = SandboxHorde.Active.Houses;
             Assert.That(houses, Is.Not.Null, "the sandbox's house zombies");
@@ -57,6 +60,7 @@ namespace Game.Tests
             int samples = 0, close = 0;
             float worst = 0f;
             string worstAt = "";
+            var far = new System.Collections.Generic.List<string>();
             for (int frame = 0; frame < 12; frame++)
             {
                 yield return SandboxSceneRig.Wait(0.25f, "the runners crawling");
@@ -72,6 +76,18 @@ namespace Game.Tests
                         continue;
                     Vector3 at = matrix.GetColumn(3);
                     float d = DistanceToBody(at, body);
+                    if (d > ON_WALL && far.Count < 16)
+                    {
+                        var root = (Transform)SandboxSceneRig.Field(house, "Root");
+                        int n = Physics.OverlapSphereNonAlloc(at, 1.5f, Near, ~0, QueryTriggerInteraction.Ignore);
+                        var near = new System.Collections.Generic.List<string>();
+                        for (int i = 0; i < n && near.Count < 4; i++)
+                            if (Near[i] != null)
+                                near.Add($"{Near[i].name}<{(Near[i].transform.parent != null ? Near[i].transform.parent.name : "")}>" +
+                                         $"{(root != null && Near[i].transform.IsChildOf(root) ? "[house]" : "")}");
+                        far.Add($"{doing} {d:0.00} m at {at} up {matrix.GetColumn(1)}, root {(root != null ? root.name : "-")}, " +
+                                $"U {SandboxSceneRig.Field(r, "U")}, V {SandboxSceneRig.Field(r, "V")}; within 1.5 m: {string.Join(", ", near)}");
+                    }
                     samples++;
                     if (d <= ON_WALL)
                         close++;
@@ -84,6 +100,8 @@ namespace Game.Tests
             }
 
             Debug.Log($"[SandboxHouseRoachesTest] on the wall {close}/{samples} samples within {ON_WALL} m, worst {worst:0.00} m ({worstAt})");
+            foreach (string sample in far)
+                Debug.Log("[SandboxHouseRoachesTest] off the wall: " + sample);
             Assert.That(samples, Is.GreaterThan(0), "runners waiting or running to look at");
             Assert.That(close, Is.GreaterThanOrEqualTo(Mathf.CeilToInt(samples * 0.95f)), $"runners on the bricks (worst {worstAt})");
             Assert.That(worst, Is.LessThanOrEqualTo(ON_WALL_WORST), $"no runner off in the air (worst {worstAt})");
@@ -131,8 +149,10 @@ namespace Game.Tests
         /// <summary>How far <paramref name="at"/> is from the body's colliders (to 2 m; further — 2 m and more).</summary>
         private static float DistanceToBody(Vector3 at, VoxelBody body)
         {
-            for (float r = 0.05f; r <= 2f; r += 0.05f)
+            // Whole steps of 5 cm: adding 0.05f fifteen times gives 0.750000119, past ON_WALL_WORST for a runner 75 cm off.
+            for (int step = 1; step <= 40; step++)
             {
+                float r = step / 20f;
                 int n = Physics.OverlapSphereNonAlloc(at, r, Near, ~0, QueryTriggerInteraction.Ignore);
                 for (int i = 0; i < n; i++)
                     if (Near[i] != null && Near[i].transform.IsChildOf(body.transform))

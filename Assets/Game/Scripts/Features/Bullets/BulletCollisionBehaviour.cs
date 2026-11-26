@@ -40,6 +40,10 @@ namespace Game
         private IEntity _bullet;
         private GameContext _context;
         private GameFactory _gameFactory;
+        private CombatConfig _combat;
+        private TankAmmoConfig _ammo;
+        // The level's hit sparks, found again when a restarted level has made new ones (CombatVfxUseCase.Find).
+        private VoxelSparks _sparks;
         private Collider _own;
         private Rigidbody _body;
 
@@ -50,6 +54,8 @@ namespace Game
         {
             _context = GameContext.Instance;
             _gameFactory = _context.GetGameFactory();
+            _context.TryGetCombatConfig(out _combat);
+            _context.TryGetAmmoConfig(out _ammo);
             _collisionEventReceiver = entity.GetCollisionReceiver();
             _bullet = entity;
             _collisionEventReceiver.OnEntered += OnCollision;
@@ -130,9 +136,10 @@ namespace Game
                 ContactPoint contact = collision.GetContact(0);
                 bool flesh = (target != null && target.HasEnemyTag() && !target.HasVehicleTag()) || HitsFlesh(contact.point, collision.collider);
                 // No area damage (WeaponSettings.shellAreaDamage off): the enemy hit takes the shell's damage itself.
-                if (!ExplosionUseCase.HitsArea(_bullet) && target != null && target.HasDamageableTag())
+                if (!ExplosionUseCase.HitsArea(_bullet, _combat) && target != null && target.HasDamageableTag())
                     DamageUseCase.TakeDamage(target, new TakeDamageArgs(_bullet));
-                ExplosionUseCase.Explode(_context, _bullet, contact.point, collision.collider, _gameFactory, contact.normal, flesh);
+                ExplosionUseCase.Explode(_context, _bullet, contact.point, collision.collider, _gameFactory, _combat, _ammo,
+                    CombatVfxUseCase.Find(ref _sparks), contact.normal, flesh);
             }
             else if (target != null && target.HasDamageableTag())
             {
@@ -204,7 +211,7 @@ namespace Game
         /// </summary>
         private void Sparks(Vector3 point, Vector3 normal)
         {
-            VoxelSparks.Emit(point, normal, _bullet.GetMoveDirection().Value);
+            CombatVfxUseCase.Emit(CombatVfxUseCase.Find(ref _sparks), point, normal, _bullet.GetMoveDirection().Value);
             BulletHotSpots.Emit(point, normal);
         }
 
@@ -293,9 +300,9 @@ namespace Game
             if (RicochetUseCase.IsMovingAway(direction, contact.normal))
                 return true;
             Vector3 normal = AmmoUseCase.SurfaceNormal(collision.collider, contact.point, direction, contact.normal);
-            if (!AmmoUseCase.ShouldRicochet(_bullet, direction, normal))
+            if (!AmmoUseCase.ShouldRicochet(_bullet, direction, normal, _ammo))
                 return false;
-            AmmoUseCase.Ricochet(_bullet, contact.point, normal, collision.collider);
+            AmmoUseCase.Ricochet(_bullet, contact.point, normal, collision.collider, _ammo, CombatVfxUseCase.Find(ref _sparks));
             StopSolverPush();
             return true;
         }
@@ -304,7 +311,8 @@ namespace Game
         private bool TryArmour(Collision collision)
         {
             ContactPoint contact = collision.GetContact(0);
-            switch (ShellArmourUseCase.Resolve(_context, _bullet, collision.collider, contact.point, contact.normal, ref _armour))
+            switch (ShellArmourUseCase.Resolve(_context, _bullet, collision.collider, contact.point, contact.normal, _ammo,
+                        CombatVfxUseCase.Find(ref _sparks), ref _armour))
             {
                 case ShellArmourUseCase.Step.Ricocheted:
                     StopSolverPush();
@@ -329,7 +337,8 @@ namespace Game
         private bool TryShellThroughHouse(Collision collision)
         {
             ContactPoint contact = collision.GetContact(0);
-            switch (ShellHouseUseCase.Resolve(_bullet, collision.collider, contact.point, ref _armour.Penetration,
+            switch (ShellHouseUseCase.Resolve(_bullet, collision.collider, contact.point, _ammo, CombatVfxUseCase.Find(ref _sparks),
+                        ref _armour.Penetration,
                         out Vector3 exit))
             {
                 case ShellHouseUseCase.Step.PassedThrough:

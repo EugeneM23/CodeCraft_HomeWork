@@ -27,23 +27,20 @@ namespace Game
         [Tooltip("Auto machine gun, turrets, ricochet, air strike.")]
         public WeaponSettings Weapons = new();
 
-        private static CombatConfig s_default;
-
-        /// <summary>The asset from Resources, or one made with the code defaults.</summary>
+        /// <summary>
+        /// The asset from Resources, or one made with the code defaults. Only the installer calls it (GameContextInstaller:
+        /// GameContext key CombatConfig, and CombatBehaviour); everything else is given the config.
+        /// </summary>
         public static CombatConfig Load()
         {
             CombatConfig config = Resources.Load<CombatConfig>(RESOURCE_PATH);
             if (config != null)
                 return config;
 
-            if (s_default == null)
-            {
-                s_default = CreateInstance<CombatConfig>();
-                s_default.name = "CombatConfig (defaults)";
-                s_default.hideFlags = HideFlags.DontSave;
-            }
-
-            return s_default;
+            config = CreateInstance<CombatConfig>();
+            config.name = "CombatConfig (defaults)";
+            config.hideFlags = HideFlags.DontSave;
+            return config;
         }
     }
 }

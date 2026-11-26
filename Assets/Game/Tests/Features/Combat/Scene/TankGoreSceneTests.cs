@@ -49,10 +49,18 @@ namespace Game.Tests
             return null;
         }
 
-        [TearDown]
-        public void TearDown() => Application.onBeforeRender -= WriteDrive;
+        /// <summary>
+        /// The player's drive controller writes the (idle) stick into DriveInput every LateTick, after anything the test
+        /// writes; Application.onBeforeRender, which would land after it, does not run in batchmode (nothing renders).
+        /// Without the controller the test's throttle holds: it is written again after every step below.
+        /// </summary>
+        private static void TakeTheStick()
+        {
+            Assert.IsTrue(GameContext.Instance.TryGetPlayerContext(out PlayerContext player) && player != null,
+                "the sandbox has a player context");
+            player.DelBehaviour<ControllableDriveController>();
+        }
 
-        /// <summary>The controller writes the input each frame: the throttle goes in last, before the frame renders.</summary>
         private void WriteDrive()
         {
             if (_drive != null)
@@ -84,16 +92,30 @@ namespace Game.Tests
 
             int before = squash.BurstCount;
             _throttle = new Vector2(0f, 0.8f);
-            Application.onBeforeRender += WriteDrive;
+            TakeTheStick();
+            WriteDrive();
             for (int i = 0; i < 400 && squash.BurstCount == before; i++)
+            {
                 yield return new WaitForFixedUpdate();
-            for (int i = 0; i < 25; i++)
-                yield return new WaitForFixedUpdate();
-            _throttle = Vector2.zero;
+                WriteDrive();
+            }
 
+            // The most blood the right track carried over the next half second: the blood wears off a track in 5 m of
+            // driving since 884fd7a1e (was 15 m), so by the end of it a good part of it is already gone again.
+            float most = ruts.TrackBlood(1);
+            for (int i = 0; i < 25; i++)
+            {
+                yield return new WaitForFixedUpdate();
+                WriteDrive();
+                most = Mathf.Max(most, ruts.TrackBlood(1));
+            }
+
+            _throttle = Vector2.zero;
+            WriteDrive();
+
+            Debug.Log($"[TankGoreTest] bursts {squash.BurstCount - before}, right track blood at most {most:F2}, after 0.5 s {ruts.TrackBlood(1):F2}");
             Assert.That(squash.BurstCount - before, Is.GreaterThanOrEqualTo(1), "the part burst under the track");
-            Assert.That(ruts.TrackBlood(1), Is.GreaterThan(0.3f), "the right track is bloody");
-            Debug.Log($"[TankGoreTest] bursts {squash.BurstCount - before}, right track blood {ruts.TrackBlood(1):F2}");
+            Assert.That(most, Is.GreaterThan(0.3f), "the right track is bloody");
         }
 
         [UnityTest]
@@ -134,10 +156,16 @@ namespace Game.Tests
             ruts.AddTrackBlood(frame.position + frame.right, 1f);
             Vector3 from = frame.position;
             _throttle = new Vector2(0f, 0.8f);
-            Application.onBeforeRender += WriteDrive;
+            TakeTheStick();
+            WriteDrive();
             for (int i = 0; i < 150; i++)
+            {
                 yield return new WaitForFixedUpdate();
+                WriteDrive();
+            }
+
             _throttle = Vector2.zero;
+            WriteDrive();
             for (int i = 0; i < 30; i++)
                 yield return new WaitForFixedUpdate();
             Vector3 to = frame.position;

@@ -108,12 +108,11 @@ namespace Game
                 return;
             }
 
-            // The shared fire pools that make themselves on first use: muzzle flames, sparks, hot points.
+            // The shared fire pools that make themselves on first use: hot points, blast smoke, puffs (muzzle fire and
+            // hit sparks are made with the level by CombatVfxBehaviour).
             if (!_sharedWarm)
             {
                 _sharedWarm = true;
-                VoxelMuzzleFire.Warm();
-                VoxelSparks.Warm();
                 BulletHotSpots.Warm();
                 VoxelBlastSmoke.Warm();
                 VoxelPuffField.Warm();

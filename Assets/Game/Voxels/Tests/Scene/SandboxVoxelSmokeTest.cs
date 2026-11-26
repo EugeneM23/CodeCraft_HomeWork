@@ -53,12 +53,14 @@ namespace Game.Voxels.Tests
                 Capture("30_sandbox_start");
 
                 // A shell into open ground ahead of the tank.
-                GameFactory factory = GameContext.Instance.GetGameFactory();
+                GameContext game = GameContext.Instance;
+                GameFactory factory = game.GetGameFactory();
                 MonoEntity shellPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SHELL).GetComponent<MonoEntity>();
                 Vector3 impact = new(6f, 0f, -14f);
                 IEntity shell = factory.Create(shellPrefab);
                 shell.SetDamage(new Atomic.Elements.ReactiveVariable<int>(150));
-                ExplosionUseCase.Explode(GameContext.Instance, shell, impact, null, factory);
+                ExplosionUseCase.Explode(game, shell, impact, null, factory, game.GetCombatConfig(), game.GetAmmoConfig(),
+                    game.GetHitSparks());
                 SpawnUseCase.UnSpawnEntity(factory, shell);
 
                 int flying = VoxelWorld.Instance.Debris.Count;
@@ -100,15 +102,22 @@ namespace Game.Voxels.Tests
                 Assert.IsNotNull(ground, "the tank stands on voxel mud");
                 int before = ground.SolidCount;
                 Vector3 from = tankObject.transform.position;
-                // The player's controller writes the keys into the stick every LateUpdate: the throttle
-                // is put in at the end of each frame, for the physics steps of the next one.
+                // The player's controller writes the keys into the stick every LateTick, after anything the
+                // test writes; WaitForEndOfFrame, which would land after it, never comes in batchmode (nothing
+                // renders). Without the controller the test's throttle holds: it is written before every physics step.
+                Assert.IsTrue(GameContext.Instance.TryGetPlayerContext(out PlayerContext player) && player != null,
+                    "the sandbox has a player context");
+                player.DelBehaviour<ControllableDriveController>();
                 var drive = tank.GetDriveInput();
+                drive.Value = new Vector2(0f, 1f);
                 float until = Time.time + 2f;
                 while (Time.time < until)
                 {
+                    yield return new WaitForFixedUpdate();
                     drive.Value = new Vector2(0f, 1f);
-                    yield return new WaitForEndOfFrame();
                 }
+
+                drive.Value = Vector2.zero;
 
                 yield return new WaitForFixedUpdate();
                 Debug.Log($"[VoxelSmoke] drove {Vector3.Distance(from, tankObject.transform.position):F1} m from {from:F1}");

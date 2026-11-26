@@ -38,11 +38,17 @@ namespace Game
 
             context.AddEnemyFilter(new EntityFilter(_entityWorld, static entity => entity.HasEnemyTag()));
 
+            // The level's hit sparks and muzzle fire, made now rather than on the first shot (CombatVfxBehaviour).
+            context.AddBehaviour(new CombatVfxBehaviour(context));
+
             // One exhaust cube mesh for every tank of the level (TankExhaustBehaviour).
             context.AddBehaviour(new ExhaustCubeMeshBehaviour(context));
 
             // Combat systems of milestone 1: enemy targets, experience, skills, modules, smoke (Features/Combat).
-            context.AddBehaviour(new CombatBehaviour(CombatConfig.Load()));
+            CombatConfig combat = CombatConfig.Load();
+            context.AddCombatConfig(combat);
+            context.AddAmmoConfig(TankAmmoConfig.Load());
+            context.AddBehaviour(new CombatBehaviour(combat));
         }
     }
 }

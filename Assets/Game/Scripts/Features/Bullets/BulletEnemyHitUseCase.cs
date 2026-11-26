@@ -12,8 +12,11 @@ namespace Game
     public static class BulletEnemyHitUseCase
     {
         /// <summary>True when the bullet is spent (returned to the pool); false — it flies on.</summary>
+        /// <param name="combat">The level's combat numbers (area damage, the ricochet skill's range).</param>
+        /// <param name="ammo">The cannon's shell types (a bounced shell).</param>
+        /// <param name="sparks">The level's hit sparks (an HE shell's burst); null throws none.</param>
         public static bool Hit(IGameContext context, IEntity bullet, IEnemyTargets targets, in EnemyRef target, Vector3 point,
-            GameFactory factory)
+            GameFactory factory, CombatConfig combat, TankAmmoConfig ammo, VoxelSparks sparks)
         {
             float damage = bullet.TryGetDamage(out var value) ? value.Value : 0f;
 
@@ -30,11 +33,11 @@ namespace Game
                 // With area damage (an HE shell always) the blast deals it; the monster hit is still torn apart.
                 Vector3 shot = bullet.TryGetMoveDirection(out var flew) ? flew.Value : Vector3.zero;
                 targets.Tear(target, shot, ShellPowerUseCase.Of(bullet));
-                if (!ExplosionUseCase.HitsArea(bullet))
+                if (!ExplosionUseCase.HitsArea(bullet, combat))
                     targets.Damage(target, damage, point);
 
                 Vector3 back = bullet.TryGetMoveDirection(out var flewIn) ? -flewIn.Value : Vector3.up;
-                ExplosionUseCase.Explode(context, bullet, point, null, factory, back, true);
+                ExplosionUseCase.Explode(context, bullet, point, null, factory, combat, ammo, sparks, back, true);
             }
             else
             {
@@ -46,7 +49,7 @@ namespace Game
                 // The ricochet skill: with bounces left the bullet turns off the monster to the next one (or a random side)
                 // instead of going on through; its step ends here (true), it is not spent.
                 DeathFxConfig fx = DeathFxConfig.Load();
-                if (ShellBounceUseCase.TryRedirect(bullet, point, CombatConfig.Load().Weapons.ricochetRange,
+                if (ShellBounceUseCase.TryRedirect(bullet, point, combat.Weapons.ricochetRange,
                         fx.ricochetMachineGun, fx.ricochetRandomWhenAlone))
                     return true;
                 return false;

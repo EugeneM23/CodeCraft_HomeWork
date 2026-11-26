@@ -45,7 +45,7 @@ namespace Atomic.Entities
             TickableManager.Instance.Register(updatable);
 
             // Act
-            yield return new WaitForEndOfFrame(); // Triggers LateUpdate
+            yield return null; yield return null; // a whole frame, its LateUpdate too (WaitForEndOfFrame never comes in batchmode) // Triggers LateUpdate
 
             // Assert
             Assert.Greater(updatable.LateCount, 0);
@@ -135,7 +135,7 @@ namespace Atomic.Entities
             // Act
             yield return new WaitForSeconds(0.05f); // Update
             yield return new WaitForFixedUpdate(); // FixedUpdate
-            yield return new WaitForEndOfFrame(); // LateUpdate
+            yield return null; yield return null; // a whole frame, its LateUpdate too (WaitForEndOfFrame never comes in batchmode) // LateUpdate
 
             // Assert
             Assert.Greater(updatable.UpdateCount, 0);
