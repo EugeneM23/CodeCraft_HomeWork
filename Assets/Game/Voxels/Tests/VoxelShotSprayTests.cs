@@ -14,10 +14,6 @@ namespace Game.Voxels.Tests
     /// </summary>
     public sealed class VoxelShotSprayTests
     {
-        /// <summary>The spray rolls UnityEngine.Random (VoxelSpray): seeded, every run throws the same drops.</summary>
-        [SetUp]
-        public void SeedTheSpray() => Random.InitState(20261126);
-
         private static readonly Color32[] Green = { new(40, 190, 10, 255), new(60, 170, 20, 255) };
 
         private const int DROPS = 48;
@@ -53,6 +49,9 @@ namespace Game.Voxels.Tests
             var shot = new Vector3(150f, 1f, 150f);
             HashSet<int> before = LyingNear(debris, shot, 10f).Select(p => p.GetHashCode()).ToHashSet();
 
+            // The spray rolls UnityEngine.Random (VoxelSpray): seeded right before the throws (the voxel world rolls it
+            // too as it starts up), every run throws the same drops.
+            Random.InitState(20261126);
             int plain = VoxelSpray.Goo(up, Vector3.up, DROPS, SPEED, 0.5f, Green, SIZE, default, 0.3f);
             // A shell coming down a little, as a tank's gun aims at a body: only its way along the ground counts.
             // The cone as it was made (carry 1, slope 0.47): in the game the user keeps it nearer the body since 2026-11-25

@@ -63,7 +63,9 @@ namespace Game.Voxels.Tests
             }
 
             Debug.Log($"[Ram] top speed: front {ram.Front - wall:F2} m past the wall, slowest {slowest:F1} m/s, house lost {whole - house.SolidCount}");
-            Assert.That(ram.Front, Is.GreaterThan(wall + 1f), "it broke into the house");
+            // The front stops in whole 0.2 m voxels, where the house's skeleton (4612b1ccd) holds it: 1.0-3.4 m in over six
+            // runs (2026-11-26). Exactly 1.0 m in is five voxels into the house: no less than that, give or take a float.
+            Assert.That(ram.Front, Is.GreaterThanOrEqualTo(wall + 1f - 1e-4f), "it broke into the house");
             Assert.That(whole - house.SolidCount, Is.GreaterThan(400), "a hole the size of the bow");
             Assert.That(slowest, Is.LessThan(5.5f), "breaking cost it speed");
         }
