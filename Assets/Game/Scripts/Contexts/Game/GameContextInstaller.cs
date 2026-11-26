@@ -38,6 +38,9 @@ namespace Game
 
             context.AddEnemyFilter(new EntityFilter(_entityWorld, static entity => entity.HasEnemyTag()));
 
+            // One exhaust cube mesh for every tank of the level (TankExhaustBehaviour).
+            context.AddBehaviour(new ExhaustCubeMeshBehaviour(context));
+
             // Combat systems of milestone 1: enemy targets, experience, skills, modules, smoke (Features/Combat).
             context.AddBehaviour(new CombatBehaviour(CombatConfig.Load()));
         }

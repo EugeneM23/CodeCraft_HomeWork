@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Game
 {
     /// <summary>
-    /// _loadout stats, stun, special module and smoke screen: what <see cref="CombatBehaviour"/> installs.
+    /// Loadout stats, stun, special module and smoke screen: what <see cref="CombatBehaviour"/> installs.
     ///
     /// The level gets a <see cref="SmokeScreen"/> (GameContext key SmokeScreen). The player's tank gets its
     /// CombatModifiers (made here if the tank has none, before the other areas attach), its TankStun, the loadout

@@ -50,9 +50,11 @@ namespace Game
         private float[] _carry;
         private bool _pipesKnown;
 
-        // The particle cubes' mesh and material (ExhaustCubesUseCase), made at init when the pipes draw cubes.
+        // The particle cubes' mesh and material (ExhaustCubesUseCase), taken at init when the pipes draw cubes: the
+        // level's one mesh (ExhaustContextAPI.ExhaustCubeMesh), or one of its own without a level.
         private Mesh _cubeMesh;
         private Material _cubeMaterial;
+        private bool _ownsCubeMesh;
         private bool _ownsCubeMaterial;
 
         public TankExhaustBehaviour(ParticleSystem[] pipes, TankEngine engine, float acceleration, float boostMultiplier,
@@ -76,7 +78,10 @@ namespace Game
             bool cubes = Cubes;
             if (cubes)
             {
-                _cubeMesh = ExhaustCubesUseCase.BuildMesh();
+                _ownsCubeMesh = !GameContext.TryGetInstance(out GameContext game) ||
+                                !game.TryGetExhaustCubeMesh(out _cubeMesh) || _cubeMesh == null;
+                if (_ownsCubeMesh)
+                    _cubeMesh = ExhaustCubesUseCase.BuildMesh();
                 _cubeMaterial = ExhaustCubesUseCase.LoadMaterial(out _ownsCubeMaterial);
             }
 
@@ -101,7 +106,7 @@ namespace Game
         public void Dispose(IEntity entity)
         {
             _cloud?.Dispose();
-            if (_cubeMesh != null)
+            if (_ownsCubeMesh && _cubeMesh != null)
                 Object.Destroy(_cubeMesh);
             if (_ownsCubeMaterial && _cubeMaterial != null)
                 Object.Destroy(_cubeMaterial);

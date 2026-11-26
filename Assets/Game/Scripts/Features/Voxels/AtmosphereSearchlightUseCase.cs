@@ -178,7 +178,7 @@ namespace Game
         {
             Vector3 from = light.position;
             return Track(state, game, from, hull, t, deltaTime) ? state.TrackPoint - from
-                : PlayerShotsUseCase.TryRecent(PlayerShotsUseCase.Of(game), Time.time, SHOT_LIGHT, out Vector3 shot) ? shot - from
+                : PlayerShotsUseCase.TryRecent(PlayerShotsUseCase.Of(game), t, SHOT_LIGHT, out Vector3 shot) ? shot - from
                 : SearchlightCues.TryCurrent(out Vector3 cue) ? Cue(cue, t) - from
                 : FollowRoach(state, light, pivot.position, t, deltaTime, out Vector3 roach) ? roach - from
                 : Idle(state, light, pivot, camera, houses, t) - from;
