@@ -366,10 +366,11 @@ namespace Game
         {
             context.TanksAt = t + TANKS_EVERY;
             context.Tanks.Clear();
-            IReadOnlyList<TankInstaller> live = TankInstaller.Live;
+            GameContext.TryGetInstance(out GameContext game);
+            IReadOnlyList<Atomic.Entities.IEntity> live = TankRegistryUseCase.Tanks(game);
             for (int i = 0; i < live.Count; i++)
-                if (live[i] != null)
-                    context.Tanks.Add(live[i].transform);
+                if (TankRegistryUseCase.TryGetBody(live[i], out Transform body))
+                    context.Tanks.Add(body);
         }
 
         /// <summary>A random house that is not <paramref name="not"/> (unless it is the only one); null when none.</summary>
