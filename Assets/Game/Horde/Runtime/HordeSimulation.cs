@@ -169,6 +169,7 @@ namespace Game.Horde
 
         /// <summary>Per slot: 1 — this monster crawls on the ground instead of running (<see cref="HordeSettings.CrawlShare"/>).</summary>
         private NativeArray<byte> _crawl;
+        private NativeArray<byte> _straight;
         /// <summary>Per slot: a climber's body pitch, rad (+ nose up a wall, - nose down one), eased; 0 level.</summary>
         private NativeArray<float> _pitch;
 
@@ -198,6 +199,7 @@ namespace Game.Horde
             _health = new NativeArray<float>(capacity, Allocator.Persistent);
             _torn = new NativeArray<byte>(capacity, Allocator.Persistent);
             _crawl = new NativeArray<byte>(capacity, Allocator.Persistent);
+            _straight = new NativeArray<byte>(capacity, Allocator.Persistent);
             _pitch = new NativeArray<float>(capacity, Allocator.Persistent);
             _tornDirection = new NativeArray<float3>(capacity, Allocator.Persistent);
             _tornPower = new NativeArray<float>(capacity, Allocator.Persistent);
@@ -244,6 +246,7 @@ namespace Game.Horde
             _version = new NativeArray<int>(capacity, Allocator.Persistent);
             for (int i = 0; i < capacity; i++)
                 _version[i] = versionBase;
+            AllocatePile(capacity);
 
             // Slot 0 comes out first.
             for (int i = 0; i < capacity; i++)
@@ -439,6 +442,7 @@ namespace Game.Horde
             _pitch[i] = 0f;
             _attackDamage[i] = 0f;
             _slot[i] = -1;
+            ResetPile(i);
             _snapPosition[i] = position;
             _snapLive[i] = true;
             _highWater = math.max(_highWater, i + 1);
@@ -493,6 +497,7 @@ namespace Game.Horde
             _areaDamageCount = 0;
             _knockbackCount = 0;
             _deaths.Clear();
+            ClearPile();
         }
 
         /// <summary>
@@ -679,12 +684,14 @@ namespace Game.Horde
                     Marker = SlotsMarker
                 }.Schedule(dependsOn);
 
+                JobHandle heap = ScheduleHeap(dt, dependsOn);
                 JobHandle steer = new HordeSteerJob
                 {
                     Position = _position,
                     State = _state,
                     SpeedScale = _speedScale,
                     Crawling = _crawl,
+                    Straight = _straight,
                     Pitch = _pitch,
                     Kind = _kind,
                     Kinds = _kinds,
@@ -711,8 +718,14 @@ namespace Game.Horde
                     UseRules = _useRules && _rules.IsCreated && _rules.Length > 0,
                     Rules = _rules.IsCreated && _rules.Length > 0 ? _rules : _noRules,
                     RuleConditions = _rules.IsCreated && _rules.Length > 0 ? _ruleConditions : _noConditions,
-                    RuleFallback = _ruleFallback
+                    RuleFallback = _ruleFallback,
+                    PileOn = _pileRan,
+                    PilePhase = _pilePhase,
+                    PileLayerGap = _pileSettings.LayerGap,
+                    PileWish = _pileWish,
+                    PileBlocked = _pileBlocked
                 }.ScheduleBatch(Capacity, BATCH, JobHandle.CombineDependencies(hash, slots));
+                steer = SchedulePileStep(steer, heap, dt, grid, tank);
 
                 JobHandle contact = new HordeContactJob
                 {
@@ -735,6 +748,8 @@ namespace Game.Horde
                     Grid = grid,
                     Settings = settings,
                     Tank = tank,
+                    PilePhase = _pileRan ? _pilePhaseNext : _pilePhase,
+                    PileOn = _pileRan,
                     DeltaTime = dt,
                     Marker = ContactMarker
                 }.ScheduleBatch(Capacity, BATCH, steer);
@@ -783,6 +798,7 @@ namespace Game.Horde
                     Crawling = _crawl,
                     Pitch = _pitch,
                     Fall = _fallClip,
+                    PilePose = _pilePose,
                     Cull = _cull,
                     EmergeTime = settings.EmergeTime,
                     CullSphere = CullSphere,
@@ -816,6 +832,7 @@ namespace Game.Horde
                 _handle.Complete();
                 _running = false;
                 (_position, _nextPosition) = (_nextPosition, _position);
+                SwapPile();
                 _stepShotDamage = _totals[2];
                 _stepDamage = _totals[0] + _stepShotDamage;
                 _near = (int)_totals[1];
@@ -855,6 +872,7 @@ namespace Game.Horde
             if (_health.IsCreated) _health.Dispose();
             if (_torn.IsCreated) _torn.Dispose();
             if (_crawl.IsCreated) _crawl.Dispose();
+            if (_straight.IsCreated) _straight.Dispose();
             if (_pitch.IsCreated) _pitch.Dispose();
             if (_tornDirection.IsCreated) _tornDirection.Dispose();
             if (_tornPower.IsCreated) _tornPower.Dispose();
@@ -895,6 +913,7 @@ namespace Game.Horde
             if (_snapPosition.IsCreated) _snapPosition.Dispose();
             if (_snapLive.IsCreated) _snapLive.Dispose();
             if (_version.IsCreated) _version.Dispose();
+            DisposePile();
         }
 
         /// <summary>
