@@ -109,7 +109,7 @@ namespace Game
                     continue;
 
                 TurretsUseCase.Aim(turret.Mount.transform, muzzle, aim, _settings.maxPitch);
-                if (!TurretsUseCase.TryFire(ref turret.NextShot, now, _settings.turretInterval))
+                if (!TimerUseCase.TryFire(ref turret.NextShot, now, _settings.turretInterval))
                     continue;
 
                 BulletShotUseCase.Fire(turret.Weapon, _factory, turret.Muzzle);

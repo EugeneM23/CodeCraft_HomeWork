@@ -30,15 +30,6 @@ namespace Game
         /// <summary>When a box just shown fires first: the boxes' shots spread over one interval.</summary>
         public static float FirstShot(float now, float interval, int index) => now + interval * (index + 1) / MAX_TURRETS;
 
-        /// <summary>True when a box is due to fire at <paramref name="now"/>; its next shot is then an interval on.</summary>
-        public static bool TryFire(ref float nextShot, float now, float interval)
-        {
-            if (now < nextShot)
-                return false;
-            nextShot = now + interval;
-            return true;
-        }
-
         /// <summary>Turns the box at the aim point, within the gun's pitch.</summary>
         public static void Aim(Transform mount, Vector3 muzzle, Vector3 aim, float maxPitch)
         {

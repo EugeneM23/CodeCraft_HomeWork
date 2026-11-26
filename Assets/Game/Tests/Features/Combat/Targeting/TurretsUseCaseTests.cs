@@ -53,16 +53,6 @@ namespace Game.Tests
         }
 
         [Test]
-        public void TryFire_OnlyWhenDue_ThenAnIntervalOn()
-        {
-            float next = 5f;
-            Assert.IsFalse(TurretsUseCase.TryFire(ref next, 4.9f, 0.12f));
-            Assert.AreEqual(5f, next);
-            Assert.IsTrue(TurretsUseCase.TryFire(ref next, 5f, 0.12f));
-            Assert.AreEqual(5.12f, next, 1e-6f);
-        }
-
-        [Test]
         public void Aim_TurnsTheBoxAtTheTarget()
         {
             TurretsUseCase.Aim(_tank.transform, Vector3.zero, new Vector3(10f, 0f, 0f), 30f);
