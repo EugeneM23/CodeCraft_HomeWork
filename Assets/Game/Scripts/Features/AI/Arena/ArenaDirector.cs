@@ -299,8 +299,8 @@ namespace Game.AIKit.Adapters
             int limit = LiveLimit;
             _refilling = ArenaWaveUseCase.Refill(_refilling, live, limit);
 
-            _releaseTimer -= deltaTime;
-            while (_queueHead < _queueTail && _refilling && _releaseTimer <= 0f)
+            TimerUseCase.Pace(ref _releaseTimer, deltaTime);
+            while (_queueHead < _queueTail && _refilling && TimerUseCase.IsDue(_releaseTimer))
             {
                 EnemyKind kind = _queue[_queueHead];
                 int burrow = ArenaBurrowUseCase.PickFar(_burrows?.BurrowPoints, _busyUntil, _clock, hasTank, tank);
@@ -312,19 +312,18 @@ namespace Game.AIKit.Adapters
                 _queueHead++;
                 if (unsupported)
                     continue;
-                _releaseTimer += _interval;
+                TimerUseCase.Rearm(ref _releaseTimer, _interval);
                 if (++live >= limit)
                     _refilling = false;
             }
 
-            if (_releaseTimer < 0f)
-                _releaseTimer = 0f; // waiting (limit, burrows) does not save up a burst
+            TimerUseCase.DropBacklog(ref _releaseTimer); // waiting (limit, burrows) does not save up a burst
         }
 
         private void ReleaseSummons(IArenaHorde horde, float deltaTime)
         {
-            _summonTimer -= deltaTime;
-            while (_summonCount > 0 && _summonTimer <= 0f)
+            TimerUseCase.Pace(ref _summonTimer, deltaTime);
+            while (_summonCount > 0 && TimerUseCase.IsDue(_summonTimer))
             {
                 SummonRequest s = _summons[_summonHead];
                 int burrow = ArenaBurrowUseCase.PickNear(_burrows?.BurrowPoints, _busyUntil, _clock, s.Near);
@@ -335,11 +334,10 @@ namespace Game.AIKit.Adapters
                     break;
                 _summonHead = (_summonHead + 1) % MAX_SUMMONS;
                 _summonCount--;
-                _summonTimer += SUMMON_INTERVAL;
+                TimerUseCase.Rearm(ref _summonTimer, SUMMON_INTERVAL);
             }
 
-            if (_summonTimer < 0f)
-                _summonTimer = 0f;
+            TimerUseCase.DropBacklog(ref _summonTimer);
         }
 
         private bool TryGetTank(out Vector3 position)
