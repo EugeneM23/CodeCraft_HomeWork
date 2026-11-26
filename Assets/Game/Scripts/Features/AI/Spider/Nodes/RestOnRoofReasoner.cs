@@ -15,7 +15,7 @@ namespace Game.AIKit.Adapters
     {
         private sealed class Mem
         {
-            public SpiderBoss Body;
+            public SpiderBodyState Body;   // the spider's (SpiderBody), found once
             public bool Looked;
             public float LastTime = -1f;
             public float OnHouseFor;
@@ -39,13 +39,14 @@ namespace Game.AIKit.Adapters
             if (!m.Looked)
             {
                 m.Looked = true;
-                m.Body = context.Self != null ? context.Self.GetComponentInParent<SpiderBoss>() : null;
+                Atomic.Entities.MonoEntity spider = context.Self != null ? context.Self.GetComponentInParent<Atomic.Entities.MonoEntity>() : null;
+                m.Body = spider != null && spider.TryGetSpiderBody(out SpiderBodyState body) ? body : null;
             }
             float now = context.LocalTime;
             float dt = m.LastTime < 0f ? 0f : now - m.LastTime;
             m.LastTime = now;
 
-            if (m.Body == null || !m.Body.OnHouse)
+            if (m.Body == null || !OnHouse(m.Body))
             {
                 m.OnHouseFor = 0f;
                 m.Stops = 0;
@@ -65,10 +66,13 @@ namespace Game.AIKit.Adapters
             Mem m = Memory<Mem>(query.Context);
             if (m.Wants)
                 return true;
-            whyNot = m.Body == null ? "no spider body" : !m.Body.OnHouse ? "not up on a house"
+            whyNot = m.Body == null ? "no spider body" : !OnHouse(m.Body) ? "not up on a house"
                 : m.Stops >= MaxStops ? "stood enough on this house" : "not now";
             return false;
         }
+
+        // Up on a house: higher than the ground it started on, standing upright (SpiderSteerUseCase.OnHouse).
+        private static bool OnHouse(SpiderBodyState body) => SpiderSteerUseCase.OnHouse(body.root.position.y, body.groundY, body.up);
 
         public override void Taken(AgentContext context, in TargetFacts facts)
         {

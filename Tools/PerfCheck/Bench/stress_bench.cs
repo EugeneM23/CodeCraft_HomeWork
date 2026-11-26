@@ -14,6 +14,12 @@ using UnityEditor.Profiling;
 using UnityEditorInternal;
 using UnityEngine;
 
+// The sandbox's horde and tank spawner are values of the scene's GameContext (AIContextAPI), looked up when used.
+Game.AIKit.Adapters.SandboxHordeBehaviour SandboxHordeNow() =>
+    Game.GameContext.TryGetInstance(out var hordeCtx) && Game.AIKit.Adapters.AIContextAPI.TryGetSandboxHorde(hordeCtx, out var hordeNow) ? hordeNow : null;
+Game.AIKit.Adapters.EnemyTankSpawner SpawnerNow() =>
+    Game.GameContext.TryGetInstance(out var spawnerCtx) && Game.AIKit.Adapters.AIContextAPI.TryGetEnemyTankSpawner(spawnerCtx, out var spawnerNow) && spawnerNow != null ? spawnerNow : null;
+
 var domain = AppDomain.CurrentDomain;
 if (!EditorApplication.isPlaying) return "ERROR not in Play";
 if (domain.GetData("stress_update") is EditorApplication.CallbackFunction oldU) EditorApplication.update -= oldU;
@@ -158,7 +164,7 @@ string Report(string phase)
     var sb = new System.Text.StringBuilder();
     sb.AppendLine($"== {phase}: {frames.Count} frames; frame {Stats(0)}; PlayerLoop {Stats(1)}; fps(avg frame) {1000.0 / frames.Average(r => r[0]):F0}");
     for (int i = 0; i < counterNames.Length; i++) sb.AppendLine($"  {counterNames[i].key}: {Counter(recorders[i], counterNames[i].time)}");
-    var hz = Game.AIKit.Adapters.SandboxHorde.Active?.Horde;
+    var hz = SandboxHordeNow()?.Horde;
     sb.AppendLine($"  zombies alive {hz?.AliveCount ?? -1}, roaches alive {Game.AIKit.Adapters.SandboxRoaches.Active?.Horde?.AliveCount ?? -1}, allies {Game.AIKit.Adapters.AllyTankBrain.Alive}, topped up so far {topUps}");
     sb.AppendLine("  -- total ms/frame (depth<=4) top 45:");
     foreach (var kv in totalBy.OrderByDescending(k => k.Value).Take(45)) sb.AppendLine($"  {kv.Value / n,6:F2}  {kv.Key}");
@@ -231,7 +237,7 @@ string CleanReport(string title)
     sb.AppendLine($"  cpuMain: {Counter(cleanMain, true)}; gcFrame: {Counter(cleanGc, false)}; batches: {Counter(cleanBatches, false)}");
     int big = 0;
     for (int k = 0; k < cleanGc.Count; k++) if (cleanGc.GetSample(k).Value > 1 << 20) big++;
-    sb.AppendLine($"  frames with > 1 MB GC: {big}; zombies alive {Game.AIKit.Adapters.SandboxHorde.Active?.Alive ?? -1}, roaches {Game.AIKit.Adapters.SandboxRoaches.Active?.Horde?.AliveCount ?? -1}, allies {Game.AIKit.Adapters.AllyTankBrain.Alive}");
+    sb.AppendLine($"  frames with > 1 MB GC: {big}; zombies alive {SandboxHordeNow()?.Alive ?? -1}, roaches {Game.AIKit.Adapters.SandboxRoaches.Active?.Horde?.AliveCount ?? -1}, allies {Game.AIKit.Adapters.AllyTankBrain.Alive}");
     cleanMain.Dispose(); cleanGc.Dispose(); cleanBatches.Dispose();
     ProfilerDriver.enabled = true;
     return sb.ToString();
@@ -260,7 +266,7 @@ onUpdate = () =>
         if ((phase == "settle" || phase == "loadClean" || phase == "load") && Time.time >= nextTopUp)
         {
             nextTopUp = Time.time + 0.5f;
-            var sh = Game.AIKit.Adapters.SandboxHorde.Active;
+            var sh = SandboxHordeNow();
             int missing = sh != null ? zBase + zombies - sh.Alive : 0;
             if (missing >= 10) { Game.AIKit.Adapters.SandboxHorde.GroupSize = missing; sh.SpawnGroup(); topUps += missing; }
             var ro = Game.AIKit.Adapters.SandboxRoaches.Active;
@@ -284,13 +290,13 @@ onUpdate = () =>
             Read(ProfilerDriver.lastFrameIndex);
             output.Append(Report("IDLE (no horde spawned, tank drives)"));
             drive[1] = 0;
-            zBase = Game.AIKit.Adapters.SandboxHorde.Active?.Alive ?? 0;
+            zBase = SandboxHordeNow()?.Alive ?? 0;
             rBase = Game.AIKit.Adapters.SandboxRoaches.Active?.Horde?.AliveCount ?? 0;
             Game.AIKit.Adapters.SandboxHorde.GroupSize = zombies;
-            int z = Game.AIKit.Adapters.SandboxHorde.Active?.SpawnGroup() ?? -1;
+            int z = SandboxHordeNow()?.SpawnGroup() ?? -1;
             int r = 0;
             for (int i = 0; i < swarms; i++) r += Game.AIKit.Adapters.SandboxRoaches.Active?.Release() ?? 0;
-            for (int i = 0; i < allies; i++) Game.AIKit.Adapters.EnemyTankSpawner.Active?.SpawnAlly();
+            for (int i = 0; i < allies; i++) SpawnerNow()?.SpawnAlly();
             output.AppendLine($"spawned zombies {z}, roaches {r}, allies {allies} (already there: zombies {zBase}, roaches {rBase})");
             phase = "settle"; phaseStart = Time.time;
             return;

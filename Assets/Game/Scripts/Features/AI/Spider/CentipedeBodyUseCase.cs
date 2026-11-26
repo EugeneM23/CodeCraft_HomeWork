@@ -128,5 +128,99 @@ namespace Game.AIKit.Adapters
                 }
             }
         }
+
+        // ---- One frame of the whole beast (CentipedeHeadBehaviour, CentipedeBodyBehaviour) ----
+
+        /// <summary>
+        /// The head's frame: its up handed to its agent, the agent's goal taken (<paramref name="goal"/>, null: it keeps
+        /// its own), then towards it on the plane it is on, winding from side to side, over any surface (the spider's
+        /// way, <see cref="SurfaceWalkUseCase"/>); where it went is recorded on the track.
+        /// </summary>
+        public static void Walk(CentipedeBodyState c, Atomic.Elements.IValue<Vector3> goal, Vector2 mapMin, Vector2 mapMax,
+            float time, float dt)
+        {
+            if (dt <= 0f)
+                return;
+            if (c.agentUp.Value != c.up)
+                c.agentUp.Value = c.up;
+            if (goal != null)
+                c.goal = goal.Value;
+            Vector3 p = c.head.position;
+
+            Vector3 want = SurfaceWalkUseCase.Toward(c.goal, p, c.up, mapMin, mapMax);
+            Steer(ref c.forward, c.up, want, time, dt);
+            Vector3 normals = SurfaceWalkUseCase.Sense(c.hits, WALKER, p, c.up, c.forward, out bool hasSurface, out Vector3 surface, out float ahead);
+            SurfaceWalkUseCase.Move(WALKER, ref p, ref c.up, ref c.forward, ref c.fall, normals, hasSurface, surface, ahead, dt);
+
+            c.head.SetPositionAndRotation(p, Quaternion.LookRotation(c.forward, c.up));
+            Record(c.track, p, c.up, c.forward);
+        }
+
+        /// <summary>
+        /// The body's frame: each segment where the head was, its distance down the track, with a wave of bending running
+        /// down it (the user: a snake, not a toy train), the soft links between them, then each segment's pair of legs
+        /// stepping (<see cref="LegGaitUseCase.Step"/>, a ripple from the head to the tail).
+        /// </summary>
+        public static void Follow(CentipedeBodyState c, float time, float dt)
+        {
+            if (c.segments == null || c.track.Count < 2)
+                return;
+            int k = 0;
+            float walked = 0f;
+            for (int s = 0; s < SEGMENTS; s++)
+            {
+                TrackPoint(c.track, (s + 1) * GAP * SIZE, ref k, ref walked, out Vector3 pos, out Vector3 up, out Vector3 along);
+                pos += Wave(up, along, s, time);
+
+                Vector3 front = s == 0 ? c.head.position : c.segments[s - 1].Root.position;
+                Vector3 fwd = Facing(front, pos, up, along);
+                CentipedeBoss.Segment seg = c.segments[s];
+                Vector3 last = seg.Root.position;
+                seg.Root.SetPositionAndRotation(pos, Quaternion.LookRotation(fwd.normalized, up));
+                seg.Velocity = dt > 0f ? (pos - last) / dt : Vector3.zero;
+                LinkPose(pos, front, fwd, up, out Vector3 linkAt, out Quaternion linkTurn);
+                seg.Link.SetPositionAndRotation(linkAt, linkTurn);
+            }
+
+            for (int s = 0; s < SEGMENTS; s++)
+                Legs(c, s, dt);
+        }
+
+        // A segment's legs: real steps, each put as two pieces hip - knee - foot.
+        private static void Legs(CentipedeBodyState c, int index, float dt)
+        {
+            CentipedeBoss.Segment seg = c.segments[index];
+            Transform root = seg.Root;
+            float taper = LegTaper(index);
+            Vector3 up = root.up;
+            for (int side = 0; side < 2; side++)
+            {
+                float sx = side == 0 ? -1f : 1f;
+                SteppingFoot[] feet = seg.Legs;
+                LegGaitUseCase.Step(c.hits, STRIDE, feet[side], feet[1 - side],
+                    index == 0 ? null : c.segments[index - 1].Legs[side], index == SEGMENTS - 1 ? null : c.segments[index + 1].Legs[side],
+                    root, seg.Velocity, sx, taper, dt);
+                Vector3 foot = seg.Legs[side].Foot;
+                LegGaitUseCase.Joints(STRIDE, root, sx, taper, foot, out Vector3 hip, out Vector3 knee);
+                Place(seg.Upper[side], hip, knee, up);
+                Place(seg.Lower[side], knee, foot, up);
+            }
+        }
+
+        // A leg piece from a to b (its box runs one unit along its local z, scaled to the length).
+        private static void Place(Transform part, Vector3 a, Vector3 b, Vector3 up)
+        {
+            if (!LegGaitUseCase.PartPose(a, b, up, part.parent.lossyScale.z, out Quaternion rotation, out float scaleZ))
+                return;
+            part.SetPositionAndRotation(a, rotation);
+            part.localScale = new Vector3(1f, 1f, scaleZ); // the beast is scaled (SIZE)
+        }
+
+        /// <summary>The body laid out straight behind the head at <paramref name="at"/> along <paramref name="forward"/> (a new centipede).</summary>
+        public static void LayOut(System.Collections.Generic.List<CentipedeBoss.Sample> track, Vector3 at, Vector3 forward)
+        {
+            for (int i = 0; i <= SEGMENTS + 2; i++)
+                track.Add(new CentipedeBoss.Sample { Position = at - forward * (i * GAP * SIZE), Up = Vector3.up, Forward = forward });
+        }
     }
 }

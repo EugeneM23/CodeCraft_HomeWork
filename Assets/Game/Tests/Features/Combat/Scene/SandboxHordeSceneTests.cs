@@ -62,7 +62,7 @@ namespace Game.Tests
             foreach (VoxelAirStrike strike in Object.FindObjectsByType<VoxelAirStrike>(FindObjectsSortMode.None))
                 on?.SetValue(strike, false);
 
-            SandboxHordeBehaviour sandbox = SandboxHorde.Active;
+            SandboxHordeBehaviour sandbox = SandboxSceneRig.Horde;
             Assert.That(sandbox, Is.Not.Null, "the sandbox made its live horde");
             GameContext context = GameContext.Instance;
             context.TryGetPlayerContext(out PlayerContext player);
@@ -178,7 +178,7 @@ namespace Game.Tests
                     yield return null;
                     t += Time.deltaTime;
                     if (Mathf.FloorToInt(t) != Mathf.FloorToInt(t - Time.deltaTime))
-                        Line($"  respawn wait {t:0.0}: next in {sandbox.NextGroupIn:0.0}, alive {sandbox.Alive}, pending level-ups {run.PendingLevelUps}, offer {run.SkillOffer.Count}, loop paused {(GameTicks.Loop != null && GameTicks.Loop.IsPaused)}, timeScale {Time.timeScale}, enabled {SandboxHorde.Enabled}, cfg delay {sandbox.Config.respawnDelay}, same {ReferenceEquals(sandbox, SandboxHorde.Active)}, groups {sandbox.Groups}");
+                        Line($"  respawn wait {t:0.0}: next in {sandbox.NextGroupIn:0.0}, alive {sandbox.Alive}, pending level-ups {run.PendingLevelUps}, offer {run.SkillOffer.Count}, loop paused {(GameTicks.Loop != null && GameTicks.Loop.IsPaused)}, timeScale {Time.timeScale}, enabled {SandboxHorde.Enabled}, cfg delay {sandbox.Config.respawnDelay}, same {ReferenceEquals(sandbox, SandboxSceneRig.Horde)}, groups {sandbox.Groups}");
                 }
 
                 Line($"next group after {t:0.0}s (delay set to 2 s for the test, {respawnDelay} s in the config): {sandbox.Alive} alive");

@@ -31,33 +31,37 @@ namespace Game.AIKit.Adapters
         private Vector2 _mapMin = new(-40f, -40f);
         private Vector2 _mapMax = new(40f, 40f);
 
-        /// <summary>
-        /// The sandbox's spawner while the sandbox is up (the debug panel's button): the GameContext's
-        /// (AIContextAPI.EnemyTankSpawner); null without one.
-        /// </summary>
-        public static EnemyTankSpawner Active =>
-            GameContext.TryGetInstance(out GameContext game) && game.TryGetEnemyTankSpawner(out EnemyTankSpawner spawner) &&
-            spawner != null
-                ? spawner
-                : null;
+        private IGameContext _game;   // keeps this spawner while it is enabled (AIContextAPI.EnemyTankSpawner)
+
+        // The context is there and not destroyed (it may go first when the scene unloads).
+        private bool HasGame() => _game != null && !(_game is Object unity && unity == null);
 
         private void OnEnable()
         {
-            if (GameContext.TryGetInstance(out GameContext game))
-                game.SetEnemyTankSpawner(this);
+            Register();
             // Only GUI.* with rects below: no GUILayout, so the Layout pass (half the OnGUI calls) is skipped.
             useGUILayout = false;
         }
 
         private void OnDisable()
         {
-            if (GameContext.TryGetInstance(out GameContext game) && game.TryGetEnemyTankSpawner(out EnemyTankSpawner spawner) &&
-                spawner == this)
-                game.DelEnemyTankSpawner();
+            if (HasGame() && _game.TryGetEnemyTankSpawner(out EnemyTankSpawner spawner) && spawner == this)
+                _game.DelEnemyTankSpawner();
         }
 
-        public void Init(MonoEntity prefab, Vector2 mapMin, Vector2 mapMax)
+        // The GameContext keeps it while it is enabled (the sandbox's debug buttons, the benches).
+        private void Register()
         {
+            if (HasGame())
+                _game.SetEnemyTankSpawner(this);
+        }
+
+        /// <param name="game">The level that keeps this spawner while it is enabled (null: none, tests).</param>
+        public void Init(MonoEntity prefab, Vector2 mapMin, Vector2 mapMax, IGameContext game)
+        {
+            _game = game;
+            if (isActiveAndEnabled)
+                Register();
             _prefab = prefab;
             SpawnUseCase.InsetArea(mapMin, mapMax, MAP_INSET, out _mapMin, out _mapMax);
             AllyTankBrain.MapMin = _mapMin;
@@ -93,16 +97,16 @@ namespace Game.AIKit.Adapters
         /// <summary>A friendly tank behind the player (K), following it and shooting at the enemies.</summary>
         public AllyTankBrain SpawnAlly() => Place<AllyTankBrain>("[AllyTank]", ALLY_DISTANCE, false);
 
-        /// <summary>The spider boss (P): on the ground some way off the player, on a random side, facing it.</summary>
         /// <summary>The scolopendra boss (I): on the ground some way off the player, on a random side, facing it.</summary>
-        public CentipedeBoss SpawnCentipede()
+        public MonoEntity SpawnCentipede()
         {
             if (SpawnSwitch.Off || !TryFindSpot(SPIDER_DISTANCE, true, out Vector3 at, out Vector3 center))
                 return null;
             return CentipedeBoss.Spawn(SpawnUseCase.OnGround(at, LIFT), center - at);
         }
 
-        public SpiderBoss SpawnSpider()
+        /// <summary>The spider boss (P): on the ground some way off the player, on a random side, facing it.</summary>
+        public MonoEntity SpawnSpider()
         {
             if (SpawnSwitch.Off)
                 return null; // the debug panel's «Все спавны выкл.»

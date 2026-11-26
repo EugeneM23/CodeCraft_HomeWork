@@ -108,7 +108,7 @@ Game.AIKit.Adapters.EdgeBurrowsLayout layout = null;
 float begunAt = -1f;
 string Begin()
 {
-    Atomic.Entities.IEntity level = Game.AIKit.Adapters.LevelAI.Ensure();
+    Atomic.Entities.IEntity level = Game.AIKit.Adapters.LevelAIUseCase.Ensure(Game.GameContext.TryGetInstance(out var benchGame) ? benchGame : null);
     if (!Game.AIKit.Adapters.HordeAPI.TryGetLevelArenaDirector(level, out director) || director == null) return "no ArenaDirector on the level AI entity";
     var grid = Game.AIKit.Adapters.AIAPI.GetLevelNavigation(level).Grid;
     Vector3 c = tank.position;

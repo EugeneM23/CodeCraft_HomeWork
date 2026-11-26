@@ -1,4 +1,5 @@
 using System.Collections;
+using Atomic.Entities;
 using Game.AIKit.Adapters;
 using NUnit.Framework;
 using UnityEngine;
@@ -34,7 +35,7 @@ namespace Game.Tests
             CentipedeBoss.KillAll();
             yield return null;
 
-            CentipedeBoss boss = EnemyTankSpawner.Active.SpawnCentipede();
+            MonoEntity boss = SandboxSceneRig.Spawner.SpawnCentipede();
             Assert.That(boss, Is.Not.Null, "SpawnCentipede found ground round the player");
             _spawned = boss.gameObject;
             Assert.AreEqual(1, CentipedeBoss.Alive, "one centipede alive");
@@ -52,7 +53,7 @@ namespace Game.Tests
             yield return null;
             Vector3 start = head.position;
 
-            var segmentArray = (IList)SandboxSceneRig.Field(boss, "_segments");
+            var segmentArray = (IList)boss.GetCentipedeBody().segments;
             Assert.AreEqual(segments, segmentArray.Count, "the segments");
             var roots = new Transform[segments];
             for (int s = 0; s < segments; s++)
