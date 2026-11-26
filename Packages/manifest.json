@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.eugenem23.ai-kit": "https://github.com/EugeneM23/Platformer.git#module/AIKit",
     "com.unity.animation.rigging": "1.4.1",
     "com.unity.burst": "1.8.31",
     "com.unity.collab-proxy": "2.14.0",
@@ -51,5 +52,8 @@
     "com.unity.modules.vr": "1.0.0",
     "com.unity.modules.wind": "1.0.0",
     "com.unity.modules.xr": "1.0.0"
-  }
+  },
+  "testables": [
+    "com.eugenem23.ai-kit"
+  ]
 }
