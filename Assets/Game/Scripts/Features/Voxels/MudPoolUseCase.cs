@@ -194,7 +194,7 @@ namespace Game
                     Random.Range(hullLocal.min.z, hullLocal.max.z)));
                 at.y = Mathf.Max(at.y, level + 0.05f);
                 Vector3 throwOut = tank.right * side * Random.Range(1f, 3f) + Vector3.up * Random.Range(2f, 4.5f) - velocity * 0.2f;
-                if (debris.Spawn(at, throwOut, JitterColour(MudColour, Random.Range(0.8f, 1.15f)), Random.Range(0.05f, 0.1f)) < 0)
+                if (debris.Spawn(at, throwOut, ColourUseCase.Shade(MudColour, Random.Range(0.8f, 1.15f)), Random.Range(0.05f, 0.1f)) < 0)
                     break;
             }
         }
@@ -227,8 +227,6 @@ namespace Game
                     dark[darkCount++] = m;
             }
         }
-
-        #region Generic
 
         /// <summary>
         /// One step of a square <paramref name="n"/> x <paramref name="n"/> height field (index x + n * z):
@@ -283,11 +281,5 @@ namespace Game
             }
             return any ? b : fallback;
         }
-
-        /// <summary><paramref name="colour"/> lightened or darkened by <paramref name="k"/>, clamped at white; alpha opaque.</summary>
-        public static Color32 JitterColour(Color32 colour, float k) =>
-            new((byte)Mathf.Min(255, colour.r * k), (byte)Mathf.Min(255, colour.g * k), (byte)Mathf.Min(255, colour.b * k), 255);
-
-        #endregion
     }
 }
