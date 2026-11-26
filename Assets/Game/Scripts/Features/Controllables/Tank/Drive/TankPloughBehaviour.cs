@@ -91,9 +91,8 @@ namespace Game
         public void FixedTick(IEntity entity, float deltaTime)
         {
             _time += deltaTime;
-            if (!s_warmedUp && _time >= _nextWarmUpTry)
+            if (!s_warmedUp && TimerUseCase.TryFire(ref _nextWarmUpTry, _time, WARM_UP_RETRY))
             {
-                _nextWarmUpTry = _time + WARM_UP_RETRY;
                 s_warmedUp = TankPloughUseCase.WarmUp(_earth, Config != null ? Config.BiteRadiusMax : 1f);
             }
             TankPloughConfig config = Config;
@@ -129,9 +128,8 @@ namespace Game
             if (ground == null)
                 return;
 
-            if (_time >= _nextBite)
+            if (TimerUseCase.TryFire(ref _nextBite, _time, config.BiteInterval))
             {
-                _nextBite = _time + config.BiteInterval;
                 _lastDug = TankPloughUseCase.RipChunk(_earth, ground, _hull, hit.point, hit.normal, velocity, ramp, strength, config,
                     out int cubes, out bool thrown);
                 ThrownCubes += cubes;
@@ -140,9 +138,8 @@ namespace Game
             }
 
             // Nothing ripped out (bedrock, a sliver of ground): nothing to push off, no bounce, no sound.
-            if (_lastDug <= 0 || _time < _nextResponse)
+            if (_lastDug <= 0 || !TimerUseCase.TryFire(ref _nextResponse, _time, config.ImpactCooldown))
                 return;
-            _nextResponse = _time + config.ImpactCooldown;
             Impacts++;
             float climb = TankPloughUseCase.Bounce(_body, _hull, velocity, ramp, strength, config);
             TankPloughUseCase.HoldClimb(_time, climb, config.ClimbTime, ref _climb, ref _climbUntil, ref _climbAirborne);

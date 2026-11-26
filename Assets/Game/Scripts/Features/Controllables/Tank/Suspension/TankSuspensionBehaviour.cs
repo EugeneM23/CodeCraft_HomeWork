@@ -83,7 +83,7 @@ namespace Game
                 return false;
 
             bool driven = _driver != null && _driver.Value != null;
-            if (!driven && _body.IsSleeping() && !(TankSuspensionUseCase.IsProbeDue(deltaTime, ref _sinceProbe) &&
+            if (!driven && _body.IsSleeping() && !(TimerUseCase.Repeat(ref _sinceProbe, deltaTime, TankSuspensionUseCase.REST_PROBE_INTERVAL) &&
                     TankSuspensionUseCase.GroundChanged(_suspension, -(_body.rotation * Vector3.up), Hits, ref _mud)))
                 return true;
 

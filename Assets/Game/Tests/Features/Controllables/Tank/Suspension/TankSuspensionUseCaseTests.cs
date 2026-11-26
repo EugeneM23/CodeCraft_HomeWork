@@ -187,15 +187,6 @@ namespace Game.Tests
         }
 
         [Test]
-        public void IsProbeDue_EveryInterval()
-        {
-            float since = 0f;
-            Assert.IsFalse(TankSuspensionUseCase.IsProbeDue(0.1f, ref since));
-            Assert.IsTrue(TankSuspensionUseCase.IsProbeDue(0.1f, ref since));
-            Assert.That(since, Is.EqualTo(0f));
-        }
-
-        [Test]
         public void GroundChanged_OnlyWhenAWheelWouldStandElsewhere()
         {
             Collider floor = AddFloor();

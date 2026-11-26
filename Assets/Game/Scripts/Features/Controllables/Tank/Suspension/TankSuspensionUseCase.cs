@@ -194,8 +194,10 @@ namespace Game
                          && angularVelocity.sqrMagnitude < REST_SPIN * REST_SPIN
                          && Vector3.Angle(up, Vector3.up) <= SOFT_TILT;
 
-            stillFor = still ? stillFor + deltaTime : 0f;
-            return stillFor >= REST_DELAY;
+            if (still)
+                return TimerUseCase.Elapse(ref stillFor, deltaTime, REST_DELAY);
+            stillFor = 0f;
+            return false;
         }
 
         /// <summary>
@@ -218,16 +220,6 @@ namespace Game
             suspension.Resting = false;
             body.useGravity = gravity;
             body.WakeUp();
-        }
-
-        /// <summary>Every <see cref="REST_PROBE_INTERVAL"/> (counted in <paramref name="sinceProbe"/>) a sleeping tank looks under its wheels.</summary>
-        public static bool IsProbeDue(float deltaTime, ref float sinceProbe)
-        {
-            sinceProbe += deltaTime;
-            if (sinceProbe < REST_PROBE_INTERVAL)
-                return false;
-            sinceProbe = 0f;
-            return true;
         }
 
         /// <summary>
