@@ -58,8 +58,17 @@ namespace Game.Tests
             _firing = false;
             CombatFocus.Clear();
             BulletHotSpots.Enabled = true;
-            VoxelMuzzleFire.Enabled = true;
+            if (FireOrNull != null)
+                FireOrNull.Enabled = true;
         }
+
+        // The level's muzzle fire and hit sparks (CombatVfxBehaviour, GameContext keys MuzzleFire and HitSparks).
+        private static VoxelMuzzleFire FireOrNull =>
+            GameContext.TryGetInstance(out GameContext game) && game.TryGetMuzzleFire(out VoxelMuzzleFire fire) ? fire : null;
+
+        private static VoxelMuzzleFire Fire => GameContext.Instance.GetMuzzleFire();
+
+        private static VoxelSparks Sparks => GameContext.Instance.GetHitSparks();
 
         [UnityTest]
         [Timeout(180000)]
@@ -78,7 +87,7 @@ namespace Game.Tests
             for (int pass = 0; pass < 2; pass++)
             {
                 bool on = pass == 1;
-                VoxelMuzzleFire.Enabled = on;
+                Fire.Enabled = on;
                 // From the side and a little behind: the barrel's end, the burst and the smoke out ahead of it.
                 Vector3 from = muzzle.position + muzzle.right * 3.2f - muzzle.forward * 0.8f + Vector3.up * 0.9f;
                 Vector3 at = muzzle.position + muzzle.forward * 1.6f;
@@ -90,8 +99,8 @@ namespace Game.Tests
                     yield return null;
                     if (on)
                     {
-                        burst = Mathf.Max(burst, VoxelMuzzleFire.Alive);
-                        lights = Mathf.Max(lights, VoxelMuzzleFire.ActiveLights);
+                        burst = Mathf.Max(burst, Fire.Alive);
+                        lights = Mathf.Max(lights, Fire.ActiveLights);
                     }
                     if (moment < Moments.Length && t >= Moments[moment])
                     {
@@ -99,8 +108,8 @@ namespace Game.Tests
                         moment++;
                     }
                 }
-                Assert.That(VoxelMuzzleFire.Alive, Is.EqualTo(0), "the fire is out 0.7 s after the shot");
-                Assert.That(VoxelMuzzleFire.ActiveLights, Is.EqualTo(0), "the flash is out");
+                Assert.That(Fire.Alive, Is.EqualTo(0), "the fire is out 0.7 s after the shot");
+                Assert.That(Fire.ActiveLights, Is.EqualTo(0), "the flash is out");
 
                 // Let the smoke clear before the next pass.
                 for (float t = 0f; t < 3f; t += Time.deltaTime)
@@ -139,9 +148,9 @@ namespace Game.Tests
             for (float t = 0f; t < 1.5f; t += Time.deltaTime)
             {
                 yield return null;
-                maxAlive = Mathf.Max(maxAlive, VoxelMuzzleFire.Alive);
+                maxAlive = Mathf.Max(maxAlive, Fire.Alive);
                 maxLights = Mathf.Max(maxLights, BulletHotSpots.ActiveLights);
-                if (t >= 1f && shots < 16 && VoxelMuzzleFire.Alive >= 5)
+                if (t >= 1f && shots < 16 && Fire.Alive >= 5)
                 {
                     Vector3 from = muzzle.position + muzzle.right * 1.8f - muzzle.forward * 1.6f + Vector3.up * 0.9f;
                     Shot($"mg_{shots:00}_t{t:F2}", from, muzzle.position + muzzle.forward * 1.2f, log);
@@ -168,7 +177,7 @@ namespace Game.Tests
             Assert.That(tank.TryGetWeapon(out IReactiveVariable<IEntity> cannonSlot) && cannonSlot.Value != null, "the cannon");
             IEntity cannon = cannonSlot.Value;
             Assert.That(cannon.TryGetFirePoint(out Transform muzzle), "the cannon's fire point");
-            Assert.That(AmmoUseCase.GetOrAdd(cannon).Value, Is.EqualTo(ShellKind.HighExplosive), "HE loaded");
+            Assert.That(AmmoUseCase.GetOrAdd(cannon, TankAmmoConfig.Load()).Value, Is.EqualTo(ShellKind.HighExplosive), "HE loaded");
 
             bool blew = false;
             Vector3 blast = default;
@@ -205,7 +214,7 @@ namespace Game.Tests
                 int moment = 0;
                 for (float t = 0f; t < 1.2f; t += Time.deltaTime)
                 {
-                    maxSparks = Mathf.Max(maxSparks, VoxelSparks.Alive);
+                    maxSparks = Mathf.Max(maxSparks, Sparks.Alive);
                     maxLights = Mathf.Max(maxLights, BulletHotSpots.ActiveLights);
                     yield return null;
                     if (moment < HeMoments.Length && t >= HeMoments[moment])
@@ -266,7 +275,7 @@ namespace Game.Tests
                     double blockSum = 0;
                     int blockFrames = 0;
                     BulletHotSpots.Enabled = config >= 1;
-                    VoxelMuzzleFire.Enabled = config >= 2;
+                    Fire.Enabled = config >= 2;
                     float nextCannon = 0f;
                     for (float t = 0f; t < 4f; t += Time.unscaledDeltaTime)
                     {
@@ -414,7 +423,7 @@ namespace Game.Tests
                 texture.ReadPixels(new Rect(0, 0, SHOT_WIDTH, SHOT_HEIGHT), 0, 0);
                 texture.Apply();
                 File.WriteAllBytes(Path.Combine(ShotDir(), name + ".png"), texture.EncodeToPNG());
-                log.Add($"{name} cubes={VoxelMuzzleFire.Alive} flash={VoxelMuzzleFire.ActiveLights} hotLights={BulletHotSpots.ActiveLights}");
+                log.Add($"{name} cubes={Fire.Alive} flash={Fire.ActiveLights} hotLights={BulletHotSpots.ActiveLights}");
             }
             catch (System.Exception e)
             {

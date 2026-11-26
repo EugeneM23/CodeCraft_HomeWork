@@ -107,7 +107,7 @@ namespace Game.Tests
         public void StepFlicker_Dead_StaysOut()
         {
             var lamp = new AtmosphereLampsUseCase.SickLamp { DeadUntil = 10f };
-            AtmosphereLampsUseCase.StepFlicker(lamp, 5f);
+            AtmosphereLampsUseCase.StepFlicker(lamp, 5f, null);
             Assert.AreEqual(0f, lamp.Level);
         }
 
@@ -115,7 +115,7 @@ namespace Game.Tests
         public void StepFlicker_BetweenFits_Hums()
         {
             var lamp = new AtmosphereLampsUseCase.SickLamp { NextFit = 100f, Hum = 2f, HumDepth = 0.2f, Head = new Vector3(1f, 0f, 0f) };
-            AtmosphereLampsUseCase.StepFlicker(lamp, 1f);
+            AtmosphereLampsUseCase.StepFlicker(lamp, 1f, null);
             Assert.AreEqual(1f - 0.2f * Mathf.PerlinNoise(3.1f, 2f), lamp.Level, EPS);
         }
 
@@ -126,7 +126,7 @@ namespace Game.Tests
             {
                 NextFit = 5f, FitMin = 0.5f, FitMax = 1f, GapMin = 2f, GapMax = 3f, Snap = 0f, Die = 0f, Level = 1f
             };
-            AtmosphereLampsUseCase.StepFlicker(lamp, 10f);
+            AtmosphereLampsUseCase.StepFlicker(lamp, 10f, null);
             Assert.That(lamp.FitUntil, Is.InRange(10.5f, 11f));
             Assert.That(lamp.NextFit, Is.InRange(lamp.FitUntil + 2f, lamp.FitUntil + 3f));
             Assert.AreEqual(1f, lamp.Level, "no snap: the level holds");
@@ -135,7 +135,7 @@ namespace Game.Tests
             {
                 NextFit = 5f, FitMin = 0.5f, FitMax = 1f, GapMin = 2f, GapMax = 3f, Snap = 0f, Die = 1f
             };
-            AtmosphereLampsUseCase.StepFlicker(dying, 10f);
+            AtmosphereLampsUseCase.StepFlicker(dying, 10f, null);
             Assert.That(dying.DeadUntil, Is.InRange(dying.FitUntil + 8f, dying.FitUntil + 25f));
             Assert.That(dying.NextFit, Is.InRange(dying.DeadUntil + 0.5f, dying.DeadUntil + 3f));
         }
@@ -152,7 +152,7 @@ namespace Game.Tests
                     new() { Light = null },
                     new() { Light = light, Glass = glass, NextFit = 100f, Hum = 1f, HumDepth = 0f },
                 };
-                AtmosphereLampsUseCase.FlickerAll(lamps, 1f);
+                AtmosphereLampsUseCase.FlickerAll(lamps, 1f, null);
                 Assert.AreEqual(6f, light.intensity, EPS);
             }
             finally

@@ -44,6 +44,10 @@ namespace Game.Voxels.Tests
             Vector3 body = hull + turn * new Vector3(0.4f, -0.75f, 1.2f);
             HashSet<int> before = LyingNear(debris, hull, 25f).Select(p => p.GetHashCode()).ToHashSet();
 
+            // The pop is 3-7 jets of random length (4a4f77dbb): seeded right here (the voxel world rolls Random as it starts
+            // up, so a seed in SetUp did not hold), every run throws the same jets; where they land still varies with the
+            // frames the debris flies in.
+            Random.InitState(20261126);
             int thrown = VoxelSpray.UnderHull(body, hull, turn, half, 0f, VoxelSpray.UNDER_HULL_DROPS, VoxelSpray.UNDER_HULL_BITS,
                 VoxelSpray.UNDER_HULL_SPEED, Green, Green, VoxelSpray.UNDER_HULL_DROP_SIZE, VoxelSpray.UNDER_HULL_BIT_SIZE);
             Assert.Greater(thrown, VoxelSpray.UNDER_HULL_DROPS);
@@ -80,7 +84,9 @@ namespace Game.Voxels.Tests
             Assert.AreEqual(0, inside, "nothing goes up through the hull");
             Assert.Less(top, hull.y + half.y, "it stays low: nothing goes over the hull's top");
             Assert.Greater(landed.Count, VoxelSpray.UNDER_HULL_DROPS / 2, "it lands round the tank");
-            Assert.Greater(far, 4f, "as hard as an HE shell's hit: metres out");
+            // Metres out. Not "as far as an HE hit" any more: the user made the pop a splatter of random jets with a third
+            // of the reach (4a4f77dbb, after this bar was set in 5cb287c28); its p90 is 3.2-5.5 m from run to run (2026-11-26).
+            Assert.Greater(far, 2.5f, "it bursts metres out");
 
             int quarters = 0;
             for (int q = 0; q < 4; q++)

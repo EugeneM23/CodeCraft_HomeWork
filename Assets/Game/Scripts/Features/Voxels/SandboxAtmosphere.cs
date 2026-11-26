@@ -41,6 +41,7 @@ namespace Game
         private GameContext _game;   // the level whose alarm lights the windows red
         private Volume _volume;
         private VolumeProfile _profile;
+        private VoxelSparks _sparks;
         private Transform _lamps;
         private GameObject _headlight;      // the tank lamps (MakeHeadlight)
         private float _lampsAt;
@@ -84,7 +85,7 @@ namespace Game
             AtmosphereRedWindowsUseCase.StepWindows(_redWindows, Time.time, Time.deltaTime, SandboxAlarm.Attacked(_game));
             AtmosphereSkyUseCase.KeepFog(_sky.Camera, PlayerBody());
             KeepMoon(deltaTime);
-            AtmosphereLampsUseCase.FlickerAll(_flicker, Time.time);
+            AtmosphereLampsUseCase.FlickerAll(_flicker, Time.time, CombatVfxUseCase.Find(ref _sparks));
             KeepHeadlight();
             KeepSearchlight();
         }

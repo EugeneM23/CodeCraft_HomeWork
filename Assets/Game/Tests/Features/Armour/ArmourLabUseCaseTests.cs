@@ -26,7 +26,7 @@ namespace Game.Tests
         {
             ShellAmmo ammo = TankAmmoConfig.Load().Get(ShellKind.ArmourPiercing);
 
-            ArmourShell shell = ArmourLabUseCase.ShellOf(ShellKind.ArmourPiercing);
+            ArmourShell shell = ArmourLabUseCase.ShellOf(ShellKind.ArmourPiercing, TankAmmoConfig.Load());
 
             Assert.That(shell.penetration, Is.EqualTo(ammo.penetration));
             Assert.That(shell.calibre, Is.EqualTo(ammo.calibre));
@@ -55,10 +55,10 @@ namespace Game.Tests
                 Armour = _tank.AddComponent<TankArmour>(), Result = new ArmourResult { Outcome = ArmourOutcome.ModuleHit }
             };
 
-            Assert.That(ArmourLabUseCase.ApplyHit(ShellKind.ArmourPiercing, hit, 0.26f, out ArmourMarkSpec mark), Is.True);
+            Assert.That(ArmourLabUseCase.ApplyHit(ShellKind.ArmourPiercing, hit, 0.26f, TankAmmoConfig.Load(), null, out ArmourMarkSpec mark), Is.True);
             Assert.That(mark.Width, Is.EqualTo(0f));
             // A high-explosive shell bursts there too (no voxels about to carve).
-            Assert.That(ArmourLabUseCase.ApplyHit(ShellKind.HighExplosive, hit, 0.26f, out mark), Is.True);
+            Assert.That(ArmourLabUseCase.ApplyHit(ShellKind.HighExplosive, hit, 0.26f, TankAmmoConfig.Load(), null, out mark), Is.True);
         }
 
         [Test]
@@ -66,7 +66,7 @@ namespace Game.Tests
         {
             var hit = new ArmourHit { Point = new Vector3(9000f, 9000f, 9000f) };
 
-            Assert.DoesNotThrow(() => ArmourLabUseCase.Burst(hit));
+            Assert.DoesNotThrow(() => ArmourLabUseCase.Burst(hit, TankAmmoConfig.Load()));
         }
 
         [Test]
@@ -113,7 +113,7 @@ namespace Game.Tests
             var hit = new ArmourHit { Zone = "Мотор", Result = new ArmourResult { Outcome = ArmourOutcome.ModuleHit } };
             string shortName = TankAmmoConfig.Load().Get(ShellKind.ArmourPiercing).shortName;
 
-            Assert.That(ArmourLabUseCase.FormatLine(ShellKind.ArmourPiercing, hit),
+            Assert.That(ArmourLabUseCase.FormatLine(ShellKind.ArmourPiercing, hit, TankAmmoConfig.Load()),
                 Is.EqualTo($"[{shortName}] Мотор: Попадание в модуль"));
         }
 

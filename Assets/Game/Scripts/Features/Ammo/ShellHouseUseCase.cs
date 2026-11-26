@@ -69,12 +69,13 @@ namespace Game
 
         /// <param name="penetration">Penetration left (mm), kept per shell; below 0 — a fresh shot (rolled here).</param>
         /// <param name="exit">The far face of the wall, where the shell flies on from (PassedThrough).</param>
-        public static Step Resolve(IEntity bullet, Collider collider, Vector3 point, ref float penetration, out Vector3 exit)
+        public static Step Resolve(IEntity bullet, Collider collider, Vector3 point, TankAmmoConfig config, VoxelSparks sparks,
+            ref float penetration, out Vector3 exit)
         {
             exit = point;
             if (!AmmoUseCase.IsShell(bullet))
                 return Step.NotAHouse;
-            ShellAmmo ammo = AmmoUseCase.AmmoOf(bullet);
+            ShellAmmo ammo = AmmoUseCase.AmmoOf(bullet, config);
             if (!ammo.CanPassWalls)
                 return Step.NotAHouse;
             VoxelBody body = collider != null ? collider.GetComponentInParent<VoxelBody>() : null;
@@ -110,7 +111,7 @@ namespace Game
             penetration -= cost;
             if (moveSpeed != null)
                 moveSpeed.Value = after;
-            Bore(body, point, dir, wall.Depth, ammo.houseHole);
+            Bore(body, point, dir, wall.Depth, ammo.houseHole, sparks);
             exit = point + dir * wall.Depth;
             return Step.PassedThrough;
         }
@@ -176,7 +177,7 @@ namespace Game
         /// A round hole through the wall: bites along the shot, each centred just short of what is left of it, so the
         /// chips are thrown on along the shot and out of the far side.
         /// </summary>
-        private static void Bore(VoxelBody body, Vector3 point, Vector3 dir, float depth, float radius)
+        private static void Bore(VoxelBody body, Vector3 point, Vector3 dir, float depth, float radius, VoxelSparks sparks)
         {
             if (!Application.isPlaying)
                 return;
@@ -186,7 +187,7 @@ namespace Game
             int debris = Mathf.Max(8, DEBRIS / bites);
             for (int i = 0; i < bites && body != null; i++)
                 VoxelDamage.Punch(point + dir * Mathf.Min(i * stride, last), dir, radius, CHIP_FORCE, debris, body);
-            VoxelSparks.Emit(point, -dir, dir, 20);
+            CombatVfxUseCase.Emit(sparks, point, -dir, dir, 20);
         }
     }
 }

@@ -17,6 +17,7 @@ namespace Game
         private Light _light;
         private Material _glass;
         private Vector3 _head;
+        private VoxelSparks _sparks;
 
         public bool Broken { get; private set; }
 
@@ -68,7 +69,7 @@ namespace Game
                 Physics.IgnoreCollision(_collider, c);
 
             Vector3 head = transform.TransformPoint(_head);
-            VoxelSparks.Emit(head, Vector3.down, way + Vector3.up * 0.3f, 24, 0.8f);
+            CombatVfxUseCase.Emit(CombatVfxUseCase.Find(ref _sparks), head, Vector3.down, way + Vector3.up * 0.3f, 24, 0.8f);
             if (_light != null)
                 _light.enabled = false;
             if (_glass != null)

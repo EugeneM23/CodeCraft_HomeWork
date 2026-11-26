@@ -10,8 +10,14 @@ namespace Game.Tests
     public sealed class ShellHitSparksTests
     {
         // Before too: lights and sparks another test left burning in the shared pools are not ours.
+        private VoxelSparks _sparks;
+
         [SetUp]
-        public void SetUp() => TearDown();
+        public void SetUp()
+        {
+            TearDown();
+            _sparks = VoxelSparks.Create();
+        }
 
         [TearDown]
         public void TearDown()
@@ -27,14 +33,14 @@ namespace Game.Tests
         [Test]
         public void HeHit_ThrowsSeveralTimesABulletsSparks_AndABrighterWiderLight()
         {
-            int before = VoxelSparks.Alive;
-            VoxelSparks.Emit(Vector3.zero, Vector3.up, Vector3.down);
-            int bullet = VoxelSparks.Alive - before;
+            int before = _sparks.Alive;
+            _sparks.Emit(Vector3.zero, Vector3.up, Vector3.down);
+            int bullet = _sparks.Alive - before;
             BulletHotSpots.Emit(Vector3.zero, Vector3.up);
             Light bulletLight = Lit();
 
-            ShellHitSparksUseCase.Emit(new Vector3(5f, 0f, 0f), Vector3.up);
-            int shell = VoxelSparks.Alive - bullet - before;
+            ShellHitSparksUseCase.Emit(_sparks, new Vector3(5f, 0f, 0f), Vector3.up);
+            int shell = _sparks.Alive - bullet - before;
             Light shellLight = Lit(bulletLight);
 
             Assert.That(shell, Is.GreaterThanOrEqualTo(bullet * 4));
@@ -48,7 +54,7 @@ namespace Game.Tests
         public void ManyHeHits_StayUnderTheHotPointLightCap()
         {
             for (int i = 0; i < 40; i++)
-                ShellHitSparksUseCase.Emit(new Vector3(i, 0f, 0f), Vector3.zero);
+                ShellHitSparksUseCase.Emit(_sparks, new Vector3(i, 0f, 0f), Vector3.zero);
 
             Assert.That(BulletHotSpots.ActiveLights, Is.EqualTo(BulletHotSpots.LIGHTS));
         }

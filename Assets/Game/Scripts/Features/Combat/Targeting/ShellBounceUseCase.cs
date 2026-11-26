@@ -17,7 +17,7 @@ namespace Game
 
         /// <param name="range">Search range (m) of the bounce: WeaponSettings.ricochetRange.</param>
         public static void TryBounce(IEntity shell, Vector3 point, float radius, float range, GameFactory factory,
-            bool randomWhenAlone = false)
+            TankAmmoConfig ammo, bool randomWhenAlone = false)
         {
             if (shell == null || factory == null)
                 return;
@@ -57,7 +57,7 @@ namespace Game
                 next.SetRicochetCount(0);
 
             SpawnUseCase.PassThroughShooter(next, weapon);
-            BulletShotUseCase.Prepare(next, weapon, done + 1);
+            BulletShotUseCase.Prepare(next, weapon, done + 1, ammo);
         }
 
         /// <summary>How far round the struck monster (m) a machine-gun bullet's bounce looks past it for the next.</summary>

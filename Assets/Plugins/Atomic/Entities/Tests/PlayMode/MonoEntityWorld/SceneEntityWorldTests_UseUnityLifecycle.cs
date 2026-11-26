@@ -30,7 +30,7 @@ namespace Atomic.Entities
             Assert.IsTrue(spy.Enabled);
 
             //Wait for update
-            yield return new WaitForEndOfFrame();
+            yield return null; yield return null; // a whole frame, its LateUpdate too (WaitForEndOfFrame never comes in batchmode)
             Assert.IsTrue(spy.Updated);
             
             yield return new WaitForFixedUpdate();

@@ -72,7 +72,7 @@ namespace Game.Tests
         [UnityTest]
         public IEnumerator ArmourPiercing_GrazingTheGround_GlancesOff()
         {
-            AmmoUseCase.GetOrAdd(_cannon).Value = ShellKind.ArmourPiercing;
+            AmmoUseCase.GetOrAdd(_cannon, TankAmmoConfig.Load()).Value = ShellKind.ArmourPiercing;
             IEntity shell = null;
             yield return Fire(10f, s => shell = s);
             bool rose = false;
@@ -90,7 +90,7 @@ namespace Game.Tests
         [UnityTest]
         public IEnumerator HighExplosive_GrazingTheGround_Bursts()
         {
-            AmmoUseCase.GetOrAdd(_cannon).Value = ShellKind.HighExplosive;
+            AmmoUseCase.GetOrAdd(_cannon, TankAmmoConfig.Load()).Value = ShellKind.HighExplosive;
             IEntity shell = null;
             yield return Fire(10f, s => shell = s);
             bool rose = false;
@@ -108,7 +108,7 @@ namespace Game.Tests
         [UnityTest]
         public IEnumerator ArmourPiercing_SteepIntoTheGround_BurstsSmall()
         {
-            AmmoUseCase.GetOrAdd(_cannon).Value = ShellKind.ArmourPiercing;
+            AmmoUseCase.GetOrAdd(_cannon, TankAmmoConfig.Load()).Value = ShellKind.ArmourPiercing;
             IEntity shell = null;
             yield return Fire(55f, s => shell = s);
             bool rose = false;
@@ -136,7 +136,7 @@ namespace Game.Tests
             Vector3 dir = Quaternion.AngleAxis(below, right) * forward;
             _muzzle.transform.SetPositionAndRotation(ground.point + Vector3.up * 1f, Quaternion.LookRotation(dir));
             _blasts = 0;
-            IEntity shell = BulletShotUseCase.Fire(_cannon, _factory, _muzzle.transform);
+            IEntity shell = BulletShotUseCase.Fire(_cannon, _factory, _muzzle.transform, TankAmmoConfig.Load());
             Assert.That(AmmoUseCase.IsShell(shell), Is.True, "the cannon's shell takes a type");
             fired(shell);
             yield return null;

@@ -7,6 +7,8 @@ namespace Game.Tests
 {
     public sealed class AmmoUseCaseTests
     {
+        private static TankAmmoConfig Ammo => TankAmmoConfig.Load();
+
         private GameObject _go;
 
         [TearDown]
@@ -48,20 +50,20 @@ namespace Game.Tests
         public void Switch_TogglesHighExplosiveAndArmourPiercing()
         {
             IEntity cannon = Cannon();
-            Assert.That(AmmoUseCase.Loaded(cannon), Is.EqualTo(TankAmmoConfig.Load().Start));
-            ShellKind first = AmmoUseCase.Switch(cannon);
-            Assert.That(AmmoUseCase.Switch(cannon), Is.Not.EqualTo(first));
-            Assert.That(AmmoUseCase.Loaded(cannon), Is.EqualTo(AmmoUseCase.Next(first)));
+            Assert.That(AmmoUseCase.Loaded(cannon, Ammo), Is.EqualTo(TankAmmoConfig.Load().Start));
+            ShellKind first = AmmoUseCase.Switch(cannon, Ammo);
+            Assert.That(AmmoUseCase.Switch(cannon, Ammo), Is.Not.EqualTo(first));
+            Assert.That(AmmoUseCase.Loaded(cannon, Ammo), Is.EqualTo(AmmoUseCase.Next(first)));
         }
 
         [Test]
         public void Prepare_GivesTheShellItsTypesNumbers_WithoutTouchingTheCannon()
         {
             IEntity cannon = Cannon(150, 4f);
-            AmmoUseCase.GetOrAdd(cannon).Value = ShellKind.ArmourPiercing;
+            AmmoUseCase.GetOrAdd(cannon, Ammo).Value = ShellKind.ArmourPiercing;
             IEntity shell = Shell(Vector3.forward);
             shell.AddDamage(cannon.GetDamage());
-            AmmoUseCase.Prepare(shell, cannon);
+            AmmoUseCase.Prepare(shell, cannon, Ammo);
 
             ShellAmmo ap = TankAmmoConfig.Load().Get(ShellKind.ArmourPiercing);
             Assert.That(AmmoUseCase.KindOf(shell), Is.EqualTo(ShellKind.ArmourPiercing));
@@ -70,8 +72,8 @@ namespace Game.Tests
             Assert.That(cannon.GetDamage().Value, Is.EqualTo(150), "the cannon's own damage is left");
             Assert.That(shell.GetExplosionRadius(), Is.EqualTo(4f * ap.radiusFactor).Within(1e-4f));
 
-            AmmoUseCase.GetOrAdd(cannon).Value = ShellKind.HighExplosive;
-            AmmoUseCase.Prepare(shell, cannon);
+            AmmoUseCase.GetOrAdd(cannon, Ammo).Value = ShellKind.HighExplosive;
+            AmmoUseCase.Prepare(shell, cannon, Ammo);
             ShellAmmo he = TankAmmoConfig.Load().Get(ShellKind.HighExplosive);
             Assert.That(shell.GetMoveSpeed().Value, Is.EqualTo(he.speed));
             Assert.That(shell.GetExplosionRadius(), Is.EqualTo(4f * he.radiusFactor).Within(1e-4f));
@@ -81,44 +83,44 @@ namespace Game.Tests
         public void HighExplosive_NeverRicochets()
         {
             IEntity cannon = Cannon();
-            AmmoUseCase.GetOrAdd(cannon).Value = ShellKind.HighExplosive;
+            AmmoUseCase.GetOrAdd(cannon, Ammo).Value = ShellKind.HighExplosive;
             IEntity shell = Shell(Down(5f));
-            AmmoUseCase.Prepare(shell, cannon);
-            Assert.That(AmmoUseCase.ShouldRicochet(shell, Down(5f), Vector3.up), Is.False);
+            AmmoUseCase.Prepare(shell, cannon, Ammo);
+            Assert.That(AmmoUseCase.ShouldRicochet(shell, Down(5f), Vector3.up, Ammo), Is.False);
         }
 
         [Test]
         public void ArmourPiercing_GlancesOffAGraze_NotASteepHit()
         {
             IEntity cannon = Cannon();
-            AmmoUseCase.GetOrAdd(cannon).Value = ShellKind.ArmourPiercing;
+            AmmoUseCase.GetOrAdd(cannon, Ammo).Value = ShellKind.ArmourPiercing;
             IEntity shell = Shell(Down(10f));
-            AmmoUseCase.Prepare(shell, cannon);
+            AmmoUseCase.Prepare(shell, cannon, Ammo);
             // 10° under the floor's plane is 80° from its normal; 40° under it, 50°.
-            Assert.That(AmmoUseCase.ShouldRicochet(shell, Down(10f), Vector3.up), Is.True);
-            Assert.That(AmmoUseCase.ShouldRicochet(shell, Down(40f), Vector3.up), Is.False);
+            Assert.That(AmmoUseCase.ShouldRicochet(shell, Down(10f), Vector3.up, Ammo), Is.True);
+            Assert.That(AmmoUseCase.ShouldRicochet(shell, Down(40f), Vector3.up, Ammo), Is.False);
         }
 
         [Test]
         public void ArmourPiercing_RunsOutOfRicochets()
         {
             IEntity cannon = Cannon();
-            AmmoUseCase.GetOrAdd(cannon).Value = ShellKind.ArmourPiercing;
+            AmmoUseCase.GetOrAdd(cannon, Ammo).Value = ShellKind.ArmourPiercing;
             IEntity shell = Shell(Down(10f));
-            AmmoUseCase.Prepare(shell, cannon);
+            AmmoUseCase.Prepare(shell, cannon, Ammo);
             shell.SetRicochetCount(TankAmmoConfig.Load().Get(ShellKind.ArmourPiercing).maxRicochets);
-            Assert.That(AmmoUseCase.ShouldRicochet(shell, Down(10f), Vector3.up), Is.False);
+            Assert.That(AmmoUseCase.ShouldRicochet(shell, Down(10f), Vector3.up, Ammo), Is.False);
         }
 
         [Test]
         public void Ricochet_ReflectsTheShell_AndSlowsIt()
         {
             IEntity cannon = Cannon();
-            AmmoUseCase.GetOrAdd(cannon).Value = ShellKind.ArmourPiercing;
+            AmmoUseCase.GetOrAdd(cannon, Ammo).Value = ShellKind.ArmourPiercing;
             IEntity shell = Shell(Down(10f));
-            AmmoUseCase.Prepare(shell, cannon);
+            AmmoUseCase.Prepare(shell, cannon, Ammo);
             float before = shell.GetMoveSpeed().Value;
-            AmmoUseCase.Ricochet(shell, Vector3.zero, Vector3.up, null);
+            AmmoUseCase.Ricochet(shell, Vector3.zero, Vector3.up, null, Ammo, null);
 
             Vector3 after = shell.GetMoveDirection().Value;
             Assert.That(after.y, Is.GreaterThan(0f), "it flies up off the floor");
@@ -134,7 +136,7 @@ namespace Game.Tests
             IEntity cannon = Cannon();
             IEntity bullet = new Entity();
             bullet.AddMoveSpeed(new ReactiveFloat(120f));
-            AmmoUseCase.Prepare(bullet, cannon);
+            AmmoUseCase.Prepare(bullet, cannon, Ammo);
             Assert.That(AmmoUseCase.IsShell(bullet), Is.False);
             Assert.That(bullet.GetMoveSpeed().Value, Is.EqualTo(120f));
         }
@@ -181,8 +183,8 @@ namespace Game.Tests
         public void AmmoOf_ATypedShell_IsItsTypesNumbers()
         {
             TankAmmoConfig config = TankAmmoConfig.Load();
-            AssertSameAmmo(config.Get(ShellKind.ArmourPiercing), AmmoUseCase.AmmoOf(Typed(ShellKind.ArmourPiercing)));
-            AssertSameAmmo(config.Get(ShellKind.HighExplosive), AmmoUseCase.AmmoOf(Typed(ShellKind.HighExplosive)));
+            AssertSameAmmo(config.Get(ShellKind.ArmourPiercing), AmmoUseCase.AmmoOf(Typed(ShellKind.ArmourPiercing), Ammo));
+            AssertSameAmmo(config.Get(ShellKind.HighExplosive), AmmoUseCase.AmmoOf(Typed(ShellKind.HighExplosive), Ammo));
         }
 
         [Test]
@@ -190,15 +192,15 @@ namespace Game.Tests
         {
             IEntity shell = Typed(ShellKind.HighExplosive);
             shell.GetShellAmmoKind().Value = ShellKind.ArmourPiercing;
-            AssertSameAmmo(TankAmmoConfig.Load().Get(ShellKind.ArmourPiercing), AmmoUseCase.AmmoOf(shell));
+            AssertSameAmmo(TankAmmoConfig.Load().Get(ShellKind.ArmourPiercing), AmmoUseCase.AmmoOf(shell, Ammo));
         }
 
         [Test]
         public void AmmoOf_AnUntypedProjectileOrNull_IsHighExplosive()
         {
             ShellAmmo he = TankAmmoConfig.Load().Get(ShellKind.HighExplosive);
-            AssertSameAmmo(he, AmmoUseCase.AmmoOf(new Entity()));
-            AssertSameAmmo(he, AmmoUseCase.AmmoOf(null));
+            AssertSameAmmo(he, AmmoUseCase.AmmoOf(new Entity(), Ammo));
+            AssertSameAmmo(he, AmmoUseCase.AmmoOf(null, Ammo));
         }
 
         [Test]

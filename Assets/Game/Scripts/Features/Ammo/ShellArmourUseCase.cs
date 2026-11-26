@@ -45,7 +45,8 @@ namespace Game
         /// <summary>Radius (m) of the hole a penetration punches (tough armour halves the bite).</summary>
         public const float HOLE_RADIUS = 0.26f;
 
-        public static Step Resolve(IEntity bullet, Collider collider, Vector3 point, Vector3 contactNormal, ref State state)
+        public static Step Resolve(IEntity bullet, Collider collider, Vector3 point, Vector3 contactNormal, TankAmmoConfig config,
+            VoxelSparks sparks, ref State state)
         {
             if (AmmoUseCase.KindOf(bullet) != ShellKind.ArmourPiercing)
                 return Step.NotArmour;
@@ -53,7 +54,7 @@ namespace Game
             if (armour == null)
                 return Step.NotArmour;
 
-            ShellAmmo ammo = AmmoUseCase.AmmoOf(bullet);
+            ShellAmmo ammo = AmmoUseCase.AmmoOf(bullet, config);
             Vector3 dir = bullet.GetMoveDirection().Value.normalized;
             Vector3 normal = AmmoUseCase.SurfaceNormal(collider, point, dir, contactNormal);
             if (!armour.Classify(collider, point, normal, out string zone, out float nominal, out ArmourKind kind))
@@ -82,15 +83,15 @@ namespace Game
                     int done = bullet.HasRicochetCount() ? bullet.GetRicochetCount() : 0;
                     if (done >= ammo.maxRicochets)
                     {
-                        VoxelSparks.Emit(point, normal, dir, 35);
+                        CombatVfxUseCase.Emit(sparks, point, normal, dir, 35);
                         return Step.Stopped;
                     }
 
                     state.Penetration = result.Remaining;
-                    AmmoUseCase.Ricochet(bullet, point, normal, null);
+                    AmmoUseCase.Ricochet(bullet, point, normal, null, config, sparks);
                     return Step.Ricocheted;
                 case ArmourOutcome.NoPenetration:
-                    VoxelSparks.Emit(point, normal, dir, 35);
+                    CombatVfxUseCase.Emit(sparks, point, normal, dir, 35);
                     if (body != null)
                         VoxelDamage.Punch(point, dir, 0.07f, 2f, 6, body);
                     return Step.Stopped;
@@ -99,7 +100,7 @@ namespace Game
                         VoxelDamage.Punch(point, dir, 0.25f, 4f, 40, body);
                     return Step.PassedOn;
                 default: // penetration, spaced armour passed
-                    VoxelSparks.Emit(point, normal, dir, 40);
+                    CombatVfxUseCase.Emit(sparks, point, normal, dir, 40);
                     if (body != null)
                         VoxelDamage.Punch(point, dir, result.Outcome == ArmourOutcome.SpacedPassed ? HOLE_RADIUS * 0.6f : HOLE_RADIUS,
                             6f, 60, body);

@@ -40,6 +40,7 @@ namespace Game.Tests
             _spawned = boss.gameObject;
             Assert.AreEqual(1, CentipedeBoss.Alive, "one centipede alive");
 
+            // The shape and the walk are CentipedeBodyUseCase's since 714c861ae (the head's speed is its walker's).
             int segments = CentipedeBodyUseCase.SEGMENTS;
             float gap = CentipedeBodyUseCase.GAP;
             float size = CentipedeBodyUseCase.SIZE;

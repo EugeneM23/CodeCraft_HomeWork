@@ -114,13 +114,13 @@ namespace Game.Tests
             var hits = new RaycastHit[8];
             LabGunNumbers n = LabGunNumbers.Default;
 
-            Assert.That(TankLabUseCase.FlyBullet(ref b, 10f, 0.5f, hits, n), Is.True);
+            Assert.That(TankLabUseCase.FlyBullet(ref b, 10f, 0.5f, hits, n, null), Is.True);
             AssertVector(b.Position, Far + new Vector3(0f, 0f, 5f));
             Assert.That(b.Life, Is.EqualTo(1.5f).Within(EPSILON));
             AssertVector(tracer.position, b.Position);
 
             b.Life = 0.3f;
-            Assert.That(TankLabUseCase.FlyBullet(ref b, 10f, 0.5f, hits, n), Is.False);
+            Assert.That(TankLabUseCase.FlyBullet(ref b, 10f, 0.5f, hits, n, null), Is.False);
             AssertVector(b.Position, Far + new Vector3(0f, 0f, 5f));
         }
     }

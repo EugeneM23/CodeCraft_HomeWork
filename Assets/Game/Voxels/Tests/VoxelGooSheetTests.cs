@@ -21,13 +21,21 @@ namespace Game.Voxels.Tests
         [SetUp]
         public void SetUp()
         {
+            Random.InitState(20261126); // the sheet's lean, curl and fling roll UnityEngine.Random: the same sheet every run
+            // The sheet as it was made (lean 1): in the game the user keeps it over where the body stood since 2026-11-25
+            // (VoxelDebris.SheetLean 0.35, 667b89bef) - set for these tests only.
+            _sheetLean = VoxelDebris.SheetLean;
+            VoxelDebris.SheetLean = 1f;
             _material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { enableInstancing = true };
             _debris = new VoxelDebris(_material, 4000, 64);
         }
 
+        private float _sheetLean;
+
         [TearDown]
         public void TearDown()
         {
+            VoxelDebris.SheetLean = _sheetLean;
             _debris.Dispose();
             Object.Destroy(_material);
         }

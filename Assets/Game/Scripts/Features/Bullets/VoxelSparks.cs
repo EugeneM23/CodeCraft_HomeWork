@@ -6,7 +6,8 @@ namespace Game
     /// <summary>
     /// Machine-gun hits: a spray of glowing voxel sparks (bright HDR cubes, so Bloom catches them) thrown off the
     /// surface round the ricochet direction, falling, stretching along their flight and cooling from white-yellow to
-    /// orange-red; and a short flash of light at the hit. One shared object, made on the first hit; its arrays are a
+    /// orange-red; and a short flash of light at the hit. One per level (GameContext key HitSparks, made with the level by
+    /// CombatVfxBehaviour); its arrays are a
     /// fixed pool (the oldest spark is reused), its lights a small ring.
     /// Where the sparks fly and how they are drawn is <see cref="VoxelSparksUseCase"/>.
     /// </summary>
@@ -17,7 +18,6 @@ namespace Game
         private const int LIGHTS = 6;
 
         private static readonly int InstanceColorId = Shader.PropertyToID("_InstColor");
-        private static VoxelSparks s_instance;
 
         private readonly Vector3[] _position = new Vector3[MAX];
         private readonly Vector3[] _velocity = new Vector3[MAX];
@@ -33,31 +33,29 @@ namespace Game
         private MaterialPropertyBlock _block;
 
         /// <summary>Sparks in the air now (tests, the debug panel).</summary>
-        public static int Alive => s_instance == null ? 0 : s_instance._count;
+        public int Alive => _count;
 
         /// <summary>
         /// Sparks off a hit at <paramref name="point"/> on a surface facing <paramref name="normal"/>, struck along
         /// <paramref name="direction"/>. <paramref name="power"/> above 1 throws them faster and lets them burn longer and
         /// thicker (an HE shell's hit).
         /// </summary>
-        public static void Emit(Vector3 point, Vector3 normal, Vector3 direction, int count = 26, float power = 1f)
+        public void Emit(Vector3 point, Vector3 normal, Vector3 direction, int count = 26, float power = 1f)
         {
-            Warm();
-            s_instance.Spray(point, normal, direction, count, Mathf.Max(0.1f, power));
+            Spray(point, normal, direction, count, Mathf.Max(0.1f, power));
         }
 
-        /// <summary>Makes the pool now (CombatPoolPrewarm, at the level's start), not in the frame of the first hit.</summary>
-        public static void Warm()
+        /// <summary>
+        /// A new one with its pool and flash lights made now (at the level's start, not in the frame of the first hit).
+        /// The level's context owns it (CombatVfxBehaviour) and destroys its object with the level.
+        /// </summary>
+        public static VoxelSparks Create()
         {
-            if (s_instance != null)
-                return;
             var go = new GameObject("<VoxelSparks>");
-            s_instance = go.AddComponent<VoxelSparks>();
-            s_instance.Init();
+            var sparks = go.AddComponent<VoxelSparks>();
+            sparks.Init();
+            return sparks;
         }
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatic() => s_instance = null;
 
         /// <summary>Called right after AddComponent, not Awake: Awake does not run in edit mode (tests).</summary>
         private void Init()

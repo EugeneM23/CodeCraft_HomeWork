@@ -179,6 +179,30 @@ namespace Game.Tests
         private int OrbsOnTheGround() =>
             GameContext.Instance.TryGetBehaviour(out XpOrbField field) && field != null ? field.Buffer.Count : 0;
 
+        /// <summary>The lying orb nearest <paramref name="from"/>.</summary>
+        private static bool TryNearestOrb(Vector3 from, out Vector3 orb)
+        {
+            orb = default;
+            if (!GameContext.Instance.TryGetBehaviour(out XpOrbField field) || field == null)
+                return false;
+
+            float best = float.MaxValue;
+            XpOrbBuffer buffer = field.Buffer;
+            for (int i = 0; i < buffer.Count; i++)
+            {
+                if (buffer.GetState(i) != XpOrbBuffer.OrbState.Lying)
+                    continue;
+                float d = (buffer.GetPosition(i) - from).sqrMagnitude;
+                if (d < best)
+                {
+                    best = d;
+                    orb = buffer.GetPosition(i);
+                }
+            }
+
+            return best < float.MaxValue;
+        }
+
         /// <summary>
         /// Picks from a waiting offer so the level-up pause never stalls the test: the lowest skill still under
         /// <see cref="SKILL_TARGET"/> first, otherwise the lowest one.
@@ -290,7 +314,31 @@ namespace Game.Tests
                     break;
             }
 
+            // The tank stood all along, and the gun kills the crawlers further off than the pickup radius (8 m): whether
+            // an orb lands within it was luck (from 0 to a few in a run). Still none picked: the tank is put by the
+            // nearest orb lying there, and it must pull it in itself (XpOrbField, the same as driving up to it).
+            int movedToOrbs = 0;
+            for (float wait = 0f; wait < 5f && !(_run.Level > startLevel || _run.Experience > startExperience || _xpPicked > 0);
+                 wait += Time.deltaTime)
+            {
+                if (movedToOrbs == 0 && TryNearestOrb(_tankTransform.position, out Vector3 orb))
+                {
+                    var body = _tankTransform.GetComponent<Rigidbody>();
+                    Vector3 back = _tankTransform.position - orb;
+                    back.y = 0f;
+                    Vector3 to = orb + back.normalized * 2f + Vector3.up * 0.5f;
+                    body.linearVelocity = Vector3.zero;
+                    body.position = to;
+                    _tankTransform.position = to;
+                    movedToOrbs++;
+                }
+
+                yield return null;
+                TendSkills();
+            }
+
             Debug.Log($"[CombatTest] autogun: {t:F1} s, horde kills {lastKills} (tank still {stillKills}), run kills {_run.Kills}, " +
+                      $"put by the orbs {movedToOrbs}, " +
                       $"orbs on the ground max {maxOrbs}, xp picked {_xpPicked}, level {startLevel} -> {_run.Level} " +
                       $"(xp {_run.Experience}/{_run.ExperienceToNextLevel}), picks {_picks}, tank max speed {maxSpeed:F2}");
 

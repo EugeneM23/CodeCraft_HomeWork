@@ -33,9 +33,9 @@ namespace Game
         private static readonly Color32 Scratch = new(196, 198, 200, 255);
 
         /// <summary>A shell type's armour numbers (TankAmmoConfig).</summary>
-        public static ArmourShell ShellOf(ShellKind kind)
+        public static ArmourShell ShellOf(ShellKind kind, TankAmmoConfig config)
         {
-            ShellAmmo ammo = TankAmmoConfig.Load().Get(kind);
+            ShellAmmo ammo = config.Get(kind);
             return new ArmourShell(ammo.penetration, ammo.calibre, ammo.speed, 0.08f);
         }
 
@@ -49,15 +49,18 @@ namespace Game
         /// struck something with no armour (the ground): nothing more comes of it. <paramref name="mark"/> is the
         /// flat mark to leave on the plate, if any.
         /// </summary>
-        public static bool ApplyHit(ShellKind kind, in ArmourHit hit, float holeRadius, out ArmourMarkSpec mark)
+        /// <param name="config">The shell types (the HE burst's radius).</param>
+        /// <param name="sparks">The lab's sparks; null throws none.</param>
+        public static bool ApplyHit(ShellKind kind, in ArmourHit hit, float holeRadius, TankAmmoConfig config, VoxelSparks sparks,
+            out ArmourMarkSpec mark)
         {
             mark = default;
             if (kind == ShellKind.HighExplosive)
-                Burst(hit);
+                Burst(hit, config);
 
             if (hit.IsTerrain)
             {
-                VoxelSparks.Emit(hit.Point, hit.Normal, hit.Direction, 12);
+                CombatVfxUseCase.Emit(sparks, hit.Point, hit.Normal, hit.Direction, 12);
                 return false;
             }
 
@@ -66,7 +69,7 @@ namespace Game
             switch (r.Outcome)
             {
                 case ArmourOutcome.Ricochet:
-                    VoxelSparks.Emit(hit.Point, hit.Normal, Vector3.Reflect(hit.Direction, hit.Normal), 70);
+                    CombatVfxUseCase.Emit(sparks, hit.Point, hit.Normal, Vector3.Reflect(hit.Direction, hit.Normal), 70);
                     // A bright scratch along the glance.
                     mark = new ArmourMarkSpec
                     {
@@ -75,7 +78,7 @@ namespace Game
                     ArmourLabSounds.Play(ArmourOutcome.Ricochet, hit.Point);
                     break;
                 case ArmourOutcome.NoPenetration:
-                    VoxelSparks.Emit(hit.Point, hit.Normal, hit.Direction, 35);
+                    CombatVfxUseCase.Emit(sparks, hit.Point, hit.Normal, hit.Direction, 35);
                     if (body != null)
                     {
                         // A dent: about one voxel off the face, never through the plate; and a scorch round it.
@@ -90,7 +93,7 @@ namespace Game
                     break;
                 case ArmourOutcome.Penetration:
                 case ArmourOutcome.SpacedPassed:
-                    VoxelSparks.Emit(hit.Point, hit.Normal, hit.Direction, 40);
+                    CombatVfxUseCase.Emit(sparks, hit.Point, hit.Normal, hit.Direction, 40);
                     if (body != null)
                     {
                         float radius = r.Outcome == ArmourOutcome.SpacedPassed ? holeRadius * 0.6f : holeRadius;
@@ -109,9 +112,9 @@ namespace Game
         }
 
         /// <summary>A high-explosive burst: the shell's blast crater and smoke, as the cannon's own (ExplosionUseCase).</summary>
-        public static void Burst(in ArmourHit hit)
+        public static void Burst(in ArmourHit hit, TankAmmoConfig config)
         {
-            float radius = AmmoUseCase.DEFAULT_RADIUS * TankAmmoConfig.Load().Get(ShellKind.HighExplosive).radiusFactor;
+            float radius = AmmoUseCase.DEFAULT_RADIUS * config.Get(ShellKind.HighExplosive).radiusFactor;
             LabRigUseCase.Blast(hit.Point, radius, HE_CRATER_SHARE, 9f, 0.7f);
         }
 
@@ -128,8 +131,8 @@ namespace Game
         }
 
         /// <summary>The readout line with the shell type first: «[ББ] ВЛД: …».</summary>
-        public static string FormatLine(ShellKind kind, in ArmourHit hit) =>
-            $"[{TankAmmoConfig.Load().Get(kind).shortName}] {FormatLine(hit)}";
+        public static string FormatLine(ShellKind kind, in ArmourHit hit, TankAmmoConfig config) =>
+            $"[{config.Get(kind).shortName}] {FormatLine(hit)}";
 
         /// <summary>The readout line of a hit: zone, nominal and effective mm, angle, penetration, the outcome.</summary>
         public static string FormatLine(in ArmourHit hit)

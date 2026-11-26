@@ -24,12 +24,13 @@ namespace Game
         public static bool IsHighExplosive(IEntity projectile) =>
             AmmoUseCase.IsShell(projectile) && AmmoUseCase.KindOf(projectile) == ShellKind.HighExplosive;
 
-        /// <summary>The burst at <paramref name="point"/> on a surface facing <paramref name="normal"/> (zero: up).</summary>
-        public static void Emit(Vector3 point, Vector3 normal)
+        /// <summary>The burst at <paramref name="point"/> on a surface facing <paramref name="normal"/> (zero: up). The sparks are
+        /// the level's (<paramref name="sparks"/>; null throws none).</summary>
+        public static void Emit(VoxelSparks sparks, Vector3 point, Vector3 normal)
         {
             Vector3 n = normal.sqrMagnitude > 1e-6f ? normal.normalized : Vector3.up;
             // Struck square on: the spray fans out of the surface all round, not along a ricochet.
-            VoxelSparks.Emit(point, n, -n, SPARKS, SPARK_POWER);
+            CombatVfxUseCase.Emit(sparks, point, n, -n, SPARKS, SPARK_POWER);
             BulletHotSpots.Emit(point, n, GLOW_POWER);
         }
 
