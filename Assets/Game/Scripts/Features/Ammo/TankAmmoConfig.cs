@@ -18,8 +18,6 @@ namespace Game
         [Tooltip("The shell loaded when the tank appears.")]
         [SerializeField] private ShellKind _start = ShellKind.HighExplosive;
 
-        private static TankAmmoConfig s_loaded;
-
         public ShellKind Start => _start;
 
         public ShellAmmo Get(ShellKind kind) => kind == ShellKind.ArmourPiercing ? _armourPiercing : _highExplosive;
@@ -32,18 +30,14 @@ namespace Game
                 _highExplosive = ammo;
         }
 
-        /// <summary>The asset from Resources, or one with the code defaults (kept once loaded).</summary>
+        /// <summary>
+        /// The asset from Resources, or one with the code defaults. Only the installer calls it
+        /// (GameContextInstaller: GameContext key AmmoConfig); everything else is given the config.
+        /// </summary>
         public static TankAmmoConfig Load()
         {
-            if (s_loaded != null)
-                return s_loaded;
-            s_loaded = Resources.Load<TankAmmoConfig>(RESOURCE_PATH);
-            if (s_loaded == null)
-                s_loaded = CreateInstance<TankAmmoConfig>();
-            return s_loaded;
+            TankAmmoConfig config = Resources.Load<TankAmmoConfig>(RESOURCE_PATH);
+            return config != null ? config : CreateInstance<TankAmmoConfig>();
         }
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatic() => s_loaded = null;
     }
 }

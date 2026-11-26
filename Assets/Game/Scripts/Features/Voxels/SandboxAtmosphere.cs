@@ -40,6 +40,7 @@ namespace Game
 
         private Volume _volume;
         private VolumeProfile _profile;
+        private VoxelSparks _sparks;
         private Transform _lamps;
         private GameObject _headlight;      // the tank lamps (MakeHeadlight)
         private float _lampsAt;
@@ -82,7 +83,7 @@ namespace Game
             AtmosphereRedWindowsUseCase.StepWindows(_redWindows, Time.time, Time.deltaTime, SandboxAlarm.Attacked);
             AtmosphereSkyUseCase.KeepFog(_sky.Camera, PlayerBody());
             KeepMoon(deltaTime);
-            AtmosphereLampsUseCase.FlickerAll(_flicker, Time.time);
+            AtmosphereLampsUseCase.FlickerAll(_flicker, Time.time, CombatVfxUseCase.Find(ref _sparks));
             KeepHeadlight();
             KeepSearchlight();
         }

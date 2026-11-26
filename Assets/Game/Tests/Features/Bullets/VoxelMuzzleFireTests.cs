@@ -11,12 +11,14 @@ namespace Game.Tests
     public sealed class VoxelMuzzleFireTests
     {
         private GameObject _muzzle;
+        private VoxelMuzzleFire _fire;
 
         [SetUp]
         public void SetUp()
         {
             _muzzle = new GameObject("TestMuzzle");
             _muzzle.transform.SetPositionAndRotation(new Vector3(0f, 2f, 0f), Quaternion.LookRotation(Vector3.forward));
+            _fire = VoxelMuzzleFire.Create();
         }
 
         [TearDown]
@@ -29,7 +31,6 @@ namespace Game.Tests
                 if (go != null)
                     Object.DestroyImmediate(go);
             }
-            VoxelMuzzleFire.Enabled = true;
         }
 
         [Test]
@@ -49,15 +50,15 @@ namespace Game.Tests
         [Test]
         public void Cannon_ThrowsAFarBiggerBurstThanAMachineGunRound()
         {
-            VoxelMuzzleFire.MachineGun(_muzzle.transform, Vector3.zero);
-            int round = VoxelMuzzleFire.Alive;
-            VoxelMuzzleFire.Cannon(_muzzle.transform, Vector3.zero);
-            int shot = VoxelMuzzleFire.Alive - round;
+            _fire.MachineGun(_muzzle.transform, Vector3.zero);
+            int round = _fire.Alive;
+            _fire.Cannon(_muzzle.transform, Vector3.zero);
+            int shot = _fire.Alive - round;
 
             Assert.That(round, Is.InRange(7, 12), "a few flame cubes and 2-4 sparks a round");
             Assert.That(shot, Is.GreaterThan(round * 6));
             // A short flash for the round and the cannon's big one.
-            Assert.That(VoxelMuzzleFire.ActiveLights, Is.EqualTo(2));
+            Assert.That(_fire.ActiveLights, Is.EqualTo(2));
             // The round's flicker comes from the hot points' light ring.
             Assert.That(BulletHotSpots.ActiveLights, Is.EqualTo(1));
         }
@@ -66,27 +67,27 @@ namespace Game.Tests
         public void ConstantFire_StaysInThePoolAndUnderTheLightCaps()
         {
             for (int i = 0; i < 40; i++)
-                VoxelMuzzleFire.Cannon(_muzzle.transform, Vector3.zero);
+                _fire.Cannon(_muzzle.transform, Vector3.zero);
             for (int i = 0; i < 400; i++)
-                VoxelMuzzleFire.MachineGun(_muzzle.transform, Vector3.zero);
+                _fire.MachineGun(_muzzle.transform, Vector3.zero);
 
-            Assert.That(VoxelMuzzleFire.Alive, Is.EqualTo(VoxelMuzzleFire.MAX));
-            Assert.That(VoxelMuzzleFire.ActiveLights, Is.EqualTo(VoxelMuzzleFire.LIGHTS));
+            Assert.That(_fire.Alive, Is.EqualTo(VoxelMuzzleFire.MAX));
+            Assert.That(_fire.ActiveLights, Is.EqualTo(VoxelMuzzleFire.LIGHTS));
             Assert.That(BulletHotSpots.ActiveLights, Is.EqualTo(BulletHotSpots.LIGHTS));
         }
 
         [Test]
         public void Shots_AfterTheFirst_DoNotAllocate()
         {
-            VoxelMuzzleFire.Cannon(_muzzle.transform, Vector3.zero);
-            VoxelMuzzleFire.MachineGun(_muzzle.transform, Vector3.zero);
+            _fire.Cannon(_muzzle.transform, Vector3.zero);
+            _fire.MachineGun(_muzzle.transform, Vector3.zero);
 
             Assert.That(() =>
             {
                 for (int i = 0; i < 8; i++)
-                    VoxelMuzzleFire.Cannon(_muzzle.transform, Vector3.one);
+                    _fire.Cannon(_muzzle.transform, Vector3.one);
                 for (int i = 0; i < 64; i++)
-                    VoxelMuzzleFire.MachineGun(_muzzle.transform, Vector3.one);
+                    _fire.MachineGun(_muzzle.transform, Vector3.one);
             }, UnityEngine.TestTools.Constraints.ConstraintExtensions.AllocatingGCMemory(
                 UnityEngine.TestTools.Constraints.Is.Not));
         }
@@ -94,11 +95,11 @@ namespace Game.Tests
         [Test]
         public void Disabled_ShotsLeaveNoFire()
         {
-            VoxelMuzzleFire.Enabled = false;
-            VoxelMuzzleFire.Cannon(_muzzle.transform, Vector3.zero);
-            VoxelMuzzleFire.MachineGun(_muzzle.transform, Vector3.zero);
+            _fire.Enabled = false;
+            _fire.Cannon(_muzzle.transform, Vector3.zero);
+            _fire.MachineGun(_muzzle.transform, Vector3.zero);
 
-            Assert.That(VoxelMuzzleFire.Alive, Is.EqualTo(0));
+            Assert.That(_fire.Alive, Is.EqualTo(0));
             Assert.That(BulletHotSpots.ActiveLights, Is.EqualTo(0));
         }
     }

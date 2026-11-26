@@ -62,7 +62,7 @@ namespace Game
         private int _shotNumber;
 
         /// <summary>The loaded type's armour numbers (TankAmmoConfig).</summary>
-        public ArmourShell Shell => ShellOf(_kind);
+        public ArmourShell Shell => ArmourLabUseCase.ShellOf(_kind, Ammo);
 
         public ShellKind Kind
         {
@@ -70,7 +70,33 @@ namespace Game
             set => _kind = value;
         }
 
-        public static ArmourShell ShellOf(ShellKind kind) => ArmourLabUseCase.ShellOf(kind);
+        // The lab is its scene's root (no level context there): it loads the shell types itself, takes the level's
+        // sparks when there is a level, else makes its own and destroys them with itself.
+        private TankAmmoConfig _ammo;
+        private VoxelSparks _sparks;
+        private bool _ownsSparks;
+
+        private TankAmmoConfig Ammo => _ammo != null ? _ammo : _ammo = TankAmmoConfig.Load();
+
+        private VoxelSparks Sparks
+        {
+            get
+            {
+                if (CombatVfxUseCase.Find(ref _sparks) == null)
+                {
+                    _sparks = VoxelSparks.Create();
+                    _ownsSparks = true;
+                }
+
+                return _sparks;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_ownsSparks && _sparks != null)
+                Destroy(_sparks.gameObject);
+        }
 
         /// <summary>The readout's lines, newest last.</summary>
         public IReadOnlyList<string> Log => _log;
@@ -112,7 +138,7 @@ namespace Game
         {
             Shot shot = _free.Count > 0 ? Take() : new Shot();
             shot.Kind = _kind;
-            ArmourShotUseCase.Trace(from, direction, ShellOf(_kind), Random.Range(-1f, 1f), shot.Hits, shot.Path,
+            ArmourShotUseCase.Trace(from, direction, ArmourLabUseCase.ShellOf(_kind, Ammo), Random.Range(-1f, 1f), shot.Hits, shot.Path,
                 explosive: _kind == ShellKind.HighExplosive);
             shot.Length = GeometryUseCase.PathLength(shot.Path);
             shot.Played = 0f;
@@ -161,7 +187,7 @@ namespace Game
         /// <summary>One event of a shell: its effects on the tank, a line and a marker.</summary>
         private void Apply(ShellKind kind, in ArmourHit hit)
         {
-            if (!ArmourLabUseCase.ApplyHit(kind, hit, _holeRadius, out ArmourMarkSpec mark))
+            if (!ArmourLabUseCase.ApplyHit(kind, hit, _holeRadius, Ammo, Sparks, out ArmourMarkSpec mark))
                 return;
             if (mark.Width > 0f)
                 Mark(hit, mark);
@@ -179,7 +205,7 @@ namespace Game
         }
 
         /// <summary>The readout line with the shell type first: «[ББ] ВЛД: …».</summary>
-        public static string Line(ShellKind kind, in ArmourHit hit) => ArmourLabUseCase.FormatLine(kind, hit);
+        public string Line(ShellKind kind, in ArmourHit hit) => ArmourLabUseCase.FormatLine(kind, hit, Ammo);
 
         /// <summary>The readout line of a hit: zone, nominal and effective mm, angle, penetration, the outcome.</summary>
         public static string Line(in ArmourHit hit) => ArmourLabUseCase.FormatLine(hit);
@@ -263,7 +289,7 @@ namespace Game
             _style ??= new GUIStyle(GUI.skin.label) { fontSize = 15, richText = true };
             _markerStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
 
-            GUI.Label(new Rect(16, 60, 1000, 60), ArmourLabUseCase.FormatHint(TankAmmoConfig.Load().Get(_kind)), _style);
+            GUI.Label(new Rect(16, 60, 1000, 60), ArmourLabUseCase.FormatHint(Ammo.Get(_kind)), _style);
 
             float y = Screen.height - 24f * (_log.Count + 1) - 12f;
             GUI.color = new Color(0f, 0f, 0f, 0.55f);

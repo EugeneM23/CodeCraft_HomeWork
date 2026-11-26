@@ -63,7 +63,9 @@ namespace Game
             if (!DebugLookup.TryGetAimPoint(out Vector3 point))
                 return;
 
-            WeaponSettings settings = CombatConfig.Load().Weapons;
+            if (!GameContext.TryGetInstance(out GameContext game) || !game.TryGetCombatConfig(out CombatConfig combat))
+                return;
+            WeaponSettings settings = combat.Weapons;
             strike.Strike(point, settings.airStrikeDamage, settings.airStrikeRadius, settings.airStrikeMinFactor);
         }
 

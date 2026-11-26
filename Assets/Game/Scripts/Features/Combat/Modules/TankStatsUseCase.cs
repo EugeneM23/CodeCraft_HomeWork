@@ -5,26 +5,11 @@ namespace Game
 {
     /// <summary>
     /// A tank's combat numbers with a loadout (GDD §4, §6), before run skills. Pure: no scene needed, so the hangar
-    /// compares a loadout with and without a module ("before → after"). The short overloads take the base and the
-    /// module effects from <see cref="CombatConfig.Load"/>; the long one takes them as given (the tests).
+    /// compares a loadout with and without a module ("before → after"). The base and the module effects are given by
+    /// the caller (its CombatConfig: the level's for the tank, the hangar's own).
     /// </summary>
     public static class TankStatsUseCase
     {
-        /// <summary>The tank's base (catalog) with these modules at these levels.</summary>
-        public static TankCombatStats Compute(TankConfig tank, IReadOnlyList<ModuleLevel> loadout)
-        {
-            CombatConfig config = CombatConfig.Load();
-            return Compute(tank, loadout, config != null ? config.Tiger : null, config != null ? config.Modules : null);
-        }
-
-        /// <summary>The tank with what is installed on it in the save and the modules' saved levels.</summary>
-        public static TankCombatStats Compute(TankConfig tank, IMetaProgress progress)
-        {
-            List<ModuleLevel> loadout = new(TankConfig.SLOT_COUNT);
-            ResolveLoadout(tank, progress, loadout);
-            return Compute(tank, loadout);
-        }
-
         /// <summary>
         /// The tank (or, without one, <paramref name="baseSettings"/>'s health, speed and turret) with the loadout.
         /// Module effects come from <paramref name="modules"/>, else their code defaults; an unknown module changes

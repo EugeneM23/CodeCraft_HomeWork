@@ -31,6 +31,7 @@ namespace Game
         private Mood _mood;
         private float _full;
         private Vector3[] _heads;
+        private VoxelSparks _sparks;
         private int _whole;
         private float _nextCheck;
         private bool _broken;
@@ -115,7 +116,8 @@ namespace Game
             _light.intensity = _full * level;
         }
 
-        private void Spark(int count) => TownLampUseCase.EmitSparks(_lamp != null ? _lamp.transform : null, _heads, count);
+        private void Spark(int count) => TownLampUseCase.EmitSparks(_lamp != null ? _lamp.transform : null, _heads, count,
+            CombatVfxUseCase.Find(ref _sparks));
 
         /// <summary>Its character.</summary>
         public Mood Character => _mood;

@@ -30,6 +30,7 @@ namespace Game
         private IAction _secondaryAction;
         private Transform _cannonFirePoint;
         private IEntity _cannon;
+        private TankAmmoConfig _ammoConfig;
 
         public void Init(IPlayerContext context)
         {
@@ -69,7 +70,11 @@ namespace Game
             {
                 cannon.Value.TryGetFirePoint(out _cannonFirePoint);
                 _cannon = cannon.Value;
-                AmmoUseCase.GetOrAdd(_cannon);
+                // The level's shell types (GameContextInstaller puts them in its context).
+                if (_ammoConfig == null && GameContext.TryGetInstance(out GameContext game) && game != null)
+                    game.TryGetAmmoConfig(out _ammoConfig);
+                if (_ammoConfig != null)
+                    AmmoUseCase.GetOrAdd(_cannon, _ammoConfig);
             }
         }
 
@@ -79,8 +84,8 @@ namespace Game
                 return;
 
             // Q: the other shell type (HE ↔ AP) into the cannon.
-            if (_cannon != null && AmmoInput.SwitchPressed())
-                AmmoUseCase.Switch(_cannon);
+            if (_cannon != null && _ammoConfig != null && AmmoInput.SwitchPressed())
+                AmmoUseCase.Switch(_cannon, _ammoConfig);
 
             if (_input.FireMain && !TankStunUseCase.IsStunned(_character))
                 Fire(_mainCondition, _mainAction);

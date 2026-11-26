@@ -169,12 +169,13 @@ namespace Game
         public static Vector3 HeadPosition(Transform lamp, Vector3 head) => lamp.TransformPoint(head + HeadOut);
 
         /// <summary>A shower of <paramref name="count"/> sparks off one of its glasses. False when it has no lamp or glass.</summary>
-        public static bool EmitSparks(Transform lamp, Vector3[] heads, int count)
+        /// <param name="sparks">The level's hit sparks; null throws none (still true: the lamp had its fit).</param>
+        public static bool EmitSparks(Transform lamp, Vector3[] heads, int count, VoxelSparks sparks)
         {
             if (lamp == null || heads == null || heads.Length == 0)
                 return false;
             Vector3 at = lamp.TransformPoint(heads[Random.Range(0, heads.Length)]);
-            VoxelSparks.Emit(at, Vector3.down, Vector3.down + Random.insideUnitSphere * 0.6f, count, 0.5f);
+            CombatVfxUseCase.Emit(sparks, at, Vector3.down, Vector3.down + Random.insideUnitSphere * 0.6f, count, 0.5f);
             return true;
         }
     }

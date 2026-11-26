@@ -52,12 +52,14 @@ namespace Game.Voxels.Tests
                 Capture("30_sandbox_start");
 
                 // A shell into open ground ahead of the tank.
-                GameFactory factory = GameContext.Instance.GetGameFactory();
+                GameContext game = GameContext.Instance;
+                GameFactory factory = game.GetGameFactory();
                 MonoEntity shellPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SHELL).GetComponent<MonoEntity>();
                 Vector3 impact = new(6f, 0f, -14f);
                 IEntity shell = factory.Create(shellPrefab);
                 shell.SetDamage(new Atomic.Elements.ReactiveVariable<int>(150));
-                ExplosionUseCase.Explode(shell, impact, null, factory);
+                ExplosionUseCase.Explode(shell, impact, null, factory, game.GetCombatConfig(), game.GetAmmoConfig(),
+                    game.GetHitSparks());
                 SpawnUseCase.UnSpawnEntity(factory, shell);
 
                 int flying = VoxelWorld.Instance.Debris.Count;
