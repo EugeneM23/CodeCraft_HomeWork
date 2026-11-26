@@ -52,14 +52,11 @@ namespace Game
             // A variable, not a constant: the loadout (LoadoutApplyUseCase) sets it.
             entity.AddTurretRotationSpeed(new ReactiveFloat(TurretSpeed));
 
-            // The cannon is a weapon entity of its own; the tank fires it only while somebody drives it and the hull is intact.
+            // The cannon is a weapon entity of its own; when the tank fires it is TankGunUseCase.CanFire's rule. An
+            // AndExpression still, so whoever adds a condition later can.
             MonoEntity cannon = Cannon;
             entity.AddWeapon(new ReactiveVariable<IEntity>(cannon));
-            entity.AddFireCondition(new AndExpression(
-                new ExpressionMember<bool>(entity.GetHealth().Exists),
-                new ExpressionMember<bool>(() => entity.GetDriver().Value != null),
-                new ExpressionMember<bool>(() => cannon.GetFireCondition().Invoke())
-            ));
+            entity.AddFireCondition(new AndExpression(new ExpressionMember<bool>(() => TankGunUseCase.CanFire(entity, cannon))));
             entity.AddFireAction(new InlineAction(() => cannon.GetFireAction().Invoke()));
 
             MonoEntity machineGun = MachineGun;
@@ -67,10 +64,7 @@ namespace Game
             {
                 entity.AddSecondaryWeapon(new ReactiveVariable<IEntity>(machineGun));
                 entity.AddSecondaryFireCondition(new AndExpression(
-                    new ExpressionMember<bool>(entity.GetHealth().Exists),
-                    new ExpressionMember<bool>(() => entity.GetDriver().Value != null),
-                    new ExpressionMember<bool>(() => machineGun.GetFireCondition().Invoke())
-                ));
+                    new ExpressionMember<bool>(() => TankGunUseCase.CanFire(entity, machineGun))));
                 entity.AddSecondaryFireAction(new InlineAction(() => machineGun.GetFireAction().Invoke()));
             }
         }
