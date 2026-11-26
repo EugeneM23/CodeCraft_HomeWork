@@ -140,6 +140,44 @@ namespace Game.Voxels.Tests
             Object.DestroyImmediate(config);
         }
 
+        [TestCase("Assets/Models", "Assets/Models/VX_Car_Data.asset")]
+        [TestCase("Assets/Models/", "Assets/Models/VX_Car_Data.asset")]
+        [TestCase("Assets\\Models", "Assets/Models/VX_Car_Data.asset")]
+        [TestCase("Assets\\Models\\Cars", "Assets/Models/Cars/VX_Car_Data.asset")]
+        [TestCase("", "VX_Car_Data.asset")]
+        public void DataPath_IsTheFolderAndTheModelsName(string folder, string expected)
+        {
+            var model = new GameObject("Car");
+            var config = ScriptableObject.CreateInstance<VoxelizerConfig>();
+            config.model = model;
+            try
+            {
+                Assert.AreEqual(expected, VoxelModelBakeUseCase.DataPath(config, folder));
+            }
+            finally
+            {
+                Object.DestroyImmediate(config);
+                Object.DestroyImmediate(model);
+            }
+        }
+
+        [Test]
+        public void DataPath_KeepsSpacesAndDotsOfTheName()
+        {
+            var model = new GameObject("Old Car.v2");
+            var config = ScriptableObject.CreateInstance<VoxelizerConfig>();
+            config.model = model;
+            try
+            {
+                Assert.AreEqual("Assets/X/VX_Old Car.v2_Data.asset", VoxelModelBakeUseCase.DataPath(config, "Assets/X"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(config);
+                Object.DestroyImmediate(model);
+            }
+        }
+
         [Test]
         public void ToAsset_KeepsEveryPartAndTheClassSettings()
         {

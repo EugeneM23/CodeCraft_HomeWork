@@ -108,7 +108,15 @@ namespace AIKit.Tests
             { "aikit.task.multiply-number", "Graph/Variables/Multiply" },
             { "aikit.task.divide-number", "Graph/Variables/Divide" },
             { "aikit.task.set-flag", "Graph/Variables/Set Flag" },
-            { "aikit.task.debug-log", "Graph/Debug/Debug Log" }
+            { "aikit.task.debug-log", "Graph/Debug/Debug Log" },
+            // Added 2026-11-24 by the game's prototypes (tanks, bosses, spider) at the paths they were given; spec 4.1 not updated yet
+            { "aikit.reasoner.distance", "AI/Decisions/Movement/Distance" },
+            { "aikit.task.wander", "AI/Actions/Movement/Wander" },
+            { "aikit.task.run-phase", "AI/Actions/Boss/Run Phase" },
+            { "aikit.task.vehicle.fire", "AI/Actions/Vehicle/Aim And Fire" },
+            { "aikit.task.vehicle.drive-point", "AI/Actions/Vehicle/Drive To Point" },
+            { "aikit.task.vehicle.drive", "AI/Actions/Vehicle/Drive To Target" },
+            { "aikit.task.vehicle.hold", "AI/Actions/Vehicle/Hold Facing" }
         };
 
         // Step 90 is merged: every node of the module stands at its place in the tree (nothing pending, nothing leaving)

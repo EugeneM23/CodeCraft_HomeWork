@@ -43,5 +43,33 @@ namespace Game.Tests
 
         [Test]
         public void Value_NoDuration_IsTheTargetAtOnce() => Assert.AreEqual(12, CountUpUseCase.Value(12, 0f, 0f));
+
+        [TestCase(0f, 1f)]
+        [TestCase(0.5f, 1f)]
+        [TestCase(0.999f, 1f)]
+        public void IsDone_BeforeTheEnd_IsFalse(float elapsed, float duration) =>
+            Assert.IsFalse(CountUpUseCase.IsDone(elapsed, duration));
+
+        [TestCase(1f, 1f)]
+        [TestCase(3f, 1f)]
+        public void IsDone_AtAndAfterTheEnd_IsTrue(float elapsed, float duration) =>
+            Assert.IsTrue(CountUpUseCase.IsDone(elapsed, duration));
+
+        [TestCase(0f, 0f)]
+        [TestCase(0f, -1f)]
+        public void IsDone_NoDuration_IsDoneAtOnce(float elapsed, float duration) =>
+            Assert.IsTrue(CountUpUseCase.IsDone(elapsed, duration));
+
+        [Test]
+        public void IsDone_AgreesWithValueReachingTheTarget()
+        {
+            for (int i = 0; i <= 20; i++)
+            {
+                float elapsed = i / 10f;
+                bool done = CountUpUseCase.IsDone(elapsed, 1f);
+                if (done)
+                    Assert.AreEqual(250, CountUpUseCase.Value(250, elapsed, 1f), $"done at {elapsed}");
+            }
+        }
     }
 }

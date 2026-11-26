@@ -158,6 +158,49 @@ namespace Game.Tests
             Assert.That(ap.houseHole, Is.InRange(0.5f, 0.6f));
         }
 
+        // ---------- AmmoOf ----------
+
+        private static IEntity Typed(ShellKind kind)
+        {
+            IEntity shell = new Entity();
+            shell.AddShellAmmoKind(new Variable<ShellKind>(kind));
+            return shell;
+        }
+
+        private static void AssertSameAmmo(ShellAmmo expected, ShellAmmo actual)
+        {
+            Assert.That(actual.shortName, Is.EqualTo(expected.shortName));
+            Assert.That(actual.penetration, Is.EqualTo(expected.penetration));
+            Assert.That(actual.speed, Is.EqualTo(expected.speed));
+            Assert.That(actual.damageFactor, Is.EqualTo(expected.damageFactor));
+            Assert.That(actual.radiusFactor, Is.EqualTo(expected.radiusFactor));
+            Assert.That(actual.wallCost, Is.EqualTo(expected.wallCost));
+        }
+
+        [Test]
+        public void AmmoOf_ATypedShell_IsItsTypesNumbers()
+        {
+            TankAmmoConfig config = TankAmmoConfig.Load();
+            AssertSameAmmo(config.Get(ShellKind.ArmourPiercing), AmmoUseCase.AmmoOf(Typed(ShellKind.ArmourPiercing)));
+            AssertSameAmmo(config.Get(ShellKind.HighExplosive), AmmoUseCase.AmmoOf(Typed(ShellKind.HighExplosive)));
+        }
+
+        [Test]
+        public void AmmoOf_FollowsTheShellsTypeWhenItChanges()
+        {
+            IEntity shell = Typed(ShellKind.HighExplosive);
+            shell.GetShellAmmoKind().Value = ShellKind.ArmourPiercing;
+            AssertSameAmmo(TankAmmoConfig.Load().Get(ShellKind.ArmourPiercing), AmmoUseCase.AmmoOf(shell));
+        }
+
+        [Test]
+        public void AmmoOf_AnUntypedProjectileOrNull_IsHighExplosive()
+        {
+            ShellAmmo he = TankAmmoConfig.Load().Get(ShellKind.HighExplosive);
+            AssertSameAmmo(he, AmmoUseCase.AmmoOf(new Entity()));
+            AssertSameAmmo(he, AmmoUseCase.AmmoOf(null));
+        }
+
         [Test]
         public void SurfaceNormal_OfATiltedSlab_IsItsSlope()
         {

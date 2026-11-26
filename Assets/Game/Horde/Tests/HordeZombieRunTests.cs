@@ -46,6 +46,8 @@ namespace Game.Horde.Tests
 
         private static void PlantedSweep(HordeClip clipRow, float clipSpeed, string what)
         {
+            Assume.That(SystemInfo.graphicsDeviceType, Is.Not.EqualTo(GraphicsDeviceType.Null),
+                "the VAT is read back from the GPU: run without -nographics");
             HordeArtConfig config = Config();
             int n = config.vertexCount;
             AsyncGPUReadbackRequest request = AsyncGPUReadback.Request(config.vat, 0, TextureFormat.RGBAFloat);

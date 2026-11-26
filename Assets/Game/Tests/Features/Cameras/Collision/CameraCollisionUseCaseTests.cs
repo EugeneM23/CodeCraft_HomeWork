@@ -247,5 +247,201 @@ namespace Game.Tests
 
             Assert.AreEqual(0f, value, 1e-3f);
         }
+
+        // ---- Blocks ----
+
+        private GameObject Box(Vector3 position, Vector3 scale, Transform parent = null)
+        {
+            GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            if (parent != null)
+                box.transform.SetParent(parent, false);
+            box.transform.position = position;
+            box.transform.localScale = scale;
+            if (parent == null)
+                _objects.Add(box);
+            Physics.SyncTransforms();
+            return box;
+        }
+
+        private GameObject Root(string name)
+        {
+            GameObject root = new GameObject(name);
+            root.transform.position = Pivot;
+            _objects.Add(root);
+            return root;
+        }
+
+        [Test]
+        public void Blocks_Null_False()
+        {
+            Assert.IsFalse(CameraCollisionUseCase.Blocks(null, null));
+        }
+
+        [Test]
+        public void Blocks_StaticSolid_True()
+        {
+            Collider wall = Box(Pivot, Vector3.one).GetComponent<Collider>();
+            Assert.IsTrue(CameraCollisionUseCase.Blocks(wall, null));
+        }
+
+        [Test]
+        public void Blocks_Trigger_False()
+        {
+            Collider wall = Box(Pivot, Vector3.one).GetComponent<Collider>();
+            wall.isTrigger = true;
+            Assert.IsFalse(CameraCollisionUseCase.Blocks(wall, null));
+        }
+
+        [Test]
+        public void Blocks_TheIgnoredTransformItself_False()
+        {
+            GameObject wall = Box(Pivot, Vector3.one);
+            Assert.IsFalse(CameraCollisionUseCase.Blocks(wall.GetComponent<Collider>(), wall.transform));
+        }
+
+        [Test]
+        public void Blocks_ChildOfTheIgnoredTransform_False()
+        {
+            GameObject tank = Root("Tank");
+            GameObject hull = Box(Pivot, Vector3.one, tank.transform);
+            Assert.IsFalse(CameraCollisionUseCase.Blocks(hull.GetComponent<Collider>(), tank.transform));
+        }
+
+        [Test]
+        public void Blocks_UnrelatedIgnoredTransform_StillBlocks()
+        {
+            GameObject tank = Root("Tank");
+            Collider wall = Box(Pivot + Vector3.right * 5f, Vector3.one).GetComponent<Collider>();
+            Assert.IsTrue(CameraCollisionUseCase.Blocks(wall, tank.transform));
+        }
+
+        [Test]
+        public void Blocks_ParentOfTheIgnoredTransform_StillBlocks()
+        {
+            // Only what is under the followed body is left out, not what it stands under.
+            GameObject house = Box(Pivot, Vector3.one);
+            GameObject inside = new GameObject("Inside");
+            inside.transform.SetParent(house.transform, false);
+            Assert.IsTrue(CameraCollisionUseCase.Blocks(house.GetComponent<Collider>(), inside.transform));
+        }
+
+        [Test]
+        public void Blocks_DynamicBody_False()
+        {
+            GameObject chunk = Box(Pivot, Vector3.one);
+            chunk.AddComponent<Rigidbody>().isKinematic = false;
+            Assert.IsFalse(CameraCollisionUseCase.Blocks(chunk.GetComponent<Collider>(), null));
+        }
+
+        [Test]
+        public void Blocks_KinematicBody_True()
+        {
+            GameObject wall = Box(Pivot, Vector3.one);
+            wall.AddComponent<Rigidbody>().isKinematic = true;
+            Assert.IsTrue(CameraCollisionUseCase.Blocks(wall.GetComponent<Collider>(), null));
+        }
+
+        [Test]
+        public void Blocks_ColliderUnderADynamicParentBody_False()
+        {
+            GameObject tank = Root("OtherTank");
+            tank.AddComponent<Rigidbody>().isKinematic = false;
+            GameObject hull = Box(Pivot, Vector3.one, tank.transform);
+            Physics.SyncTransforms();
+            Assert.IsFalse(CameraCollisionUseCase.Blocks(hull.GetComponent<Collider>(), null));
+        }
+
+        // ---- IsAbove ----
+
+        // The hit a sphere swept from origin along direction makes on the collider.
+        private RaycastHit SweepHit(Vector3 origin, Vector3 direction, float radius, Collider collider)
+        {
+            int count = Physics.SphereCastNonAlloc(origin, radius, direction, _hits, 50f, Physics.AllLayers,
+                QueryTriggerInteraction.Collide);
+            for (int i = 0; i < count; i++)
+                if (_hits[i].collider == collider)
+                    return _hits[i];
+
+            Assert.Fail("the sweep did not meet the collider");
+            return default;
+        }
+
+        [Test]
+        public void IsAbove_HitAlongTheSweep_AboveTheCamera_True()
+        {
+            Collider roof = Box(Pivot + Vector3.up * 5f, new Vector3(4f, 1f, 4f)).GetComponent<Collider>();
+            RaycastHit hit = SweepHit(Pivot, Vector3.up, 0.25f, roof);
+
+            Assert.Greater(hit.distance, 0f);
+            Assert.IsTrue(CameraCollisionUseCase.IsAbove(hit, Pivot));
+        }
+
+        [Test]
+        public void IsAbove_HitAlongTheSweep_BelowTheCamera_False()
+        {
+            Collider floor = Box(Pivot + Vector3.down * 5f, new Vector3(4f, 1f, 4f)).GetComponent<Collider>();
+            RaycastHit hit = SweepHit(Pivot, Vector3.down, 0.25f, floor);
+
+            Assert.Greater(hit.distance, 0f);
+            Assert.IsFalse(CameraCollisionUseCase.IsAbove(hit, Pivot));
+        }
+
+        [Test]
+        public void IsAbove_HitAlongTheSweep_LowWallsEdge_JudgedByTheHitPoint()
+        {
+            // A wall to the side whose top is 0.1 m under the camera: the sphere clips its top edge, below the camera.
+            Collider wall = Box(Pivot + new Vector3(5f, -5.1f, 0f), new Vector3(1f, 10f, 10f)).GetComponent<Collider>();
+            RaycastHit hit = SweepHit(Pivot, Vector3.right, 0.25f, wall);
+
+            Assert.Greater(hit.distance, 0f);
+            Assert.IsFalse(CameraCollisionUseCase.IsAbove(hit, Pivot));
+        }
+
+        [Test]
+        public void IsAbove_OverlapAtTheStart_SlabJustOverTheCamera_True()
+        {
+            // Underside 0.1 m over the camera, inside the 0.25 m sphere: overlapped at the start.
+            Collider slab = Box(Pivot + Vector3.up * 0.6f, new Vector3(4f, 1f, 4f)).GetComponent<Collider>();
+            RaycastHit hit = SweepHit(Pivot, Vector3.forward, 0.25f, slab);
+
+            Assert.AreEqual(0f, hit.distance);
+            Assert.IsTrue(CameraCollisionUseCase.IsAbove(hit, Pivot));
+        }
+
+        [Test]
+        public void IsAbove_OverlapAtTheStart_SlabJustUnderTheCamera_False()
+        {
+            Collider slab = Box(Pivot + Vector3.down * 0.6f, new Vector3(4f, 1f, 4f)).GetComponent<Collider>();
+            RaycastHit hit = SweepHit(Pivot, Vector3.forward, 0.25f, slab);
+
+            Assert.AreEqual(0f, hit.distance);
+            Assert.IsFalse(CameraCollisionUseCase.IsAbove(hit, Pivot));
+        }
+
+        [Test]
+        public void IsAbove_CameraInsideTheCollider_False()
+        {
+            Collider house = Box(Pivot, new Vector3(4f, 4f, 4f)).GetComponent<Collider>();
+            RaycastHit hit = SweepHit(Pivot, Vector3.forward, 0.25f, house);
+
+            Assert.AreEqual(0f, hit.distance);
+            Assert.IsFalse(CameraCollisionUseCase.IsAbove(hit, Pivot), "the camera is in it, not under it");
+        }
+
+        [Test]
+        public void IsAbove_OverlapAtTheStart_ConcaveMeshOverTheCamera_JudgedByItsBounds()
+        {
+            GameObject slab = Box(Pivot + Vector3.up * 0.6f, new Vector3(4f, 1f, 4f));
+            Object.DestroyImmediate(slab.GetComponent<BoxCollider>());
+            MeshCollider mesh = slab.AddComponent<MeshCollider>();
+            mesh.sharedMesh = slab.GetComponent<MeshFilter>().sharedMesh;
+            mesh.convex = false;
+            Physics.SyncTransforms();
+
+            RaycastHit hit = SweepHit(Pivot, Vector3.forward, 0.25f, mesh);
+
+            Assert.AreEqual(0f, hit.distance);
+            Assert.IsTrue(CameraCollisionUseCase.IsAbove(hit, Pivot));
+        }
     }
 }
