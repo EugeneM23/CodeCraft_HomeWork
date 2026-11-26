@@ -29,23 +29,6 @@ namespace Game.Tests
         }
 
         [Test]
-        public void MoveProgress_ClampsToOne_AndZeroTimeArrivesAtOnce()
-        {
-            Assert.AreEqual(0.5f, HangarStageUseCase.MoveProgress(0.45f, 0.9f), EPSILON);
-            Assert.AreEqual(1f, HangarStageUseCase.MoveProgress(2f, 0.9f));
-            Assert.AreEqual(1f, HangarStageUseCase.MoveProgress(0f, 0f));
-        }
-
-        [Test]
-        public void Ease_IsASmoothstep()
-        {
-            Assert.AreEqual(0f, HangarStageUseCase.Ease(0f));
-            Assert.AreEqual(0.5f, HangarStageUseCase.Ease(0.5f), EPSILON);
-            Assert.AreEqual(1f, HangarStageUseCase.Ease(1f));
-            Assert.Less(HangarStageUseCase.Ease(0.1f), 0.1f);
-        }
-
-        [Test]
         public void IsDragging_StartsOnAPressOffTheUi_LastsWhileHeld_OnlyInTheHangar()
         {
             Assert.IsTrue(HangarStageUseCase.IsDragging(false, true, true, true, true));

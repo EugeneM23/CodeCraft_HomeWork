@@ -123,9 +123,9 @@ namespace Game
             if (!_moving || _camera == null || _target == null)
                 return;
 
-            _moveElapsed += dt;
-            float t = HangarStageUseCase.MoveProgress(_moveElapsed, _moveTime);
-            float eased = HangarStageUseCase.Ease(t);
+            TimerUseCase.Elapse(ref _moveElapsed, dt, _moveTime);
+            float t = TimerUseCase.Progress(_moveElapsed, _moveTime);
+            float eased = Mathf.SmoothStep(0f, 1f, t);
             _camera.SetPositionAndRotation(
                 Vector3.LerpUnclamped(_fromPosition, _target.position, eased),
                 Quaternion.SlerpUnclamped(_fromRotation, _target.rotation, eased));

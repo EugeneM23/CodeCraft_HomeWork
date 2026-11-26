@@ -3,8 +3,7 @@ using UnityEngine;
 namespace Game
 {
     /// <summary>
-    /// The rules of the 3D hangar behind the menu (<see cref="HangarStage"/>): the camera's eased flight between two
-    /// framings, when the mouse drags the turntable, how far a drag or the idle spin turns it, and how a tank visual
+    /// The rules of the 3D hangar behind the menu (<see cref="HangarStage"/>): the camera's starting framing, when the mouse drags the turntable, how far a drag or the idle spin turns it, and how a tank visual
     /// sits on its mount.
     /// </summary>
     public static class HangarStageUseCase
@@ -12,13 +11,6 @@ namespace Game
         /// <summary>Where the camera starts: the pose asked for before Start, else the hangar's or the menu's.</summary>
         public static Transform StartPose(Transform requested, bool hangar, Transform hangarPose, Transform menuPose) =>
             requested != null ? requested : hangar ? hangarPose : menuPose;
-
-        /// <summary>Share of the flight done, 0..1; a zero move time arrives at once.</summary>
-        public static float MoveProgress(float elapsed, float moveTime) =>
-            moveTime > 0f ? Mathf.Clamp01(elapsed / moveTime) : 1f;
-
-        /// <summary>Smoothstep: the camera starts and stops gently.</summary>
-        public static float Ease(float t) => t * t * (3f - 2f * t);
 
         /// <summary>
         /// Whether the turntable is being dragged: only on the hangar screen with a mouse, from a press that is not
@@ -38,7 +30,7 @@ namespace Game
 
         /// <summary>Degrees the idle spin turns: none during the delay after a drag, then back to full over a second.</summary>
         public static float SpinDegrees(float sinceDrag, float resumeDelay, float spinSpeed, float deltaTime) =>
-            spinSpeed * Mathf.Clamp01(sinceDrag - resumeDelay) * deltaTime;
+            spinSpeed * TimerUseCase.Progress(sinceDrag - resumeDelay, 1f) * deltaTime;
 
         /// <summary>Local position that centres the renderers' bounds on the mount's axis with their bottom on its origin.</summary>
         public static Vector3 SeatOffset(Bounds bounds, bool hasRenderers) =>

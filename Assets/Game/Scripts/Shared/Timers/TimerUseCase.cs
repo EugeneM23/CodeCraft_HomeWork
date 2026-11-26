@@ -37,5 +37,9 @@ namespace Game
             elapsed += deltaTime;
             return elapsed >= duration;
         }
+
+        /// <summary>Share of <paramref name="duration"/> passed, 0..1; a zero duration is done at once.</summary>
+        public static float Progress(float elapsed, float duration) =>
+            duration > 0f ? UnityEngine.Mathf.Clamp01(elapsed / duration) : 1f;
     }
 }
