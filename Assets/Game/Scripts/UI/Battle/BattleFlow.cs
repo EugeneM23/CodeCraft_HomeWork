@@ -120,7 +120,7 @@ namespace Game
         private void OnDestroy()
         {
             PauseHotkey.Enabled = true;
-            BattleUseCase.ReleaseGame(_gameStopped, AppServices.Pause, _input);
+            ScreenNavigationUseCase.UncoverGame(_input, AppServices.Pause, _gameStopped, true, CursorLockMode.None, true);
             _hud.SetRun(null);
             _flow.Dispose();
             if (_run != null)
@@ -142,7 +142,7 @@ namespace Game
         // push, pop or start another load.
         private bool Busy => _run == null || AppServices.GameFlow.IsBusy;
 
-        private bool IsOnBareHud() => BattleUseCase.IsBareHud(_flow.Stack, _hud);
+        private bool IsOnBareHud() => ScreenNavigationUseCase.IsOnly(_flow.Stack, _hud);
 
         private void HandlePauseKey(InputAction.CallbackContext _)
         {
@@ -187,9 +187,10 @@ namespace Game
             ResumeGame();
         }
 
-        private void StopGame() => _gameStopped = BattleUseCase.StopGame(_gameStopped, AppServices.Pause, _input);
+        private void StopGame() => _gameStopped = ScreenNavigationUseCase.CoverGame(_input, AppServices.Pause, _gameStopped);
 
-        private void ResumeGame() => _gameStopped = BattleUseCase.ResumeGame(_gameStopped, AppServices.Pause, _input);
+        private void ResumeGame() => _gameStopped =
+            ScreenNavigationUseCase.UncoverGame(_input, AppServices.Pause, _gameStopped, true, CursorLockMode.Locked, false);
 
         // ---------- Pause ----------
 
@@ -210,8 +211,7 @@ namespace Game
             if (Busy)
                 return;
 
-            _flow.Ask(UiStrings.Get("run.pause_exit_title"), UiStrings.Get("run.pause_exit_text"),
-                UiStrings.Get("run.pause_exit_yes"), UiStrings.Get("common.cancel"), yes =>
+            ScreenNavigationUseCase.Ask(_flow, "run.pause_exit_title", "run.pause_exit_text", "run.pause_exit_yes", yes =>
             {
                 if (yes && !Busy)
                     _run.ExitToHangar(); // ends the run (RunEnded, Abandoned) and goes to the hangar itself
@@ -268,7 +268,7 @@ namespace Game
 
             _results.Setup(summary);
             StopGame();
-            BattleUseCase.ShowInPlaceOfHud(_flow.Stack, _results);
+            ScreenNavigationUseCase.ReplaceAll(_flow.Stack, _results);
             AppServices.UiSounds.Play(BattleUseCase.ResultSound(summary.Victory));
         }
 
