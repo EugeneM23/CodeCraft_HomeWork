@@ -97,6 +97,15 @@ namespace Game
         /// <summary>Whether new bombs fall; the Sandbox/AirStrike input action flips it.</summary>
         public bool On => _on;
 
+        /// <summary>The pooled explosion effect a blast is a cluster of. For CombatPoolPrewarm.</summary>
+        public MonoEntity ExplosionVfx => _explosionVfx;
+
+        /// <summary>Fireballs in one blast, all spawned in the same frame. For CombatPoolPrewarm.</summary>
+        public int Fireballs => _fireballs;
+
+        /// <summary>Fireballs a second on the strike's own timer. For CombatPoolPrewarm.</summary>
+        public float FireballsPerSecond => AirStrikeUseCase.FireballsPerSecond(_fireballs, _interval);
+
         /// <summary>
         /// The run's air strike skill (AirStrikeSkillBehaviour) holds the prototype's own timer while it is on: only
         /// <see cref="Strike(Vector3)"/> drops bombs then. The X toggle still flips <see cref="On"/> underneath.

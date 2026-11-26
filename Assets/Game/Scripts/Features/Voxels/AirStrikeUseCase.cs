@@ -32,6 +32,13 @@ namespace Game
         public static bool TryFireTimer(ref float next, float now, float interval, bool on, bool suppressed, bool hasTarget) =>
             on && !suppressed && hasTarget && TimerUseCase.TryFire(ref next, now, interval);
 
+        /// <summary>
+        /// Fireballs a second the timer's blasts spawn: <paramref name="fireballs"/> each, one blast every
+        /// <paramref name="interval"/> s (no interval: one blast a second). For the pool prewarm (CombatPoolPrewarm).
+        /// </summary>
+        public static float FireballsPerSecond(int fireballs, float interval) =>
+            interval > 0f ? fireballs / interval : fireballs;
+
         /// <summary>The prototype's own bomb: somewhere round the target, between the distances, not on it.</summary>
         public static Vector3 PickDropPoint(Vector3 target, float minDistance, float maxDistance) =>
             GeometryUseCase.ScatterOnRing(target, minDistance, maxDistance);
