@@ -57,5 +57,24 @@ namespace Game.Tests
 
             Assert.That(heard, Is.Zero);
         }
+
+        [Test]
+        public void Raise_OnceTheEventIsMade_AllocatesNothing()
+        {
+            var context = new TestContext();
+            int heard = 0;
+            using Subscription<Vector3, float> listener = ExplosionEventsUseCase.Exploded(context).Subscribe((_, _) => heard++);
+            var far = new Vector3(0f, -10000f, 0f);
+            ExplosionEventsUseCase.Raise(context, far, 1f);
+
+            // Unity's own count: GC.GetAllocatedBytesForCurrentThread reads 0 in this editor whatever is allocated.
+            Assert.That(() =>
+            {
+                for (int i = 0; i < 100; i++)
+                    ExplosionEventsUseCase.Raise(context, far, 1f);
+            }, UnityEngine.TestTools.Constraints.ConstraintExtensions.AllocatingGCMemory(
+                UnityEngine.TestTools.Constraints.Is.Not), "a blast makes no new Func or other garbage");
+            Assert.That(heard, Is.EqualTo(101));
+        }
     }
 }

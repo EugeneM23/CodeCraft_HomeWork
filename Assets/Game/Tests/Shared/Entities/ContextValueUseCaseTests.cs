@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Atomic.Elements;
 using Atomic.Entities;
@@ -12,6 +11,9 @@ namespace Game.Tests
         private sealed class TestContext : Entity, IGameContext
         {
         }
+
+        /// <summary>A blast far from any house, so the glass breaker finds nothing to break.</summary>
+        private static readonly UnityEngine.Vector3 Far = new(0f, -10000f, 0f);
 
         [Test]
         public void GetOrAdd_MakesTheValueOnce_AndKeepsIt()
@@ -34,21 +36,23 @@ namespace Game.Tests
             int heard = 0;
             using Subscription<UnityEngine.Vector3, float> listener =
                 ExplosionEventsUseCase.Exploded(context).Subscribe((_, _) => heard++);
-            // Warm up: the first call makes the event and JITs the paths.
-            ContextValueUseCase.GetOrAdd(context, TankContextAPI.Tanks, static () => new List<IEntity>());
-            ExplosionEventsUseCase.Raise(context, UnityEngine.Vector3.zero, 1f);
-            GameSignalsUseCase.RaiseCrushed(context, UnityEngine.Vector3.zero, 1f);
-
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 100; i++)
+            void Calls()
             {
                 ContextValueUseCase.GetOrAdd(context, TankContextAPI.Tanks, static () => new List<IEntity>());
-                ExplosionEventsUseCase.Raise(context, UnityEngine.Vector3.zero, 1f);
-                GameSignalsUseCase.RaiseCrushed(context, UnityEngine.Vector3.zero, 1f);
+                ExplosionEventsUseCase.Raise(context, Far, 1f);
+                GameSignalsUseCase.RaiseCrushed(context, Far, 1f);
             }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-            Assert.That(allocated, Is.Zero, "a value already there and a raise make no garbage");
+            // Warm up: the first call makes the value, the events and this file's cached static lambda.
+            Calls();
+
+            // Unity's own count: GC.GetAllocatedBytesForCurrentThread reads 0 in this editor whatever is allocated.
+            Assert.That(() =>
+            {
+                for (int i = 0; i < 100; i++)
+                    Calls();
+            }, UnityEngine.TestTools.Constraints.ConstraintExtensions.AllocatingGCMemory(
+                UnityEngine.TestTools.Constraints.Is.Not), "a value already there and a raise make no garbage");
             Assert.That(heard, Is.EqualTo(101));
         }
 

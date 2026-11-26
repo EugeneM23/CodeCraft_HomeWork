@@ -13,7 +13,7 @@ namespace Game
     {
         /// <summary>A blast at a point, with its radius in metres. Made with the glass breaker as its first listener.</summary>
         public static IEvent<Vector3, float> Exploded(IGameContext context) =>
-            ContextValueUseCase.GetOrAdd(context, ExplosionContextAPI.ExplodedEvent, MakeExploded);
+            ContextValueUseCase.GetOrAdd(context, ExplosionContextAPI.ExplodedEvent, static () => MakeExploded());
 
         /// <summary>A blast at <paramref name="point"/>; nothing without a context.</summary>
         public static void Raise(IGameContext context, Vector3 point, float radius)
