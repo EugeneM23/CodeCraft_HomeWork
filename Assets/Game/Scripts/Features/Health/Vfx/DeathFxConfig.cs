@@ -1,3 +1,4 @@
+using Game.Voxels;
 using UnityEngine;
 
 namespace Game
@@ -40,38 +41,15 @@ namespace Game
         [Tooltip("Share of the blast's area in which creatures are hit: 0.5 is half the area (the radius × 0.71).")]
         [Range(0.05f, 1f)] public float creatureArea = 0.5f;
 
-        [Header("Blood mist cloud (BloodMistView)")]
+        [Header("Blood mist cloud (BloodMistView, PuffCloudUseCase)")]
         public bool mistOn = true;
 
-        [Tooltip("Cubes in a puff of amount 1.")]
-        public int mistCubes = 19;
-
-        [Tooltip("Edge (m) of a cube at its fullest.")]
-        public float mistSize = 1f;
-
-        [Tooltip("How long (s) a cube lives, about.")]
-        public float mistLife = 1.09f;
-
-        [Tooltip("0 not seen, 1 solid.")]
-        [Range(0f, 1f)] public float mistOpacity = 0.078f;
-
-        [Tooltip("Puff speed (m/s) out of the hit.")]
-        public float mistSpeed = 3.5f;
-
-        [Tooltip("How far round (m) the puff starts.")]
-        public float mistRadius = 0.25f;
-
-        [Tooltip("Air brake (1/s).")]
-        public float mistDrag = 3f;
-
-        [Tooltip("Steady drift (m/s²): below 0 it settles.")]
-        public float mistSettle = -0.2f;
-
-        [Tooltip("Cubes snap to this grid (m), as the muzzle smoke.")]
-        public float mistGrid = 0.08f;
-
-        public Color mistColour = new(0.32f, 0.015f, 0.015f, 1f);
-        public Color mistFadeColour = new(0.18f, 0.01f, 0.01f, 1f);
+        [Tooltip("The cloud's cubes: how many, how big, how long, how clear, how fast, how they settle and their colours.")]
+        public PuffLook mist = new()
+        {
+            cubes = 19, size = 1f, life = 1.09f, opacity = 0.078f, speed = 3.5f, radius = 0.25f, drag = 3f, settle = -0.2f,
+            grid = 0.08f, colour = new Color(0.32f, 0.015f, 0.015f, 1f), fadeColour = new Color(0.18f, 0.01f, 0.01f, 1f)
+        };
 
         private static DeathFxConfig s_default;
 

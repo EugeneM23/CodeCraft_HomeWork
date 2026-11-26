@@ -21,14 +21,15 @@ MonoBehaviour:
   groundNormalY: 0.6
   creatureArea: 0.5
   mistOn: 1
-  mistCubes: 19
-  mistSize: 1
-  mistLife: 1.09
-  mistOpacity: 0.078
-  mistSpeed: 3.5
-  mistRadius: 0.25
-  mistDrag: 3
-  mistSettle: -0.2
-  mistGrid: 0.08
-  mistColour: {r: 0.32, g: 0.015, b: 0.015, a: 1}
-  mistFadeColour: {r: 0.18, g: 0.01, b: 0.01, a: 1}
+  mist:
+    cubes: 19
+    size: 1
+    life: 1.09
+    opacity: 0.078
+    speed: 3.5
+    radius: 0.25
+    drag: 3
+    settle: -0.2
+    grid: 0.08
+    colour: {r: 0.32, g: 0.015, b: 0.015, a: 1}
+    fadeColour: {r: 0.18, g: 0.01, b: 0.01, a: 1}

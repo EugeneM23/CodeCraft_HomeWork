@@ -63,14 +63,14 @@ namespace Game
 
             DebugPanelRegistry.AddToggle(TAB, "Туман-облако (как дым выстрела)", () => Fx.mistOn, v => Fx.mistOn = v, 52);
             DebugPanelRegistry.AddToggle(TAB, "Туман: старые мелкие капли", () => VoxelSpray.MistDropsOn, v => VoxelSpray.MistDropsOn = v, 53);
-            DebugPanelRegistry.AddSlider(TAB, "Облако: кубиков", 0f, 200f, () => Fx.mistCubes,
-                v => Fx.mistCubes = Mathf.RoundToInt(v), 54);
-            DebugPanelRegistry.AddSlider(TAB, "Облако: размер кубика, м", 0.05f, 1f, () => Fx.mistSize, v => Fx.mistSize = v, 55);
-            DebugPanelRegistry.AddSlider(TAB, "Облако: живёт, с", 0.5f, 12f, () => Fx.mistLife, v => Fx.mistLife = v, 56);
-            DebugPanelRegistry.AddSlider(TAB, "Облако: плотность", 0.02f, 1f, () => Fx.mistOpacity, v => Fx.mistOpacity = v, 57);
-            DebugPanelRegistry.AddSlider(TAB, "Облако: скорость, м/с", 0f, 8f, () => Fx.mistSpeed, v => Fx.mistSpeed = v, 58);
-            DebugPanelRegistry.AddSlider(TAB, "Облако: оседает (м/с², меньше 0 — вниз)", -2f, 1f, () => Fx.mistSettle,
-                v => Fx.mistSettle = v, 59);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: кубиков", 0f, 200f, () => Fx.mist.cubes,
+                v => Fx.mist.cubes = Mathf.RoundToInt(v), 54);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: размер кубика, м", 0.05f, 1f, () => Fx.mist.size, v => Fx.mist.size = v, 55);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: живёт, с", 0.5f, 12f, () => Fx.mist.life, v => Fx.mist.life = v, 56);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: плотность", 0.02f, 1f, () => Fx.mist.opacity, v => Fx.mist.opacity = v, 57);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: скорость, м/с", 0f, 8f, () => Fx.mist.speed, v => Fx.mist.speed = v, 58);
+            DebugPanelRegistry.AddSlider(TAB, "Облако: оседает (м/с², меньше 0 — вниз)", -2f, 1f, () => Fx.mist.settle,
+                v => Fx.mist.settle = v, 59);
             DebugPanelRegistry.AddSlider(TAB, "Брызги: подъём струи по выстрелу (было 0.47)", 0f, 3f, () => VoxelSpray.ShotElevation,
                 v => VoxelSpray.ShotElevation = v, 60);
             DebugPanelRegistry.AddSlider(TAB, "Брызги: доля в стороны (было 0.15)", 0f, 0.4f, () => VoxelSpray.SideShare,
