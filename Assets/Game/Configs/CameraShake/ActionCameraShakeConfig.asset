@@ -22,7 +22,7 @@ MonoBehaviour:
   bobSide: 1
   bobNod: 1
   bobTurn: 1
-  bobRoll: 1
+  bobRoll: 0
   bobFootfall: 1
   bobVariation: 10
   bobFade: 6
@@ -31,7 +31,7 @@ MonoBehaviour:
   handheldSpeed: 1
   handheldJitter: 0.12
   handheldJitterHz: 7
-  handheldRoll: 0.4
+  handheldRoll: 0
   handheldDrift: 1.5
   landingMinSpeed: 3
   landingDrop: 0.03

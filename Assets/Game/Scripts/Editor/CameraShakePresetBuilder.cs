@@ -11,7 +11,9 @@ namespace Game.EditorTools
     /// - Subtle: a little bobbing and handheld;
     /// - Standard: the user's 2026-12-11 tuning — bobbing 0.5, ×0.5 at walk, ×1.4 at sprint;
     /// - Action: stronger bobbing and footfalls, heavier landings;
-    /// - Documentary: Standard with Maya's Calm handheld (a slow, wide operator's sway).
+    /// - Documentary: Standard with Maya's Calm handheld (a slow, wide operator's sway), everything at half
+    ///   (master 0.5) — the user's pick on 2026-12-11, the one the camera starts with.
+    /// None of them rolls the horizon: the user turned the tilts off on 2026-12-11.
     /// </summary>
     public static class CameraShakePresetBuilder
     {
@@ -42,12 +44,12 @@ namespace Game.EditorTools
                 }),
                 Preset("Documentary", preset =>
                 {
+                    preset.master = 0.5f;
                     preset.handheld = 1.2f;
                     preset.handheldSway = 2.57f;
                     preset.handheldSpeed = 0.49f;
                     preset.handheldJitter = 0.07f;
                     preset.handheldJitterHz = 2.71f;
-                    preset.handheldRoll = 0.38f;
                     preset.handheldDrift = 6.04f;
                 }),
             };

@@ -35,8 +35,8 @@ namespace Game
         [Range(0, 3)] public float bobNod = 1f;
         [Tooltip("The head's turn toward the striking foot.")]
         [Range(0, 3)] public float bobTurn = 1f;
-        [Tooltip("Roll toward the stance foot, degrees peak to peak.")]
-        [Min(0)] public float bobRoll = 1f;
+        [Tooltip("Roll toward the stance foot, degrees peak to peak. Off by the user (2026-12-11): no horizon tilts.")]
+        [Min(0)] public float bobRoll = 0f;
         [Tooltip("A short jolt at every footfall, degrees (it drops half as many cm).")]
         [Min(0)] public float bobFootfall = 0.6f;
         [Tooltip("How much the steps differ from each other, %.")]
@@ -55,8 +55,8 @@ namespace Game
         [Min(0)] public float handheldJitter = 0.12f;
         [Tooltip("The tremor's own rate, Hz.")]
         [Range(1, 15)] public float handheldJitterHz = 7f;
-        [Tooltip("The roll's share of the sway and the tremor (0..1).")]
-        [Range(0, 1)] public float handheldRoll = 0.4f;
+        [Tooltip("The roll's share of the sway and the tremor (0..1). Off by the user (2026-12-11): no horizon tilts.")]
+        [Range(0, 1)] public float handheldRoll = 0f;
         [Tooltip("The camera's own travel, cm peak to peak.")]
         [Min(0)] public float handheldDrift = 1.5f;
 

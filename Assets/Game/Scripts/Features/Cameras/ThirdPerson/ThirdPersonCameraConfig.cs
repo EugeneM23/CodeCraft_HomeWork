@@ -61,6 +61,6 @@ namespace Game
         [Tooltip("The camera shake presets (bobbing, handheld, landing); F1, F2, F3, F4 pick them in Play, in this order.")]
         public CameraShakeConfig[] shakePresets;
         [Tooltip("The preset the camera starts with: its index in the list.")]
-        [Min(0)] public int startPreset = 1;
+        [Min(0)] public int startPreset = 3;
     }
 }
