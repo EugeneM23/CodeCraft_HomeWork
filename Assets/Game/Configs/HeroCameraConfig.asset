@@ -18,7 +18,7 @@ MonoBehaviour:
   sensitivity: 0.12
   minPitch: -30
   maxPitch: 70
-  startPitch: 15
+  startPitch: 5
   collisionRadius: 0.2
   returnSpeed: 6
   collisionMask:
@@ -29,7 +29,7 @@ MonoBehaviour:
   maxLag: 1
   fieldOfView: 60
   sprintFieldOfView: 10
-  sprintDistance: 0.75
+  sprintDistance: 0.55
   crouchDistance: 0.8
   lookAhead: 0.6
   framingTime: 0.3
