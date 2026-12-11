@@ -18,7 +18,7 @@ MonoBehaviour:
   groundAcceleration: 40
   groundDeceleration: 50
   airAcceleration: 10
-  jumpHeight: 1.2
+  jumpHeight: 4
   gravity: 25
   fallGravityMultiplier: 1.6
   maxFallSpeed: 40
@@ -32,7 +32,7 @@ MonoBehaviour:
   maxSlideIterations: 4
   collisionMask:
     serializedVersion: 2
-    m_Bits: 4294967231
+    m_Bits: 447
   radius: 0.35
   standHeight: 1.8
   crouchHeight: 1
