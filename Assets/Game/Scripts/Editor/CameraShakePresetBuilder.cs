@@ -45,9 +45,11 @@ namespace Game.EditorTools
                 Preset("Documentary", preset =>
                 {
                     preset.master = 0.5f;
+                    preset.bobbing = 0.35f;          // 0.5 × 0.7: the user wanted the steps 30 % weaker
+                    preset.landing = 1.25f;          // a little stronger landing
                     preset.handheld = 1.2f;
                     preset.handheldSway = 2.57f;
-                    preset.handheldSpeed = 0.49f;
+                    preset.handheldSpeed = 0.245f;   // Maya's Calm 0.49, twice slower
                     preset.handheldJitter = 0.07f;
                     preset.handheldJitterHz = 2.71f;
                     preset.handheldDrift = 6.04f;

@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: DocumentaryCameraShakeConfig
   m_EditorClassIdentifier: Game::Game.CameraShakeConfig
   master: 0.5
-  bobbing: 0.5
+  bobbing: 0.35
   handheld: 1.2
-  landing: 1
+  landing: 1.25
   walkScale: 0.5
   sprintScale: 1.4
   bobUp: 1
@@ -28,7 +28,7 @@ MonoBehaviour:
   bobFade: 6
   bobMinSpeed: 0.3
   handheldSway: 2.57
-  handheldSpeed: 0.49
+  handheldSpeed: 0.245
   handheldJitter: 0.07
   handheldJitterHz: 2.71
   handheldRoll: 0
