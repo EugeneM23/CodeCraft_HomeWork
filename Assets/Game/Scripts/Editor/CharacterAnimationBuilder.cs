@@ -16,7 +16,8 @@ namespace Game.EditorTools
     ///   - Locomotion blends idle → walk → run by speed; past the run's own speed the run plays faster (MotionScale);
     ///   - CrouchDown → Crouch (the crouch idle) → StandUp → Locomotion follow the Crouch flag (no crouch walk in the pack);
     ///   - Jump starts on the Jump trigger (a standing or a running jump by speed) and lands back on Grounded.
-    /// - Upper-body layer: the Attack trigger plays a sword slash over whatever the legs do.
+    /// - The Attack trigger: standing, the base layer's SlashFull swings with the whole body; on the move, the
+    ///   upper-body layer swings over the running legs, and in the air always over the jump.
     /// Rebuilt from nothing each time.
     /// </summary>
     public static class CharacterAnimationBuilder
@@ -47,6 +48,7 @@ namespace Game.EditorTools
         private const float SLASH_IN = 0.05f;
         private const float SLASH_OUT = 0.15f;
         private const float SLASH_EXIT = 0.85f;
+        private const float MOVING_SPEED = 0.5f;   // m/s: slower stands and slashes with the whole body
 
         private static readonly AvatarMaskBodyPart[] UpperBody =
         {
@@ -193,6 +195,24 @@ namespace Game.EditorTools
             AddTransition(locomotion, jump, CharacterAnimationUseCase.JUMP, AnimatorConditionMode.If, JUMP_IN);
             AddTransition(crouch, jump, CharacterAnimationUseCase.JUMP, AnimatorConditionMode.If, JUMP_IN);
             AddTransition(jump, locomotion, CharacterAnimationUseCase.GROUNDED, AnimatorConditionMode.If, LAND);
+
+            // Standing still the slash takes the whole body; a run that starts meanwhile takes the legs back.
+            AnimatorState slash = machine.AddState("SlashFull");
+            slash.motion = Clip(SLASH);
+            AnimatorStateTransition swing = locomotion.AddTransition(slash);
+            swing.AddCondition(AnimatorConditionMode.If, 0f, CharacterAnimationUseCase.ATTACK);
+            swing.AddCondition(AnimatorConditionMode.Less, MOVING_SPEED, CharacterAnimationUseCase.SPEED);
+            swing.hasExitTime = false;
+            swing.duration = SLASH_IN;
+            AnimatorStateTransition done = slash.AddTransition(locomotion);
+            done.hasExitTime = true;
+            done.exitTime = SLASH_EXIT;
+            done.duration = SLASH_OUT;
+            AnimatorStateTransition run = slash.AddTransition(locomotion);
+            run.AddCondition(AnimatorConditionMode.Greater, MOVING_SPEED, CharacterAnimationUseCase.SPEED);
+            run.hasExitTime = false;
+            run.duration = SLASH_OUT;
+            AddTransition(slash, jump, CharacterAnimationUseCase.JUMP, AnimatorConditionMode.If, JUMP_IN);
             machine.defaultState = locomotion;
         }
 
@@ -212,7 +232,18 @@ namespace Game.EditorTools
             slash.motion = Clip(SLASH);
             machine.defaultState = empty;
 
-            AddTransition(empty, slash, CharacterAnimationUseCase.ATTACK, AnimatorConditionMode.If, SLASH_IN);
+            // On the move only the upper body slashes; the legs keep running.
+            AnimatorStateTransition swing = empty.AddTransition(slash);
+            swing.AddCondition(AnimatorConditionMode.If, 0f, CharacterAnimationUseCase.ATTACK);
+            swing.AddCondition(AnimatorConditionMode.Greater, MOVING_SPEED, CharacterAnimationUseCase.SPEED);
+            swing.hasExitTime = false;
+            swing.duration = SLASH_IN;
+            // In the air always the upper body: the legs keep the jump.
+            AnimatorStateTransition airborne = empty.AddTransition(slash);
+            airborne.AddCondition(AnimatorConditionMode.If, 0f, CharacterAnimationUseCase.ATTACK);
+            airborne.AddCondition(AnimatorConditionMode.IfNot, 0f, CharacterAnimationUseCase.GROUNDED);
+            airborne.hasExitTime = false;
+            airborne.duration = SLASH_IN;
             AnimatorStateTransition back = slash.AddTransition(empty);
             back.hasExitTime = true;
             back.exitTime = SLASH_EXIT;
