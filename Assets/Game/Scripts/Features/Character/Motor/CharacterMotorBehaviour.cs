@@ -24,6 +24,7 @@ namespace Game
         private IVariable<Vector3> _moveInput;
         private IVariable<bool> _sprintInput;
         private IVariable<float> _jumpBuffer;
+        private IVariable<float> _attackTime;
         private IVariable<Vector3> _velocity;
         private IReactiveVariable<bool> _isGrounded;
         private IVariable<Vector3> _groundNormal;
@@ -41,6 +42,7 @@ namespace Game
             _moveInput = entity.GetMoveInput();
             _sprintInput = entity.GetSprintInput();
             _jumpBuffer = entity.GetJumpBuffer();
+            _attackTime = entity.GetAttackTime();
             _velocity = entity.GetVelocity();
             _isGrounded = entity.GetIsGrounded();
             _groundNormal = entity.GetGroundNormal();
@@ -55,7 +57,8 @@ namespace Game
         {
             CapsuleQuery query = new(_capsule.height, _capsule.radius, _config.skinWidth, _config.collisionMask, _capsule,
                 _hits, _overlaps);
-            MotorInput input = new(_moveInput.Value, _sprintInput.Value, _isCrouching.Value);
+            Vector3 move = CharacterAttackUseCase.Movement(_moveInput.Value, _attackTime.Value);
+            MotorInput input = new(move, _sprintInput.Value, _isCrouching.Value);
             MotorState state = ReadState();
 
             _pushes.Clear();

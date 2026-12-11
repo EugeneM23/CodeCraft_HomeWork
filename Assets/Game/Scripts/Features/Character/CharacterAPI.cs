@@ -39,7 +39,9 @@ namespace Game
         public static readonly ValueKey<IEntity, IEvent> Jumped = new(nameof(Jumped));
         // Argument: how fast it was falling when it touched down, m/s.
         public static readonly ValueKey<IEntity, IEvent<float>> Landed = new(nameof(Landed));
-        // The player asked for an attack (left mouse button).
+        // An attack started (left mouse button, on the ground).
         public static readonly ValueKey<IEntity, IEvent> AttackRequested = new(nameof(AttackRequested));
+        // Seconds the attack still holds the character still.
+        public static readonly ValueKey<IEntity, IVariable<float>> AttackTime = new(nameof(AttackTime));
     }
 }

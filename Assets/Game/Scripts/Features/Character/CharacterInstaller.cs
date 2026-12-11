@@ -42,7 +42,9 @@ namespace Game
             entity.AddJumped(new Atomic.Elements.Event());
             entity.AddLanded(new Event<float>());
             entity.AddAttackRequested(new Atomic.Elements.Event());
+            entity.AddAttackTime(new Variable<float>());
 
+            entity.AddBehaviour<CharacterAttackBehaviour>();
             entity.AddBehaviour<CharacterCrouchBehaviour>();
             entity.AddBehaviour<CharacterMotorBehaviour>();
         }

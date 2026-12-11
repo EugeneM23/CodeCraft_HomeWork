@@ -6,9 +6,13 @@ namespace Game
     /// <summary>The jump (buffered press, coyote time, take-off speed) and the fall.</summary>
     public static class JumpUseCase
     {
-        /// <summary>A jump press: it waits jumpBufferTime for the ground.</summary>
-        public static void RequestJump(IEntity character) =>
+        /// <summary>A jump press: it waits jumpBufferTime for the ground. A swing in progress ignores it.</summary>
+        public static void RequestJump(IEntity character)
+        {
+            if (CharacterAttackUseCase.IsAttacking(character))
+                return;
             character.GetJumpBuffer().Value = character.GetMotorConfig().jumpBufferTime;
+        }
 
         public static float Countdown(float timer, float dt) => Mathf.Max(0f, timer - dt);
 

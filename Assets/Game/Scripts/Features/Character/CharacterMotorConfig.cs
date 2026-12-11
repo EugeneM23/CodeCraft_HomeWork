@@ -56,6 +56,10 @@ namespace Game
         [Tooltip("How fast the body turns to the input direction, degrees/s.")]
         [Min(0)] public float facingSpeed = 720f;
 
+        [Header("Attack")]
+        [Tooltip("How long an attack holds the character still: no running, turning or jumping, s.")]
+        [Min(0)] public float attackDuration = 1.3f;
+
         [Header("Pushing")]
         [Tooltip("The most force the character pushes a dynamic body with, N.")]
         [Min(0)] public float maxPushForce = 800f;
