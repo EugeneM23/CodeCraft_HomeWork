@@ -31,6 +31,7 @@ namespace Game
             entity.AddCameraFraming(new Variable<CameraFramingState>());
             entity.AddCameraBob(new Variable<CameraBobState>());
             entity.AddCameraKick(new Variable<CameraKickState>(CameraShakeUseCase.NoKick));
+            entity.AddShakePreset(new ReactiveVariable<CameraShakeConfig>());
             entity.AddShakeTime(new Variable<float>());
 
             entity.AddBehaviour<ThirdPersonCameraBehaviour>();

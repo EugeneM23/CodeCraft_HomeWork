@@ -65,6 +65,12 @@ namespace Game.EditorTools
             LayerMask solid = ~LayerMask.GetMask("Character");
             CharacterMotorConfig motor = ConfigAsset<CharacterMotorConfig>(MOTOR_CONFIG_PATH, config => config.collisionMask = solid);
             ThirdPersonCameraConfig cameraConfig = ConfigAsset<ThirdPersonCameraConfig>(CAMERA_CONFIG_PATH, config => config.collisionMask = solid);
+            CameraShakeConfig[] shakePresets = CameraShakePresetBuilder.Build();
+            if (cameraConfig.shakePresets == null || cameraConfig.shakePresets.Length == 0)
+            {
+                cameraConfig.shakePresets = shakePresets;
+                EditorUtility.SetDirty(cameraConfig);
+            }
 
             PlayerControlsBuilder.Build();
             GameObject characterPrefab = CharacterPrefabBuilder.BuildCharacter(materials.character, motor);
@@ -90,9 +96,17 @@ namespace Game.EditorTools
                 character.GetComponent<MonoEntity>());
 
             AddInputBridge(character.GetComponent<MonoEntity>(), camera.GetComponent<MonoEntity>());
+            AddShakePresetKeys(camera.GetComponent<MonoEntity>());
 
             EditorSceneManager.SaveScene(scene, SCENE_PATH);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(SCENE_PATH, true) };
+        }
+
+        private static void AddShakePresetKeys(MonoEntity camera)
+        {
+            GameObject keys = new("CameraShakePresets");
+            EntityWiring.SetReference(keys.AddComponent<ShakePresetHotkeysBridge>(), "_camera", camera);
+            EntityWiring.SetReference(keys.AddComponent<ShakePresetLabelView>(), "_camera", camera);
         }
 
         private static void AddSun()

@@ -1,3 +1,4 @@
+using Atomic.Entities;
 using UnityEngine;
 
 namespace Game
@@ -34,9 +35,26 @@ namespace Game
             return Raw(t, wave, span) / Crest(wave, span);
         }
 
-        public static CameraShakePose Handheld(float time, ThirdPersonCameraConfig config)
+        /// <summary>The preset the camera starts with: startPreset in the list, or none.</summary>
+        public static CameraShakeConfig StartPreset(ThirdPersonCameraConfig config)
         {
-            float strength = config.handheldStrength;
+            CameraShakeConfig[] presets = config.shakePresets;
+            if (presets == null || presets.Length == 0)
+                return null;
+            return presets[Mathf.Clamp(config.startPreset, 0, presets.Length - 1)];
+        }
+
+        /// <summary>Picks the camera's shake preset by its index in the config's list; an index past the list is ignored.</summary>
+        public static void SelectPreset(IEntity camera, int index)
+        {
+            CameraShakeConfig[] presets = camera.GetCameraConfig().shakePresets;
+            if (presets != null && index >= 0 && index < presets.Length && presets[index] != null)
+                camera.GetShakePreset().Value = presets[index];
+        }
+
+        public static CameraShakePose Handheld(float time, CameraShakeConfig config)
+        {
+            float strength = config.master * config.handheld;
             if (strength <= 0f)
                 return default;
 
@@ -56,7 +74,7 @@ namespace Game
         }
 
         /// <summary>A landing: a kick by its speed above landingMinSpeed; a softer landing leaves the current kick ringing.</summary>
-        public static CameraKickState Kick(in CameraKickState current, float landingSpeed, ThirdPersonCameraConfig config)
+        public static CameraKickState Kick(in CameraKickState current, float landingSpeed, CameraShakeConfig config)
         {
             float over = landingSpeed - config.landingMinSpeed;
             if (over <= 0f)
@@ -67,9 +85,9 @@ namespace Game
 
         public static CameraKickState Age(in CameraKickState kick, float dt) => new(kick.age + dt, kick.drop, kick.pitch);
 
-        public static CameraShakePose KickPose(in CameraKickState kick, ThirdPersonCameraConfig config)
+        public static CameraShakePose KickPose(in CameraKickState kick, CameraShakeConfig config)
         {
-            float wave = Waves(kick.age, config.landingWave, config.landingSpan);
+            float wave = config.master * config.landing * Waves(kick.age, config.landingWave, config.landingSpan);
             return new CameraShakePose(new Vector3(kick.pitch * wave, 0f, 0f), new Vector3(0f, -kick.drop * wave, 0f), Vector3.zero);
         }
 

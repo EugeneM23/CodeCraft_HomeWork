@@ -23,4 +23,23 @@ MonoBehaviour:
   returnSpeed: 6
   collisionMask:
     serializedVersion: 2
-    m_Bits: 4294967231
+    m_Bits: 447
+  followTime: 0.08
+  followTimeVertical: 0.2
+  maxLag: 1
+  fieldOfView: 60
+  sprintFieldOfView: 10
+  sprintDistance: 0.75
+  crouchDistance: 0.8
+  lookAhead: 0.6
+  framingTime: 0.3
+  recenterDelay: 1.2
+  recenterSpeed: 90
+  recenterMinSpeed: 1
+  recenterMaxAngle: 135
+  shakePresets:
+  - {fileID: 11400000, guid: 8d5089829c59b834699bdd21b98732b2, type: 2}
+  - {fileID: 11400000, guid: cc7a285e923f3a14981be98317cccd86, type: 2}
+  - {fileID: 11400000, guid: ccf232d0f3b3c524882d6603f200a34d, type: 2}
+  - {fileID: 11400000, guid: f7e6fe6a6983c764493711013350e1c3, type: 2}
+  startPreset: 1

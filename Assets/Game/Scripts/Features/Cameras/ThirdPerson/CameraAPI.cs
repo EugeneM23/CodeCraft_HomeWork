@@ -26,6 +26,8 @@ namespace Game
         public static readonly ValueKey<IEntity, IVariable<CameraFramingState>> CameraFraming = new(nameof(CameraFraming));
         public static readonly ValueKey<IEntity, IVariable<CameraBobState>> CameraBob = new(nameof(CameraBob));
         public static readonly ValueKey<IEntity, IVariable<CameraKickState>> CameraKick = new(nameof(CameraKick));
+        // The shake preset in use (F1–F4 in Play pick one of the config's list).
+        public static readonly ValueKey<IEntity, IReactiveVariable<CameraShakeConfig>> ShakePreset = new(nameof(ShakePreset));
         // Seconds the shake has run: the handheld's and the bobbing variation's noise read it.
         public static readonly ValueKey<IEntity, IVariable<float>> ShakeTime = new(nameof(ShakeTime));
     }

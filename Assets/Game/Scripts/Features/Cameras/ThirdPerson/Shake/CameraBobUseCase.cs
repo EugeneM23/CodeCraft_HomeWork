@@ -76,7 +76,7 @@ namespace Game
         /// The steps go on at the gait's tempo while the character walks on the ground. The bobbing fades in then
         /// and fades out when it stops or leaves the ground, at bobFade a second.
         /// </summary>
-        public static CameraBobState Advance(in CameraBobState state, float speed, bool grounded, ThirdPersonCameraConfig config,
+        public static CameraBobState Advance(in CameraBobState state, float speed, bool grounded, CameraShakeConfig config,
             float dt)
         {
             bool stepping = grounded && speed >= config.bobMinSpeed;
@@ -87,14 +87,24 @@ namespace Game
             return new CameraBobState(phase, weight);
         }
 
-        /// <summary>The bobbing's shake at the state's phase, scaled by bobStrength and its weight.</summary>
-        public static CameraShakePose Pose(in CameraBobState state, float speed, float time, ThirdPersonCameraConfig config)
+        /// <summary>The preset's bobbing × walkScale at walk speed and slower, × sprintScale at sprint speed, smooth between.</summary>
+        public static float SpeedScale(float speed, CharacterMotorConfig motor, CameraShakeConfig config) =>
+            Mathf.Lerp(config.walkScale, config.sprintScale, Mathf.InverseLerp(motor.walkSpeed, motor.sprintSpeed, speed));
+
+        /// <summary>
+        /// The bobbing's shake at the state's phase: master × bobbing × the speed's scale × the fade's weight. Each
+        /// part has its own multiplier on the gait's formula values.
+        /// </summary>
+        public static CameraShakePose Pose(in CameraBobState state, float speed, float time, CharacterMotorConfig motor,
+            CameraShakeConfig config)
         {
-            float strength = config.bobStrength * state.weight;
+            float strength = config.master * config.bobbing * SpeedScale(speed, motor, config) * state.weight;
             if (strength <= 0f)
                 return default;
 
-            GaitBob gait = FromSpeed(Mathf.Max(speed, config.bobMinSpeed));
+            GaitBob formula = FromSpeed(Mathf.Max(speed, config.bobMinSpeed));
+            GaitBob gait = new(formula.run, formula.tempo, formula.bob * config.bobUp, formula.side * config.bobSide,
+                formula.nod * config.bobNod, formula.turn * config.bobTurn, formula.softness);
             float q = state.phase;
             float up = StepShape(gait.run, gait.softness, q);
             float peak = gait.run ? 0.5f * StanceShare(gait.softness) : WALK_SIDE_PEAK;
