@@ -8,7 +8,7 @@ namespace Game.EditorTools
 {
     /// <summary>
     /// The test character's look and animation, from the Mixamo «Pro Sword and Shield» pack (copies in Assets/Game).
-    /// - Y Bot is Humanoid with its own avatar; the clips use that avatar.
+    /// - The model (Paladin) is Humanoid with its own avatar; the clips use that avatar.
     /// - Each clip's turn is baked into the pose. Its travel goes to root motion, which the Animator drops
     ///   (applyRootMotion off), so the motor moves the character and the body stays over the capsule. The height is
     ///   baked for the ground clips and dropped for the jumps: the motor already lifts the body.
@@ -22,7 +22,8 @@ namespace Game.EditorTools
     /// </summary>
     public static class CharacterAnimationBuilder
     {
-        public const string MODEL_PATH = "Assets/Game/Models/Characters/YBot/SK_YBot.fbx";
+        // The user swapped Y Bot for Mixamo's Paladin (with sword and shield) on 2026-12-11; the clips retarget through its avatar.
+        public const string MODEL_PATH = "Assets/Game/Models/Characters/Paladin/SK_Paladin.fbx";
         public const string CONTROLLER_PATH = ANIMATIONS + "/AC_Hero.controller";
         // The clips' own root speeds, m/s, measured on 2026-12-11 before their travel was taken out.
         public const float WALK_CLIP_SPEED = 1.39f;
@@ -30,6 +31,7 @@ namespace Game.EditorTools
         public const float RUNNING_JUMP_CLIP_SPEED = 2.87f;
 
         private const string ANIMATIONS = "Assets/Game/Animations/Characters/YBot";
+        private const string CLIP_RIG_PATH = "Assets/Game/Models/Characters/YBot/SK_YBot.fbx";   // the clips' own rig
         private const string MASK_PATH = ANIMATIONS + "/AM_UpperBody.mask";
         private const string IDLE = ANIMATIONS + "/YBot_Idle.fbx";
         private const string WALK = ANIMATIONS + "/YBot_Walk.fbx";
@@ -65,7 +67,10 @@ namespace Game.EditorTools
             if (!HasModel)
                 return null;
 
-            Avatar avatar = ImportModel();
+            ImportModel(MODEL_PATH);
+            // The clips keep Y Bot's avatar: their own rig. Paladin's rig has eye bones the clips lack, so copying
+            // its avatar onto them fails; Humanoid retargets from one avatar to the other at play time.
+            Avatar avatar = ImportModel(CLIP_RIG_PATH);
             foreach (string clip in new[] { IDLE, WALK, RUN, CROUCH_IDLE })
                 ImportClip(clip, avatar, true, true);
             foreach (string clip in new[] { JUMP_IN_PLACE, JUMP })
@@ -76,14 +81,14 @@ namespace Game.EditorTools
             return BuildController(BuildMask());
         }
 
-        private static Avatar ImportModel()
+        private static Avatar ImportModel(string path)
         {
-            ModelImporter importer = (ModelImporter)AssetImporter.GetAtPath(MODEL_PATH);
+            ModelImporter importer = (ModelImporter)AssetImporter.GetAtPath(path);
             importer.animationType = ModelImporterAnimationType.Human;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             importer.importAnimation = false;
             importer.SaveAndReimport();
-            return AssetDatabase.LoadAllAssetsAtPath(MODEL_PATH).OfType<Avatar>().First();
+            return AssetDatabase.LoadAllAssetsAtPath(path).OfType<Avatar>().First();
         }
 
         private static void ImportClip(string path, Avatar avatar, bool loop, bool bakeHeight)
@@ -95,6 +100,13 @@ namespace Game.EditorTools
             importer.importAnimation = true;
 
             ModelImporterClipAnimation[] clips = importer.defaultClipAnimations;
+            if (clips.Length == 0)
+            {
+                // A rig the avatar does not fit gives no clips; writing the empty list would leave a raw, frozen clip.
+                Debug.LogError($"[CharacterAnimationBuilder] {path}: no clips to import (does its rig fit {avatar.name}?).");
+                return;
+            }
+
             foreach (ModelImporterClipAnimation clip in clips)
             {
                 clip.name = Path.GetFileNameWithoutExtension(path);
