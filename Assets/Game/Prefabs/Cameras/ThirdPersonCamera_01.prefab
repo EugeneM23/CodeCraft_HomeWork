@@ -106,7 +106,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 24611d8492b7f4744a2ae326b5b96426, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game::Game.ThirdPersonCameraInstaller
-  _target: {fileID: 0}
+  _subject: {fileID: 0}
+  _lens: {fileID: 8137854528010300523}
   _config: {fileID: 11400000, guid: 84a03bae579d31747be9ffdbe8ca500f, type: 2}
 --- !u!114 &6855138902241963901
 MonoBehaviour:
