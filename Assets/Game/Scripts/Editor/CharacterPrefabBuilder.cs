@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -9,7 +10,11 @@ namespace Game.EditorTools
         public const string CHARACTER_PATH = "Assets/Game/Prefabs/Character/Character_01.prefab";
         public const string CAMERA_PATH = "Assets/Game/Prefabs/Cameras/ThirdPersonCamera_01.prefab";
 
-        public static GameObject BuildCharacter(Material material, CharacterMotorConfig config)
+        /// <summary>
+        /// The character. With an animator controller it wears the humanoid model (CharacterAnimationBuilder) and
+        /// hides the capsule look; without one it is the capsule.
+        /// </summary>
+        public static GameObject BuildCharacter(Material material, CharacterMotorConfig config, RuntimeAnimatorController animation)
         {
             int layer = LayerMask.NameToLayer("Character");
             GameObject root = new("Character_01") { layer = layer };
@@ -41,9 +46,43 @@ namespace Game.EditorTools
             EntityWiring.SetReference(installer, "_cameraPivot", pivot);
             EntityWiring.SetReference(installer, "_visual", visual);
             EntityWiring.SetReference(installer, "_config", config);
-            EntityWiring.AddEntity(root, installer);
+
+            if (animation == null)
+            {
+                EntityWiring.AddEntity(root, installer);
+            }
+            else
+            {
+                visual.gameObject.SetActive(false);
+                Animator animator = AddModel(root.transform, animation, layer);
+                CharacterAnimationInstaller animationInstaller = root.AddComponent<CharacterAnimationInstaller>();
+                EntityWiring.SetReference(animationInstaller, "_animator", animator);
+                EntityWiring.SetFloat(animationInstaller, "_runClipSpeed", CharacterAnimationBuilder.RUN_CLIP_SPEED);
+                EntityWiring.AddEntity(root, installer, animationInstaller);
+            }
 
             return Save(root, CHARACTER_PATH);
+        }
+
+        // The humanoid model as the character's look: plays in place, never culled, on the Character layer.
+        private static Animator AddModel(Transform root, RuntimeAnimatorController animation, int layer)
+        {
+            GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterAnimationBuilder.MODEL_PATH);
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(source, root);
+            model.name = "Model";
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            foreach (Transform part in model.GetComponentsInChildren<Transform>(true))
+                part.gameObject.layer = layer;
+
+            Animator animator = model.GetComponent<Animator>();
+            if (animator == null)
+                animator = model.AddComponent<Animator>();
+            animator.runtimeAnimatorController = animation;
+            animator.avatar = AssetDatabase.LoadAllAssetsAtPath(CharacterAnimationBuilder.MODEL_PATH).OfType<Avatar>().First();
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            return animator;
         }
 
         public static GameObject BuildCamera(ThirdPersonCameraConfig config)

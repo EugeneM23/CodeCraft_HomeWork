@@ -15,6 +15,11 @@ namespace Game
         public static readonly ValueKey<IEntity, Transform> CharacterVisual = new(nameof(CharacterVisual));
         public static readonly ValueKey<IEntity, CharacterMotorConfig> MotorConfig = new(nameof(MotorConfig));
 
+        // Animation (optional: CharacterAnimationInstaller)
+        public static readonly ValueKey<IEntity, Animator> CharacterAnimator = new(nameof(CharacterAnimator));
+        // The run clip's own speed, m/s.
+        public static readonly ValueKey<IEntity, float> RunClipSpeed = new(nameof(RunClipSpeed));
+
         // Input
         public static readonly ValueKey<IEntity, IVariable<Vector3>> MoveInput = new(nameof(MoveInput));
         public static readonly ValueKey<IEntity, IVariable<bool>> SprintInput = new(nameof(SprintInput));

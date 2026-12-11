@@ -73,7 +73,8 @@ namespace Game.EditorTools
             }
 
             PlayerControlsBuilder.Build();
-            GameObject characterPrefab = CharacterPrefabBuilder.BuildCharacter(materials.character, motor);
+            RuntimeAnimatorController animation = CharacterAnimationBuilder.Build();
+            GameObject characterPrefab = CharacterPrefabBuilder.BuildCharacter(materials.character, motor, animation);
             GameObject cameraPrefab = CharacterPrefabBuilder.BuildCamera(cameraConfig);
             AssetDatabase.SaveAssets();
 
