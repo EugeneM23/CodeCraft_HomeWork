@@ -15,7 +15,8 @@ namespace Game.EditorTools
     /// - AC_Hero, base layer:
     ///   - Locomotion blends idle → walk → run by speed; past the run's own speed the run plays faster (MotionScale);
     ///   - CrouchDown → Crouch (the crouch idle) → StandUp → Locomotion follow the Crouch flag (no crouch walk in the pack);
-    ///   - Jump starts on the Jump trigger (a standing or a running jump by speed) and lands back on Grounded.
+    ///   - Jump starts on the Jump trigger (a standing or a running jump by speed); on Grounded the Landing plays from
+    ///     the touch-down (a run takes over early), then Locomotion.
     ///   - SlashFull: the Attack trigger swings with the whole body, standing or running; the motor holds the
     ///     character still for attackDuration (CharacterAttackUseCase), and attacks start only on the ground.
     /// Rebuilt from nothing each time.
@@ -43,6 +44,14 @@ namespace Game.EditorTools
         private const string JUMP_IN_PLACE = ANIMATIONS + "/YBot_JumpInPlace.fbx";
         private const string JUMP = ANIMATIONS + "/YBot_Jump.fbx";
         private const string SLASH = ANIMATIONS + "/YBot_Slash.fbx";
+        // The user's Mixamo landing (2026-12-11): frames 0–10 are the fall, 10 the touch-down, then the squat and
+        // the rise until ~45; measured on its body height.
+        private const string LANDING = ANIMATIONS + "/YBot_Landing.fbx";
+        private const float LANDING_FIRST_FRAME = 10f;
+        private const float LANDING_LAST_FRAME = 45f;
+        private const float LANDING_EXIT = 0.75f;        // share of the landing after which it hands over standing
+        private const float LANDING_RUN_EXIT = 0.2f;     // a run takes over this early
+        private const float RUN_AWAY_SPEED = 2f;         // m/s: faster than this the landing gives way to the run
         private const float CROUCH_IN = 0.15f;
         private const float CROUCH_OUT = 0.2f;
         private const float JUMP_IN = 0.05f;
@@ -68,6 +77,7 @@ namespace Game.EditorTools
             foreach (string clip in new[] { JUMP_IN_PLACE, JUMP })
                 ImportClip(clip, avatar, false, false);
             ImportClip(SLASH, avatar, false, true);
+            ImportClip(LANDING, avatar, false, true, LANDING_FIRST_FRAME, LANDING_LAST_FRAME);
             foreach (string clip in new[] { CROUCH_DOWN, STAND_UP })
                 ImportClip(clip, avatar, false, true);
             AssetDatabase.DeleteAsset(OLD_MASK_PATH);   // the upper-body layer is gone (2026-12-11)
@@ -84,7 +94,8 @@ namespace Game.EditorTools
             return AssetDatabase.LoadAllAssetsAtPath(path).OfType<Avatar>().First();
         }
 
-        private static void ImportClip(string path, Avatar avatar, bool loop, bool bakeHeight)
+        private static void ImportClip(string path, Avatar avatar, bool loop, bool bakeHeight, float firstFrame = -1f,
+            float lastFrame = -1f)
         {
             ModelImporter importer = (ModelImporter)AssetImporter.GetAtPath(path);
             importer.animationType = ModelImporterAnimationType.Human;
@@ -103,6 +114,10 @@ namespace Game.EditorTools
             foreach (ModelImporterClipAnimation clip in clips)
             {
                 clip.name = Path.GetFileNameWithoutExtension(path);
+                if (firstFrame >= 0f)
+                    clip.firstFrame = firstFrame;
+                if (lastFrame >= 0f)
+                    clip.lastFrame = lastFrame;
                 clip.loopTime = loop;
                 clip.loopPose = loop;
                 clip.lockRootRotation = true;         // the turn baked into the pose
@@ -188,7 +203,20 @@ namespace Game.EditorTools
             AddTransition(up, jump, CharacterAnimationUseCase.JUMP, AnimatorConditionMode.If, JUMP_IN);
             AddTransition(locomotion, jump, CharacterAnimationUseCase.JUMP, AnimatorConditionMode.If, JUMP_IN);
             AddTransition(crouch, jump, CharacterAnimationUseCase.JUMP, AnimatorConditionMode.If, JUMP_IN);
-            AddTransition(jump, locomotion, CharacterAnimationUseCase.GROUNDED, AnimatorConditionMode.If, LAND);
+            // The touch-down plays the landing from the contact: a squat and a rise standing, a quick hand-over on the run.
+            AnimatorState landing = machine.AddState("Landing");
+            landing.motion = Clip(LANDING);
+            AddTransition(jump, landing, CharacterAnimationUseCase.GROUNDED, AnimatorConditionMode.If, LAND);
+            AnimatorStateTransition settled = landing.AddTransition(locomotion);
+            settled.hasExitTime = true;
+            settled.exitTime = LANDING_EXIT;
+            settled.duration = LAND;
+            AnimatorStateTransition runOff = landing.AddTransition(locomotion);
+            runOff.AddCondition(AnimatorConditionMode.Greater, RUN_AWAY_SPEED, CharacterAnimationUseCase.SPEED);
+            runOff.hasExitTime = true;
+            runOff.exitTime = LANDING_RUN_EXIT;
+            runOff.duration = LAND;
+            AddTransition(landing, jump, CharacterAnimationUseCase.JUMP, AnimatorConditionMode.If, JUMP_IN);
 
             // The slash always takes the whole body; the motor holds the character still meanwhile (attackDuration).
             AnimatorState slash = machine.AddState("SlashFull");
