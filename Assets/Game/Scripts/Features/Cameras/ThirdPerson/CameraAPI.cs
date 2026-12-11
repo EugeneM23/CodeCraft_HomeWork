@@ -8,13 +8,25 @@ namespace Game
     [EntityExtensionsAPI]
     public static partial class CameraAPI
     {
-        public static readonly ValueKey<IEntity, Transform> CameraTarget = new(nameof(CameraTarget));
+        // The character the camera follows: its CameraPivot, velocity, ground, crouch and Landed event.
+        public static readonly ValueKey<IEntity, IEntity> CameraSubject = new(nameof(CameraSubject));
+        public static readonly ValueKey<IEntity, Camera> CameraLens = new(nameof(CameraLens));
         public static readonly ValueKey<IEntity, ThirdPersonCameraConfig> CameraConfig = new(nameof(CameraConfig));
+
         // Mouse motion since the camera last turned, pixels.
         public static readonly ValueKey<IEntity, IVariable<Vector2>> LookInput = new(nameof(LookInput));
+        // Seconds since the mouse last moved the camera.
+        public static readonly ValueKey<IEntity, IVariable<float>> LookIdleTime = new(nameof(LookIdleTime));
         public static readonly ValueKey<IEntity, IVariable<float>> CameraYaw = new(nameof(CameraYaw));
         public static readonly ValueKey<IEntity, IVariable<float>> CameraPitch = new(nameof(CameraPitch));
         // The distance after walls, m.
         public static readonly ValueKey<IEntity, IVariable<float>> CameraDistance = new(nameof(CameraDistance));
+
+        public static readonly ValueKey<IEntity, IVariable<CameraFollowState>> CameraFollow = new(nameof(CameraFollow));
+        public static readonly ValueKey<IEntity, IVariable<CameraFramingState>> CameraFraming = new(nameof(CameraFraming));
+        public static readonly ValueKey<IEntity, IVariable<CameraBobState>> CameraBob = new(nameof(CameraBob));
+        public static readonly ValueKey<IEntity, IVariable<CameraKickState>> CameraKick = new(nameof(CameraKick));
+        // Seconds the shake has run: the handheld's and the bobbing variation's noise read it.
+        public static readonly ValueKey<IEntity, IVariable<float>> ShakeTime = new(nameof(ShakeTime));
     }
 }

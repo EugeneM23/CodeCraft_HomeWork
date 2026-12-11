@@ -86,8 +86,8 @@ namespace Game.EditorTools
 
             GameObject camera = (GameObject)PrefabUtility.InstantiatePrefab(cameraPrefab);
             camera.transform.position = new Vector3(0.35f, 2.6f, -4f);
-            EntityWiring.SetReference(camera.GetComponent<ThirdPersonCameraInstaller>(), "_target",
-                character.transform.Find("CameraPivot"));
+            EntityWiring.SetReference(camera.GetComponent<ThirdPersonCameraInstaller>(), "_subject",
+                character.GetComponent<MonoEntity>());
 
             AddInputBridge(character.GetComponent<MonoEntity>(), camera.GetComponent<MonoEntity>());
 

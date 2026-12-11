@@ -55,6 +55,7 @@ namespace Game.EditorTools
             root.AddComponent<AudioListener>();
 
             ThirdPersonCameraInstaller installer = root.AddComponent<ThirdPersonCameraInstaller>();
+            EntityWiring.SetReference(installer, "_lens", camera);
             EntityWiring.SetReference(installer, "_config", config);
             EntityWiring.AddEntity(root, installer);
 
