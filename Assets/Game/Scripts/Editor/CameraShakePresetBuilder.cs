@@ -46,6 +46,8 @@ namespace Game.EditorTools
                 {
                     preset.master = 0.5f;
                     preset.bobbing = 0.35f;          // 0.5 × 0.7: the user wanted the steps 30 % weaker
+                    preset.walkScale = 0.425f;       // 0.5 × 0.85: walking a little weaker still
+                    preset.sprintScale = 0.98f;      // 1.4 × 0.7: running 30 % weaker still
                     preset.landing = 1.25f;          // a little stronger landing
                     preset.handheld = 1.2f;
                     preset.handheldSway = 2.57f;
