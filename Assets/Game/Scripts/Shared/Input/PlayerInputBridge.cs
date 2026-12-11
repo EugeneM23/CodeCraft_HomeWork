@@ -20,6 +20,7 @@ namespace Game
         [SerializeField] private InputActionReference _jump;
         [SerializeField] private InputActionReference _sprint;
         [SerializeField] private InputActionReference _crouch;
+        [SerializeField] private InputActionReference _attack;
 
         private IVariable<Vector3> _moveInput;
         private IVariable<bool> _sprintInput;
@@ -50,7 +51,11 @@ namespace Game
 
         private void Update()
         {
+            // A click that only takes the cursor back is not an attack.
+            bool playing = Cursor.lockState == CursorLockMode.Locked;
             UpdateCursor();
+            if (playing && _attack != null && _attack.action.WasPressedThisFrame())
+                CharacterAttackUseCase.RequestAttack(_character);
             _moveInput.Value = LocomotionUseCase.ToWorldDirection(_move.action.ReadValue<Vector2>(), _cameraYaw.Value);
             _sprintInput.Value = _sprint.action.IsPressed();
             _crouchInput.Value = _crouch.action.IsPressed();
@@ -81,6 +86,7 @@ namespace Game
             SetEnabled(_jump, enabled);
             SetEnabled(_sprint, enabled);
             SetEnabled(_crouch, enabled);
+            SetEnabled(_attack, enabled);
         }
 
         private static void SetEnabled(InputActionReference reference, bool enabled)

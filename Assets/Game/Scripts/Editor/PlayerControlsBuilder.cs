@@ -32,6 +32,7 @@ namespace Game.EditorTools
             AddButton(map, "Jump", "<Keyboard>/space", "<Gamepad>/buttonSouth");
             AddButton(map, "Sprint", "<Keyboard>/leftShift", "<Gamepad>/leftStickPress");
             AddButton(map, "Crouch", "<Keyboard>/leftCtrl", "<Keyboard>/c", "<Gamepad>/buttonEast");
+            AddButton(map, "Attack", "<Mouse>/leftButton", "<Gamepad>/rightTrigger");
 
             Directory.CreateDirectory(Path.GetDirectoryName(PATH));
             File.WriteAllText(PATH, asset.ToJson());

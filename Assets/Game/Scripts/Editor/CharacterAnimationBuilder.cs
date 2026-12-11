@@ -9,27 +9,51 @@ namespace Game.EditorTools
     /// <summary>
     /// The test character's look and animation, from the Mixamo «Pro Sword and Shield» pack (copies in Assets/Game).
     /// - Y Bot is Humanoid with its own avatar; the clips use that avatar.
-    /// - The clips loop; their height and turn are baked into the pose, their travel goes to root motion, which the
-    ///   Animator drops: the motor moves the character, the body stays over the capsule.
-    /// - AC_Hero blends idle → walk → run by speed; past the run's own speed the run plays faster (MotionScale);
-    ///   Crouch switches to the crouch idle.
+    /// - Each clip's turn is baked into the pose. Its travel goes to root motion, which the Animator drops
+    ///   (applyRootMotion off), so the motor moves the character and the body stays over the capsule. The height is
+    ///   baked for the ground clips and dropped for the jumps: the motor already lifts the body.
+    /// - AC_Hero, base layer:
+    ///   - Locomotion blends idle → walk → run by speed; past the run's own speed the run plays faster (MotionScale);
+    ///   - CrouchDown → Crouch (the crouch idle) → StandUp → Locomotion follow the Crouch flag (no crouch walk in the pack);
+    ///   - Jump starts on the Jump trigger (a standing or a running jump by speed) and lands back on Grounded.
+    /// - Upper-body layer: the Attack trigger plays a sword slash over whatever the legs do.
     /// Rebuilt from nothing each time.
     /// </summary>
     public static class CharacterAnimationBuilder
     {
         public const string MODEL_PATH = "Assets/Game/Models/Characters/YBot/SK_YBot.fbx";
         public const string CONTROLLER_PATH = ANIMATIONS + "/AC_Hero.controller";
-        // The clips' own root speeds, m/s, measured on 2026-12-11 before their travel was baked into the pose.
+        // The clips' own root speeds, m/s, measured on 2026-12-11 before their travel was taken out.
         public const float WALK_CLIP_SPEED = 1.39f;
         public const float RUN_CLIP_SPEED = 3.77f;
+        public const float RUNNING_JUMP_CLIP_SPEED = 2.87f;
 
         private const string ANIMATIONS = "Assets/Game/Animations/Characters/YBot";
+        private const string MASK_PATH = ANIMATIONS + "/AM_UpperBody.mask";
         private const string IDLE = ANIMATIONS + "/YBot_Idle.fbx";
         private const string WALK = ANIMATIONS + "/YBot_Walk.fbx";
         private const string RUN = ANIMATIONS + "/YBot_Run.fbx";
         private const string CROUCH_IDLE = ANIMATIONS + "/YBot_CrouchIdle.fbx";
+        private const string CROUCH_DOWN = ANIMATIONS + "/YBot_CrouchDown.fbx";
+        private const string STAND_UP = ANIMATIONS + "/YBot_StandUp.fbx";
+        private const float CROUCH_SETTLE = 0.85f;   // share of the down / up clip after which it hands over
+        private const string JUMP_IN_PLACE = ANIMATIONS + "/YBot_JumpInPlace.fbx";
+        private const string JUMP = ANIMATIONS + "/YBot_Jump.fbx";
+        private const string SLASH = ANIMATIONS + "/YBot_Slash.fbx";
         private const float CROUCH_IN = 0.15f;
         private const float CROUCH_OUT = 0.2f;
+        private const float JUMP_IN = 0.05f;
+        private const float LAND = 0.15f;
+        private const float SLASH_IN = 0.05f;
+        private const float SLASH_OUT = 0.15f;
+        private const float SLASH_EXIT = 0.85f;
+
+        private static readonly AvatarMaskBodyPart[] UpperBody =
+        {
+            AvatarMaskBodyPart.Body, AvatarMaskBodyPart.Head, AvatarMaskBodyPart.LeftArm, AvatarMaskBodyPart.RightArm,
+            AvatarMaskBodyPart.LeftFingers, AvatarMaskBodyPart.RightFingers, AvatarMaskBodyPart.LeftHandIK,
+            AvatarMaskBodyPart.RightHandIK,
+        };
 
         public static bool HasModel => AssetDatabase.LoadAssetAtPath<GameObject>(MODEL_PATH) != null;
 
@@ -41,8 +65,13 @@ namespace Game.EditorTools
 
             Avatar avatar = ImportModel();
             foreach (string clip in new[] { IDLE, WALK, RUN, CROUCH_IDLE })
-                ImportClip(clip, avatar);
-            return BuildController();
+                ImportClip(clip, avatar, true, true);
+            foreach (string clip in new[] { JUMP_IN_PLACE, JUMP })
+                ImportClip(clip, avatar, false, false);
+            ImportClip(SLASH, avatar, false, true);
+            foreach (string clip in new[] { CROUCH_DOWN, STAND_UP })
+                ImportClip(clip, avatar, false, true);
+            return BuildController(BuildMask());
         }
 
         private static Avatar ImportModel()
@@ -55,7 +84,7 @@ namespace Game.EditorTools
             return AssetDatabase.LoadAllAssetsAtPath(MODEL_PATH).OfType<Avatar>().First();
         }
 
-        private static void ImportClip(string path, Avatar avatar)
+        private static void ImportClip(string path, Avatar avatar, bool loop, bool bakeHeight)
         {
             ModelImporter importer = (ModelImporter)AssetImporter.GetAtPath(path);
             importer.animationType = ModelImporterAnimationType.Human;
@@ -67,11 +96,11 @@ namespace Game.EditorTools
             foreach (ModelImporterClipAnimation clip in clips)
             {
                 clip.name = Path.GetFileNameWithoutExtension(path);
-                clip.loopTime = true;
-                clip.loopPose = true;
-                clip.lockRootRotation = true;        // the turn baked into the pose
+                clip.loopTime = loop;
+                clip.loopPose = loop;
+                clip.lockRootRotation = true;         // the turn baked into the pose
                 clip.keepOriginalOrientation = true;
-                clip.lockRootHeightY = true;         // the height baked, feet on the ground
+                clip.lockRootHeightY = bakeHeight;    // baked: feet on the ground; not baked: the motor lifts the body
                 clip.heightFromFeet = true;
                 clip.keepOriginalPositionY = false;
                 // The travel NOT baked: it goes to root motion, which the Animator drops (applyRootMotion off), so the
@@ -84,10 +113,20 @@ namespace Game.EditorTools
             importer.SaveAndReimport();
         }
 
+        private static AvatarMask BuildMask()
+        {
+            AssetDatabase.DeleteAsset(MASK_PATH);
+            AvatarMask mask = new();
+            for (AvatarMaskBodyPart part = 0; part < AvatarMaskBodyPart.LastBodyPart; part++)
+                mask.SetHumanoidBodyPartActive(part, UpperBody.Contains(part));
+            AssetDatabase.CreateAsset(mask, MASK_PATH);
+            return mask;
+        }
+
         private static AnimationClip Clip(string path) =>
             AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().First(clip => !clip.name.StartsWith("__preview__"));
 
-        private static RuntimeAnimatorController BuildController()
+        private static RuntimeAnimatorController BuildController(AvatarMask upperBody)
         {
             AssetDatabase.DeleteAsset(CONTROLLER_PATH);
             AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(CONTROLLER_PATH);
@@ -99,7 +138,23 @@ namespace Game.EditorTools
                 defaultFloat = 1f,
             });
             controller.AddParameter(CharacterAnimationUseCase.CROUCH, AnimatorControllerParameterType.Bool);
+            controller.AddParameter(new AnimatorControllerParameter
+            {
+                name = CharacterAnimationUseCase.GROUNDED,
+                type = AnimatorControllerParameterType.Bool,
+                defaultBool = true,
+            });
+            controller.AddParameter(CharacterAnimationUseCase.JUMP, AnimatorControllerParameterType.Trigger);
+            controller.AddParameter(CharacterAnimationUseCase.ATTACK, AnimatorControllerParameterType.Trigger);
 
+            BuildBaseLayer(controller);
+            BuildAttackLayer(controller, upperBody);
+            AssetDatabase.SaveAssets();
+            return controller;
+        }
+
+        private static void BuildBaseLayer(AnimatorController controller)
+        {
             AnimatorState locomotion = controller.CreateBlendTreeInController("Locomotion", out BlendTree tree, 0);
             tree.blendType = BlendTreeType.Simple1D;
             tree.blendParameter = CharacterAnimationUseCase.SPEED;
@@ -110,21 +165,74 @@ namespace Game.EditorTools
             locomotion.speedParameterActive = true;
             locomotion.speedParameter = CharacterAnimationUseCase.MOTION_SCALE;
 
+            AnimatorState jump = controller.CreateBlendTreeInController("Jump", out BlendTree jumps, 0);
+            jumps.blendType = BlendTreeType.Simple1D;
+            jumps.blendParameter = CharacterAnimationUseCase.SPEED;
+            jumps.useAutomaticThresholds = false;
+            jumps.AddChild(Clip(JUMP_IN_PLACE), 0f);
+            jumps.AddChild(Clip(JUMP), RUNNING_JUMP_CLIP_SPEED);
+
             AnimatorStateMachine machine = controller.layers[0].stateMachine;
             AnimatorState crouch = machine.AddState("Crouch");
             crouch.motion = Clip(CROUCH_IDLE);
-            AddTransition(locomotion, crouch, AnimatorConditionMode.If, CROUCH_IN);
-            AddTransition(crouch, locomotion, AnimatorConditionMode.IfNot, CROUCH_OUT);
-            machine.defaultState = locomotion;
 
-            AssetDatabase.SaveAssets();
-            return controller;
+            AnimatorState down = machine.AddState("CrouchDown");
+            down.motion = Clip(CROUCH_DOWN);
+            AnimatorState up = machine.AddState("StandUp");
+            up.motion = Clip(STAND_UP);
+
+            // Standing → going down → crouched → getting up → standing; a change of mind on the way turns back at once.
+            AddTransition(locomotion, down, CharacterAnimationUseCase.CROUCH, AnimatorConditionMode.If, CROUCH_IN);
+            AddExit(down, crouch, CROUCH_IN);
+            AddTransition(down, up, CharacterAnimationUseCase.CROUCH, AnimatorConditionMode.IfNot, CROUCH_IN);
+            AddTransition(crouch, up, CharacterAnimationUseCase.CROUCH, AnimatorConditionMode.IfNot, CROUCH_IN);
+            AddExit(up, locomotion, CROUCH_OUT);
+            AddTransition(up, down, CharacterAnimationUseCase.CROUCH, AnimatorConditionMode.If, CROUCH_IN);
+            AddTransition(down, jump, CharacterAnimationUseCase.JUMP, AnimatorConditionMode.If, JUMP_IN);
+            AddTransition(up, jump, CharacterAnimationUseCase.JUMP, AnimatorConditionMode.If, JUMP_IN);
+            AddTransition(locomotion, jump, CharacterAnimationUseCase.JUMP, AnimatorConditionMode.If, JUMP_IN);
+            AddTransition(crouch, jump, CharacterAnimationUseCase.JUMP, AnimatorConditionMode.If, JUMP_IN);
+            AddTransition(jump, locomotion, CharacterAnimationUseCase.GROUNDED, AnimatorConditionMode.If, LAND);
+            machine.defaultState = locomotion;
         }
 
-        private static void AddTransition(AnimatorState from, AnimatorState to, AnimatorConditionMode mode, float duration)
+        private static void BuildAttackLayer(AnimatorController controller, AvatarMask upperBody)
+        {
+            controller.AddLayer("Attack");
+            AnimatorControllerLayer[] layers = controller.layers;
+            layers[1].avatarMask = upperBody;
+            layers[1].defaultWeight = 1f;
+            layers[1].blendingMode = AnimatorLayerBlendingMode.Override;
+            controller.layers = layers;
+
+            AnimatorStateMachine machine = controller.layers[1].stateMachine;
+            AnimatorState empty = machine.AddState("Empty");
+            empty.writeDefaultValues = false;   // no motion, no pose: the base layer shows through
+            AnimatorState slash = machine.AddState("Slash");
+            slash.motion = Clip(SLASH);
+            machine.defaultState = empty;
+
+            AddTransition(empty, slash, CharacterAnimationUseCase.ATTACK, AnimatorConditionMode.If, SLASH_IN);
+            AnimatorStateTransition back = slash.AddTransition(empty);
+            back.hasExitTime = true;
+            back.exitTime = SLASH_EXIT;
+            back.duration = SLASH_OUT;
+        }
+
+        // When the clip is nearly over, hand over to the next state.
+        private static void AddExit(AnimatorState from, AnimatorState to, float duration)
         {
             AnimatorStateTransition transition = from.AddTransition(to);
-            transition.AddCondition(mode, 0f, CharacterAnimationUseCase.CROUCH);
+            transition.hasExitTime = true;
+            transition.exitTime = CROUCH_SETTLE;
+            transition.duration = duration;
+        }
+
+        private static void AddTransition(AnimatorState from, AnimatorState to, string parameter, AnimatorConditionMode mode,
+            float duration)
+        {
+            AnimatorStateTransition transition = from.AddTransition(to);
+            transition.AddCondition(mode, 0f, parameter);
             transition.hasExitTime = false;
             transition.duration = duration;
         }

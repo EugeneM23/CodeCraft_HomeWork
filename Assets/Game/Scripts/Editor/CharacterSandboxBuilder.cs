@@ -129,6 +129,7 @@ namespace Game.EditorTools
             EntityWiring.SetReference(bridge, "_jump", PlayerControlsBuilder.Find("Jump"));
             EntityWiring.SetReference(bridge, "_sprint", PlayerControlsBuilder.Find("Sprint"));
             EntityWiring.SetReference(bridge, "_crouch", PlayerControlsBuilder.Find("Crouch"));
+            EntityWiring.SetReference(bridge, "_attack", PlayerControlsBuilder.Find("Attack"));
         }
 
         private static Material MaterialAsset(string name, Color color)
