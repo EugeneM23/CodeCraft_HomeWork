@@ -7,9 +7,10 @@
 
 ## Прочитать перед работой
 
-1. `Docs/Rules/Project.md` — правила проекта: прототип → чистовая, папки, нейминг, **UseCase обязателен**, ключи, сборки, git.
-2. `Docs/AtomicGuide/00-README.md` — гайд по Atomic и карта upstream-документации (`C:\!!!Work\_AtomicUpstream`).
-3. `Docs/superpowers/specs/` — спецификации фич. Текущая — `2026-12-11-character-controller-3d-design.md`.
+1. **`Docs/HANDOVER.md` — текущее состояние:** что сделано, решения пользователя, как работать с редактором, грабли, что дальше. Начинать с него.
+2. `Docs/Rules/Project.md` — правила проекта: прототип → чистовая, папки, нейминг, **UseCase обязателен**, ключи, сборки, git.
+3. `Docs/AtomicGuide/00-README.md` — гайд по Atomic и карта upstream-документации (`C:\!!!Work\_AtomicUpstream`).
+4. `Docs/superpowers/specs/` — спецификации фич: контроллер персонажа и динамическая камера (`2026-12-11-*`).
 
 ## Главные правила
 
